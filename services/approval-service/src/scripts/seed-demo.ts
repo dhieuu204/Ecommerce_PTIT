@@ -1,5 +1,5 @@
 /**
- * Nạp hồ sơ mở shop ĐÃ DUYỆT cho 2 shop demo (để approval-service biết shop, ví dụ khi đình chỉ).
+ * Nạp hồ sơ mở shop ĐÃ DUYỆT cho 14 shop demo (để approval-service biết shop, ví dụ khi đình chỉ).
  * Chạy cùng các phần khác bằng `pnpm seed:demo` ở thư mục gốc. Chạy lại không tạo trùng.
  */
 import '../env';
@@ -21,6 +21,13 @@ const SAMPLE_PICKUP = {
     wardCode: '9020101',
     districtName: 'Quận 1',
     wardName: 'Phường Bến Nghé',
+  },
+  'Đà Nẵng': {
+    provinceId: 90003,
+    districtId: 90301,
+    wardCode: '9030101',
+    districtName: 'Quận Hải Châu',
+    wardName: 'Phường Hải Châu I',
   },
 };
 

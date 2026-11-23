@@ -1,6 +1,7 @@
 /**
- * Nạp dữ liệu DEMO cho marketplace: bộ danh mục, 2 shop đã duyệt (Táo Xanh Mobile, Galaxy Hub),
- * khoảng 50 sản phẩm điện tử có biến thể và ảnh, vài voucher shop và 1 voucher sàn.
+ * Nạp dữ liệu DEMO cho marketplace: bộ danh mục, 14 shop đã duyệt ở Hà Nội, TP.HCM, Đà Nẵng, gần 200 sản
+ * phẩm điện tử có biến thể và ảnh (shop A, B có hàng gốc; 12 shop còn lại bán lại một phần với giá, tên, lượt bán
+ * riêng, xem demo-listings.ts), voucher shop, 1 voucher sàn, và đơn cũ đã hoàn tất kèm đánh giá (demo-history.ts).
  * Tên, giá, màu, dung lượng, thông số thu thập từ thegioididong.com (scripts/crawl-demo-products.mjs) và
  * fptshop.com.vn; ảnh là ảnh chính hãng (Apple, Samsung, Logitech...) hoặc ảnh của FPT Shop, chỉ dùng cho đồ án và
  * buổi demo. Ảnh nằm ở services/marketplace-service/seed/images.
@@ -16,31 +17,16 @@ import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
 import { StorageService } from '../uploads/storage.service';
 import { productImagePrefix, shopLogoPrefix } from '../uploads/uploads.controller';
-
-interface DemoProduct {
-  key: string;
-  shop: 'A' | 'B';
-  category: string;
-  name: string;
-  description: string;
-  weight: number;
-  soldCount: number;
-  option1Name: string | null;
-  option2Name: string | null;
-  variants: Array<{
-    option1Value: string;
-    option2Value: string;
-    price: number;
-    originalPrice: number | null;
-    stock: number;
-  }>;
-  images: Array<{ file: string; option1Value: string | null }>;
-}
+import { seedDemoFollows, seedDemoHistory } from './demo-history';
+import { deriveListings, type DemoProduct } from './demo-listings';
 
 const SEED_DIR = join(__dirname, '..', '..', 'seed');
 const DAY = 24 * 60 * 60 * 1000;
 /** Người tạo voucher sàn demo: lệnh trên máy chủ, không phải một admin cụ thể */
 const SYSTEM_ID = '00000000-0000-0000-0000-000000000000';
+/** Voucher demo chạy 90 ngày; chạy lại seed mà còn dưới 30 ngày thì gia hạn */
+const VOUCHER_DAYS = 90;
+const VOUCHER_MIN_LEFT_DAYS = 30;
 
 async function main() {
   const prisma = new PrismaService();
@@ -58,9 +44,12 @@ async function main() {
         c.id,
       ]),
     );
-    const { products } = JSON.parse(readFileSync(join(SEED_DIR, 'demo-products.json'), 'utf8')) as {
-      products: DemoProduct[];
-    };
+    const base = (
+      JSON.parse(readFileSync(join(SEED_DIR, 'demo-products.json'), 'utf8')) as {
+        products: DemoProduct[];
+      }
+    ).products;
+    const products = [...base, ...deriveListings(base)];
 
     type DemoShop = (typeof DEMO_SHOPS)[keyof typeof DEMO_SHOPS];
 
@@ -123,7 +112,10 @@ async function main() {
           ).map((p) => p.name),
         );
         const missing = mine.filter((p) => !have.has(p.name));
-        for (const p of missing) await createDemoProduct(shop, p, new Date());
+        // Đăng rải rác trong quá khứ để hàng thêm sau không chiếm hết mục "Hàng mới về"
+        for (const [i, p] of missing.entries()) {
+          await createDemoProduct(shop, p, new Date(Date.now() - (i * 3 + 2) * DAY));
+        }
         console.log(
           missing.length
             ? `Shop ${shop.name}: thêm ${missing.length} sản phẩm demo mới.`
@@ -211,7 +203,7 @@ async function main() {
         await createDemoProduct(
           shop,
           p,
-          new Date(Date.now() - (index * 3 + (code === 'B' ? 1 : 0)) * DAY),
+          new Date(Date.now() - (index * 3 + ((code.charCodeAt(0) - 65) % 3)) * DAY),
         );
       }
       console.log(`Đã tạo shop ${shop.name} với ${mine.length} sản phẩm.`);
@@ -219,7 +211,7 @@ async function main() {
 
     // Voucher: 2 voucher shop + 1 voucher sàn, chạy 30 ngày (P2 chỉ hiện, áp vào đơn ở P3)
     const start = new Date();
-    const end = new Date(start.getTime() + 30 * DAY);
+    const end = new Date(start.getTime() + VOUCHER_DAYS * DAY);
     const vouchers = [
       {
         shopId: DEMO_SHOPS.A.id,
@@ -242,6 +234,36 @@ async function main() {
         createdBy: DEMO_SHOPS.B.owner.id,
       },
       {
+        shopId: DEMO_SHOPS.C.id,
+        code: 'SAOVIET200',
+        name: 'Giảm 200.000đ đơn từ 5 triệu',
+        discountType: 'AMOUNT' as const,
+        value: 200_000,
+        maxDiscount: null,
+        minOrder: 5_000_000,
+        createdBy: DEMO_SHOPS.C.owner.id,
+      },
+      {
+        shopId: DEMO_SHOPS.D.id,
+        code: 'PHUKIEN15',
+        name: 'Giảm 15% tối đa 50.000đ',
+        discountType: 'PERCENT' as const,
+        value: 15,
+        maxDiscount: 50_000,
+        minOrder: 200_000,
+        createdBy: DEMO_SHOPS.D.owner.id,
+      },
+      {
+        shopId: DEMO_SHOPS.H.id,
+        code: 'MAYCU300',
+        name: 'Giảm 300.000đ đơn từ 8 triệu',
+        discountType: 'AMOUNT' as const,
+        value: 300_000,
+        maxDiscount: null,
+        minOrder: 8_000_000,
+        createdBy: DEMO_SHOPS.H.owner.id,
+      },
+      {
         shopId: null,
         code: 'SAN50K',
         name: 'Voucher sàn giảm 50.000đ',
@@ -253,12 +275,23 @@ async function main() {
       },
     ];
     for (const v of vouchers) {
-      if (await prisma.voucher.findUnique({ where: { code: v.code } })) continue;
+      const existing = await prisma.voucher.findUnique({ where: { code: v.code } });
+      if (existing) {
+        // Chạy lại seed: voucher demo sắp hết hạn thì gia hạn để lúc trình diễn vẫn dùng được
+        if (existing.endAt.getTime() < start.getTime() + VOUCHER_MIN_LEFT_DAYS * DAY) {
+          await prisma.voucher.update({ where: { id: existing.id }, data: { endAt: end } });
+          console.log(`Đã gia hạn voucher ${v.code}`);
+        }
+        continue;
+      }
       await prisma.voucher.create({
         data: { ...v, startAt: start, endAt: end, quantity: 200, perUserLimit: 1 },
       });
       console.log(`Đã tạo voucher ${v.code}`);
     }
+
+    await seedDemoHistory(prisma, new Set(products.map((p) => p.name)));
+    await seedDemoFollows(prisma);
   } finally {
     await prisma.$disconnect();
   }

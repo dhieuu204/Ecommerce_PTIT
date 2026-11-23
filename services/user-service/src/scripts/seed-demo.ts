@@ -1,10 +1,10 @@
 /**
- * Nạp tài khoản DEMO: 2 seller (Táo Xanh Mobile, Galaxy Hub), 1 buyer và 1 admin đủ 4 bộ quyền, đã xác minh email,
- * mật khẩu chung `demo12345`. Chạy cùng các phần khác bằng `pnpm seed:demo` ở thư mục gốc.
+ * Nạp tài khoản DEMO: 14 seller (chủ 14 shop demo), 1 buyer, 1 admin đủ 4 bộ quyền và 20 người mua đã đánh giá
+ * sản phẩm (DEMO_REVIEWERS), đã xác minh email, mật khẩu chung `demo12345`. Chạy cùng các phần khác bằng `pnpm seed:demo` ở thư mục gốc.
  * Chạy lại không tạo trùng. Chỉ dùng khi chạy thử, không chạy trên môi trường thật.
  */
 import '../env';
-import { DEMO_PASSWORD, DEMO_USERS } from '@san/shared';
+import { DEMO_PASSWORD, DEMO_REVIEWERS, DEMO_USERS } from '@san/shared';
 import { hashPassword } from '../common/password';
 import { PrismaService } from '../prisma.service';
 
@@ -12,7 +12,7 @@ async function main() {
   const prisma = new PrismaService();
   try {
     const passwordHash = await hashPassword(DEMO_PASSWORD);
-    for (const u of Object.values(DEMO_USERS)) {
+    for (const u of [...Object.values(DEMO_USERS), ...DEMO_REVIEWERS]) {
       const byEmail = await prisma.user.findUnique({ where: { email: u.email } });
       if (byEmail && byEmail.id !== u.id) {
         throw new Error(`Email ${u.email} đã thuộc tài khoản khác, không nạp được dữ liệu demo.`);
