@@ -152,7 +152,7 @@ function AskEmail({ onEmail }: { onEmail: (email: string) => void }) {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<{ email: string }>({ defaultValues: { email: '' } });
+  } = useForm<{ email: string }>({ mode: 'onTouched', defaultValues: { email: '' } });
   return (
     <AuthCard
       title="Xác minh email"

@@ -40,6 +40,7 @@ export function RegisterPage() {
     watch,
     formState: { errors, isSubmitting },
   } = useForm<RegisterForm>({
+    mode: 'onTouched',
     defaultValues: { fullName: '', email: '', password: '', confirm: '', agree: false },
   });
   const password = watch('password');

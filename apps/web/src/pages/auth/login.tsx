@@ -75,7 +75,10 @@ export function LoginPage() {
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<LoginForm>({ defaultValues: { email: params.get('email') ?? '', password: '' } });
+  } = useForm<LoginForm>({
+    mode: 'onTouched',
+    defaultValues: { email: params.get('email') ?? '', password: '' },
+  });
 
   // Đang đăng nhập rồi (ví dụ quay lại sau Google): đi thẳng tới trang cần tới
   if (session.status === 'user' && !isSubmitting) return <Navigate to={returnTo} replace />;

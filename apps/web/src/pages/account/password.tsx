@@ -38,6 +38,7 @@ export function PasswordPage() {
     watch,
     formState: { errors, isSubmitting },
   } = useForm<PasswordForm>({
+    mode: 'onTouched',
     defaultValues: { currentPassword: '', newPassword: '', confirm: '' },
   });
 

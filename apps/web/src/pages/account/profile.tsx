@@ -50,6 +50,7 @@ export function ProfilePage() {
     control,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<ProfileForm>({
+    mode: 'onTouched',
     defaultValues: { fullName: '', phone: '', birthday: '', gender: '' },
   });
 

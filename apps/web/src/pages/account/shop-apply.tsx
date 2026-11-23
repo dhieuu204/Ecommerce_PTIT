@@ -118,7 +118,10 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
     control,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<ApplyForm>({ defaultValues: fromShop(resubmit ? (myShop?.shop ?? null) : null) });
+  } = useForm<ApplyForm>({
+    mode: 'onTouched',
+    defaultValues: fromShop(resubmit ? (myShop?.shop ?? null) : null),
+  });
 
   const province = useController({
     control,

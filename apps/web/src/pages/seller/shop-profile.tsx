@@ -327,7 +327,7 @@ function EditNowCard({ shop, suspended }: { shop: ShopView; suspended: boolean }
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const form = useForm<EditForm>({ defaultValues: defaults(shop) });
+  const form = useForm<EditForm>({ mode: 'onTouched', defaultValues: defaults(shop) });
   const {
     register,
     handleSubmit,

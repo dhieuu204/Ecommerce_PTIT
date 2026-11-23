@@ -59,7 +59,7 @@ export function ChangeRequestDialog({
     reset,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<ChangeForm>({ defaultValues: initial() });
+  } = useForm<ChangeForm>({ mode: 'onTouched', defaultValues: initial() });
 
   // Mỗi lần mở: điền giá trị đang dùng (hoặc giá trị đang chờ) và sinh mã chống gửi lặp mới
   useEffect(() => {

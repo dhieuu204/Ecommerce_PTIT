@@ -278,6 +278,7 @@ function AddressDialog({
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<AddressForm>({
+    mode: 'onTouched',
     defaultValues: current
       ? {
           receiverName: current.receiverName,

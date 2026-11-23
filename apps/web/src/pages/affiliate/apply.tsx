@@ -180,7 +180,10 @@ function ApplyFormCard({ my }: { my: MyAffiliate }) {
     control,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<ApplyForm>({ defaultValues: fromAffiliate(rejected ? my.affiliate : null) });
+  } = useForm<ApplyForm>({
+    mode: 'onTouched',
+    defaultValues: fromAffiliate(rejected ? my.affiliate : null),
+  });
   const channels = useFieldArray({ control, name: 'channels' });
   // Mã chống gửi lặp: giữ nguyên khi bấm lại cùng nội dung, đổi sau mỗi lần gửi thành công
   const key = useRef(newIdempotencyKey());

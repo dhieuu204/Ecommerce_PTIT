@@ -95,7 +95,7 @@ function BankCard({ affiliate: a }: { affiliate: Affiliate }) {
     setError,
     reset,
     formState: { errors, isSubmitting, isDirty },
-  } = useForm<BankForm>({ defaultValues: { bankAccount: a.bankAccount } });
+  } = useForm<BankForm>({ mode: 'onTouched', defaultValues: { bankAccount: a.bankAccount } });
   const onSubmit = handleSubmit(async (f) => {
     try {
       const res = await api<MyAffiliate>(`${API.market}/affiliates/me/bank-account`, {

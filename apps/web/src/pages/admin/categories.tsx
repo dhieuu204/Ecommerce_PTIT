@@ -465,6 +465,7 @@ function CategoryDialog({
     getFieldState,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
+    mode: 'onTouched',
     defaultValues: { name: '', slug: '', parentId: '', icon: null, sort: '10', hidden: false },
   });
   const [slugTouched, setSlugTouched] = useState(false);

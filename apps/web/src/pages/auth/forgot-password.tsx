@@ -94,7 +94,7 @@ function EmailStep({
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<{ email: string }>({ defaultValues: { email: defaultEmail } });
+  } = useForm<{ email: string }>({ mode: 'onTouched', defaultValues: { email: defaultEmail } });
 
   const onSubmit = handleSubmit(async (v) => {
     const email = v.email.trim().toLowerCase();
@@ -150,7 +150,7 @@ function ResetStep({ email, onBack }: { email: string; onBack: () => void }) {
     setError,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<ResetForm>({ defaultValues: { newPassword: '', confirm: '' } });
+  } = useForm<ResetForm>({ mode: 'onTouched', defaultValues: { newPassword: '', confirm: '' } });
 
   const onSubmit = handleSubmit(async (v) => {
     if (!/^\d{6}$/.test(code)) {
