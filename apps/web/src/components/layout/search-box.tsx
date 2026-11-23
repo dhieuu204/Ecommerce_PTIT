@@ -1,10 +1,22 @@
-import { IconArrowRight, IconPhotoOff, IconSearch } from '@tabler/icons-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import {
+  IconArrowRight,
+  IconClock,
+  IconPhotoOff,
+  IconSearch,
+  IconSparkles,
+} from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useProductSearch } from '@/components/catalog/browse-query';
 import { CategoryIcon } from '@/components/catalog/category-icon';
+import { ShopLogo } from '@/components/console/shop-logo';
 import { useCategories } from '@/hooks/use-catalog';
+import { API, api } from '@/lib/api';
+import type { ShopSummary } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
+import { clearRecentSearches, pushRecentSearch, readRecentSearches } from '@/lib/recent-searches';
+import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 /** Gõ từ chừng này ký tự thì gợi ý sản phẩm */
@@ -12,12 +24,19 @@ const MIN_CHARS = 2;
 /** Chờ ngừng gõ chừng này mili giây mới gọi API, để không gọi mỗi phím */
 const DEBOUNCE_MS = 250;
 const SUGGEST_COUNT = 5;
+const SUGGEST_SHOPS = 3;
+const SUGGEST_CATEGORIES = 3;
+
+const fold = (s: string) =>
+  s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim();
+
+const PANEL_LABEL = 'px-4 pt-2 pb-1 text-xs font-semibold text-ink/55';
 
 /**
- * Ô tìm kiếm trên header: trắng bo góc, nút kính lúp cam. Gõ từ 2 ký tự thì hiện tối đa 5 sản phẩm khớp
- * (ảnh, tên, giá, shop) ngay bên dưới; ô trống thì gợi ý danh mục. Mũi tên lên/xuống chọn, Enter mở sản
- * phẩm đang chọn (không chọn thì sang trang kết quả /tim-kiem?q=...), Esc đóng. Ở trang tìm kiếm ô giữ
- * từ khóa đang tìm.
+ * Ô tìm kiếm trên header: trắng bo góc, nút kính lúp cam. Gõ từ 2 ký tự thì gợi ý sản phẩm (ảnh, tên, giá,
+ * shop), danh mục, shop, và hỏi lại khi gõ sai chính tả; ô trống thì hiện tìm gần đây và danh mục. Mũi tên
+ * lên/xuống chọn sản phẩm, Enter mở sản phẩm đang chọn (không chọn thì sang trang kết quả /tim-kiem?q=...),
+ * Esc đóng. Ở trang tìm kiếm ô giữ từ khóa đang tìm.
  */
 export function SearchBox({ className }: { className?: string }) {
   const { pathname } = useLocation();
@@ -51,13 +70,35 @@ function SearchBoxInner({ initial, className }: { initial: string; className?: s
     open && typing,
   );
   const items = typing ? (results.data?.items ?? []) : [];
+  const corrected = typing ? (results.data?.search?.corrected ?? null) : null;
+  const shopParams = { q: debounced, pageSize: SUGGEST_SHOPS };
+  const shopResults = useQuery({
+    queryKey: ['shops', shopParams],
+    queryFn: () => api<Page<ShopSummary>>(`${API.market}/shops`, { query: shopParams }),
+    enabled: open && typing,
+    staleTime: 60_000,
+  });
+  const shops = typing ? (shopResults.data?.items ?? []) : [];
   const categories = useCategories();
-  const showPanel = open && (typing || (categories.data?.length ?? 0) > 0);
+  const matchedCategories = useMemo(() => {
+    if (!typing) return [];
+    const needle = fold(debounced);
+    return (categories.data ?? [])
+      .flatMap((c) => [c, ...(c.children ?? []).map((child) => ({ ...child, icon: c.icon }))])
+      .filter((c) => fold(c.name).includes(needle))
+      .slice(0, SUGGEST_CATEGORIES);
+  }, [categories.data, debounced, typing]);
+  const [recent, setRecent] = useState<string[]>(readRecentSearches);
+  const showPanel = open && (typing || recent.length > 0 || (categories.data?.length ?? 0) > 0);
 
   const go = (to: string) => {
     setOpen(false);
     inputRef.current?.blur();
     navigate(to);
+  };
+  const searchFor = (text: string) => {
+    setRecent(pushRecentSearch(text));
+    go(`/tim-kiem?q=${encodeURIComponent(text)}`);
   };
   const submit = () => {
     const q = value.trim();
@@ -65,7 +106,7 @@ function SearchBoxInner({ initial, className }: { initial: string; className?: s
       inputRef.current?.focus();
       return;
     }
-    go(`/tim-kiem?q=${encodeURIComponent(q)}`);
+    searchFor(q);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -136,54 +177,122 @@ function SearchBoxInner({ initial, className }: { initial: string; className?: s
         <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl bg-card text-ink shadow-[0_24px_48px_-16px_rgba(15,26,61,0.35)] ring-1 ring-black/5 animate-in fade-in-0 slide-in-from-top-1 duration-150">
           {typing ? (
             <>
-              <ul id={listId} role="listbox" aria-label="Gợi ý sản phẩm" className="py-2">
-                {results.isPending && items.length === 0 ? (
-                  Array.from({ length: 3 }, (_, i) => (
-                    <li key={i} className="flex items-center gap-3 px-4 py-2">
-                      <span className="size-12 shrink-0 animate-pulse rounded-lg bg-mist" />
-                      <span className="flex-1 space-y-1.5">
-                        <span className="block h-3.5 w-3/4 animate-pulse rounded bg-mist" />
-                        <span className="block h-3 w-1/3 animate-pulse rounded bg-mist" />
-                      </span>
+              <div className="max-h-[min(70vh,36rem)] overflow-y-auto">
+                {corrected && (
+                  <button
+                    type="button"
+                    onClick={() => searchFor(corrected)}
+                    className="flex w-full items-center gap-2 border-b border-ink/[0.06] px-4 py-2.5 text-left text-sm text-ink/70 transition-colors hover:bg-ivory"
+                  >
+                    <IconSparkles className="size-4 shrink-0 text-navy" />
+                    <span className="truncate">
+                      Có phải bạn muốn tìm <b className="font-semibold text-navy">{corrected}</b>?
+                    </span>
+                  </button>
+                )}
+                <ul id={listId} role="listbox" aria-label="Gợi ý sản phẩm" className="py-2">
+                  {results.isPending && items.length === 0 ? (
+                    Array.from({ length: 3 }, (_, i) => (
+                      <li key={i} className="flex items-center gap-3 px-4 py-2">
+                        <span className="size-12 shrink-0 animate-pulse rounded-lg bg-mist" />
+                        <span className="flex-1 space-y-1.5">
+                          <span className="block h-3.5 w-3/4 animate-pulse rounded bg-mist" />
+                          <span className="block h-3 w-1/3 animate-pulse rounded bg-mist" />
+                        </span>
+                      </li>
+                    ))
+                  ) : items.length === 0 ? (
+                    <li className="px-4 py-6 text-center text-sm text-ink/55">
+                      Không thấy sản phẩm nào khớp “{debounced}”.
                     </li>
-                  ))
-                ) : items.length === 0 ? (
-                  <li className="px-4 py-6 text-center text-sm text-ink/55">
-                    Không thấy sản phẩm nào khớp “{debounced}”.
-                  </li>
-                ) : (
-                  items.map((p, i) => (
-                    <li key={p.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
-                      <Link
-                        to={`/san-pham/${p.id}`}
-                        onClick={() => setOpen(false)}
-                        onMouseEnter={() => setActive(i)}
-                        className={cn(
-                          'flex items-center gap-3 px-4 py-2 transition-colors',
-                          i === active ? 'bg-ivory' : 'hover:bg-ivory',
-                        )}
+                  ) : (
+                    items.map((p, i) => (
+                      <li
+                        key={p.id}
+                        id={`${listId}-${i}`}
+                        role="option"
+                        aria-selected={i === active}
                       >
-                        <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-card ring-1 ring-ivory-200">
-                          {p.image ? (
-                            <img src={p.image} alt="" className="size-full object-contain p-0.5" />
-                          ) : (
-                            <IconPhotoOff className="size-5 text-ink/30" />
+                        <Link
+                          to={`/san-pham/${p.id}`}
+                          onClick={() => setOpen(false)}
+                          onMouseEnter={() => setActive(i)}
+                          className={cn(
+                            'flex items-center gap-3 px-4 py-2 transition-colors',
+                            i === active ? 'bg-ivory' : 'hover:bg-ivory',
                           )}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-charcoal">
-                            {p.name}
+                        >
+                          <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-card ring-1 ring-ivory-200">
+                            {p.image ? (
+                              <img
+                                src={p.image}
+                                alt=""
+                                className="size-full object-contain p-0.5"
+                              />
+                            ) : (
+                              <IconPhotoOff className="size-5 text-ink/30" />
+                            )}
                           </span>
-                          <span className="block truncate text-xs text-ink/55">{p.shop.name}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-charcoal">
+                              {p.name}
+                            </span>
+                            <span className="block truncate text-xs text-ink/55">
+                              {p.shop.name}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-sm font-bold text-navy">
+                            {formatMoney(p.minPrice)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))
+                  )}
+                </ul>
+                {matchedCategories.length > 0 && (
+                  <div className="border-t border-ink/[0.06] pb-2.5">
+                    <p className={PANEL_LABEL}>Danh mục</p>
+                    <div className="flex flex-wrap gap-2 px-4 pt-1">
+                      {matchedCategories.map((c) => (
+                        <Link
+                          key={c.id}
+                          to={`/danh-muc/${c.slug}`}
+                          onClick={() => setOpen(false)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-ivory px-3 py-1.5 text-[13px] font-medium text-charcoal transition-colors hover:bg-navy hover:text-white"
+                        >
+                          <CategoryIcon icon={c.icon} className="size-4" />
+                          {c.name}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {shops.length > 0 && (
+                  <div className="border-t border-ink/[0.06] pb-1.5">
+                    <p className={PANEL_LABEL}>Shop</p>
+                    {shops.map((s) => (
+                      <Link
+                        key={s.id}
+                        to={`/shop/${s.id}`}
+                        onClick={() => setOpen(false)}
+                        className="flex items-center gap-3 px-4 py-1.5 transition-colors hover:bg-ivory"
+                      >
+                        <ShopLogo
+                          url={s.logoUrl}
+                          className="size-8 rounded-full ring-1 ring-ink/10"
+                        />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-charcoal">
+                          {s.name}
                         </span>
-                        <span className="shrink-0 text-sm font-bold text-navy">
-                          {formatMoney(p.minPrice)}
+                        <span className="shrink-0 text-xs text-ink/55">
+                          {s.location ? `${s.location} · ` : ''}
+                          {s.matchedCount} sản phẩm
                         </span>
                       </Link>
-                    </li>
-                  ))
+                    ))}
+                  </div>
                 )}
-              </ul>
+              </div>
               <button
                 type="button"
                 onClick={submit}
@@ -195,6 +304,36 @@ function SearchBoxInner({ initial, className }: { initial: string; className?: s
             </>
           ) : (
             <div className="p-4">
+              {recent.length > 0 && (
+                <div className="mb-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-xs font-semibold text-ink/55">Tìm gần đây</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearRecentSearches();
+                        setRecent([]);
+                      }}
+                      className="text-xs font-medium text-ink/50 transition hover:text-navy"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {recent.map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => searchFor(r)}
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-ink/10 px-2.5 py-1 text-[13px] text-charcoal transition-colors hover:border-navy/40 hover:text-navy"
+                      >
+                        <IconClock className="size-3.5 shrink-0 text-ink/40" />
+                        <span className="truncate">{r}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <p className="mb-3 text-xs font-semibold text-ink/55">Tìm theo danh mục</p>
               <div className="flex flex-wrap gap-2">
                 {categories.data?.slice(0, 9).map((c) => (

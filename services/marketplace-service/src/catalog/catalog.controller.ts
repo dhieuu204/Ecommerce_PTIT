@@ -6,9 +6,12 @@ import {
   CatalogService,
   type ProductCard,
   type ProductDetail,
+  type ProductSearchPage,
   type PublicShop,
+  type ShopSummary,
 } from './catalog.service';
-import { ProductSearchQuery } from './dto/catalog.dto';
+import { ProductSearchQuery, ShopListQuery } from './dto/catalog.dto';
+import type { ComparedListing } from './same-product';
 
 /** Xem hàng công khai: tìm, lọc, trang sản phẩm (SRC-01, CAT-04). Không cần đăng nhập. */
 @ApiTags('Xem hàng')
@@ -19,7 +22,7 @@ export class CatalogController {
 
   /** Tìm và lọc hàng đang bán (sản phẩm ACTIVE của shop ACTIVE) */
   @Get()
-  search(@Query() q: ProductSearchQuery): Promise<Page<ProductCard>> {
+  search(@Query() q: ProductSearchQuery): Promise<ProductSearchPage> {
     return this.catalog.search(q);
   }
 
@@ -32,6 +35,15 @@ export class CatalogController {
   ): Promise<ProductDetail> {
     return this.catalog.product(productId, user?.id);
   }
+
+  /** Các shop cùng bán sản phẩm này để so giá (gồm cả sản phẩm đang xem); không có shop khác thì mảng rỗng */
+  @Get(':productId/sellers')
+  @ApiResponse({ status: 404, description: 'NOT_FOUND: không có hoặc không còn bán' })
+  sellers(
+    @Param('productId', ParseIdPipe) productId: string,
+  ): Promise<Array<ComparedListing<ProductCard>>> {
+    return this.catalog.sellers(productId);
+  }
 }
 
 /**
@@ -43,6 +55,12 @@ export class CatalogController {
 @Controller('shops')
 export class PublicShopsController {
   constructor(private readonly catalog: CatalogService) {}
+
+  /** Shop đang bán, bán chạy trước; `q`: shop khớp tên hoặc có sản phẩm khớp từ khóa */
+  @Get()
+  list(@Query() q: ShopListQuery): Promise<Page<ShopSummary>> {
+    return this.catalog.shops(q);
+  }
 
   /** Tên, logo, mô tả, tỉnh lấy hàng, số sản phẩm đang bán, ngày tham gia, trạng thái */
   @Get(':shopId')

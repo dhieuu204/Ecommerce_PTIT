@@ -4,9 +4,15 @@ import type { Page } from '@san/shared';
 import { PrismaService } from '../prisma.service';
 import { sortImages, type CategoryRef, type ProductImageView } from '../products/products.service';
 import { Prisma, type Shop } from '../../generated/prisma';
-import type { ProductSearchQuery } from './dto/catalog.dto';
+import type { ProductSearchQuery, ShopListQuery } from './dto/catalog.dto';
+import { compareListings, sameProductKey, type ComparedListing } from './same-product';
 import { toPrefixQuery } from './search';
+import { hasSearchIntent, parseQuery } from './search/parse-query';
+import { SearchEngine, type SearchMeta } from './search/search-engine.service';
+import { shopLocation } from './shop-location';
 import { ratingAvg, ratingTenthsSql } from '../reviews/rating';
+
+export { shopLocation };
 
 /** Thẻ sản phẩm ở trang chủ, danh mục, kết quả tìm, trang shop */
 export interface ProductCard {
@@ -24,7 +30,8 @@ export interface ProductCard {
   soldCount: number;
   /** Còn biến thể nào bán được không */
   inStock: boolean;
-  shop: { id: string; name: string };
+  /** Shop bán: logo và nơi gửi hàng (tỉnh/thành) để người mua phân biệt các shop cùng bán một món */
+  shop: { id: string; name: string; logoUrl: string | null; location: string | null };
   createdAt: Date;
   /** Sao trung bình làm tròn 1 chữ số, null khi chưa có đánh giá (P6) */
   ratingAvg: number | null;
@@ -36,7 +43,7 @@ export const PRODUCT_CARD_INCLUDE = {
   variants: { where: { active: true }, orderBy: { sort: 'asc' } },
   // Ảnh đại diện: ảnh chung đầu tiên; sản phẩm chỉ có ảnh theo màu thì lấy ảnh đầu tiên
   images: { select: { url: true, option1Value: true }, orderBy: { sort: 'asc' } },
-  shop: { select: { id: true, name: true } },
+  shop: { select: { id: true, name: true, logoUrl: true, pickupAddress: true } },
 } satisfies Prisma.ProductInclude;
 
 /** Dựng thẻ sản phẩm từ sản phẩm đã nạp PRODUCT_CARD_INCLUDE (dùng cả ở danh sách đã thả tim) */
@@ -59,7 +66,12 @@ export function toProductCard(
     option1Values: [...new Set(p.variants.map((v) => v.option1Value).filter(Boolean))],
     soldCount: p.soldCount,
     inStock: p.variants.some((v) => v.stock - v.reserved > 0),
-    shop: { id: p.shop.id, name: p.shop.name ?? '' },
+    shop: {
+      id: p.shop.id,
+      name: p.shop.name ?? '',
+      logoUrl: p.shop.logoUrl,
+      location: shopLocation(p.shop.pickupAddress),
+    },
     createdAt: p.createdAt,
     ratingAvg: ratingAvg(p.ratingTotal, p.ratingCount),
     ratingCount: p.ratingCount,
@@ -125,6 +137,30 @@ export interface PublicShop {
   following: boolean;
 }
 
+/** Kết quả GET /products; có từ khóa thì kèm `search`: bộ tìm kiếm đã hiểu gì, số đếm bộ lọc (SRC-02) */
+export type ProductSearchPage = Page<ProductCard> & { search?: SearchMeta };
+
+/** Một shop trong danh sách shop đang bán */
+export interface ShopSummary {
+  id: string;
+  name: string;
+  logoUrl: string | null;
+  /** Nơi gửi hàng (tỉnh/thành) */
+  location: string | null;
+  ratingAvg: number | null;
+  ratingCount: number;
+  /** Số sản phẩm đang bán */
+  productCount: number;
+  /** Tổng số đã bán của các sản phẩm đang bán */
+  soldCount: number;
+  /** Số sản phẩm khớp từ khóa (không có từ khóa thì bằng productCount) */
+  matchedCount: number;
+}
+
+/** Tối đa bao nhiêu shop khác trong bảng so giá, và số sản phẩm cùng danh mục đem ra so tên */
+const MAX_OTHER_SELLERS = 8;
+const MAX_SELLER_CANDIDATES = 500;
+
 const notFound = (what = 'sản phẩm') => new AppError(404, 'NOT_FOUND', `Không tìm thấy ${what}.`);
 
 /**
@@ -133,13 +169,33 @@ const notFound = (what = 'sản phẩm') => new AppError(404, 'NOT_FOUND', `Khô
  */
 @Injectable()
 export class CatalogService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly engine: SearchEngine,
+  ) {}
 
-  /** Tìm bằng SQL (full-text bỏ dấu, lọc, sắp xếp) lấy mã + tổng, rồi nạp chi tiết bằng Prisma */
-  async search(q: ProductSearchQuery): Promise<Page<ProductCard>> {
+  /** Nạp thẻ sản phẩm, giữ đúng thứ tự mã */
+  private async cards(ids: string[]): Promise<ProductCard[]> {
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: ids } },
+      include: PRODUCT_CARD_INCLUDE,
+    });
+    const byId = new Map(products.map((p) => [p.id, p]));
+    return ids.map((id) => toProductCard(byId.get(id)!));
+  }
+
+  /**
+   * Có từ khóa: qua bộ tìm kiếm SRC-02. Không có (trang danh mục, trang shop): lọc và sắp xếp bằng SQL,
+   * lấy mã + tổng rồi nạp chi tiết bằng Prisma.
+   */
+  async search(q: ProductSearchQuery): Promise<ProductSearchPage> {
+    const parsed = parseQuery(q.q);
+    if (hasSearchIntent(parsed)) {
+      const found = await this.engine.find(q, parsed);
+      return { ...toPage(await this.cards(found.ids), found.total, q), search: found.meta };
+    }
+
     const conditions: Prisma.Sql[] = [Prisma.sql`p.status = 'ACTIVE' AND s.status = 'ACTIVE'`];
-    const tsq = toPrefixQuery(q.q);
-    if (tsq) conditions.push(Prisma.sql`p.search_vector @@ to_tsquery('simple', ${tsq})`);
     if (q.categoryId) {
       conditions.push(
         Prisma.sql`p.category_id IN (SELECT id FROM categories WHERE id = ${q.categoryId}::uuid OR parent_id = ${q.categoryId}::uuid)`,
@@ -154,10 +210,8 @@ export class CatalogService {
     }
     const where = Prisma.join(conditions, ' AND ');
 
-    let sort = q.sort ?? (tsq ? 'relevance' : 'newest');
-    if (sort === 'relevance' && !tsq) sort = 'newest';
+    const sort = !q.sort || q.sort === 'relevance' ? 'newest' : q.sort;
     const orderBy = {
-      relevance: Prisma.sql`ts_rank(p.search_vector, to_tsquery('simple', ${tsq})) DESC,`,
       newest: Prisma.empty,
       price_asc: Prisma.sql`p.min_price ASC,`,
       price_desc: Prisma.sql`p.min_price DESC,`,
@@ -173,13 +227,7 @@ export class CatalogService {
         SELECT p.id FROM products p JOIN shops s ON s.id = p.shop_id WHERE ${where}
         ORDER BY ${orderBy} p.created_at DESC, p.id LIMIT ${take} OFFSET ${skip}`,
     ]);
-    const ids = idRows.map((r) => r.id);
-    const products = await this.prisma.product.findMany({
-      where: { id: { in: ids } },
-      include: PRODUCT_CARD_INCLUDE,
-    });
-    const byId = new Map(products.map((p) => [p.id, p]));
-    const items = ids.map((id) => toProductCard(byId.get(id)!));
+    const items = await this.cards(idRows.map((r) => r.id));
     return toPage(items, Number(countRows[0]?.total ?? 0), q);
   }
 
@@ -242,6 +290,122 @@ export class CatalogService {
       liked: liked > 0,
       commissionRate: p.commissionRate,
     };
+  }
+
+  /**
+   * Các shop cùng bán sản phẩm này, gồm cả sản phẩm đang xem, để so giá. Shop khác hết hàng thì bỏ.
+   * Không có shop nào khác → mảng rỗng.
+   */
+  async sellers(productId: string): Promise<Array<ComparedListing<ProductCard>>> {
+    const active = { status: 'ACTIVE', shop: { status: 'ACTIVE' } } as const;
+    const source = await this.prisma.product.findFirst({
+      where: { id: productId, ...active },
+      select: { id: true, name: true, categoryId: true, shopId: true },
+    });
+    if (!source) throw notFound();
+    const key = sameProductKey(source.name);
+    if (!key) return [];
+    const candidates = await this.prisma.product.findMany({
+      where: { ...active, categoryId: source.categoryId, shopId: { not: source.shopId } },
+      select: { id: true, name: true },
+      orderBy: [{ soldCount: 'desc' }, { id: 'asc' }],
+      take: MAX_SELLER_CANDIDATES,
+    });
+    const ids = candidates.filter((c) => sameProductKey(c.name) === key).map((c) => c.id);
+    if (!ids.length) return [];
+
+    const rows = await this.prisma.product.findMany({
+      where: { id: { in: [source.id, ...ids] } },
+      include: PRODUCT_CARD_INCLUDE,
+    });
+    // So theo giá mua được thật: chỉ tính phân loại còn hàng, không lấy giá của bản đã hết
+    const cards = rows
+      .map((p) => {
+        const card = toProductCard(p);
+        const available = p.variants.filter((v) => v.stock - v.reserved > 0);
+        if (!available.length) return card;
+        const cheapest = available.reduce((best, v) => (v.price < best.price ? v : best));
+        return {
+          ...card,
+          minPrice: cheapest.price,
+          maxPrice: Math.max(...available.map((v) => v.price)),
+          originalPrice: cheapest.originalPrice,
+        };
+      })
+      .filter((c) => c.inStock || c.id === source.id);
+    if (cards.length < 2) return [];
+    const compared = compareListings(cards, source.id);
+    const others = new Set(
+      compared
+        .filter((c) => !c.current)
+        .slice(0, MAX_OTHER_SELLERS)
+        .map((c) => c.id),
+    );
+    return compared.filter((c) => c.current || others.has(c.id));
+  }
+
+  /**
+   * Shop đang bán (có ít nhất 1 sản phẩm đang bán), bán chạy trước. Có từ khóa: shop khớp tên hoặc có sản phẩm
+   * khớp; shop khớp tên lên đầu, sau đó xếp theo số đã bán của các sản phẩm khớp.
+   */
+  async shops(q: ShopListQuery): Promise<Page<ShopSummary>> {
+    const tsq = toPrefixQuery(q.q);
+    // Sản phẩm khớp theo bộ tìm kiếm (hiểu viết tắt, sửa chính tả, tính cả dung lượng, màu, giá);
+    // tên shop khớp theo chữ khách gõ
+    const parsed = parseQuery(q.q);
+    const matched = hasSearchIntent(parsed)
+      ? await this.engine.matchedIds(q.q ?? '', parsed)
+      : null;
+    const productMatch = matched
+      ? Prisma.sql`p.id::text = ANY(${matched}::text[])`
+      : Prisma.sql`TRUE`;
+    const nameMatch = tsq
+      ? Prisma.sql`to_tsvector('simple', f_unaccent(lower(s.name))) @@ to_tsquery('simple', ${tsq})`
+      : Prisma.sql`FALSE`;
+    const from = Prisma.sql`
+      FROM shops s JOIN products p ON p.shop_id = s.id AND p.status = 'ACTIVE'
+      WHERE s.status = 'ACTIVE'
+      GROUP BY s.id
+      HAVING count(*) FILTER (WHERE ${productMatch}) > 0 OR ${nameMatch}`;
+    const { skip, take } = skipTake(q);
+    const [countRows, rows] = await Promise.all([
+      this.prisma.$queryRaw<Array<{ total: bigint }>>`
+        SELECT count(*) AS total FROM (SELECT s.id ${from}) x`,
+      this.prisma.$queryRaw<
+        Array<{
+          id: string;
+          name: string | null;
+          logoUrl: string | null;
+          pickupAddress: string | null;
+          ratingCount: number;
+          ratingTotal: number;
+          productCount: number;
+          soldCount: bigint;
+          matchedCount: number;
+        }>
+      >`
+        SELECT s.id, s.name, s.logo_url AS "logoUrl", s.pickup_address AS "pickupAddress",
+          s.rating_count AS "ratingCount", s.rating_total AS "ratingTotal",
+          count(*)::int AS "productCount",
+          coalesce(sum(p.sold_count), 0)::bigint AS "soldCount",
+          (count(*) FILTER (WHERE ${productMatch}))::int AS "matchedCount"
+        ${from}
+        ORDER BY ${tsq ? Prisma.sql`(${nameMatch}) DESC,` : Prisma.empty}
+          coalesce(sum(p.sold_count) FILTER (WHERE ${productMatch}), 0) DESC, s.id
+        LIMIT ${take} OFFSET ${skip}`,
+    ]);
+    const items = rows.map((r) => ({
+      id: r.id,
+      name: r.name ?? '',
+      logoUrl: r.logoUrl,
+      location: shopLocation(r.pickupAddress),
+      ratingAvg: ratingAvg(r.ratingTotal, r.ratingCount),
+      ratingCount: r.ratingCount,
+      productCount: r.productCount,
+      soldCount: Number(r.soldCount),
+      matchedCount: r.matchedCount,
+    }));
+    return toPage(items, Number(countRows[0]?.total ?? 0), q);
   }
 
   /** Trang shop: shop đang hoạt động hoặc bị đình chỉ; shop chưa được duyệt → 404. `viewerId`: để biết đang theo dõi chưa */

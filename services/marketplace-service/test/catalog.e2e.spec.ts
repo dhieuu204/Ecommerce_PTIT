@@ -129,7 +129,12 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
         option1Values: ['Đen', 'Trắng'],
         soldCount: 0,
         inStock: true,
-        shop: { id: shopA.id, name: 'Shop Táo Xanh' },
+        shop: {
+          id: shopA.id,
+          name: 'Shop Táo Xanh',
+          logoUrl: `http://localhost:9000/san-public/shop-logos/${sellerA.id}/logo.png`,
+          location: 'Hà Nội',
+        },
         createdAt: expect.any(String),
         ratingAvg: null,
         ratingCount: 0,
@@ -373,6 +378,231 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
         .set('Authorization', `Bearer ${sellerA.token}`)
         .expect(200);
       expect(me.body).toMatchObject({ status: 'ACTIVE', shop: { id: shopA.id } });
+    });
+  });
+
+  // Để cuối file: các test này thêm sản phẩm, không làm lệch số đếm của các khối trên
+  describe('so giá giữa các shop và danh sách shop', () => {
+    let fresh: { id: string };
+    let used: { id: string };
+    let soldOut: { id: string };
+
+    beforeAll(async () => {
+      fresh = await createProduct(
+        t,
+        sellerB,
+        simpleBody(sellerB.id, cat('iphone'), {
+          name: '[Chính hãng VN/A] Điện thoại iPhone 16 Pro Max',
+          variants: [{ price: 24000000, stock: 4 }],
+        }),
+      );
+      const third = makeUser('Phạm Văn Dũng');
+      await createShop(t, third, 'ACTIVE', 'Shop Máy Cũ');
+      used = await createProduct(
+        t,
+        third,
+        simpleBody(third.id, cat('iphone'), {
+          name: 'Điện thoại iPhone 16 Pro Max cũ đẹp 99%',
+          variants: [{ price: 18000000, stock: 1 }],
+        }),
+      );
+      const fourth = makeUser('Vũ Thị Em');
+      await createShop(t, fourth, 'ACTIVE', 'Shop Hết Hàng');
+      soldOut = await createProduct(
+        t,
+        fourth,
+        simpleBody(fourth.id, cat('iphone'), {
+          name: 'iPhone 16 Pro Max chính hãng',
+          variants: [{ price: 20000000, stock: 0 }],
+        }),
+      );
+    });
+
+    it('liệt kê shop cùng bán: hàng mới trước, nhãn giá tốt nhất, bỏ shop hết hàng', async () => {
+      const res = await t.http().get(`${API}/products/${p.iphone!.id}/sellers`).expect(200);
+      const rows = res.body as Array<{
+        id: string;
+        current: boolean;
+        used: boolean;
+        bestPrice: boolean;
+        shop: { location: string };
+      }>;
+      expect(rows.map((r) => r.id)).toEqual([fresh.id, p.iphone!.id, used.id]);
+      expect(rows.map((r) => r.current)).toEqual([false, true, false]);
+      expect(rows.map((r) => r.bestPrice)).toEqual([true, false, false]);
+      expect(rows.map((r) => r.used)).toEqual([false, false, true]);
+      expect(rows.some((r) => r.id === soldOut.id)).toBe(false);
+      expect(rows[0]!.shop.location).toBe('Hà Nội');
+    });
+
+    it('giá so sánh chỉ tính phân loại còn hàng', async () => {
+      const where = { productId: p.iphone!.id, price: 25000000 };
+      await t.prisma.productVariant.updateMany({ where, data: { stock: 0 } });
+      const res = await t.http().get(`${API}/products/${p.iphone!.id}/sellers`).expect(200);
+      await t.prisma.productVariant.updateMany({ where, data: { stock: 10 } });
+      const current = (res.body as Array<{ current: boolean; minPrice: number }>).find(
+        (r) => r.current,
+      );
+      expect(current!.minPrice).toBe(28000000);
+    });
+
+    it('không có shop khác bán thì rỗng; sản phẩm không còn bán → 404', async () => {
+      const res = await t.http().get(`${API}/products/${p.samsung!.id}/sellers`).expect(200);
+      expect(res.body).toEqual([]);
+      await t.http().get(`${API}/products/${p.hidden!.id}/sellers`).expect(404);
+    });
+
+    it('GET /shops: chỉ shop đang bán có hàng, kèm số liệu', async () => {
+      const res = await t.http().get(`${API}/shops`).query({ pageSize: 50 }).expect(200);
+      const names = res.body.items.map((s: { name: string }) => s.name);
+      expect(names).toEqual(expect.arrayContaining(['Shop Táo Xanh', 'Shop Điện Máy']));
+      expect(names).not.toContain('Shop Bị Đình Chỉ');
+      expect(res.body.total).toBe(names.length);
+      expect(res.body.items.find((s: { id: string }) => s.id === shopA.id)).toMatchObject({
+        name: 'Shop Táo Xanh',
+        location: 'Hà Nội',
+        productCount: 2,
+        matchedCount: 2,
+      });
+    });
+
+    it('GET /shops?q=: khớp tên shop (không dấu) lên đầu, hoặc có sản phẩm khớp', async () => {
+      const byName = await t.http().get(`${API}/shops`).query({ q: 'may cu' }).expect(200);
+      expect(byName.body.items[0].name).toBe('Shop Máy Cũ');
+      const byProduct = await t.http().get(`${API}/shops`).query({ q: 'galaxy s24' }).expect(200);
+      expect(byProduct.body.items.map((s: { id: string }) => s.id)).toEqual([shopB.id]);
+      expect(byProduct.body.items[0].matchedCount).toBe(1);
+      const none = await t.http().get(`${API}/shops`).query({ q: 'khongcogi' }).expect(200);
+      expect(none.body).toMatchObject({ items: [], total: 0 });
+    });
+
+    it('GET /shops?q= hiểu viết tắt, sửa chính tả, đếm đúng theo dung lượng', async () => {
+      const short = await t.http().get(`${API}/shops`).query({ q: 'ss s24' }).expect(200);
+      expect(short.body.items.map((s: { id: string }) => s.id)).toEqual([shopB.id]);
+      const typo = await t.http().get(`${API}/shops`).query({ q: 'samsumg s24' }).expect(200);
+      expect(typo.body.items.map((s: { id: string }) => s.id)).toEqual([shopB.id]);
+      // Chỉ iPhone của shop A có bản 256GB
+      const storage = await t
+        .http()
+        .get(`${API}/shops`)
+        .query({ q: 'iphone 16 pro max 256gb' })
+        .expect(200);
+      expect(storage.body.items).toEqual([
+        expect.objectContaining({ id: shopA.id, matchedCount: 1 }),
+      ]);
+    });
+
+    describe('bộ tìm kiếm (SRC-02)', () => {
+      type Body = {
+        total: number;
+        items: Array<{ id: string; name: string }>;
+        search: {
+          corrected: string | null;
+          relaxed: string | null;
+          understood: Array<{ kind: string; label: string }>;
+          facets: {
+            brands: Array<{ value: string; count: number }>;
+            locations: Array<{ value: string; count: number }>;
+            conditions: Array<{ value: string; count: number }>;
+            inStock: number;
+          };
+        };
+      };
+      const find = async (query: object) => (await search(query)).body as Body;
+
+      it('sửa lỗi chính tả, báo câu đã sửa; exact thì tìm đúng chữ đã gõ', async () => {
+        const fixed = await find({ q: 'ipone 16' });
+        expect(fixed.search.corrected).toBe('iphone 16');
+        expect(fixed.total).toBeGreaterThan(0);
+        const exact = await find({ q: 'ipone 16', exact: true });
+        expect(exact.total).toBe(0);
+        expect(exact.search.corrected).toBeNull();
+      });
+
+      it('từ gõ dở không bị coi là lỗi chính tả', async () => {
+        const res = await find({ q: 'ipho' });
+        expect(res.total).toBeGreaterThan(0);
+        expect(res.search.corrected).toBeNull();
+      });
+
+      it('hiểu viết liền, viết tắt, từ thừa, tên danh mục', async () => {
+        const base = (await find({ q: 'iphone 16', sort: 'newest' })).items.map((i) => i.id);
+        for (const q of ['iphone16', 'ip 16', 'mua iphone 16 gia re']) {
+          expect((await find({ q, sort: 'newest' })).items.map((i) => i.id)).toEqual(base);
+        }
+        expect((await find({ q: 'ss s24' })).items.map((i) => i.id)).toEqual([p.samsung!.id]);
+        expect((await find({ q: 'phu kien' })).items.map((i) => i.id)).toEqual([p.case!.id]);
+      });
+
+      it('máy đứng trước ốp lưng; tìm ốp thì ốp lên đầu', async () => {
+        const phones = await find({ q: 'iphone 16' });
+        expect(phones.items[0]!.id).not.toBe(p.case!.id);
+        expect(phones.items.at(-1)!.id).toBe(p.case!.id);
+        expect((await find({ q: 'op iphone 16' })).items[0]!.id).toBe(p.case!.id);
+      });
+
+      it('nhận dung lượng và giá, báo đã hiểu gì', async () => {
+        const storage = await find({ q: 'iphone 16 pro max 256gb' });
+        expect(storage.items.map((i) => i.id)).toEqual([p.iphone!.id]);
+        expect(storage.search.understood).toEqual(
+          expect.arrayContaining([{ kind: 'storage', label: '256GB' }]),
+        );
+        const cheap = await find({ q: 'ss duoi 19tr' });
+        expect(cheap.items.map((i) => i.id)).toEqual([p.samsung!.id]);
+        expect(cheap.search.understood).toEqual([
+          { kind: 'brand', label: 'Samsung' },
+          { kind: 'price', label: 'Dưới 19 triệu' },
+        ]);
+      });
+
+      it('không có đúng yêu cầu thì nới điều kiện và báo rõ', async () => {
+        const noStorage = await find({ q: 'iphone 16 pro max 2tb' });
+        expect(noStorage.total).toBeGreaterThan(0);
+        expect(noStorage.search.relaxed).toContain('2TB');
+        const partial = await find({ q: 'iphone 77' });
+        expect(partial.total).toBeGreaterThan(0);
+        expect(partial.search.relaxed).toContain('iphone 77');
+        expect((await find({ q: 'xyz' })).total).toBe(0);
+      });
+
+      it('bộ lọc hãng, nơi bán, tình trạng, còn hàng có số đếm', async () => {
+        const all = await find({ q: 'iphone 16 pro max' });
+        expect(all.search.facets.brands).toEqual([
+          expect.objectContaining({ value: 'apple', count: all.total }),
+        ]);
+        expect(all.search.facets.conditions).toEqual(
+          expect.arrayContaining([expect.objectContaining({ value: 'used', count: 1 })]),
+        );
+        const usedOnly = await find({ q: 'iphone 16 pro max', condition: 'used' });
+        expect(usedOnly.items.map((i) => i.id)).toEqual([used.id]);
+        // Đang lọc hàng cũ vẫn thấy số hàng mới để đổi lựa chọn
+        expect(usedOnly.search.facets.conditions.map((c) => c.value)).toContain('new');
+        const inStock = await find({ q: 'iphone 16 pro max', inStock: true });
+        expect(inStock.items.some((i) => i.id === soldOut.id)).toBe(false);
+        expect((await find({ q: 'iphone', location: 'Đà Nẵng' })).total).toBe(0);
+      });
+
+      it('chữ "cũ" trong câu tìm thành bộ lọc hàng cũ', async () => {
+        const res = await find({ q: 'iphone 16 cu' });
+        expect(res.items.map((i) => i.id)).toEqual([used.id]);
+        expect(res.search.understood).toEqual(
+          expect.arrayContaining([{ kind: 'condition', label: 'Hàng cũ' }]),
+        );
+      });
+
+      it('phân trang đúng sau khi chấm điểm; tham số sai → 400', async () => {
+        const page1 = await find({ q: 'iphone', pageSize: 2 });
+        const page2 = await find({ q: 'iphone', pageSize: 2, page: 2 });
+        expect(page1.total).toBe(page2.total);
+        expect(page1.items.map((i) => i.id)).not.toEqual(page2.items.map((i) => i.id));
+        await t.http().get(`${API}/products`).query({ q: 'iphone', condition: 'xx' }).expect(400);
+        await t.http().get(`${API}/products`).query({ q: 'iphone', inStock: 'abc' }).expect(400);
+      });
+
+      it('không có từ khóa thì không kèm search', async () => {
+        expect((await search()).body.search).toBeUndefined();
+        expect((await search({ q: '&&&' })).body.search).toBeUndefined();
+      });
     });
   });
 });

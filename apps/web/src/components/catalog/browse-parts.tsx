@@ -261,7 +261,10 @@ export function CatalogToolbar({
   onRating,
   total,
   className,
+  children,
 }: {
+  /** Các hàng lọc thêm (trang tìm kiếm: hãng, nơi bán, tình trạng) */
+  children?: React.ReactNode;
   sort: ProductSort;
   /** Các cách sắp xếp cho chọn (trang tìm kiếm có thêm "Liên quan") */
   sorts: ProductSort[];
@@ -365,6 +368,17 @@ export function CatalogToolbar({
       </div>
 
       {onRating && <RatingFilterRow value={minRating} onChange={onRating} />}
+      {children}
+    </div>
+  );
+}
+
+/** Một hàng lọc trong thanh công cụ: nhãn bên trái, các chip bên phải */
+export function FacetRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 py-3" role="group" aria-label={label}>
+      <span className={FILTER_LABEL}>{label}</span>
+      <div className={FILTER_ROW}>{children}</div>
     </div>
   );
 }

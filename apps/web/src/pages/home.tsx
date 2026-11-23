@@ -2,6 +2,7 @@ import { type ProductSearchParams, useProductSearch } from '@/components/catalog
 import type { ProductCardVariant } from '@/components/catalog/product-card';
 import { LoadError } from '@/components/console/empty-state';
 import { FlashSaleSection } from '@/components/home/home-flash-sale';
+import { ShopTiles } from '@/components/catalog/shop-tiles';
 import { FeaturedShops } from '@/components/home/home-shops';
 import { BackToTop, SideRail } from '@/components/home/home-floating';
 import { HomeHero } from '@/components/home/home-hero';
@@ -58,7 +59,7 @@ function ProductSection({
 
 /**
  * Trang chủ khu mua hàng theo thiết kế trang chủ đã chốt 27/10/2026: banner chính, 2 thẻ ưu đãi +
- * voucher, cam kết, mua theo danh mục, điện thoại nổi bật, đang giảm giá, sản phẩm tiêu điểm, laptop nổi bật, shop nổi bật,
+ * voucher, cam kết, mua theo danh mục, gian hàng trên sàn, điện thoại nổi bật, đang giảm giá, sản phẩm tiêu điểm, laptop nổi bật, shop nổi bật,
  * hàng mới về. Các khu hiện dần khi cuộn tới.
  */
 export function HomePage() {
@@ -76,6 +77,13 @@ export function HomePage() {
 
       <Reveal>
         <CategoryShowcase tree={tree} loading={categories.isPending} />
+      </Reveal>
+      <Reveal>
+        <ShopTiles
+          title="Gian hàng trên HK Shop"
+          limit={10}
+          className="mx-auto max-w-7xl px-4 pt-8 md:pt-10"
+        />
       </Reveal>
       {phones && (
         <Reveal>

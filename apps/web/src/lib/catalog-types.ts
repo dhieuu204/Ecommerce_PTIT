@@ -50,11 +50,58 @@ export interface ProductCardData {
   option1Values: string[];
   soldCount: number;
   inStock: boolean;
-  shop: { id: string; name: string };
+  /** Shop bán, kèm logo và nơi gửi hàng (tỉnh/thành) để phân biệt các shop cùng bán một món */
+  shop: { id: string; name: string; logoUrl: string | null; location: string | null };
   createdAt: string;
   /** P6: sao trung bình (null khi chưa có đánh giá) và số đánh giá */
   ratingAvg: number | null;
   ratingCount: number;
+}
+
+/** Một lựa chọn của bộ lọc kèm số kết quả */
+export interface FacetValue {
+  value: string;
+  label: string;
+  count: number;
+}
+
+/** Bộ tìm kiếm đã hiểu gì và đã làm gì (trường `search` của GET /products khi có từ khóa, SRC-02) */
+export interface SearchMeta {
+  /** Câu đã sửa chính tả; null khi không sửa */
+  corrected: string | null;
+  understood: Array<{ kind: string; label: string }>;
+  /** Câu báo đã nới điều kiện; null khi kết quả khớp đủ */
+  relaxed: string | null;
+  facets: {
+    brands: FacetValue[];
+    locations: FacetValue[];
+    conditions: FacetValue[];
+    inStock: number;
+  };
+}
+
+/** Một shop trong bảng so giá ở trang sản phẩm (GET /products/{id}/sellers) */
+export interface SellerListing extends ProductCardData {
+  /** Hàng đã qua sử dụng */
+  used: boolean;
+  /** Sản phẩm đang xem */
+  current: boolean;
+  /** Rẻ nhất trong các shop cùng tình trạng hàng, còn hàng */
+  bestPrice: boolean;
+}
+
+/** Một shop trong danh sách shop đang bán (GET /shops) */
+export interface ShopSummary {
+  id: string;
+  name: string;
+  logoUrl: string | null;
+  location: string | null;
+  ratingAvg: number | null;
+  ratingCount: number;
+  productCount: number;
+  soldCount: number;
+  /** Số sản phẩm khớp từ khóa */
+  matchedCount: number;
 }
 
 export interface CategoryRef {

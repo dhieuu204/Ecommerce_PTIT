@@ -25,3 +25,4 @@ REVOKE CONNECT ON DATABASE approval_db FROM PUBLIC;
 -- Tìm kiếm không dấu cho marketplace (SRC).
 \connect market_db
 CREATE EXTENSION IF NOT EXISTS unaccent;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;

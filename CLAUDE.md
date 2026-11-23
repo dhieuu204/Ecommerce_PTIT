@@ -68,7 +68,7 @@ Cách làm: **cuốn chiếu theo phase**. Phân tích tổng thể đã xong ch
 - Frontend: **React 19 + Vite + Tailwind CSS 4 + shadcn/ui**. Bảng và form lớn ở seller/admin có thể cần TanStack Table, react-hook-form: **hỏi chủ đồ án trước khi thêm**.
 - Hạ tầng: PostgreSQL 16 (1 máy chủ, 4 database), RabbitMQ, Redis (chỉ làm Socket.IO adapter), MinIO (ảnh, bằng chứng, biên lai), Mailpit (hộp thư giả khi dev), Ingress NGINX.
 - Realtime chat/thông báo: Socket.IO trong marketplace-service + Redis adapter.
-- Tìm kiếm: PostgreSQL full-text + `unaccent` (gõ có dấu hay không dấu đều ra).
+- Tìm kiếm: PostgreSQL full-text + `unaccent` (gõ có dấu hay không dấu đều ra) + `pg_trgm` (sửa lỗi chính tả, chủ đồ án duyệt 21/11/2026). Bộ tìm kiếm riêng ở `services/marketplace-service/src/catalog/search`, quyết định ở `docs/phan-tich/15-quyet-dinh-tim-kiem.md`.
 - Biểu đồ báo cáo: **Recharts** ở web (chủ đồ án duyệt 21/10/2026), chỉ tải khi mở trang báo cáo.
 - Hiệu ứng chuyển động: **motion** (tên mới của framer-motion, `import { motion } from 'motion/react'`) ở web, chủ đồ án duyệt 02/11/2026; đang dùng cho khối Flash Sale trang chủ. Hiệu ứng đơn giản vẫn ưu tiên CSS/Tailwind.
 - Icon: **Tabler Icons** (`@tabler/icons-react`, nét 1.25 đặt chung ở `index.css` cho giống icon nét mảnh của onewaymobile.vn, chủ đồ án duyệt 24/10/2026) cho khu mua hàng; các trang cũ còn dùng lucide sẽ chuyển dần. Font: **Plus Jakarta Sans** (Google Fonts, có dấu tiếng Việt).

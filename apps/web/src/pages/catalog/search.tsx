@@ -10,6 +10,8 @@ import {
   chipClass,
 } from '@/components/catalog/browse-parts';
 import { CategoryIcon } from '@/components/catalog/category-icon';
+import { SearchFacetRows, SearchNotice } from '@/components/catalog/search-insights';
+import { ShopTiles } from '@/components/catalog/shop-tiles';
 import { findCategory, useCategories } from '@/hooks/use-catalog';
 import type { CategoryNode, ProductSort } from '@/lib/catalog-types';
 
@@ -79,9 +81,23 @@ export function SearchPage() {
   const sort = browse.state.sortExplicit ? browse.state.sort : defaultSort;
   const sorts: ProductSort[] = q ? ['relevance', ...SORTS] : SORTS;
 
+  // Bộ lọc theo kết quả tìm (SRC-02), nằm trên đường dẫn như các bộ lọc khác
+  const brand = browse.params.get('brand') ?? undefined;
+  const location = browse.params.get('location') ?? undefined;
+  const rawCondition = browse.params.get('condition');
+  const condition = rawCondition === 'new' || rawCondition === 'used' ? rawCondition : undefined;
+  const inStock = browse.params.get('inStock') === 'true';
+  const exact = browse.params.get('exact') === 'true';
+  const hasFacet = !!brand || !!location || !!condition || inStock;
+
   const products = useProductSearch(
     {
       q: q || undefined,
+      brand: q ? brand : undefined,
+      location: q ? location : undefined,
+      condition: q ? condition : undefined,
+      inStock: q && inStock ? 'true' : undefined,
+      exact: q && exact ? 'true' : undefined,
       categoryId: selected?.id,
       sort: sort === 'relevance' && !q ? 'newest' : sort,
       minPrice: browse.state.minPrice,
@@ -93,8 +109,10 @@ export function SearchPage() {
     !categorySlug || !categories.isPending,
   );
 
-  const filtered = !!selected || browse.hasPriceFilter || browse.hasRatingFilter;
+  const filtered =
+    !!selected || browse.hasPriceFilter || browse.hasRatingFilter || (!!q && hasFacet);
   const total = products.data?.total;
+  const meta = q ? products.data?.search : undefined;
   const setCategory = (slug?: string) => browse.update({ category: slug });
 
   return (
@@ -110,6 +128,7 @@ export function SearchPage() {
           'Tất cả sản phẩm'
         )}
       </h1>
+      {q && <SearchNotice q={q} meta={meta} onExact={() => browse.update({ exact: 'true' })} />}
 
       {tree.length > 0 && (
         <section className="mt-4" aria-label="Lọc theo danh mục">
@@ -155,6 +174,10 @@ export function SearchPage() {
         </section>
       )}
 
+      {q && browse.state.page <= 1 && (
+        <ShopTiles title="Shop liên quan" q={q} limit={4} className="mt-6" />
+      )}
+
       {!(total === 0 && !filtered) && (
         <CatalogToolbar
           className="mt-4"
@@ -167,7 +190,15 @@ export function SearchPage() {
           minRating={browse.state.minRating}
           onRating={browse.setRating}
           total={total}
-        />
+        >
+          {q && (
+            <SearchFacetRows
+              meta={meta}
+              value={{ brand, location, condition, inStock }}
+              onChange={browse.update}
+            />
+          )}
+        </CatalogToolbar>
       )}
 
       <div className="mt-4">
@@ -184,6 +215,10 @@ export function SearchPage() {
                     minPrice: undefined,
                     maxPrice: undefined,
                     minRating: undefined,
+                    brand: undefined,
+                    location: undefined,
+                    condition: undefined,
+                    inStock: undefined,
                   })
                 }
                 text={

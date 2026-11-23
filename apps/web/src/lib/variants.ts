@@ -41,11 +41,19 @@ export function findVariant(variants: Variant[], sel: Selection): Variant | null
   return variants.find((v) => same(v.option1Value, sel.o1) && same(v.option2Value, sel.o2)) ?? null;
 }
 
-/** Lựa chọn ban đầu: tổ hợp còn hàng đầu tiên, nếu tất cả đã hết thì biến thể đầu tiên */
+/**
+ * Lựa chọn ban đầu: biến thể được chỉ định (nút "Đổi" trong giỏ), không có thì tổ hợp còn hàng rẻ nhất để giá
+ * khớp với thẻ sản phẩm (bằng giá lấy tổ hợp đứng trước); tất cả đã hết thì biến thể đầu tiên.
+ */
 export function initialSelection(variants: Variant[], preferredId?: string): Selection {
   const v =
     (preferredId && variants.find((x) => x.id === preferredId)) ||
-    variants.find((x) => x.available > 0) ||
+    variants
+      .filter((x) => x.available > 0)
+      .reduce<Variant | undefined>(
+        (best, x) => (!best || x.price < best.price ? x : best),
+        undefined,
+      ) ||
     variants[0];
   return { o1: v?.option1Value ?? null, o2: v?.option2Value ?? null };
 }

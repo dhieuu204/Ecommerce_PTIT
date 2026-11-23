@@ -1,5 +1,6 @@
-import { IconBuildingStore, IconPhotoOff, IconStarFilled } from '@tabler/icons-react';
+import { IconMapPin, IconPhotoOff, IconStarFilled } from '@tabler/icons-react';
 import { Link } from 'react-router';
+import { ShopLogo } from '@/components/console/shop-logo';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ProductCardData } from '@/lib/catalog-types';
 import { isColorOption, swatchColor } from '@/lib/color-swatch';
@@ -60,7 +61,7 @@ const IMAGE_SIZE: Record<ProductCardVariant, string> = {
  * Thẻ sản phẩm dùng chung (trang chủ, danh mục, tìm kiếm, trang shop, sản phẩm liên quan), theo kiểu thẻ
  * của các trang bán lẻ điện thoại lớn: thẻ trắng, nhãn -% dạng tab cam ở góc trên trái, nút tim góc trên
  * phải, ảnh lớn trên nền trắng, tên đậm 2 dòng, chip lựa chọn nhóm 1 (chip đầu tô cam) hoặc chấm màu, giá cam
- * cạnh giá gốc gạch ngang, sao và số đã bán, ô xám nhạt cuối thẻ ghi shop bán và cách thanh toán.
+ * cạnh giá gốc gạch ngang, sao và số đã bán, ô xám nhạt cuối thẻ có logo, tên shop và nơi gửi hàng.
  *
  * Nút tim nằm ngoài link (không lồng nút trong thẻ a); `showLike={false}` khi trang tự có nút tim riêng.
  */
@@ -211,17 +212,24 @@ export function ProductCard({
           {product.soldCount > 0 && <span>Đã bán {formatSold(product.soldCount)}</span>}
         </div>
 
-        {/* Ô thông tin cuối thẻ: shop bán và cách thanh toán (đúng cho mọi đơn của sàn) */}
-        {!compact && (
+        {/* Ô cuối thẻ: shop bán và nơi gửi hàng, để thấy ngay cùng một món do các shop khác nhau bán */}
+        {compact ? (
+          <div className="mt-2 flex min-w-0 items-center gap-1.5 text-[11px] text-ink/60">
+            <ShopLogo url={product.shop.logoUrl} className="size-4 rounded-full" />
+            <span className="truncate">{product.shop.name}</span>
+          </div>
+        ) : (
           <div className="mt-auto pt-3">
-            <div className="space-y-0.5 rounded-lg bg-mist px-2.5 py-2 text-xs leading-[1.125rem] text-ink/70">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <IconBuildingStore className="size-3.5 shrink-0 text-ink/45" />
-                <span className="truncate font-medium text-charcoal">{product.shop.name}</span>
-              </div>
-              <div className="truncate">
-                Thanh toán <b className="font-semibold text-charcoal">VNPay</b> hoặc{' '}
-                <b className="font-semibold text-charcoal">COD</b>
+            <div className="flex min-w-0 items-center gap-2 rounded-lg bg-mist px-2.5 py-2">
+              <ShopLogo url={product.shop.logoUrl} className="size-7 rounded-full" />
+              <div className="min-w-0 text-xs leading-[1.125rem]">
+                <div className="truncate font-semibold text-charcoal">{product.shop.name}</div>
+                {product.shop.location && (
+                  <div className="flex min-w-0 items-center gap-0.5 text-ink/55">
+                    <IconMapPin className="size-3 shrink-0" />
+                    <span className="truncate">{product.shop.location}</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>

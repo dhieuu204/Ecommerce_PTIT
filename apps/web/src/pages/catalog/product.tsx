@@ -26,6 +26,7 @@ import {
   discountPercent,
   formatSold,
 } from '@/components/catalog/product-card';
+import { OtherSellers } from '@/components/catalog/other-sellers';
 import { ProductGallery } from '@/components/catalog/product-gallery';
 import { QuantityStepper } from '@/components/catalog/quantity-stepper';
 import { dayMonth, shortValue } from '@/components/catalog/voucher-ticket';
@@ -298,6 +299,8 @@ function ProductView({ product }: { product: ProductDetail }) {
         </section>
 
         <ShopCard shopId={product.shop.id} fallback={product.shop} productId={product.id} />
+
+        <OtherSellers productId={product.id} className={cn(CARD, 'mt-5 p-5 sm:p-7')} />
 
         {/* Mô tả + đánh giá | thông số */}
         <section className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">

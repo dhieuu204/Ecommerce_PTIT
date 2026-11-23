@@ -1,7 +1,20 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { PageQuery } from '@san/nest-common';
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+
+/** Tham số đường dẫn "true"/"false" thành boolean; giá trị khác giữ nguyên để báo lỗi */
+const toBool = (value: unknown) => (value === 'true' ? true : value === 'false' ? false : value);
 
 export const PRODUCT_SORTS = [
   'relevance',
@@ -13,6 +26,16 @@ export const PRODUCT_SORTS = [
   'rating',
 ] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];
+
+/** Danh sách shop đang bán (trang chủ, "Shop liên quan" ở trang tìm kiếm) */
+export class ShopListQuery extends PageQuery {
+  /** Từ khóa: khớp tên shop hoặc sản phẩm shop đang bán, có dấu hay không dấu đều được */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(100, { message: 'Từ khóa tối đa 100 ký tự.' })
+  q?: string;
+}
 
 /** Tìm và lọc hàng đang bán (SRC-01, CAT-04) */
 export class ProductSearchQuery extends PageQuery {
@@ -54,6 +77,36 @@ export class ProductSearchQuery extends PageQuery {
   @Min(1, { message: 'Số sao phải là số nguyên từ 1 đến 5.' })
   @Max(5, { message: 'Số sao phải là số nguyên từ 1 đến 5.' })
   minRating?: number;
+
+  /** Lọc theo hãng (mã trong `search.facets.brands`), chỉ có tác dụng khi có q */
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  brand?: string;
+
+  /** Lọc theo nơi gửi hàng (giá trị trong `search.facets.locations`), chỉ có tác dụng khi có q */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  location?: string;
+
+  /** Hàng mới hoặc hàng cũ, chỉ có tác dụng khi có q */
+  @ApiPropertyOptional({ enum: ['new', 'used'] })
+  @IsOptional()
+  @IsIn(['new', 'used'], { message: 'Tình trạng hàng không hợp lệ.' })
+  condition?: 'new' | 'used';
+
+  /** Chỉ hàng còn bán được, chỉ có tác dụng khi có q */
+  @IsOptional()
+  @Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => toBool(obj[key]))
+  @IsBoolean({ message: 'Giá trị còn hàng không hợp lệ.' })
+  inStock?: boolean;
+
+  /** Tìm đúng chữ đã gõ: không sửa chính tả, không nới điều kiện */
+  @IsOptional()
+  @Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => toBool(obj[key]))
+  @IsBoolean({ message: 'Giá trị tìm chính xác không hợp lệ.' })
+  exact?: boolean;
 
   /** Mặc định: relevance khi có q, newest khi không có */
   @ApiPropertyOptional({ enum: PRODUCT_SORTS })
