@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { AppError, skipTake, toPage } from '@san/nest-common';
+import { AppError, skipTake, toPage, writeAudit, type AuthUser } from '@san/nest-common';
 import type { BankAccount, Page } from '@san/shared';
 import type { Prisma, Shop } from '../../generated/prisma';
 import { PrismaService } from '../prisma.service';
-import type { ListAdminShopsQuery } from './dto/shop-admin.dto';
+import type { ListAdminShopsQuery, SetShopOfficialDto } from './dto/shop-admin.dto';
 
 /** Một dòng trong danh sách shop của admin */
 export interface AdminShopRow {
@@ -19,6 +19,9 @@ export interface AdminShopRow {
   productCount: number;
   /** Ngày hồ sơ mở shop được duyệt */
   approvedAt: Date | null;
+  /** Nhãn "Chính hãng" (SHP-05) và lần gắn/gỡ gần nhất */
+  official: boolean;
+  officialAt: Date | null;
   createdAt: Date;
 }
 
@@ -48,6 +51,7 @@ export class ShopAdminService {
   async list(q: ListAdminShopsQuery): Promise<Page<AdminShopRow>> {
     const where: Prisma.ShopWhereInput = {
       status: q.status ?? { in: [...APPROVED_STATUSES] },
+      ...(q.official !== undefined ? { official: q.official } : {}),
       ...(q.q ? { name: { contains: q.q, mode: 'insensitive' } } : {}),
     };
     const [shops, total] = await this.prisma.$transaction([
@@ -96,6 +100,47 @@ export class ShopAdminService {
     };
   }
 
+  /**
+   * Gắn hoặc gỡ nhãn "Chính hãng" (SHP-05), ghi nhật ký admin kèm lý do. Shop đang có đúng trạng thái này thì
+   * không làm gì (bấm hai lần không ghi hai dòng nhật ký).
+   */
+  async setOfficial(
+    admin: AuthUser,
+    shopId: string,
+    dto: SetShopOfficialDto,
+  ): Promise<AdminShopDetail> {
+    await this.prisma.$transaction(async (tx) => {
+      const shop = await tx.shop.findFirst({
+        where: { id: shopId, status: { in: [...APPROVED_STATUSES] } },
+        select: { id: true, ownerId: true, official: true, officialAt: true },
+      });
+      if (!shop) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy shop.');
+      if (shop.ownerId === admin.id) {
+        throw new AppError(
+          403,
+          'SELF_MODERATION_FORBIDDEN',
+          'Bạn là chủ shop này nên không tự gắn hoặc gỡ nhãn được.',
+        );
+      }
+      if (shop.official === dto.official) return;
+      const now = new Date();
+      await tx.shop.update({
+        where: { id: shopId },
+        data: { official: dto.official, officialAt: now },
+      });
+      await writeAudit(tx, {
+        actor: admin,
+        action: dto.official ? 'GRANT_OFFICIAL' : 'REVOKE_OFFICIAL',
+        targetType: 'SHOP',
+        targetId: shopId,
+        reason: dto.reason,
+        before: { official: shop.official, officialAt: shop.officialAt },
+        after: { official: dto.official, officialAt: now },
+      });
+    });
+    return this.detail(shopId);
+  }
+
   /** Ngày duyệt = lúc hồ sơ mở shop (REGISTER) được duyệt */
   private async approvedAt(shopIds: string[]): Promise<Map<string, Date | null>> {
     if (shopIds.length === 0) return new Map();
@@ -116,6 +161,8 @@ export class ShopAdminService {
       suspendReason: s.suspendReason,
       productCount: s._count.products,
       approvedAt,
+      official: s.official,
+      officialAt: s.officialAt,
       createdAt: s.createdAt,
     };
   }

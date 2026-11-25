@@ -1,6 +1,12 @@
-import { IconMapPin, IconPhotoOff, IconStarFilled } from '@tabler/icons-react';
+import {
+  IconMapPin,
+  IconPhotoOff,
+  IconRosetteDiscountCheckFilled,
+  IconStarFilled,
+} from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { ShopLogo } from '@/components/console/shop-logo';
+import { OFFICIAL_HINT, OfficialBadge } from './official-badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ProductCardData } from '@/lib/catalog-types';
 import { isColorOption, swatchColor } from '@/lib/color-swatch';
@@ -134,6 +140,7 @@ export function ProductCard({
               : 'mt-3 line-clamp-2 min-h-10 text-sm leading-5',
           )}
         >
+          {product.shop.official && <OfficialBadge className="mr-1 -translate-y-px" />}
           {product.name}
         </h3>
 
@@ -223,7 +230,15 @@ export function ProductCard({
             <div className="flex min-w-0 items-center gap-2 rounded-lg bg-mist px-2.5 py-2">
               <ShopLogo url={product.shop.logoUrl} className="size-7 rounded-full" />
               <div className="min-w-0 text-xs leading-[1.125rem]">
-                <div className="truncate font-semibold text-charcoal">{product.shop.name}</div>
+                <div className="flex min-w-0 items-center gap-1">
+                  <span className="truncate font-semibold text-charcoal">{product.shop.name}</span>
+                  {product.shop.official && (
+                    <IconRosetteDiscountCheckFilled
+                      className="size-3.5 shrink-0 text-navy"
+                      aria-label={OFFICIAL_HINT}
+                    />
+                  )}
+                </div>
                 {product.shop.location && (
                   <div className="flex min-w-0 items-center gap-0.5 text-ink/55">
                     <IconMapPin className="size-3 shrink-0" />

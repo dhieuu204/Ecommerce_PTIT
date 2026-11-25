@@ -102,6 +102,10 @@ model Shop {
   codEnabled        Boolean    @default(true) @map("cod_enabled")
   /// Thời điểm của quyết định đình chỉ/khôi phục đã áp dụng: sự kiện cũ hơn tới sau thì bỏ qua
   moderatedAt       DateTime?  @map("moderated_at") @db.Timestamptz(3)
+  /// Nhãn "Chính hãng" (SHP-05): admin MODERATION gắn cho shop bán hàng chính hãng đã được sàn xác minh
+  official          Boolean    @default(false)
+  /// Lần gắn/gỡ nhãn gần nhất; trống = admin chưa quyết định lần nào (dữ liệu demo chỉ gắn khi còn trống)
+  officialAt        DateTime?  @map("official_at") @db.Timestamptz(3)
   /// Số đánh giá và tổng số sao của mọi sản phẩm trong shop (P6): sao shop = trung bình sao sản phẩm
   ratingCount       Int        @default(0) @map("rating_count")
   ratingTotal       Int        @default(0) @map("rating_total")
@@ -177,36 +181,36 @@ enum ProductStatus {
 
 /// Sản phẩm. Giá và tồn nằm ở từng biến thể (product_variants)
 model Product {
-  id            String                   @id @default(uuid()) @db.Uuid
-  shopId        String                   @map("shop_id") @db.Uuid
+  id             String                   @id @default(uuid()) @db.Uuid
+  shopId         String                   @map("shop_id") @db.Uuid
   /// Danh mục cấp 2
-  categoryId    String                   @map("category_id") @db.Uuid
-  name          String                   @db.VarChar(120)
-  description   String                   @db.VarChar(5000)
-  status        ProductStatus            @default(ACTIVE)
+  categoryId     String                   @map("category_id") @db.Uuid
+  name           String                   @db.VarChar(120)
+  description    String                   @db.VarChar(5000)
+  status         ProductStatus            @default(ACTIVE)
   /// Tên nhóm phân loại, ví dụ "Màu sắc", "Dung lượng". Trống = không có nhóm đó
-  option1Name   String?                  @map("option1_name") @db.VarChar(30)
-  option2Name   String?                  @map("option2_name") @db.VarChar(30)
+  option1Name    String?                  @map("option1_name") @db.VarChar(30)
+  option2Name    String?                  @map("option2_name") @db.VarChar(30)
   /// Cân nặng khi đóng gói (gram), để tính phí ship GHN
-  weight        Int
+  weight         Int
   /// Giá thấp nhất / cao nhất trong các biến thể đang bán, tính lại mỗi lần lưu (để lọc và sắp xếp theo giá)
-  minPrice      Int                      @map("min_price")
-  maxPrice      Int                      @map("max_price")
+  minPrice       Int                      @map("min_price")
+  maxPrice       Int                      @map("max_price")
   /// Số đã bán (tăng từ P3)
-  soldCount     Int                      @default(0) @map("sold_count")
+  soldCount      Int                      @default(0) @map("sold_count")
   /// Số đánh giá và tổng số sao (P6). Sao trung bình = rating_total / rating_count, tính khi đọc (không lưu số thực)
-  ratingCount   Int                      @default(0) @map("rating_count")
-  ratingTotal   Int                      @default(0) @map("rating_total")
+  ratingCount    Int                      @default(0) @map("rating_count")
+  ratingTotal    Int                      @default(0) @map("rating_total")
   /// Lý do gỡ khi status = REMOVED (P6, hiện cho seller)
-  removedReason String?                  @map("removed_reason") @db.VarChar(500)
+  removedReason  String?                  @map("removed_reason") @db.VarChar(500)
   /// Thời điểm của quyết định gỡ/khôi phục đã áp dụng: sự kiện cũ hơn tới sau thì bỏ qua (P6)
-  moderatedAt   DateTime?                @map("moderated_at") @db.Timestamptz(3)
+  moderatedAt    DateTime?                @map("moderated_at") @db.Timestamptz(3)
   /// Hoa hồng cộng tác viên theo phần vạn (500 = 5%), shop đặt (P7, AFF-02). Trống = không bật
-  commissionRate Int?                    @map("commission_rate")
-  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  commissionRate Int?                     @map("commission_rate")
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
   /// Từ khóa tìm kiếm đã bỏ dấu, PostgreSQL tự tính từ tên (cột GENERATED viết tay trong migration p2)
-  searchVector  Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, f_unaccent(lower((name)::text)))")) @map("search_vector")
+  searchVector   Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, f_unaccent(lower((name)::text)))")) @map("search_vector")
 
   shop     Shop             @relation(fields: [shopId], references: [id])
   category Category         @relation(fields: [categoryId], references: [id])

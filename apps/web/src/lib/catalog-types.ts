@@ -51,7 +51,14 @@ export interface ProductCardData {
   soldCount: number;
   inStock: boolean;
   /** Shop bán, kèm logo và nơi gửi hàng (tỉnh/thành) để phân biệt các shop cùng bán một món */
-  shop: { id: string; name: string; logoUrl: string | null; location: string | null };
+  shop: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    location: string | null;
+    /** Nhãn "Chính hãng" do sàn gắn (SHP-05) */
+    official: boolean;
+  };
   createdAt: string;
   /** P6: sao trung bình (null khi chưa có đánh giá) và số đánh giá */
   ratingAvg: number | null;
@@ -77,6 +84,8 @@ export interface SearchMeta {
     locations: FacetValue[];
     conditions: FacetValue[];
     inStock: number;
+    /** Số sản phẩm của shop "Chính hãng" */
+    official: number;
   };
 }
 
@@ -102,6 +111,8 @@ export interface ShopSummary {
   soldCount: number;
   /** Số sản phẩm khớp từ khóa */
   matchedCount: number;
+  /** Nhãn "Chính hãng" (SHP-05) */
+  official: boolean;
 }
 
 export interface CategoryRef {
@@ -148,6 +159,7 @@ export interface ProductDetail {
     logoUrl: string | null;
     productCount: number;
     joinedAt: string;
+    official: boolean;
   };
   /** P6: sao, số đánh giá, số tim, người xem đã thả tim chưa */
   ratingAvg: number | null;
@@ -172,6 +184,8 @@ export interface PublicShop {
   ratingCount: number;
   followerCount: number;
   following: boolean;
+  /** Nhãn "Chính hãng" do sàn gắn (SHP-05) */
+  official: boolean;
 }
 
 // ----- Giỏ hàng (CRT-01) -----
@@ -352,6 +366,9 @@ export interface AdminShopRow {
   suspendReason: string | null;
   productCount: number;
   approvedAt: string | null;
+  /** Nhãn "Chính hãng" (SHP-05) và lần gắn/gỡ gần nhất */
+  official: boolean;
+  officialAt: string | null;
   createdAt: string;
 }
 

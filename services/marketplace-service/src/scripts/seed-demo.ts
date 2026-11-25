@@ -27,6 +27,8 @@ const SYSTEM_ID = '00000000-0000-0000-0000-000000000000';
 /** Voucher demo chạy 90 ngày; chạy lại seed mà còn dưới 30 ngày thì gia hạn */
 const VOUCHER_DAYS = 90;
 const VOUCHER_MIN_LEFT_DAYS = 30;
+/** Shop demo có nhãn "Chính hãng": đại lý lớn bán hàng chính hãng (Táo Xanh, Galaxy Hub, Sao Việt, Laptop Bách Khoa, Phương Nam) */
+const DEMO_OFFICIAL_SHOPS = ['A', 'B', 'C', 'E', 'L'] as const;
 
 async function main() {
   const prisma = new PrismaService();
@@ -208,6 +210,18 @@ async function main() {
       }
       console.log(`Đã tạo shop ${shop.name} với ${mine.length} sản phẩm.`);
     }
+
+    // Nhãn "Chính hãng" (SHP-05) cho các đại lý lớn; admin đã gắn/gỡ lần nào (officialAt có giá trị) thì giữ nguyên
+
+    const officialShops = DEMO_OFFICIAL_SHOPS.map((code) => DEMO_SHOPS[code].id);
+
+    const marked = await prisma.shop.updateMany({
+      where: { id: { in: officialShops }, officialAt: null },
+
+      data: { official: true, officialAt: new Date() },
+    });
+
+    if (marked.count) console.log(`Gắn nhãn Chính hãng cho ${marked.count} shop.`);
 
     // Voucher: 2 voucher shop + 1 voucher sàn, chạy 30 ngày (P2 chỉ hiện, áp vào đơn ở P3)
     const start = new Date();

@@ -31,7 +31,14 @@ export interface ProductCard {
   /** Còn biến thể nào bán được không */
   inStock: boolean;
   /** Shop bán: logo và nơi gửi hàng (tỉnh/thành) để người mua phân biệt các shop cùng bán một món */
-  shop: { id: string; name: string; logoUrl: string | null; location: string | null };
+  shop: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    location: string | null;
+    /** Nhãn "Chính hãng" do sàn gắn (SHP-05) */
+    official: boolean;
+  };
   createdAt: Date;
   /** Sao trung bình làm tròn 1 chữ số, null khi chưa có đánh giá (P6) */
   ratingAvg: number | null;
@@ -43,7 +50,7 @@ export const PRODUCT_CARD_INCLUDE = {
   variants: { where: { active: true }, orderBy: { sort: 'asc' } },
   // Ảnh đại diện: ảnh chung đầu tiên; sản phẩm chỉ có ảnh theo màu thì lấy ảnh đầu tiên
   images: { select: { url: true, option1Value: true }, orderBy: { sort: 'asc' } },
-  shop: { select: { id: true, name: true, logoUrl: true, pickupAddress: true } },
+  shop: { select: { id: true, name: true, logoUrl: true, pickupAddress: true, official: true } },
 } satisfies Prisma.ProductInclude;
 
 /** Dựng thẻ sản phẩm từ sản phẩm đã nạp PRODUCT_CARD_INCLUDE (dùng cả ở danh sách đã thả tim) */
@@ -71,6 +78,7 @@ export function toProductCard(
       name: p.shop.name ?? '',
       logoUrl: p.shop.logoUrl,
       location: shopLocation(p.shop.pickupAddress),
+      official: p.shop.official,
     },
     createdAt: p.createdAt,
     ratingAvg: ratingAvg(p.ratingTotal, p.ratingCount),
@@ -104,7 +112,15 @@ export interface ProductDetail {
   category: CategoryRef & { parent: CategoryRef | null };
   images: ProductImageView[];
   variants: PublicVariant[];
-  shop: { id: string; name: string; logoUrl: string | null; productCount: number; joinedAt: Date };
+  shop: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    productCount: number;
+    joinedAt: Date;
+    /** Nhãn "Chính hãng" (SHP-05) */
+    official: boolean;
+  };
   /** Hoa hồng cộng tác viên (P7, phần vạn); null = shop không bật. Web chỉ hiện cho CTV */
   commissionRate: number | null;
   /** P6: sao trung bình (null khi chưa có đánh giá), số đánh giá, số lượt thả tim, người xem đã thả tim chưa */
@@ -135,6 +151,8 @@ export interface PublicShop {
   followerCount: number;
   /** Người xem đang theo dõi shop (false khi chưa đăng nhập) */
   following: boolean;
+  /** Nhãn "Chính hãng" do sàn gắn (SHP-05) */
+  official: boolean;
 }
 
 /** Kết quả GET /products; có từ khóa thì kèm `search`: bộ tìm kiếm đã hiểu gì, số đếm bộ lọc (SRC-02) */
@@ -155,6 +173,8 @@ export interface ShopSummary {
   soldCount: number;
   /** Số sản phẩm khớp từ khóa (không có từ khóa thì bằng productCount) */
   matchedCount: number;
+  /** Nhãn "Chính hãng" (SHP-05) */
+  official: boolean;
 }
 
 /** Tối đa bao nhiêu shop khác trong bảng so giá, và số sản phẩm cùng danh mục đem ra so tên */
@@ -283,6 +303,7 @@ export class CatalogService {
         logoUrl: p.shop.logoUrl,
         productCount,
         joinedAt,
+        official: p.shop.official,
       },
       ratingAvg: ratingAvg(p.ratingTotal, p.ratingCount),
       ratingCount: p.ratingCount,
@@ -379,13 +400,14 @@ export class CatalogService {
           pickupAddress: string | null;
           ratingCount: number;
           ratingTotal: number;
+          official: boolean;
           productCount: number;
           soldCount: bigint;
           matchedCount: number;
         }>
       >`
         SELECT s.id, s.name, s.logo_url AS "logoUrl", s.pickup_address AS "pickupAddress",
-          s.rating_count AS "ratingCount", s.rating_total AS "ratingTotal",
+          s.rating_count AS "ratingCount", s.rating_total AS "ratingTotal", s.official,
           count(*)::int AS "productCount",
           coalesce(sum(p.sold_count), 0)::bigint AS "soldCount",
           (count(*) FILTER (WHERE ${productMatch}))::int AS "matchedCount"
@@ -404,6 +426,7 @@ export class CatalogService {
       productCount: r.productCount,
       soldCount: Number(r.soldCount),
       matchedCount: r.matchedCount,
+      official: r.official,
     }));
     return toPage(items, Number(countRows[0]?.total ?? 0), q);
   }
@@ -437,6 +460,7 @@ export class CatalogService {
       ratingCount: shop.ratingCount,
       followerCount,
       following: following > 0,
+      official: shop.official,
     };
   }
 

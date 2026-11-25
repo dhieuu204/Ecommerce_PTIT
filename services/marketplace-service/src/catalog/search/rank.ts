@@ -21,7 +21,12 @@ export interface SearchRow {
   ratingTotal: number;
   createdAt: Date;
   category: { slug: string; parent: { slug: string } | null };
-  shop: { pickupAddress: string | null; ratingCount: number; ratingTotal: number };
+  shop: {
+    pickupAddress: string | null;
+    ratingCount: number;
+    ratingTotal: number;
+    official: boolean;
+  };
   variants: Array<{
     option1Value: string;
     option2Value: string;
@@ -93,8 +98,12 @@ export function scoreRow(
       : WEIGHTS.type;
   const sold = maxSold > 0 ? Math.log10(r.soldCount + 1) / Math.log10(maxSold + 1) : 0;
   const stars = r.ratingCount > 0 ? r.ratingTotal / r.ratingCount : NEUTRAL_STARS;
-  const shopStars =
-    r.shop.ratingCount > 0 ? r.shop.ratingTotal / r.shop.ratingCount : NEUTRAL_STARS;
+  // Shop "Chính hãng" (SHP-05) được đủ điểm uy tín, shop khác tính theo sao shop
+  const shopStars = r.shop.official
+    ? 5
+    : r.shop.ratingCount > 0
+      ? r.shop.ratingTotal / r.shop.ratingCount
+      : NEUTRAL_STARS;
   return (
     textScore(r.name, groups) * WEIGHTS.text +
     type +
@@ -150,6 +159,8 @@ export interface SearchFacets {
   conditions: FacetValue[];
   /** Số sản phẩm còn hàng */
   inStock: number;
+  /** Số sản phẩm của shop "Chính hãng" */
+  official: number;
 }
 
 export interface FacetFilters {
@@ -157,6 +168,7 @@ export interface FacetFilters {
   location?: string;
   condition?: Condition | null;
   inStock?: boolean;
+  official?: boolean;
 }
 
 const brandKey = (r: SearchRow) => brandOf(words(foldText(r.name)))?.key ?? null;
@@ -169,6 +181,7 @@ function passes(r: SearchRow, f: FacetFilters, skip?: keyof FacetFilters): boole
   }
   if (skip !== 'condition' && f.condition && conditionOf(r) !== f.condition) return false;
   if (skip !== 'inStock' && f.inStock && !inStock(r)) return false;
+  if (skip !== 'official' && f.official && !r.shop.official) return false;
   return true;
 }
 
@@ -198,5 +211,6 @@ export function buildFacets(rows: SearchRow[], f: FacetFilters): SearchFacets {
       (v) => CONDITION_LABELS[v as Condition],
     ),
     inStock: rows.filter((r) => passes(r, f, 'inStock') && inStock(r)).length,
+    official: rows.filter((r) => passes(r, f, 'official') && r.shop.official).length,
   };
 }

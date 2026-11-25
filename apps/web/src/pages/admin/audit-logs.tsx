@@ -48,6 +48,8 @@ export const AUDIT_ACTIONS: Record<string, { label: string; source: SourceKey }>
   APPROVE_SHOP: { label: 'Duyệt hồ sơ shop', source: 'approval' },
   REJECT_SHOP: { label: 'Từ chối hồ sơ shop', source: 'approval' },
   UPDATE_SHOP: { label: 'Sửa thông tin shop', source: 'market' },
+  GRANT_OFFICIAL: { label: 'Gắn nhãn Chính hãng', source: 'market' },
+  REVOKE_OFFICIAL: { label: 'Gỡ nhãn Chính hãng', source: 'market' },
   CANCEL_ORDER: { label: 'Hủy đơn hàng', source: 'market' },
   APPROVE_ORDER: { label: 'Duyệt đơn lớn', source: 'approval' },
   REJECT_ORDER: { label: 'Từ chối đơn lớn', source: 'approval' },

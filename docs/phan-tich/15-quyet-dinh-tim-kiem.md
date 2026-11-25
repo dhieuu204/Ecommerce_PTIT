@@ -11,7 +11,7 @@ Chủ đồ án chốt **mức Đầy đủ** ngày 21/11/2026. Trước đó, t
 | Nhận ý định: hãng, dung lượng, màu, giá, mới/cũ | Hiểu câu tự nhiên bằng AI |
 | Phân biệt máy và phụ kiện | Thêm bảng dữ liệu mới |
 | Chấm điểm nhiều yếu tố | |
-| Bộ lọc có số đếm: hãng, nơi bán, tình trạng, còn hàng | |
+| Bộ lọc có số đếm: hãng, nơi bán, tình trạng, còn hàng, shop chính hãng | |
 | Nới điều kiện khi không có kết quả | |
 | Gợi ý khi gõ: sản phẩm, shop, danh mục, tìm gần đây | |
 
@@ -33,7 +33,7 @@ Chủ đồ án chốt **mức Đầy đủ** ngày 21/11/2026. Trước đó, t
 | Còn hàng | 10 | Còn hàng 10, hết hàng 0 |
 | Lượt bán | 10 | Theo thang log so với sản phẩm bán chạy nhất trong kết quả |
 | Sao sản phẩm | 5 | Sao / 5; chưa có đánh giá tính 3 sao |
-| Uy tín shop | 5 | Sao shop / 5; chưa có đánh giá tính 3 sao |
+| Uy tín shop | 5 | Shop có nhãn "Chính hãng" (SHP-05) đủ 5 điểm; shop khác: sao shop / 5, chưa có đánh giá tính 3 sao |
 
 ## 4. Quyết định kỹ thuật
 

@@ -102,6 +102,12 @@ export class ProductSearchQuery extends PageQuery {
   @IsBoolean({ message: 'Giá trị còn hàng không hợp lệ.' })
   inStock?: boolean;
 
+  /** Chỉ hàng của shop có nhãn "Chính hãng" (SHP-05), chỉ có tác dụng khi có q */
+  @IsOptional()
+  @Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => toBool(obj[key]))
+  @IsBoolean({ message: 'Giá trị shop chính hãng không hợp lệ.' })
+  official?: boolean;
+
   /** Tìm đúng chữ đã gõ: không sửa chính tả, không nới điều kiện */
   @IsOptional()
   @Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => toBool(obj[key]))

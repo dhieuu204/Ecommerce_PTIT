@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { formatSold } from '@/components/catalog/product-card';
 import { ShopLogo } from '@/components/console/shop-logo';
+import { OfficialBadge } from './official-badge';
 import { SectionTitle } from '@/components/home/home-sections';
 import { Skeleton } from '@/components/ui/skeleton';
 import { API, api } from '@/lib/api';
@@ -22,8 +23,11 @@ function ShopTile({ shop, searching }: { shop: ShopSummary; searching: boolean }
     >
       <ShopLogo url={shop.logoUrl} className="size-12 rounded-full ring-1 ring-ink/10" />
       <div className="min-w-0 flex-1 text-xs text-ink/55">
-        <div className="truncate text-sm font-semibold text-charcoal transition group-hover:text-navy">
-          {shop.name}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-sm font-semibold text-charcoal transition group-hover:text-navy">
+            {shop.name}
+          </span>
+          {shop.official && <OfficialBadge />}
         </div>
         <div className="mt-0.5 truncate">
           {shop.location ? `${shop.location} · ${count}` : count}

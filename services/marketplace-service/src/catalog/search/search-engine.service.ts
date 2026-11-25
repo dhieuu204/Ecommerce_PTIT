@@ -170,6 +170,7 @@ export class SearchEngine {
       location: q.location,
       condition,
       inStock: q.inStock,
+      official: q.official,
     };
     const facets = buildFacets(pool, filters);
     const filtered = applyFacets(pool, filters);
@@ -222,7 +223,9 @@ export class SearchEngine {
         ratingTotal: true,
         createdAt: true,
         category: { select: { slug: true, parent: { select: { slug: true } } } },
-        shop: { select: { pickupAddress: true, ratingCount: true, ratingTotal: true } },
+        shop: {
+          select: { pickupAddress: true, ratingCount: true, ratingTotal: true, official: true },
+        },
         variants: {
           where: { active: true },
           select: {

@@ -134,6 +134,7 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
           name: 'Shop Táo Xanh',
           logoUrl: `http://localhost:9000/san-public/shop-logos/${sellerA.id}/logo.png`,
           location: 'Hà Nội',
+          official: false,
         },
         createdAt: expect.any(String),
         ratingAvg: null,
@@ -302,6 +303,7 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
           logoUrl: `http://localhost:9000/san-public/shop-logos/${sellerA.id}/logo.png`,
           productCount: 2,
           joinedAt: expect.any(String),
+          official: false,
         },
         ratingAvg: null,
         ratingCount: 0,
@@ -356,6 +358,7 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
         ratingCount: 0,
         followerCount: 0,
         following: false,
+        official: false,
       });
     });
 
@@ -474,6 +477,32 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
       expect(byProduct.body.items[0].matchedCount).toBe(1);
       const none = await t.http().get(`${API}/shops`).query({ q: 'khongcogi' }).expect(200);
       expect(none.body).toMatchObject({ items: [], total: 0 });
+    });
+
+    it('nhãn "Chính hãng" hiện ở thẻ sản phẩm, trang shop, danh sách shop; lọc và đếm khi tìm', async () => {
+      await t.prisma.shop.update({ where: { id: shopA.id }, data: { official: true } });
+      try {
+        const card = (await search({ q: 'iphone 16 pro max' })).body;
+        const mine = card.items.find((c: { id: string }) => c.id === p.iphone!.id);
+        expect(mine.shop.official).toBe(true);
+        expect(card.search.facets.official).toBe(
+          card.items.filter((c: { shop: { official: boolean } }) => c.shop.official).length,
+        );
+        const only = (await search({ q: 'iphone 16 pro max', official: true })).body;
+        expect(only.items.every((c: { shop: { id: string } }) => c.shop.id === shopA.id)).toBe(
+          true,
+        );
+        expect((await t.http().get(`${API}/shops/${shopA.id}`).expect(200)).body.official).toBe(
+          true,
+        );
+        const shops = (await t.http().get(`${API}/shops`).query({ pageSize: 50 }).expect(200)).body;
+        expect(shops.items.find((s: { id: string }) => s.id === shopA.id).official).toBe(true);
+        expect(
+          (await t.http().get(`${API}/products/${p.iphone!.id}`).expect(200)).body.shop.official,
+        ).toBe(true);
+      } finally {
+        await t.prisma.shop.update({ where: { id: shopA.id }, data: { official: false } });
+      }
     });
 
     it('GET /shops?q= hiểu viết tắt, sửa chính tả, đếm đúng theo dung lượng', async () => {

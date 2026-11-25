@@ -87,8 +87,9 @@ export function SearchPage() {
   const rawCondition = browse.params.get('condition');
   const condition = rawCondition === 'new' || rawCondition === 'used' ? rawCondition : undefined;
   const inStock = browse.params.get('inStock') === 'true';
+  const official = browse.params.get('official') === 'true';
   const exact = browse.params.get('exact') === 'true';
-  const hasFacet = !!brand || !!location || !!condition || inStock;
+  const hasFacet = !!brand || !!location || !!condition || inStock || official;
 
   const products = useProductSearch(
     {
@@ -97,6 +98,7 @@ export function SearchPage() {
       location: q ? location : undefined,
       condition: q ? condition : undefined,
       inStock: q && inStock ? 'true' : undefined,
+      official: q && official ? 'true' : undefined,
       exact: q && exact ? 'true' : undefined,
       categoryId: selected?.id,
       sort: sort === 'relevance' && !q ? 'newest' : sort,
@@ -194,7 +196,7 @@ export function SearchPage() {
           {q && (
             <SearchFacetRows
               meta={meta}
-              value={{ brand, location, condition, inStock }}
+              value={{ brand, location, condition, inStock, official }}
               onChange={browse.update}
             />
           )}
@@ -219,6 +221,7 @@ export function SearchPage() {
                     location: undefined,
                     condition: undefined,
                     inStock: undefined,
+                    official: undefined,
                   })
                 }
                 text={

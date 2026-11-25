@@ -35,6 +35,7 @@ import { FollowButton } from '@/components/home/home-shops';
 import { ProductEngagementBar } from '@/components/reviews/engagement';
 import { ReviewsSection } from '@/components/reviews/review-list';
 import { LoadError } from '@/components/console/empty-state';
+import { OfficialBadge } from '@/components/catalog/official-badge';
 import { ShopLogo } from '@/components/console/shop-logo';
 import { ReportButton } from '@/components/moderation/report-button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -671,6 +672,7 @@ function ShopCard({
           >
             <span className="truncate">{fallback.name}</span>
             <IconRosetteDiscountCheckFilled className="size-[1.125rem] shrink-0 text-navy" />
+            {(shop?.official ?? fallback.official) && <OfficialBadge />}
           </Link>
           <div className="mt-1 flex items-center gap-3 text-xs text-ink/55">
             <span className="inline-flex items-center gap-1">

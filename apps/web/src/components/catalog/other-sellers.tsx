@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { formatSold } from '@/components/catalog/product-card';
 import { ShopLogo } from '@/components/console/shop-logo';
+import { OfficialBadge } from './official-badge';
 import { API, api } from '@/lib/api';
 import type { SellerListing } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
@@ -22,6 +23,7 @@ function SellerRow({ row }: { row: SellerListing }) {
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="truncate text-sm font-semibold text-charcoal">{row.shop.name}</span>
+            {row.shop.official && <OfficialBadge />}
             {row.current && <span className={cn(TAG, 'bg-ink/10 text-charcoal')}>Đang xem</span>}
             {row.used && <span className={cn(TAG, 'bg-mist text-ink/70')}>Hàng cũ</span>}
             {row.bestPrice && <span className={cn(TAG, 'bg-navy text-white')}>Giá thấp nhất</span>}

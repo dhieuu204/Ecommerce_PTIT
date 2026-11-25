@@ -247,6 +247,7 @@ P2 (hàng và giỏ): SHP-04, CAT-01..04, INV-01, SRC-01, CRT-01, VCH-01. Mục 
 | --- | --- | --- | --- |
 | GET `/admin/shops` | `MODERATION` | SHP-04 | Chỉ shop đã duyệt (`ACTIVE`, `SUSPENDED`). Lọc `status`, `q` (tên shop), phân trang, mới nhất trước: tên, logo, mã chủ shop (`ownerId`; marketplace không lưu tên chủ shop), trạng thái, số sản phẩm, ngày duyệt, lý do đình chỉ. |
 | GET `/admin/shops/{shopId}` | `MODERATION` | SHP-04 | Thông tin shop đang dùng (số tài khoản chỉ hiện 4 số cuối) + số sản phẩm theo trạng thái. Shop chưa duyệt → 404. Lịch sử đình chỉ lấy từ approval-service. |
+| PUT `/admin/shops/{shopId}/official` | `MODERATION` | SHP-05 | Gắn (`official: true`) hoặc gỡ (`false`) nhãn "Chính hãng" cho shop đã duyệt (cả shop đang bị đình chỉ), `reason` 5–500 ký tự. Ghi nhật ký `GRANT_OFFICIAL` / `REVOKE_OFFICIAL` kèm lý do; shop đang đúng trạng thái đó thì không đổi, không ghi thêm nhật ký. Admin là chủ shop → 403 `SELF_MODERATION_FORBIDDEN`; shop chưa duyệt → 404. Trả chi tiết shop như GET `/admin/shops/{shopId}`. GET `/admin/shops` có thêm `official`, `officialAt` và lọc `official=true\|false`. Nhãn hiện công khai: thẻ sản phẩm `shop.official`, GET `/products/{id}` và `/shops/{id}` thêm `official`, GET `/shops` thêm `official`. GET `/products` (có `q`) lọc `official=true`, `search.facets.official` là số sản phẩm của shop có nhãn. |
 
 ### approval-service (`/api/approval/v1`)
 

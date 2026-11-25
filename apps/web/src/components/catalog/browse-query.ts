@@ -21,6 +21,7 @@ export interface ProductSearchParams {
   location?: string;
   condition?: string;
   inStock?: 'true';
+  official?: 'true';
   exact?: 'true';
   sort?: ProductSort;
   page?: number;

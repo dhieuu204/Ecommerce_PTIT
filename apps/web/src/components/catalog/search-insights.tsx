@@ -84,6 +84,7 @@ export interface FacetSelection {
   location?: string;
   condition?: string;
   inStock: boolean;
+  official: boolean;
 }
 
 /** Các hàng lọc theo kết quả tìm: chỉ hiện hàng có từ 2 lựa chọn trở lên hoặc đang được chọn */
@@ -97,7 +98,7 @@ export function SearchFacetRows({
   onChange: (patch: Record<string, string | undefined>) => void;
 }) {
   if (!meta) return null;
-  const { brands, locations, conditions, inStock } = meta.facets;
+  const { brands, locations, conditions, inStock, official } = meta.facets;
   const shows = (values: FacetValue[], active?: string) => values.length > 1 || !!active;
   return (
     // Màn lớn xếp 2 cột để thanh lọc không đẩy sản phẩm xuống quá sâu
@@ -116,7 +117,7 @@ export function SearchFacetRows({
           />
         </FacetRow>
       )}
-      {(shows(conditions, value.condition) || inStock > 0) && (
+      {(shows(conditions, value.condition) || inStock > 0 || official > 0) && (
         <FacetRow label="Tình trạng">
           <Chips
             values={conditions}
@@ -132,6 +133,17 @@ export function SearchFacetRows({
             Còn hàng
             <span className="text-xs font-normal text-ink/45">{inStock}</span>
           </button>
+          {(official > 0 || value.official) && (
+            <button
+              type="button"
+              aria-pressed={value.official}
+              className={chipClass(value.official, 'sm')}
+              onClick={() => onChange({ official: value.official ? undefined : 'true' })}
+            >
+              Shop chính hãng
+              <span className="text-xs font-normal text-ink/45">{official}</span>
+            </button>
+          )}
         </FacetRow>
       )}
     </div>

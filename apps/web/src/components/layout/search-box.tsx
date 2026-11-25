@@ -10,6 +10,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useProductSearch } from '@/components/catalog/browse-query';
 import { CategoryIcon } from '@/components/catalog/category-icon';
+import { OfficialBadge } from '@/components/catalog/official-badge';
 import { ShopLogo } from '@/components/console/shop-logo';
 import { useCategories } from '@/hooks/use-catalog';
 import { API, api } from '@/lib/api';
@@ -281,8 +282,11 @@ function SearchBoxInner({ initial, className }: { initial: string; className?: s
                           url={s.logoUrl}
                           className="size-8 rounded-full ring-1 ring-ink/10"
                         />
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-charcoal">
-                          {s.name}
+                        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-charcoal">
+                            {s.name}
+                          </span>
+                          {s.official && <OfficialBadge />}
                         </span>
                         <span className="shrink-0 text-xs text-ink/55">
                           {s.location ? `${s.location} · ` : ''}

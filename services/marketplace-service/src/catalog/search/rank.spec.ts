@@ -23,7 +23,12 @@ function row(name: string, over: Partial<SearchRow> = {}): SearchRow {
     ratingTotal: 10,
     createdAt: new Date(Date.UTC(2026, 0, 1)),
     category: { slug: 'iphone', parent: { slug: 'dien-thoai' } },
-    shop: { pickupAddress: '1 Kim Mã, Ba Đình, Hà Nội', ratingCount: 2, ratingTotal: 10 },
+    shop: {
+      pickupAddress: '1 Kim Mã, Ba Đình, Hà Nội',
+      ratingCount: 2,
+      ratingTotal: 10,
+      official: false,
+    },
     variants: [{ option1Value: 'Đen', option2Value: '256GB', price: 1000, stock: 5, reserved: 0 }],
     ...over,
   };
@@ -117,6 +122,17 @@ describe('xếp hạng', () => {
   });
 });
 
+describe('shop Chính hãng', () => {
+  it('được đủ điểm uy tín shop nên đứng trên shop thường cùng điều kiện', () => {
+    const p = parseQuery('iphone 17');
+    const plain = row('iPhone 17');
+    // Shop thường 4 sao; cùng shop đó có nhãn thì tính như 5 sao
+    plain.shop = { ...plain.shop, ratingTotal: 8 };
+    const official = row('iPhone 17', { shop: { ...plain.shop, official: true } });
+    expect(scoreRow(official, p, p.groups, 10)).toBeGreaterThan(scoreRow(plain, p, p.groups, 10));
+  });
+});
+
 describe('matchesVariantIntent', () => {
   const r = row('iPhone 17', {
     variants: [
@@ -146,7 +162,12 @@ describe('matchesVariantIntent', () => {
 describe('bộ lọc có số đếm', () => {
   const hn = row('iPhone 17');
   const hcm = row('Samsung Galaxy S25', {
-    shop: { pickupAddress: '1 Lê Lợi, Quận 1, Hồ Chí Minh', ratingCount: 0, ratingTotal: 0 },
+    shop: {
+      pickupAddress: '1 Lê Lợi, Quận 1, Hồ Chí Minh',
+      ratingCount: 0,
+      ratingTotal: 0,
+      official: true,
+    },
   });
   const used = row('iPhone 16 cũ đẹp 99%', {
     variants: [{ option1Value: '', option2Value: '', price: 1, stock: 0, reserved: 0 }],
@@ -168,6 +189,7 @@ describe('bộ lọc có số đếm', () => {
       { value: 'used', label: 'Hàng cũ', count: 1 },
     ]);
     expect(f.inStock).toBe(2);
+    expect(f.official).toBe(1);
   });
 
   it('mỗi bộ lọc đếm trên các bộ lọc còn lại', () => {
@@ -181,5 +203,6 @@ describe('bộ lọc có số đếm', () => {
     expect(applyFacets(rows, { brand: 'apple', condition: 'used' })).toEqual([used]);
     expect(applyFacets(rows, { location: 'TP.HCM' })).toEqual([hcm]);
     expect(applyFacets(rows, { inStock: true })).toEqual([hn, hcm]);
+    expect(applyFacets(rows, { official: true })).toEqual([hcm]);
   });
 });

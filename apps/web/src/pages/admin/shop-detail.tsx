@@ -14,6 +14,7 @@ import {
   IconPackage,
   IconPhone,
   IconRefresh,
+  IconRosetteDiscountCheckFilled,
   IconShieldExclamation,
   IconUser,
 } from '@tabler/icons-react';
@@ -21,6 +22,7 @@ import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-q
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { OfficialBadge } from '@/components/catalog/official-badge';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { SectionCard } from '@/components/console/form-field';
 import { ShopLogo } from '@/components/console/shop-logo';
@@ -57,6 +59,11 @@ const QUICK_REASONS = {
   ],
   RESTORE: ['Shop đã khắc phục vi phạm', 'Đã xác minh lại thông tin shop'],
 };
+/** Lý do gợi sẵn khi gắn / gỡ nhãn "Chính hãng" (SHP-05) */
+const OFFICIAL_REASONS = {
+  grant: ['Đại lý ủy quyền chính thức của hãng', 'Đã xác minh hóa đơn, giấy tờ nhập hàng'],
+  revoke: ['Hết hạn ủy quyền của hãng', 'Phát hiện bán hàng không chính hãng'],
+};
 
 const detailKey = (id: string) => [...adminShopsKey, 'detail', id] as const;
 const violationsKey = (id: string) => [...adminShopsKey, 'violations', id] as const;
@@ -64,7 +71,8 @@ const violationsKey = (id: string) => [...adminShopsKey, 'violations', id] as co
 type Action = 'SUSPEND' | 'RESTORE';
 
 /**
- * Quản trị › Quản lý shop › Chi tiết (SHP-04): thông tin shop, số sản phẩm, lịch sử đình chỉ;
+ * Quản trị › Quản lý shop › Chi tiết (SHP-04, SHP-05): thông tin shop, số sản phẩm, lịch sử đình chỉ, nhãn
+ * "Chính hãng" (gắn / gỡ ngay ở marketplace, ghi nhật ký);
  * đình chỉ / khôi phục qua approval-service. Quyết định được marketplace áp dụng qua sự kiện nên
  * trang tải lại tới khi trạng thái đổi.
  */
@@ -77,6 +85,7 @@ export function ShopDetailPage() {
   const [pending, setPending] = useState<{ expect: AdminShopStatus; since: number } | null>(null);
   const [slow, setSlow] = useState(false);
   const [dialog, setDialog] = useState<Action | null>(null);
+  const [officialOpen, setOfficialOpen] = useState(false);
 
   const shop = useQuery({
     queryKey: detailKey(shopId),
@@ -169,6 +178,7 @@ export function ShopDetailPage() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <ShopStatusBadge status={s.status} />
+            {s.official && <OfficialBadge size="md" />}
             <span className="font-mono text-xs text-muted-foreground" title={s.id}>
               {shortId(s.id)}
             </span>
@@ -295,6 +305,7 @@ export function ShopDetailPage() {
           <InfoCard shop={s} />
         </div>
         <aside className="space-y-6">
+          <OfficialCard shop={s} isOwner={isOwner} onChange={() => setOfficialOpen(true)} />
           <section className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)] p-5">
             <h2 className="flex items-center gap-2 font-semibold text-charcoal">
               <span className="h-[3px] w-5 shrink-0 rounded-full bg-navy" aria-hidden />
@@ -330,6 +341,17 @@ export function ShopDetailPage() {
         </aside>
       </div>
 
+      <OfficialDialog
+        shop={s}
+        open={officialOpen}
+        onClose={() => setOfficialOpen(false)}
+        onDone={(next) => {
+          queryClient.setQueryData(detailKey(s.id), next);
+          void queryClient.invalidateQueries({ queryKey: adminShopsKey });
+          setOfficialOpen(false);
+          toast.success(next.official ? 'Đã gắn nhãn Chính hãng.' : 'Đã gỡ nhãn Chính hãng.');
+        }}
+      />
       <DecisionDialog
         shop={s}
         action={dialog}
@@ -495,6 +517,170 @@ function ViolationHistory({ query }: { query: UseQueryResult<ShopViolations> }) 
         </ol>
       )}
     </section>
+  );
+}
+
+/** Ô nhãn "Chính hãng" (SHP-05) ở cột phải: trạng thái nhãn và nút gắn / gỡ */
+function OfficialCard({
+  shop: s,
+  isOwner,
+  onChange,
+}: {
+  shop: AdminShopDetail;
+  isOwner: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <section className="rounded-2xl bg-card p-5 shadow-[0_1px_2px_rgba(15,26,61,0.04)]">
+      <h2 className="flex items-center gap-2 font-semibold text-charcoal">
+        <span className="h-[3px] w-5 shrink-0 rounded-full bg-navy" aria-hidden />
+        Nhãn Chính hãng
+      </h2>
+      <div className="mt-3 text-sm">
+        {s.official ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <OfficialBadge size="md" />
+            {s.officialAt && (
+              <span className="text-xs text-muted-foreground">
+                từ {formatDateTime(s.officialAt)}
+              </span>
+            )}
+          </div>
+        ) : (
+          <p className="text-muted-foreground">
+            Chưa có nhãn. Gắn cho shop là hãng hoặc đại lý ủy quyền đã được sàn xác minh; nhãn hiện
+            ở thẻ sản phẩm, trang shop và bộ lọc tìm kiếm.
+          </p>
+        )}
+      </div>
+      <Button
+        variant={s.official ? 'outline' : 'default'}
+        className="mt-4 w-full rounded-lg"
+        disabled={isOwner}
+        onClick={onChange}
+      >
+        <IconRosetteDiscountCheckFilled />
+        {s.official ? 'Gỡ nhãn' : 'Gắn nhãn Chính hãng'}
+      </Button>
+      {isOwner && (
+        <p className="mt-2 text-xs text-red-700">Bạn là chủ shop này nên không tự gắn được.</p>
+      )}
+    </section>
+  );
+}
+
+/** Gắn / gỡ nhãn "Chính hãng": lý do 5–500 ký tự, ghi nhật ký admin */
+function OfficialDialog({
+  shop,
+  open,
+  onClose,
+  onDone,
+}: {
+  shop: AdminShopDetail;
+  open: boolean;
+  onClose: () => void;
+  onDone: (next: AdminShopDetail) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setReason('');
+      setError(null);
+    }
+  }, [open]);
+  const grant = !shop.official;
+
+  async function submit() {
+    const text = reason.trim();
+    if (text.length < REASON_MIN || text.length > REASON_MAX) {
+      setError(`Lý do dài từ ${REASON_MIN} đến ${REASON_MAX} ký tự.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      const next = await api<AdminShopDetail>(`${API.market}/admin/shops/${shop.id}/official`, {
+        method: 'PUT',
+        body: { official: grant, reason: text },
+      });
+      onDone(next);
+    } catch (e) {
+      if (e instanceof ApiError && (e.code === 'SELF_MODERATION_FORBIDDEN' || e.fields.reason)) {
+        setError(e.fields.reason ?? e.message);
+      } else showApiError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="rounded-2xl sm:max-w-lg">
+        <DialogHeader className="text-left">
+          <DialogTitle className="pr-6 text-charcoal">
+            {grant ? 'Gắn nhãn Chính hãng' : 'Gỡ nhãn Chính hãng'} cho "{shop.name}"
+          </DialogTitle>
+          <DialogDescription>
+            {grant
+              ? 'Nhãn hiện ngay ở thẻ sản phẩm, trang shop, bảng so giá; người mua lọc được hàng của shop chính hãng khi tìm kiếm.'
+              : 'Nhãn biến mất ngay khỏi thẻ sản phẩm, trang shop và bộ lọc tìm kiếm.'}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2">
+          <label htmlFor="official-reason" className="text-sm font-medium text-ink">
+            Lý do<span className="text-destructive">*</span>
+          </label>
+          <Textarea
+            id="official-reason"
+            rows={3}
+            maxLength={REASON_MAX}
+            value={reason}
+            aria-invalid={!!error}
+            placeholder="Ghi vào nhật ký quản trị"
+            className="rounded-lg bg-white focus-visible:border-champagne"
+            onChange={(e) => {
+              setReason(e.target.value);
+              setError(null);
+            }}
+          />
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
+              {OFFICIAL_REASONS[grant ? 'grant' : 'revoke'].map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => {
+                    setReason(r);
+                    setError(null);
+                  }}
+                  className="rounded-lg border border-champagne/50 bg-champagne-50/60 px-2.5 py-1 text-xs text-navy transition hover:border-champagne hover:bg-champagne-50"
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              {reason.trim().length}/{REASON_MAX}
+            </span>
+          </div>
+          {error && (
+            <p className="text-xs text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" disabled={busy} onClick={onClose}>
+            Hủy
+          </Button>
+          <Button disabled={busy} onClick={() => void submit()} className="min-w-36">
+            {busy && <IconLoader2 className="animate-spin" />}
+            {grant ? 'Gắn nhãn' : 'Gỡ nhãn'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

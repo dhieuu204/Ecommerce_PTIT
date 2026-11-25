@@ -7,6 +7,7 @@ import {
   IconStarFilled,
   IconUsers,
 } from '@tabler/icons-react';
+import { OfficialBadge } from '@/components/catalog/official-badge';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { AffiliateLinkButton } from '@/components/affiliate/affiliate-link-button';
@@ -95,6 +96,7 @@ function ShopHeader({ shop }: { shop: PublicShop }) {
                   ) : (
                     <IconRosetteDiscountCheckFilled className="size-5 text-navy" />
                   )}
+                  {shop.official && !shop.suspended && <OfficialBadge size="md" />}
                   <ReportButton targetType="SHOP" targetId={shop.id} shopId={shop.id} />
                 </div>
                 {shop.provinceName && (

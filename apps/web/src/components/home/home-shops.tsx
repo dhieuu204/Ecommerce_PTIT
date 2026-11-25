@@ -12,6 +12,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useProductSearch } from '@/components/catalog/browse-query';
 import { formatSold } from '@/components/catalog/product-card';
+import { OfficialBadge } from '@/components/catalog/official-badge';
 import { ShopLogo } from '@/components/console/shop-logo';
 import { followedShopsKey } from '@/components/reviews/engagement';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -156,6 +157,7 @@ function ShopCard({ shop, products }: { shop: PublicShop; products: ProductCardD
         >
           <span className="truncate">{shop.name}</span>
           <IconRosetteDiscountCheckFilled className="size-[1.125rem] shrink-0 text-navy" />
+          {shop.official && <OfficialBadge />}
         </Link>
         <div className="mt-1 flex min-w-0 items-center gap-3 text-xs text-ink/55">
           {shop.provinceName && (

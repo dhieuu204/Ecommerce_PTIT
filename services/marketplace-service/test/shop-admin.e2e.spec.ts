@@ -161,6 +161,8 @@ describeDb('Đình chỉ shop và admin xem shop (SHP-04)', () => {
         suspendReason: null,
         productCount: 2,
         approvedAt: '2026-10-01T03:00:00.000Z',
+        official: false,
+        officialAt: null,
         createdAt: '2026-10-01T00:00:00.000Z',
       });
 
@@ -208,6 +210,85 @@ describeDb('Đình chỉ shop và admin xem shop (SHP-04)', () => {
         const res = await t.http().get(`${API}/admin/shops/${id}`).set(asAdmin()).expect(404);
         expect(res.body.code).toBe('NOT_FOUND');
       }
+    });
+  });
+
+  describe('nhãn "Chính hãng" (SHP-05)', () => {
+    const asAdmin = () => ({ Authorization: `Bearer ${admin.token}` });
+    const setOfficial = (shopId: string, body: object, token = admin.token) =>
+      t
+        .http()
+        .put(`${API}/admin/shops/${shopId}/official`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    const audits = (targetId: string) =>
+      t.prisma.auditLog.findMany({ where: { targetId }, orderBy: { createdAt: 'asc' } });
+
+    it('gắn rồi gỡ: đổi shop, ghi nhật ký kèm lý do; bấm lại cùng trạng thái không ghi thêm', async () => {
+      const shop = await makeShop(t.prisma, randomUUID());
+      const granted = await setOfficial(shop.id, {
+        official: true,
+        reason: 'Đại lý ủy quyền của Apple',
+      }).expect(200);
+      expect(granted.body).toMatchObject({ id: shop.id, official: true });
+      expect(granted.body.officialAt).toEqual(expect.any(String));
+
+      await setOfficial(shop.id, { official: true, reason: 'Bấm lại lần nữa' }).expect(200);
+      await setOfficial(shop.id, { official: false, reason: 'Hết hạn ủy quyền' }).expect(200);
+      expect(await shopOf(shop.id)).toMatchObject({ official: false });
+
+      const logs = await audits(shop.id);
+      expect(logs.map((l) => [l.action, l.reason])).toEqual([
+        ['GRANT_OFFICIAL', 'Đại lý ủy quyền của Apple'],
+        ['REVOKE_OFFICIAL', 'Hết hạn ủy quyền'],
+      ]);
+      expect(logs[0]).toMatchObject({ actorId: admin.id, targetType: 'SHOP' });
+    });
+
+    it('shop bị đình chỉ vẫn đổi được nhãn; lọc danh sách theo nhãn', async () => {
+      const a = await makeShop(t.prisma, randomUUID(), { name: 'Shop Chính Hãng' });
+      const b = await makeShop(t.prisma, randomUUID(), {
+        name: 'Shop Thường',
+        status: 'SUSPENDED',
+      });
+      await setOfficial(a.id, { official: true, reason: 'Đã xác minh' }).expect(200);
+      await setOfficial(b.id, { official: true, reason: 'Đã xác minh' }).expect(200);
+      await setOfficial(b.id, { official: false, reason: 'Gỡ thử' }).expect(200);
+
+      const only = await t
+        .http()
+        .get(`${API}/admin/shops?official=true`)
+        .set(asAdmin())
+        .expect(200);
+      expect(only.body.items.map((s: { id: string }) => s.id)).toEqual([a.id]);
+      await t.http().get(`${API}/admin/shops?official=abc`).set(asAdmin()).expect(400);
+    });
+
+    it('thiếu lý do hoặc sai kiểu → 400; không có MODERATION → 403; shop chưa duyệt → 404', async () => {
+      const shop = await makeShop(t.prisma, randomUUID());
+      for (const body of [
+        { official: true },
+        { official: true, reason: '   ' },
+        { official: 'có', reason: 'Lý do hợp lệ' },
+        { official: true, reason: 'abc' },
+      ]) {
+        const res = await setOfficial(shop.id, body).expect(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+      }
+      for (const user of [makeUser('Người Mua'), makeUser('Tài Chính', ['FINANCE'])]) {
+        await setOfficial(shop.id, { official: true, reason: 'Đã xác minh' }, user.token).expect(
+          403,
+        );
+      }
+      const pending = await makeShop(t.prisma, randomUUID(), { status: 'PENDING' });
+      await setOfficial(pending.id, { official: true, reason: 'Đã xác minh' }).expect(404);
+      // Admin là chủ shop: không tự gắn
+      const own = await makeShop(t.prisma, admin.id);
+      const self = await setOfficial(own.id, { official: true, reason: 'Đã xác minh' }).expect(403);
+      expect(self.body.code).toBe('SELF_MODERATION_FORBIDDEN');
+      expect(await shopOf(own.id)).toMatchObject({ official: false });
+      expect(await shopOf(shop.id)).toMatchObject({ official: false, officialAt: null });
+      expect(await audits(shop.id)).toEqual([]);
     });
   });
 });

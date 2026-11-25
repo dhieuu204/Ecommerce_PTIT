@@ -1,6 +1,7 @@
 import {
   IconBuildingStore,
   IconChevronRight,
+  IconRosetteDiscountCheckFilled,
   IconSearch,
   IconShieldExclamation,
   IconX,
@@ -10,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { Pager } from '@/components/console/pager';
+import { OfficialBadge } from '@/components/catalog/official-badge';
 import { ShopLogo } from '@/components/console/shop-logo';
 import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/status-badge';
@@ -83,6 +85,8 @@ export function ShopsPage() {
   const status = (params.get('status') ?? 'ALL') as Tab;
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
+  // Chỉ shop có nhãn "Chính hãng" (SHP-05)
+  const official = params.get('official') === 'true';
   const [search, setSearch] = useState(q);
   const debounced = useDebounced(search.trim());
   const owners = useShopOwners();
@@ -103,10 +107,16 @@ export function ShopsPage() {
   }, [debounced]);
 
   const list = useQuery({
-    queryKey: [...adminShopsKey, { status, q, page }],
+    queryKey: [...adminShopsKey, { status, q, page, official }],
     queryFn: () =>
       api<Page<AdminShopRow>>(`${API.market}/admin/shops`, {
-        query: { status: status === 'ALL' ? undefined : status, q, page, pageSize: PAGE_SIZE },
+        query: {
+          status: status === 'ALL' ? undefined : status,
+          q,
+          page,
+          pageSize: PAGE_SIZE,
+          official: official ? 'true' : undefined,
+        },
       }),
     placeholderData: keepPreviousData,
   });
@@ -115,7 +125,7 @@ export function ShopsPage() {
     queryFn: async () => {
       const count = (s?: AdminShopStatus) =>
         api<Page<AdminShopRow>>(`${API.market}/admin/shops`, {
-          query: { status: s, q, page: 1, pageSize: 1 },
+          query: { status: s, q, page: 1, pageSize: 1, official: official ? 'true' : undefined },
         }).then((r) => r.total);
       const [ALL, ACTIVE, SUSPENDED] = await Promise.all([
         count(),
@@ -175,25 +185,46 @@ export function ShopsPage() {
               );
             })}
           </nav>
-          <div className="relative pb-3 md:w-72 md:pb-2.5">
-            <IconSearch className="pointer-events-none absolute top-[18px] left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm tên shop…"
-              className="h-9 rounded-lg bg-white pr-8 pl-9"
-              aria-label="Tìm shop"
-            />
-            {search && (
-              <button
-                type="button"
-                className="absolute top-[18px] right-2.5 -translate-y-1/2 text-muted-foreground hover:text-ink"
-                onClick={() => setSearch('')}
-                aria-label="Xóa tìm kiếm"
-              >
-                <IconX className="size-4" />
-              </button>
-            )}
+          <div className="flex items-center gap-2 pb-3 md:pb-2.5">
+            <button
+              type="button"
+
+              aria-pressed={official}
+
+              onClick={() => update({ official: official ? null : 'true' })}
+
+              className={cn(
+                'inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border px-3 text-sm font-medium transition',
+
+                official
+                  ? 'border-navy bg-champagne-50 text-navy'
+                  : 'border-ink/15 text-ink/70 hover:border-navy/40 hover:text-navy',
+              )}
+            >
+              <IconRosetteDiscountCheckFilled className="size-4" />
+              Chính hãng
+            </button>
+
+            <div className="relative flex-1 md:w-72">
+              <IconSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm tên shop…"
+                className="h-9 rounded-lg bg-white pr-8 pl-9"
+                aria-label="Tìm shop"
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-ink"
+                  onClick={() => setSearch('')}
+                  aria-label="Xóa tìm kiếm"
+                >
+                  <IconX className="size-4" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -256,8 +287,11 @@ export function ShopsPage() {
                         >
                           <ShopLogo url={s.logoUrl} className="size-11 rounded-xl border" />
                           <span className="min-w-0">
-                            <span className="block truncate font-semibold text-charcoal transition group-hover:text-navy">
-                              {s.name}
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <span className="block truncate font-semibold text-charcoal transition group-hover:text-navy">
+                                {s.name}
+                              </span>
+                              {s.official && <OfficialBadge />}
                             </span>
                             <span className="block font-mono text-xs text-muted-foreground">
                               {shortId(s.id)}
@@ -313,6 +347,7 @@ export function ShopsPage() {
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate font-semibold text-charcoal">{s.name}</span>
+                        {s.official && <OfficialBadge />}
                       </div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         <ShopStatusBadge status={s.status} />
