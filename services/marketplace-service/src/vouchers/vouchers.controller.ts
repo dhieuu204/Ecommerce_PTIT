@@ -149,6 +149,20 @@ export class AdminVouchersController {
   }
 }
 
+/** Voucher sàn công khai (dải "Mã giảm giá" trang chủ). Không cần đăng nhập */
+@ApiTags('Voucher sàn')
+@Controller('vouchers')
+export class PlatformVouchersController {
+  constructor(private readonly vouchers: VouchersService) {}
+
+  /** Voucher sàn đang chạy và còn lượt, sắp hết hạn trước; áp được cho đơn của mọi shop */
+  @Public()
+  @Get('platform')
+  list(): Promise<VoucherView[]> {
+    return this.vouchers.publicPlatformList();
+  }
+}
+
 /** Voucher công khai của một shop (trang shop, trang sản phẩm). Không cần đăng nhập */
 @ApiTags('Voucher shop')
 @Controller('shops')

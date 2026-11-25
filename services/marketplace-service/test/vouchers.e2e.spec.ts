@@ -356,6 +356,28 @@ describeDb('Voucher (VCH-01)', () => {
     });
   });
 
+  describe('voucher sàn công khai', () => {
+    it('chỉ voucher sàn đang chạy và còn lượt, sắp hết hạn trước; không cần đăng nhập', async () => {
+      const late = (await create({ code: 'SANLATE' }, 'admin')).body.id;
+      await setTimes(late, -HOUR, 5 * DAY);
+      const soon = (await create({ code: 'SANSOON' }, 'admin')).body.id;
+      await setTimes(soon, -HOUR, DAY);
+      const soldOut = (await create({ code: 'SANHET', quantity: 5 }, 'admin')).body.id;
+      await setTimes(soldOut, -HOUR, DAY);
+      await t.prisma.voucher.update({ where: { id: soldOut }, data: { usedCount: 5 } });
+      await create({ code: 'SANUP' }, 'admin').expect(201);
+      const ended = (await create({ code: 'SANEND' }, 'admin')).body.id;
+      await setTimes(ended, -2 * DAY, -DAY);
+      // Voucher shop đang chạy không lẫn vào
+      const shopRun = (await create({ code: 'SHOPRUN' })).body.id;
+      await setTimes(shopRun, -HOUR, DAY);
+
+      const res = await t.http().get(`${API}/vouchers/platform`).expect(200);
+      expect(res.body.map((v: { id: string }) => v.id)).toEqual([soon, late]);
+      expect(res.body[0]).toMatchObject({ code: 'SANSOON', shopId: null, state: 'RUNNING' });
+    });
+  });
+
   describe('voucher công khai của shop', () => {
     it('chỉ voucher đang chạy và còn lượt; không cần đăng nhập', async () => {
       const run = (await create({ code: 'RUN001' })).body.id;

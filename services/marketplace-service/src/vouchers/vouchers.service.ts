@@ -154,6 +154,21 @@ export class VouchersService {
     return items.map((v) => toView(v, now));
   }
 
+  /** Voucher sàn đang chạy và còn lượt, sắp hết hạn trước (trang chủ). Không cần đăng nhập */
+  async publicPlatformList(): Promise<VoucherView[]> {
+    const now = new Date();
+    const items = await this.prisma.voucher.findMany({
+      where: {
+        shopId: null,
+        startAt: { lte: now },
+        endAt: { gt: now },
+        usedCount: { lt: this.prisma.voucher.fields.quantity },
+      },
+      orderBy: [{ endAt: 'asc' }, { id: 'asc' }],
+    });
+    return items.map((v) => toView(v, now));
+  }
+
   async create(scope: VoucherScope, dto: VoucherDto): Promise<VoucherView> {
     const data = columns(dto);
     this.validate(data, true);

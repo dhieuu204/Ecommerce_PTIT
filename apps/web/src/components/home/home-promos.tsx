@@ -1,5 +1,5 @@
 import { IconBuildingStore, IconCheck } from '@tabler/icons-react';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -13,6 +13,14 @@ import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Đơn tối thiểu gọn để vừa vé hẹp: 300000 → "300K", 2000000 → "2 triệu" */
+function minOrderText(n: number): string {
+  if (n >= 1_000_000)
+    return `${(n / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} triệu`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}K`;
+  return formatMoney(n);
+}
 
 /** Hạn dùng: còn ít ngày thì đếm ngược cho gấp, còn lâu thì ghi ngày */
 function expiryText(endAt: string): { text: string; soon: boolean } {
@@ -48,7 +56,7 @@ function Ticket({
     >
       <div
         className={cn(
-          'relative flex w-[5.25rem] shrink-0 flex-col items-center justify-center rounded-l-xl text-white',
+          'relative flex w-[4.75rem] shrink-0 flex-col items-center justify-center rounded-l-xl text-white',
           ribbon && 'pt-3',
           stubClass,
         )}
@@ -80,11 +88,12 @@ function Ticket({
 }
 
 /**
- * Vé voucher shop: cuống cam ghi mức giảm, thân ghi điều kiện, shop và hạn dùng, nút "Lưu" trong vé.
- * "Lưu" = sao chép mã: bước thanh toán tự chọn voucher tốt nhất của từng shop và cho đổi voucher, nên không
- * cần kho voucher đã lưu riêng.
+ * Vé voucher: cuống cam ghi mức giảm, thân ghi điều kiện, shop (hoặc "Mọi shop" với voucher sàn) và hạn
+ * dùng, nút "Lưu" trong vé. Voucher sàn có nhãn gập góc "Voucher sàn".
+ * "Lưu" = sao chép mã: bước thanh toán tự chọn voucher tốt nhất và cho đổi voucher, nên không cần kho
+ * voucher đã lưu riêng.
  */
-function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string } }) {
+function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string } | null }) {
   const [saved, setSaved] = useState(false);
   const expiry = expiryText(v.endAt);
   const save = async () => {
@@ -92,7 +101,9 @@ function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string
       await navigator.clipboard.writeText(v.code);
       setSaved(true);
       toast.success(`Đã lưu mã ${v.code}`, {
-        description: `Dùng khi thanh toán đơn của ${shop.name}.`,
+        description: shop
+          ? `Dùng khi thanh toán đơn của ${shop.name}.`
+          : 'Dùng cho đơn của mọi shop, chọn ở mục Voucher sàn khi thanh toán.',
       });
     } catch {
       toast.error(`Không lưu được. Mã voucher là ${v.code}.`);
@@ -101,6 +112,7 @@ function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string
 
   return (
     <Ticket
+      ribbon={shop ? undefined : 'Voucher sàn'}
       stubClass="bg-gradient-to-br from-header-from to-header-to"
       stub={
         <>
@@ -121,16 +133,24 @@ function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string
               : `Giảm ${formatMoney(v.value)}`}
           </div>
           <div className="mt-0.5 truncate text-xs text-ink/60">
-            {v.minOrder > 0 ? `Đơn tối thiểu ${formatMoney(v.minOrder)}` : 'Cho mọi đơn hàng'}
+            {v.minOrder > 0 ? `Đơn từ ${minOrderText(v.minOrder)}` : 'Cho mọi đơn hàng'}
           </div>
           <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink/45">
-            <Link
-              to={`/shop/${shop.id}`}
-              className="flex min-w-0 items-center gap-1 hover:text-navy focus-visible:text-navy focus-visible:outline-none"
-            >
-              <IconBuildingStore className="size-3.5 shrink-0" />
-              <span className="truncate">{shop.name}</span>
-            </Link>
+            {shop ? (
+              <Link
+                to={`/shop/${shop.id}`}
+                title={shop.name}
+                className="flex min-w-0 items-center gap-1 hover:text-navy focus-visible:text-navy focus-visible:outline-none"
+              >
+                <IconBuildingStore className="size-3.5 shrink-0" />
+                <span className="truncate">{shop.name}</span>
+              </Link>
+            ) : (
+              <span className="flex shrink-0 items-center gap-1 font-medium text-navy">
+                <IconBuildingStore className="size-3.5 shrink-0" />
+                <span className="truncate">Mọi shop</span>
+              </span>
+            )}
             <span className="text-ink/25">|</span>
             <span className={cn('shrink-0', expiry.soon && 'font-medium text-navy')}>
               {expiry.text}
@@ -142,7 +162,7 @@ function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string
           onClick={() => void save()}
           aria-label={saved ? `Đã lưu mã ${v.code}` : `Lưu mã ${v.code}`}
           className={cn(
-            'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-3.5 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-champagne focus-visible:outline-none active:scale-[0.96]',
+            'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-champagne focus-visible:outline-none active:scale-[0.96]',
             saved ? 'border border-navy/30 text-navy' : 'bg-navy text-white hover:bg-navy-900',
           )}
         >
@@ -189,12 +209,21 @@ function FreeShipCard({ className }: { className?: string }) {
   );
 }
 
+/** Tối đa bao nhiêu vé trong dải, và bao nhiêu vé dành cho voucher sàn */
+const STRIP_SIZE = 4;
+const PLATFORM_SLOTS = 2;
+
 /**
- * Khối "Mã giảm giá" dưới đầu trang: tối đa 4 voucher đang chạy sắp hết hạn nhất của các shop bán chạy.
- * Chưa có API voucher sàn công khai nên lấy voucher shop qua GET /shops/{id}/vouchers. Ít hơn 3 voucher thì
- * thêm vé mã vận chuyển để hàng vé luôn cân (mỗi vé rộng khoảng 1/3 hàng, không bị kéo dài trống trải).
+ * Khối "Mã giảm giá" dưới đầu trang: tối đa 2 voucher sàn (GET /vouchers/platform, áp cho mọi shop) đứng
+ * trước, còn lại là voucher shop sắp hết hạn nhất của các shop bán chạy (GET /shops/{id}/vouchers), tổng tối
+ * đa 4 vé. Ít hơn 3 vé thì thêm vé mã vận chuyển để hàng vé luôn cân.
  */
 function VoucherStrip() {
+  const platform = useQuery({
+    queryKey: ['platform-vouchers'],
+    queryFn: () => api<Voucher[]>(`${API.market}/vouchers/platform`),
+    staleTime: 60_000,
+  });
   const products = useProductSearch(HOME_BEST_SELLING);
   const shops = [
     ...new Map((products.data?.items ?? []).map((p) => [p.shop.id, p.shop])).values(),
@@ -206,11 +235,15 @@ function VoucherStrip() {
       staleTime: 60_000,
     })),
   });
-  const loading = products.isPending || lists.some((l) => l.isPending);
-  const vouchers = lists
+  const loading = platform.isPending || products.isPending || lists.some((l) => l.isPending);
+  const platformPicks = (platform.data ?? [])
+    .slice(0, PLATFORM_SLOTS)
+    .map((v) => ({ v, shop: null }));
+  const shopPicks = lists
     .flatMap((l, i) => (l.data ?? []).map((v) => ({ v, shop: shops[i]! })))
     .sort((a, b) => a.v.endAt.localeCompare(b.v.endAt))
-    .slice(0, 4);
+    .slice(0, STRIP_SIZE - platformPicks.length);
+  const vouchers = [...platformPicks, ...shopPicks];
   if (!loading && vouchers.length === 0) return null;
 
   const four = !loading && vouchers.length === 4;
@@ -220,7 +253,7 @@ function VoucherStrip() {
         <span aria-hidden className="h-[3px] w-5 shrink-0 rounded-full bg-navy" />
         Mã giảm giá
       </h2>
-      <div className={cn('grid gap-3 sm:grid-cols-2', four ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
+      <div className={cn('grid gap-3 sm:grid-cols-2', four ? 'xl:grid-cols-4' : 'lg:grid-cols-3')}>
         {loading
           ? Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)
           : vouchers.map(({ v, shop }) => <VoucherCard key={v.id} v={v} shop={shop} />)}
