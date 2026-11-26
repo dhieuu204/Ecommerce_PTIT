@@ -1,0 +1,92 @@
+@startuml 19d-erd-approval-db
+' ERD đầy đủ (tầng 2): 48 bảng nghiệp vụ của 4 database. SINH TỰ ĐỘNG từ schema.prisma, đừng sửa tay:
+'   node scripts/gen-erd-day-du.mjs
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam dpi 130
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 55
+skinparam ArrowColor #172554
+skinparam package {
+  BorderColor #C8A96B
+  FontColor #172554
+  FontStyle bold
+}
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #172554
+  HeaderBackgroundColor #F6F0E3
+  FontColor #172554
+  AttributeFontColor #1F2937
+  AttributeFontSize 11
+  FontSize 13
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #C8A96B
+  FontColor #1F2937
+  FontSize 12
+}
+hide circle
+hide empty methods
+
+title approval_db · Duyệt: 6 bảng nghiệp vụ
+
+package "approval_db · Duyệt (6 bảng)" {
+  entity "shop_approvals\nDuyệt hồ sơ shop" as shop_approvals {
+    * id <<PK>>
+    --
+    shop_id → shops
+    owner_id → users
+  }
+  entity "violations\nBáo cáo vi phạm" as violations {
+    * id <<PK>>
+    --
+    shop_id → shops
+    owner_id → users
+    reporter_id → users
+  }
+  entity "order_checks\nKiểm tra đơn lớn" as order_checks {
+    * id <<PK>>
+    --
+    order_id → orders
+    buyer_id → users
+  }
+  entity "disputes\nTranh chấp" as disputes {
+    * id <<PK>>
+    --
+    return_id → returns
+    order_id → orders
+    shop_order_id → shop_orders
+    shop_id → shops
+    owner_id → users
+    buyer_id → users
+  }
+  entity "withdrawal_approvals\nDuyệt rút tiền" as withdrawal_approvals {
+    * id <<PK>>
+    --
+    withdrawal_id → withdrawals
+    shop_id → shops
+    affiliate_id → affiliates
+    owner_id → users
+  }
+  entity "affiliate_approvals\nDuyệt cộng tác viên" as affiliate_approvals {
+    * id <<PK>>
+    --
+    affiliate_id → affiliates
+    user_id → users
+  }
+}
+
+
+legend bottom left
+  <b>Đọc sơ đồ</b>
+  ||  đúng một     |o  không hoặc một (khóa ngoại cho phép trống)     o|  không hoặc một     o{  không hoặc nhiều
+  Đường nối: khóa ngoại trong cùng database.  Cột ghi "→ bảng": mã của bảng ở database khác, không có khóa ngoại
+  (mỗi service chỉ đọc ghi database của mình, lấy dữ liệu của service khác qua REST hoặc sự kiện).
+  Mỗi bảng chỉ ghi khóa chính, khóa ngoại, cột nối; cột đầy đủ xem schema.prisma của từng service.
+  Mỗi database còn 3–4 bảng kỹ thuật không vẽ: outbox_events, inbox_events, audit_logs, settings.
+endlegend
+@enduml

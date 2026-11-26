@@ -1,0 +1,93 @@
+@startuml 18-tong-quan-du-lieu
+' Sơ đồ tổng quan dữ liệu (tầng 1): 4 service, mỗi service một database, các nhóm bảng và cách các service
+' trao đổi dữ liệu. Danh sách sự kiện đầy đủ: docs/api/events.md. Từng bảng: sơ đồ 19 (đầy đủ), 17 (rút gọn).
+' Xuất ảnh: xem docs/so-do/plantuml/README.md
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam dpi 150
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam ArrowColor #172554
+skinparam ArrowThickness 1.4
+skinparam ArrowFontColor #172554
+skinparam ArrowFontSize 13
+skinparam ArrowFontStyle bold
+skinparam database {
+  BackgroundColor #F6F0E3
+  BorderColor #172554
+  FontColor #172554
+  FontSize 15
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #C8A96B
+  FontColor #1F2937
+  FontSize 12
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #C8A96B
+  FontColor #1F2937
+  FontSize 12
+}
+
+title Tổng quan dữ liệu: 4 service, mỗi service một database (48 bảng nghiệp vụ)
+
+database "user_db · Tài khoản (4 bảng)" as U {
+  rectangle "<b>Tài khoản</b>\nusers · addresses\nsessions · verification_codes" as U1
+}
+
+database "market_db · Sàn (30 bảng)" as M {
+  rectangle "<b>Shop</b>\nshops · shop_applications\nshop_follows" as M1
+  rectangle "<b>Hàng hóa</b>\ncategories · products\nproduct_variants · product_images\nstock_history · product_likes" as M2
+  rectangle "<b>Giỏ và voucher</b>\ncart_items · vouchers\nvoucher_usages" as M3
+  rectangle "<b>Đặt hàng</b>\ncheckouts · orders · shop_orders\norder_items · order_history" as M4
+  rectangle "<b>Vận chuyển</b>\nshipments · shipment_history\nprovinces · districts · wards" as M5
+  rectangle "<b>Trả hàng</b>\nreturns · return_items" as M6
+  rectangle "<b>Tương tác</b>\nreviews · conversations\nmessages · notifications" as M7
+  rectangle "<b>Cộng tác viên</b>\naffiliates · affiliate_clicks" as M8
+  M1 -[hidden]right- M2
+  M2 -[hidden]right- M3
+  M1 -[hidden]down- M4
+  M4 -[hidden]right- M5
+  M5 -[hidden]right- M6
+  M4 -[hidden]down- M7
+  M7 -[hidden]right- M8
+}
+
+database "payment_db · Thanh toán (8 bảng)" as P {
+  rectangle "<b>Thanh toán</b>\npayments · refunds" as P1
+  rectangle "<b>Ví và rút tiền</b>\nseller_earnings · wallets\nwallet_transactions · withdrawals" as P2
+  rectangle "<b>Đối soát COD</b>\ncod_reconciliations\ncod_reconciliation_items" as P3
+  P1 -[hidden]right- P2
+  P1 -[hidden]down- P3
+}
+
+database "approval_db · Duyệt (6 bảng)" as A {
+  rectangle "<b>Quyết định của admin</b>\nshop_approvals · affiliate_approvals\norder_checks · disputes\nviolations · withdrawal_approvals" as A1
+}
+
+U -[hidden]down- M
+M -[hidden]right- P
+P -[hidden]down- A
+
+U <..> M : ①
+M --> U : ②
+M <--> P : ③
+M <--> A : ④
+P <--> A : ⑤
+
+legend bottom left
+  <b>Các service trao đổi dữ liệu thế nào</b> (nét liền: sự kiện qua RabbitMQ, nét đứt: gọi REST)
+  ① REST: Sàn hỏi Tài khoản sổ địa chỉ của người mua; Tài khoản hỏi Sàn danh mục tỉnh/huyện/xã.
+  ② Sàn → Tài khoản: thông báo cần gửi email.
+  ③ Sàn → Thanh toán: đơn mới, đơn hủy, đã giao, hoàn tất, trả hàng.  Thanh toán → Sàn: đã thanh toán, hoàn tiền, tiền shop, rút tiền.
+  ④ Sàn → Duyệt: hồ sơ shop và cộng tác viên, đơn lớn cần kiểm tra, khiếu nại.  Duyệt → Sàn: kết quả duyệt, phân xử, gỡ sản phẩm.
+  ⑤ Thanh toán → Duyệt: yêu cầu rút tiền.  Duyệt → Thanh toán: duyệt rút tiền, điều chỉnh ví.
+
+  <b>Nguyên tắc</b>: mỗi service chỉ đọc ghi database của mình. Tài khoản cấp vé đăng nhập (JWT), các service tự kiểm.
+  Mỗi database còn 3–4 bảng kỹ thuật: outbox_events, inbox_events (gửi nhận sự kiện an toàn), audit_logs (nhật ký admin), settings (cấu hình).
+endlegend
+@enduml

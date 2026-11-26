@@ -1,0 +1,113 @@
+@startuml 19c-erd-payment-db
+' ERD đầy đủ (tầng 2): 48 bảng nghiệp vụ của 4 database. SINH TỰ ĐỘNG từ schema.prisma, đừng sửa tay:
+'   node scripts/gen-erd-day-du.mjs
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam dpi 130
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 55
+skinparam ArrowColor #172554
+skinparam package {
+  BorderColor #C8A96B
+  FontColor #172554
+  FontStyle bold
+}
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #172554
+  HeaderBackgroundColor #F6F0E3
+  FontColor #172554
+  AttributeFontColor #1F2937
+  AttributeFontSize 11
+  FontSize 13
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #C8A96B
+  FontColor #1F2937
+  FontSize 12
+}
+hide circle
+hide empty methods
+
+title payment_db · Thanh toán: 8 bảng nghiệp vụ
+
+package "payment_db · Thanh toán (8 bảng)" {
+  package "Ví và rút tiền" {
+    entity "seller_earnings\nTiền shop theo đơn" as seller_earnings {
+      * id <<PK>>
+      --
+      order_id → orders
+      shop_order_id → shop_orders
+      shop_id → shops
+      buyer_id → users
+      return_id → returns
+      affiliate_id → affiliates
+    }
+    entity "wallets\nVí (shop, CTV)" as wallets {
+      * id <<PK>>
+      --
+      shop_id → shops
+      affiliate_id → affiliates
+      owner_id → users
+    }
+    entity "wallet_transactions\nBiến động ví" as wallet_transactions {
+      * id <<PK>>
+      --
+      wallet_id <<FK>>
+      withdrawal_id <<FK>>
+      shop_order_id → shop_orders
+    }
+    entity "withdrawals\nYêu cầu rút tiền" as withdrawals {
+      * id <<PK>>
+      --
+      wallet_id <<FK>>
+      owner_id → users
+    }
+  }
+  package "Đối soát" {
+    entity "cod_reconciliations\nĐợt đối soát COD" as cod_reconciliations {
+      * id <<PK>>
+      --
+    }
+    entity "cod_reconciliation_items\nDòng đối soát COD" as cod_reconciliation_items {
+      * id <<PK>>
+      --
+      reconciliation_id <<FK>>
+      shop_order_id → shop_orders
+    }
+  }
+  package "Thanh toán" {
+    entity "payments\nGiao dịch VNPay" as payments {
+      * id <<PK>>
+      --
+      order_id → orders
+    }
+    entity "refunds\nHoàn tiền" as refunds {
+      * id <<PK>>
+      --
+      payment_id <<FK>>
+      order_id → orders
+      shop_order_id → shop_orders
+      return_id → returns
+    }
+  }
+}
+
+wallets ||--o{ wallet_transactions
+withdrawals |o--o{ wallet_transactions
+wallets ||--o{ withdrawals
+cod_reconciliations ||--o{ cod_reconciliation_items
+payments |o--o{ refunds
+
+legend bottom left
+  <b>Đọc sơ đồ</b>
+  ||  đúng một     |o  không hoặc một (khóa ngoại cho phép trống)     o|  không hoặc một     o{  không hoặc nhiều
+  Đường nối: khóa ngoại trong cùng database.  Cột ghi "→ bảng": mã của bảng ở database khác, không có khóa ngoại
+  (mỗi service chỉ đọc ghi database của mình, lấy dữ liệu của service khác qua REST hoặc sự kiện).
+  Mỗi bảng chỉ ghi khóa chính, khóa ngoại, cột nối; cột đầy đủ xem schema.prisma của từng service.
+  Mỗi database còn 3–4 bảng kỹ thuật không vẽ: outbox_events, inbox_events, audit_logs, settings.
+endlegend
+@enduml

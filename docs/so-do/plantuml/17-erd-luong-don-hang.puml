@@ -1,0 +1,161 @@
+@startuml 17-erd-luong-don-hang
+' ERD rút gọn (tầng 2): 10 bảng chính theo dòng chảy một đơn hàng, ký hiệu chân quạ (crow's foot).
+' Nét liền: khóa ngoại trong cùng database. Nét đứt: nối bằng mã giữa hai database khác nhau (không có
+' khóa ngoại, mỗi service chỉ đọc ghi database của mình). Đầy đủ cột và các bảng khác: sơ đồ 09–12.
+' Xuất ảnh: xem docs/so-do/plantuml/README.md
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam dpi 170
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 95
+skinparam ArrowColor #172554
+skinparam ArrowThickness 1.3
+skinparam ArrowFontColor #172554
+skinparam ArrowFontSize 12
+skinparam package {
+  BorderColor #C8A96B
+  FontColor #172554
+  FontSize 15
+  FontStyle bold
+}
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #172554
+  HeaderBackgroundColor #F6F0E3
+  FontColor #172554
+  AttributeFontColor #1F2937
+  AttributeFontSize 12
+  FontSize 14
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #C8A96B
+  FontColor #1F2937
+  FontSize 12
+}
+skinparam note {
+  BackgroundColor #FFFFFF
+  BorderColor #C8A96B
+  FontColor #1F2937
+  FontSize 12
+}
+left to right direction
+hide circle
+hide empty methods
+
+title Luồng dữ liệu một đơn hàng: 10 bảng chính
+
+package "user_db · Tài khoản" as U {
+  entity "users\nNgười dùng" as users {
+    * id : uuid <<PK>>
+    --
+    email
+    full_name
+    status
+  }
+}
+
+package "market_db · Sàn" as M {
+  entity "① shops\nShop" as shops {
+    * id : uuid <<PK>>
+    --
+    owner_id : users.id
+    name
+    status
+  }
+  entity "② products\nSản phẩm" as products {
+    * id : uuid <<PK>>
+    --
+    shop_id <<FK>>
+    name
+    min_price, max_price
+    status
+  }
+  entity "product_variants\nPhân loại (SKU)" as variants {
+    * id : uuid <<PK>>
+    --
+    product_id <<FK>>
+    option1_value, option2_value
+    price
+    stock, reserved
+  }
+  entity "③ orders\nĐơn tổng" as orders {
+    * id : uuid <<PK>>
+    --
+    code
+    buyer_id : users.id
+    payment_method
+    payment_status
+    total
+  }
+  entity "④ shop_orders\nĐơn của từng shop" as shop_orders {
+    * id : uuid <<PK>>
+    --
+    order_id <<FK>>
+    shop_id <<FK>>
+    status
+    total
+    seller_amount
+  }
+  entity "order_items\nMón trong đơn" as order_items {
+    * id : uuid <<PK>>
+    --
+    shop_order_id <<FK>>
+    variant_id <<FK>>
+    price
+    quantity
+  }
+  entity "⑥ shipments\nVận đơn" as shipments {
+    * id : uuid <<PK>>
+    --
+    shop_order_id <<FK>>
+    type : giao / trả
+    ghn_code
+    status
+    cod_amount
+  }
+}
+
+package "payment_db · Thanh toán" as P {
+  entity "⑤ payments\nGiao dịch VNPay" as payments {
+    * id : uuid <<PK>>
+    --
+    order_id : orders.id
+    ref
+    amount
+    status
+  }
+  entity "⑦ wallets\nVí tiền" as wallets {
+    * id : uuid <<PK>>
+    --
+    shop_id : shops.id
+    pending
+    available
+    locked
+  }
+}
+
+users ||..o| shops
+shops ||--o{ products
+products ||--|{ variants
+users ||..o{ orders
+orders ||--|{ shop_orders
+shops ||--o{ shop_orders
+shop_orders ||--|{ order_items
+variants ||--o{ order_items
+orders ||..o{ payments
+shop_orders ||--o{ shipments
+shops ||..o| wallets
+
+legend bottom left
+  <b>Thứ tự dữ liệu sinh ra khi một khách mua hàng</b>
+  ① Người bán mở shop     ② Đăng sản phẩm, mỗi sản phẩm có nhiều phân loại     ③ Khách đặt hàng
+  ④ Đơn tự tách theo từng shop, mỗi đơn shop gồm nhiều món     ⑤ Trả trước qua VNPay (COD thì không có)
+  ⑥ Shop tạo vận đơn giao hàng (trả hàng cũng có vận đơn)     ⑦ Đơn hoàn tất, tiền vào ví shop
+
+  <b>Ký hiệu</b>     ||  đúng một     o|  không hoặc một     |{  một hoặc nhiều     o{  không hoặc nhiều
+  Nét liền: khóa ngoại trong cùng database.  Nét đứt: nối bằng mã giữa hai database (mỗi service chỉ đọc ghi database của mình)
+endlegend
+@enduml

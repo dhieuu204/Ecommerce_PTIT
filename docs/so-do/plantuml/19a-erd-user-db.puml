@@ -1,0 +1,73 @@
+@startuml 19a-erd-user-db
+' ERD đầy đủ (tầng 2): 48 bảng nghiệp vụ của 4 database. SINH TỰ ĐỘNG từ schema.prisma, đừng sửa tay:
+'   node scripts/gen-erd-day-du.mjs
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam dpi 130
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 55
+skinparam ArrowColor #172554
+skinparam package {
+  BorderColor #C8A96B
+  FontColor #172554
+  FontStyle bold
+}
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #172554
+  HeaderBackgroundColor #F6F0E3
+  FontColor #172554
+  AttributeFontColor #1F2937
+  AttributeFontSize 11
+  FontSize 13
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #C8A96B
+  FontColor #1F2937
+  FontSize 12
+}
+hide circle
+hide empty methods
+
+title user_db · Tài khoản: 4 bảng nghiệp vụ
+
+package "user_db · Tài khoản (4 bảng)" {
+  entity "users\nNgười dùng" as users {
+    * id <<PK>>
+    --
+  }
+  entity "verification_codes\nMã xác minh email" as verification_codes {
+    * id <<PK>>
+    --
+    user_id <<FK>>
+  }
+  entity "sessions\nPhiên đăng nhập" as sessions {
+    * id <<PK>>
+    --
+    user_id <<FK>>
+  }
+  entity "addresses\nSổ địa chỉ" as addresses {
+    * id <<PK>>
+    --
+    user_id <<FK>>
+    province_id → provinces
+    district_id → districts
+  }
+}
+
+users ||--o{ verification_codes
+users ||--o{ sessions
+users ||--o{ addresses
+
+legend bottom left
+  <b>Đọc sơ đồ</b>
+  ||  đúng một     |o  không hoặc một (khóa ngoại cho phép trống)     o|  không hoặc một     o{  không hoặc nhiều
+  Đường nối: khóa ngoại trong cùng database.  Cột ghi "→ bảng": mã của bảng ở database khác, không có khóa ngoại
+  (mỗi service chỉ đọc ghi database của mình, lấy dữ liệu của service khác qua REST hoặc sự kiện).
+  Mỗi bảng chỉ ghi khóa chính, khóa ngoại, cột nối; cột đầy đủ xem schema.prisma của từng service.
+  Mỗi database còn 3–4 bảng kỹ thuật không vẽ: outbox_events, inbox_events, audit_logs, settings.
+endlegend
+@enduml

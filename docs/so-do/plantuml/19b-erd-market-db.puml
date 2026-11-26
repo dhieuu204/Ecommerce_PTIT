@@ -1,0 +1,268 @@
+@startuml 19b-erd-market-db
+' ERD đầy đủ (tầng 2): 48 bảng nghiệp vụ của 4 database. SINH TỰ ĐỘNG từ schema.prisma, đừng sửa tay:
+'   node scripts/gen-erd-day-du.mjs
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam dpi 130
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 55
+skinparam ArrowColor #172554
+skinparam package {
+  BorderColor #C8A96B
+  FontColor #172554
+  FontStyle bold
+}
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #172554
+  HeaderBackgroundColor #F6F0E3
+  FontColor #172554
+  AttributeFontColor #1F2937
+  AttributeFontSize 11
+  FontSize 13
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #C8A96B
+  FontColor #1F2937
+  FontSize 12
+}
+hide circle
+hide empty methods
+
+title market_db · Sàn: 30 bảng nghiệp vụ
+
+package "market_db · Sàn (30 bảng)" {
+  package "Vận chuyển" {
+    entity "provinces\nTỉnh/thành" as provinces {
+      * id <<PK>>
+      --
+    }
+    entity "districts\nQuận/huyện" as districts {
+      * id <<PK>>
+      --
+      province_id <<FK>>
+    }
+    entity "wards\nPhường/xã" as wards {
+      * (district_id, code) <<PK>>
+      --
+      district_id <<FK>>
+    }
+    entity "shipments\nVận đơn" as shipments {
+      * id <<PK>>
+      --
+      shop_order_id <<FK>>
+    }
+    entity "shipment_history\nLịch sử vận đơn" as shipment_history {
+      * id <<PK>>
+      --
+      shipment_id <<FK>>
+    }
+  }
+  package "Shop" {
+    entity "shops\nShop" as shops {
+      * id <<PK>>
+      --
+      owner_id → users
+    }
+    entity "shop_applications\nHồ sơ mở shop" as shop_applications {
+      * id <<PK>>
+      --
+      shop_id <<FK>>
+    }
+    entity "shop_follows\nTheo dõi shop" as shop_follows {
+      * (user_id, shop_id) <<PK>>
+      --
+      shop_id <<FK>>
+      user_id → users
+    }
+  }
+  package "Hàng hóa" {
+    entity "categories\nDanh mục" as categories {
+      * id <<PK>>
+      --
+      parent_id <<FK>>
+    }
+    entity "products\nSản phẩm" as products {
+      * id <<PK>>
+      --
+      shop_id <<FK>>
+      category_id <<FK>>
+    }
+    entity "product_variants\nPhân loại (SKU)" as product_variants {
+      * id <<PK>>
+      --
+      product_id <<FK>>
+    }
+    entity "product_images\nẢnh sản phẩm" as product_images {
+      * id <<PK>>
+      --
+      product_id <<FK>>
+    }
+    entity "stock_history\nLịch sử tồn kho" as stock_history {
+      * id <<PK>>
+      --
+      variant_id <<FK>>
+      order_id <<FK>>
+    }
+    entity "product_likes\nThả tim" as product_likes {
+      * (user_id, product_id) <<PK>>
+      --
+      product_id <<FK>>
+      user_id → users
+    }
+  }
+  package "Giỏ và voucher" {
+    entity "cart_items\nGiỏ hàng" as cart_items {
+      * id <<PK>>
+      --
+      variant_id <<FK>>
+      user_id → users
+    }
+    entity "vouchers\nVoucher" as vouchers {
+      * id <<PK>>
+      --
+      shop_id <<FK>>
+    }
+    entity "voucher_usages\nLượt dùng voucher" as voucher_usages {
+      * id <<PK>>
+      --
+      voucher_id <<FK>>
+      order_id <<FK>>
+      shop_order_id <<FK>>
+      user_id → users
+    }
+  }
+  package "Đặt hàng" {
+    entity "checkouts\nLượt đặt hàng" as checkouts {
+      * id <<PK>>
+      --
+      order_id <<FK>>
+      buyer_id → users
+    }
+    entity "orders\nĐơn tổng" as orders {
+      * id <<PK>>
+      --
+      buyer_id → users
+    }
+    entity "shop_orders\nĐơn của từng shop" as shop_orders {
+      * id <<PK>>
+      --
+      order_id <<FK>>
+      shop_id <<FK>>
+      affiliate_id <<FK>>
+    }
+    entity "order_items\nMón trong đơn" as order_items {
+      * id <<PK>>
+      --
+      shop_order_id <<FK>>
+      variant_id <<FK>>
+    }
+    entity "order_history\nLịch sử đơn" as order_history {
+      * id <<PK>>
+      --
+      shop_order_id <<FK>>
+    }
+  }
+  package "Trả hàng" {
+    entity "returns\nYêu cầu trả hàng" as returns {
+      * id <<PK>>
+      --
+      shop_order_id <<FK>>
+      buyer_id → users
+    }
+    entity "return_items\nMón trả" as return_items {
+      * id <<PK>>
+      --
+      return_id <<FK>>
+      order_item_id <<FK>>
+    }
+  }
+  package "Tương tác" {
+    entity "reviews\nĐánh giá" as reviews {
+      * id <<PK>>
+      --
+      order_item_id <<FK>>
+      product_id <<FK>>
+      shop_id <<FK>>
+      buyer_id → users
+    }
+    entity "conversations\nCuộc trò chuyện" as conversations {
+      * id <<PK>>
+      --
+      shop_id <<FK>>
+      buyer_id → users
+    }
+    entity "messages\nTin nhắn" as messages {
+      * id <<PK>>
+      --
+      conversation_id <<FK>>
+    }
+    entity "notifications\nThông báo" as notifications {
+      * id <<PK>>
+      --
+      user_id → users
+    }
+  }
+  package "Cộng tác viên" {
+    entity "affiliates\nCộng tác viên" as affiliates {
+      * id <<PK>>
+      --
+      user_id → users
+    }
+    entity "affiliate_clicks\nLượt bấm link" as affiliate_clicks {
+      * id <<PK>>
+      --
+      affiliate_id <<FK>>
+      user_id → users
+    }
+  }
+}
+
+provinces ||--o{ districts
+districts ||--o{ wards
+shop_orders ||--o{ shipments
+shipments ||--o{ shipment_history
+shops ||--o{ shop_applications
+shops ||--o{ shop_follows
+categories |o--o{ categories
+shops ||--o{ products
+categories ||--o{ products
+products ||--o{ product_variants
+products ||--o{ product_images
+product_variants ||--o{ stock_history
+orders |o--o{ stock_history
+products ||--o{ product_likes
+product_variants ||--o{ cart_items
+shops |o--o{ vouchers
+vouchers ||--o{ voucher_usages
+orders ||--o{ voucher_usages
+shop_orders |o--o{ voucher_usages
+orders |o--o| checkouts
+orders ||--o{ shop_orders
+shops ||--o{ shop_orders
+affiliates |o--o{ shop_orders
+shop_orders ||--o{ order_items
+product_variants ||--o{ order_items
+shop_orders ||--o{ order_history
+shop_orders ||--o| returns
+returns ||--o{ return_items
+order_items ||--o{ return_items
+order_items ||--o| reviews
+products ||--o{ reviews
+shops ||--o{ reviews
+shops ||--o{ conversations
+conversations ||--o{ messages
+affiliates ||--o{ affiliate_clicks
+
+legend bottom left
+  <b>Đọc sơ đồ</b>
+  ||  đúng một     |o  không hoặc một (khóa ngoại cho phép trống)     o|  không hoặc một     o{  không hoặc nhiều
+  Đường nối: khóa ngoại trong cùng database.  Cột ghi "→ bảng": mã của bảng ở database khác, không có khóa ngoại
+  (mỗi service chỉ đọc ghi database của mình, lấy dữ liệu của service khác qua REST hoặc sự kiện).
+  Mỗi bảng chỉ ghi khóa chính, khóa ngoại, cột nối; cột đầy đủ xem schema.prisma của từng service.
+  Mỗi database còn 3–4 bảng kỹ thuật không vẽ: outbox_events, inbox_events, audit_logs, settings.
+endlegend
+@enduml
