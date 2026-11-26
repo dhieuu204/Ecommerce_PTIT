@@ -28,7 +28,9 @@ const URLS = {
 };
 const MARKET_ORIGIN = env('E2E_MARKET_URL', 'http://localhost:3002');
 const PASSWORD = 'demo12345';
-const PRODUCT_QUERY = 'tote'; // "Túi tote vải canvas có khoá kéo" của Galaxy Hub (giá nhỏ, COD không cần duyệt)
+// Sạc nhanh Samsung 25W của Galaxy Hub: giá nhỏ nên đơn COD không phải chờ kiểm tra đơn lớn. Nhiều shop cùng bán
+// mẫu này nên lấy đủ một trang rồi chọn đúng shop.
+const PRODUCT_QUERY = encodeURIComponent('sạc nhanh 25W Samsung');
 
 // socket.io-client nằm trong apps/web (web dùng nó), nạp từ đó để không thêm thư viện ở gốc
 const requireWeb = createRequire(
@@ -134,7 +136,7 @@ async function main() {
   ok('Người mua và chủ shop kết nối Socket.IO');
 
   // ----- Đặt hàng COD -----
-  const found = await call('market', `/products?q=${PRODUCT_QUERY}&pageSize=5`);
+  const found = await call('market', `/products?q=${PRODUCT_QUERY}&pageSize=20`);
   const card = found.items.find((p) => p.shop.name === 'Galaxy Hub');
   if (!card) fail('Không thấy sản phẩm demo, đã chạy `pnpm seed:demo` chưa?');
   const product = await call('market', `/products/${card.id}`, { token: buyer });
