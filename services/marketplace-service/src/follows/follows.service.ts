@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AppError, PageQuery, skipTake, toPage, type AuthUser } from '@san/nest-common';
 import type { Page } from '@san/shared';
 import { PRODUCT_CARD_INCLUDE, toProductCard, type ProductCard } from '../catalog/catalog.service';
+import { withFlash } from '../flash-sales/flash-cards';
 import { PrismaService } from '../prisma.service';
 import { ratingAvg } from '../reviews/rating';
 
@@ -138,15 +139,13 @@ export class FollowsService {
       }),
       this.prisma.productLike.count({ where }),
     ]);
-    return toPage(
-      rows.map((r): LikedProduct => ({
-        ...toProductCard(r.product),
-        available: r.product.status === 'ACTIVE' && r.product.shop.status === 'ACTIVE',
-        likedAt: r.createdAt,
-      })),
-      total,
-      q,
-    );
+    const cards = rows.map((r): LikedProduct => ({
+      ...toProductCard(r.product),
+      available: r.product.status === 'ACTIVE' && r.product.shop.status === 'ACTIVE',
+      likedAt: r.createdAt,
+    }));
+    // Giá Flash Sale đang chạy (FLS-03), như thẻ ở trang tìm kiếm
+    return toPage(await withFlash(this.prisma, cards), total, q);
   }
 
   private async followState(userId: string, shopId: string): Promise<FollowState> {

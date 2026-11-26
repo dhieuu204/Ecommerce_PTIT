@@ -754,3 +754,21 @@ Quy ước như các phase trước: cần đăng nhập trừ chỗ ghi "công 
 5. Đơn có tiền → hoa hồng vào ngăn đang giữ; đơn hoàn tất và tiền đã về sàn → khả dụng → CTV **Ví và rút tiền** → admin `FINANCE` duyệt và chi như rút tiền của shop.
 6. Admin `MODERATION` khóa CTV vi phạm ở **Cộng tác viên** → link ngừng tính đơn mới, CTV không rút được tiền.
 
+## 10. Flash Sale và voucher Free Ship (sau P7)
+
+Quyết định và luật ở `docs/phan-tich/16-quyet-dinh-flash-sale-free-ship.md`.
+
+### Flash Sale (FLS-01..03), marketplace-service (`/api/market/v1`)
+
+| API | Ai gọi | Mã | Quy tắc |
+| --- | --- | --- | --- |
+| GET `/flash-sales/slots` | Mọi người | FLS-03 | Khung đang chạy và các khung bắt đầu trong `FLASH_SALE_DAYS_AHEAD` ngày tới: `startAt`, `endAt`, `running`, `productCount` (sản phẩm còn bán được). Khung giờ cố định theo `FLASH_SALE_HOURS` (giờ Việt Nam), nối liền nhau. |
+| GET `/flash-sales` | Mọi người | FLS-03 | `startAt` (bỏ trống = khung đang chạy; không phải giờ bắt đầu của khung nào → 400), phân trang. Thẻ sản phẩm kèm `flashSale: { flashPrice, originalPrice, quantity, sold }` (giá Flash thấp nhất và giá gạch ngang của chính phân loại đó, tổng suất, đã bán). Giảm nhiều trước, hết suất xếp cuối. Chỉ sản phẩm, shop đang bán và phân loại còn bán. |
+| GET `/shops/me/flash-sales/slots` | Chủ shop | FLS-01 | `rules: { minDiscountPercent, perUserLimit }` (bảng settings) và các khung như trên, thêm `myProductCount`, `locked` (đã bắt đầu). |
+| GET `/shops/me/flash-sales?startAt=` | Chủ shop | FLS-01 | Sản phẩm shop đã đăng ký trong khung: từng phân loại có giá bán, số còn bán được, giá Flash, số suất, đã bán. |
+| PUT `/shops/me/flash-sales` | Chủ shop `ACTIVE` | FLS-01 | `{ startAt, productId, variants: [{ variantId, flashPrice, quantity }] }`: đăng ký hoặc sửa; phân loại đã đăng ký mà không gửi lên thì bỏ. Luật: khung chưa bắt đầu (409 `FLASH_SALE_STARTED`) và trong số ngày được đăng ký trước; sản phẩm của shop đang bán (khác shop → 404); giá Flash ≤ giá bán × (100 − `flash_sale_min_discount_percent`)% và ≥ `PRICE_MIN`; số suất ≤ số còn bán được. Sai → 400 chỉ rõ ô (`variants.0.flashPrice`). Shop bị đình chỉ → 409 `SHOP_NOT_ACTIVE`. Trả lại danh sách của shop trong khung. |
+| DELETE `/shops/me/flash-sales/{productId}?startAt=` | Chủ shop | FLS-01 | Bỏ cả sản phẩm khỏi khung chưa bắt đầu. |
+| GET `/products/{id}` (bổ sung) | Mọi người | FLS-03 | Thêm `flashSale`: khung đang chạy hoặc sắp tới gần nhất của sản phẩm `{ startAt, endAt, running, perUserLimit, variants: [{ variantId, flashPrice, quantity, remaining }] }`; null khi không có. |
+| GET `/products`, `/me/liked-products` (bổ sung) | | FLS-03 | Thẻ thêm `flash: { price, endAt }` khi có phân loại đang trong khung và còn suất; lọc, sắp xếp theo giá vẫn dùng giá thường. |
+| GET `/cart`, POST `/checkout/preview` (bổ sung) | Người mua | FLS-02 | Mỗi dòng thêm `flash: { itemId, endAt, flashPrice, note }` khi phân loại đang Flash Sale: `itemId` có giá trị = dòng tính giá Flash; trống = tính giá thường, `note` ghi lý do (vượt suất còn lại hoặc vượt `flash_sale_per_user_limit`, tính cả đơn trước chưa hủy). `price`, `lineTotal` theo giá đang tính. |
+| POST `/orders` (bổ sung) | Người mua | FLS-02 | Trong cùng giao dịch đặt hàng tăng số đã bán của dòng Flash bằng câu lệnh có điều kiện (còn đủ suất, khung còn chạy); không đủ → 409 `CHECKOUT_CHANGED` ("… không còn giá Flash Sale"). Dòng đơn lưu `flash_sale_item_id`. Hủy đơn con trả lại suất. |

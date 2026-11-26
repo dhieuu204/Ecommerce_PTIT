@@ -154,6 +154,12 @@ export class OrderLifecycle {
             UPDATE product_variants SET reserved = GREATEST(reserved - ${item.quantity}, 0)
             WHERE id = ${item.variantId}::uuid`;
         }
+        // Dòng mua giá Flash Sale: trả lại suất (FLS-02, docs/phan-tich/16 mục 2.7)
+        if (item.flashSaleItemId) {
+          await tx.$executeRaw`
+            UPDATE flash_sale_items SET sold = GREATEST(sold - ${item.quantity}, 0), updated_at = now()
+            WHERE id = ${item.flashSaleItemId}::uuid`;
+        }
       }
       await this.returnVouchers(tx, { orderId, shopOrderId: so.id }, now);
     }

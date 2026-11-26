@@ -9,6 +9,7 @@ import {
   IconTicket,
   IconTrash,
 } from '@tabler/icons-react';
+import { FlashLineTag } from '@/components/catalog/flash-strip';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -510,6 +511,11 @@ function CartRow({ item, onToggle }: { item: CartItem; onToggle: () => void }) {
             }
           />
           <StateNote item={item} onReduce={() => setQuantity.mutate(item.available)} />
+          {item.flash && (
+            <div className="mt-1.5">
+              <FlashLineTag flash={item.flash} />
+            </div>
+          )}
 
           {/* Giá, số lượng trên màn hẹp */}
           <div className="mt-2.5 flex items-end justify-between gap-2 lg:hidden">

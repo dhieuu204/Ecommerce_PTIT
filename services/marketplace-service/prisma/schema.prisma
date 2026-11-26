@@ -214,12 +214,13 @@ model Product {
   /// Từ khóa tìm kiếm đã bỏ dấu, PostgreSQL tự tính từ tên (cột GENERATED viết tay trong migration p2)
   searchVector   Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, f_unaccent(lower((name)::text)))")) @map("search_vector")
 
-  shop     Shop             @relation(fields: [shopId], references: [id])
-  category Category         @relation(fields: [categoryId], references: [id])
-  variants ProductVariant[]
-  images   ProductImage[]
-  reviews  Review[]
-  likes    ProductLike[]
+  shop           Shop             @relation(fields: [shopId], references: [id])
+  category       Category         @relation(fields: [categoryId], references: [id])
+  variants       ProductVariant[]
+  images         ProductImage[]
+  reviews        Review[]
+  likes          ProductLike[]
+  flashSaleItems FlashSaleItem[]
 
   @@index([shopId, status])
   @@index([categoryId, status])
@@ -246,13 +247,42 @@ model ProductVariant {
   /// false = seller đã bỏ tổ hợp này; giữ dòng vì giỏ hàng và đơn cũ còn trỏ tới
   active        Boolean @default(true)
 
-  product    Product        @relation(fields: [productId], references: [id])
-  stockLogs  StockHistory[]
-  cartItems  CartItem[]
-  orderItems OrderItem[]
+  product        Product         @relation(fields: [productId], references: [id])
+  stockLogs      StockHistory[]
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  flashSaleItems FlashSaleItem[]
 
   @@unique([productId, option1Value, option2Value])
   @@map("product_variants")
+}
+
+/// Một phân loại shop đăng ký bán giá Flash Sale trong một khung giờ (FLS-01). Khung giờ cố định mỗi ngày
+/// (FLASH_SALE_HOURS), nhận diện bằng giờ bắt đầu. Số suất là trần bán giá Flash, không giữ riêng tồn kho
+model FlashSaleItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  shopId     String   @map("shop_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  variantId  String   @map("variant_id") @db.Uuid
+  /// Khung giờ [start_at, end_at)
+  startAt    DateTime @map("start_at") @db.Timestamptz(3)
+  endAt      DateTime @map("end_at") @db.Timestamptz(3)
+  /// Giá Flash (đồng), thấp hơn giá đang bán ít nhất flash_sale_min_discount_percent %
+  flashPrice Int      @map("flash_price")
+  /// Số suất bán giá Flash và số đã bán (trừ lại khi đơn con bị hủy)
+  quantity   Int
+  sold       Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product    Product        @relation(fields: [productId], references: [id])
+  variant    ProductVariant @relation(fields: [variantId], references: [id])
+  orderItems OrderItem[]
+
+  @@unique([variantId, startAt])
+  @@index([startAt, endAt])
+  @@index([shopId, startAt])
+  @@map("flash_sale_items")
 }
 
 /// Ảnh sản phẩm: tối đa 9 ảnh chung + 1 ảnh cho mỗi lựa chọn của nhóm 1 (ví dụ mỗi màu)
@@ -624,12 +654,15 @@ model OrderItem {
   /// Hoa hồng CTV chụp lúc đặt (P7): tỉ lệ phần vạn và số tiền của dòng; 0 = không có
   commissionRate   Int     @default(0) @map("commission_rate")
   commission       Int     @default(0)
+  /// Dòng mua giá Flash Sale (FLS-02); trống = giá thường
+  flashSaleItemId  String? @map("flash_sale_item_id") @db.Uuid
 
-  shopOrder   ShopOrder      @relation(fields: [shopOrderId], references: [id])
-  variant     ProductVariant @relation(fields: [variantId], references: [id])
-  returnItems ReturnItem[]
+  shopOrder     ShopOrder      @relation(fields: [shopOrderId], references: [id])
+  variant       ProductVariant @relation(fields: [variantId], references: [id])
+  flashSaleItem FlashSaleItem? @relation(fields: [flashSaleItemId], references: [id])
+  returnItems   ReturnItem[]
   /// Đánh giá của dòng hàng này (P6), mỗi dòng tối đa một
-  review      Review?
+  review        Review?
 
   @@index([shopOrderId])
   @@map("order_items")

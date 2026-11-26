@@ -4,6 +4,12 @@ import { ORDER_PLACED } from '@san/shared';
 import { randomInt, randomUUID } from 'node:crypto';
 import { lineCommissions, pickClick } from '../affiliates/commission';
 import { AppConfig } from '../config';
+import {
+  activeOffers,
+  boughtByBuyer,
+  priceLine,
+  type LineFlash,
+} from '../flash-sales/flash-pricing';
 import { Notifier } from '../notifications/notifier.service';
 import { PrismaService } from '../prisma.service';
 import { MarketSetting } from '../settings';
@@ -26,8 +32,11 @@ export interface CheckoutLine {
   /** Ví dụ "Đen, 128GB"; '' nếu không phân loại */
   variantName: string;
   image: string | null;
+  /** Giá Flash Sale khi đang áp (FLS-02), không thì giá bán */
   price: number;
   originalPrice: number | null;
+  /** Phân loại đang Flash Sale: đang áp cho dòng này (itemId) hay vì sao không; null = không có */
+  flash: LineFlash | null;
   quantity: number;
   /** Khối lượng 1 sản phẩm (gram) */
   weight: number;
@@ -345,6 +354,26 @@ export class CheckoutService {
       }
     }
 
+    // Giữ suất Flash Sale (FLS-02): chỉ tăng khi còn đủ suất và khung còn chạy, nên nhiều người đặt cùng lúc
+    // không bán quá số suất
+    for (const line of d.shops.flatMap((x) => x.items)) {
+      if (!line.flash?.itemId) continue;
+      const ok = await tx.$executeRaw`
+        UPDATE flash_sale_items SET sold = sold + ${line.quantity}, updated_at = now()
+        WHERE id = ${line.flash.itemId}::uuid AND sold + ${line.quantity} <= quantity
+          AND start_at <= now() AND end_at > now()`;
+      if (ok === 0) {
+        throw new AppError(
+          409,
+          'CHECKOUT_CHANGED',
+          `"${line.productName}" vừa hết suất Flash Sale.`,
+          {
+            problems: [`"${line.productName}" vừa hết suất Flash Sale hoặc khung đã kết thúc.`],
+          },
+        );
+      }
+    }
+
     // Giữ lượt voucher: chỉ tăng khi còn lượt và voucher đang chạy
     const vouchers = [
       ...d.shops.flatMap((x) => (x.shopVoucher ? [x.shopVoucher] : [])),
@@ -480,6 +509,7 @@ export class CheckoutService {
           discount: l.discount,
           commissionRate: affiliate ? commissions[j]!.rate : 0,
           commission: affiliate ? commissions[j]!.commission : 0,
+          flashSaleItemId: l.flash?.itemId ?? null,
         })),
       });
       await tx.orderHistory.create({
@@ -693,6 +723,21 @@ export class CheckoutService {
       throw new AppError(400, 'EMPTY_CHECKOUT', 'Chưa chọn sản phẩm nào để đặt hàng.');
     }
 
+    // Giá Flash Sale (FLS-02): lúc đặt hàng tính lại trong cùng giao dịch, đã khóa theo người mua
+    const offers = await activeOffers(
+      db,
+      rows.map((r) => r.variantId),
+      new Date(),
+    );
+    const [bought, perUserLimit] = await Promise.all([
+      boughtByBuyer(
+        db,
+        buyerId,
+        [...offers.values()].map((o) => o.itemId),
+      ),
+      this.settings.get(MarketSetting.flashSalePerUserLimit),
+    ]);
+
     const problems: CheckoutProblem[] = [];
     const groups = new Map<
       string,
@@ -726,6 +771,14 @@ export class CheckoutService {
         (v.option1Value && p.images.find((i) => i.option1Value === v.option1Value)) ||
         p.images.find((i) => !i.option1Value) ||
         p.images[0];
+      const offer = offers.get(v.id);
+      const priced = priceLine(
+        v,
+        row.quantity,
+        offer,
+        offer ? (bought.get(offer.itemId) ?? 0) : 0,
+        perUserLimit,
+      );
       let g = groups.get(p.shop.id);
       if (!g) {
         g = { shop: p.shop, items: [] };
@@ -738,11 +791,12 @@ export class CheckoutService {
         productName: p.name,
         variantName: [v.option1Value, v.option2Value].filter(Boolean).join(', '),
         image: image?.url ?? null,
-        price: v.price,
-        originalPrice: v.originalPrice,
+        price: priced.price,
+        originalPrice: priced.originalPrice,
+        flash: priced.flash,
         quantity: row.quantity,
         weight: p.weight,
-        lineTotal: v.price * row.quantity,
+        lineTotal: priced.price * row.quantity,
         available,
         state,
       });
@@ -980,7 +1034,11 @@ function diff(before: CheckoutData, now: CheckoutData): string[] {
       for (const i of s.items) {
         const old = lines.get(i.cartItemId);
         if (!old) out.push(`Giỏ hàng có thay đổi ở "${i.productName}".`);
-        else if (old.price !== i.price) {
+        else if (old.flash?.itemId && !i.flash?.itemId) {
+          out.push(
+            `"${i.productName}" không còn giá Flash Sale (${i.flash?.note ?? 'khung giờ đã kết thúc'}).`,
+          );
+        } else if (old.price !== i.price) {
           out.push(`Giá "${i.productName}" đổi từ ${money(old.price)} thành ${money(i.price)}.`);
         } else if (old.quantity !== i.quantity) {
           out.push(`Số lượng "${i.productName}" trong giỏ đã đổi.`);

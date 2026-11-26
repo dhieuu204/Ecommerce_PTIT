@@ -4,73 +4,35 @@ import {
   IconChevronRight,
   IconFlameFilled,
 } from '@tabler/icons-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { useProductSearch } from '@/components/catalog/browse-query';
-import { discountPercent, formatSold } from '@/components/catalog/product-card';
+import { discountPercent } from '@/components/catalog/product-card';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { ProductCardData } from '@/lib/catalog-types';
+import { API, api } from '@/lib/api';
+import type { FlashSaleCard, FlashSlot } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
+import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { HOME_BEST_SELLING } from './home-sections';
 
 /*
- * Flash Sale trang chủ, chuyển từ giao diện FlashSale của web cũ của chủ đồ án (repo dhieuu204/thayvinh,
- * front-end/haha/src/components/FlashSale): khung trắng viền mảnh, ảnh chữ Flash Sale, "Kết thúc trong" có ô
- * giờ / phút / giây, hàng thẻ cuộn ngang có nút ‹ ›, thanh tiến độ chạy bằng motion (framer-motion).
+ * Flash Sale trang chủ (FLS-03), giao diện chuyển từ FlashSale của web cũ của chủ đồ án (repo dhieuu204/thayvinh,
+ * front-end/haha/src/components/FlashSale): khung trắng viền mảnh, chữ Flash Sale, "Kết thúc trong" có ô giờ /
+ * phút / giây, hàng thẻ cuộn ngang có nút ‹ ›, thanh suất đã bán chạy bằng motion.
  *
- * Khung giờ theo Shopee: mỗi ngày 6 khung bắt đầu lúc 0h, 9h, 12h, 15h, 18h, 21h (giờ Việt Nam); tab hiện
- * khung đang diễn ra và các khung sắp diễn ra, đồng hồ đếm "Kết thúc trong" / "Bắt đầu sau".
- *
- * Sàn CHƯA có bảng Flash Sale ở backend (giá suất, số suất theo khung): giá hiện là giá giảm shop đặt sẵn,
- * mỗi khung chỉ xoay sang nhóm sản phẩm giảm giá khác. Có tính năng Flash Sale thật thì thay `slotProducts`
- * bằng dữ liệu API, phần giao diện giữ nguyên.
+ * Dữ liệu thật: khung giờ từ GET /flash-sales/slots (giờ cố định mỗi ngày, cấu hình ở máy chủ), sản phẩm của
+ * khung từ GET /flash-sales?startAt= với giá Flash, số suất, số đã bán do shop đăng ký (docs/phan-tich/16).
  */
 
+/** Số tab: khung đang diễn ra + các khung kế tiếp có hàng */
+const TAB_COUNT = 4;
+/** Số thẻ mỗi khung */
+const SLOT_SIZE = 20;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 /** Giờ Việt Nam lệch UTC +7 (không đổi giờ theo mùa) */
 const VN_OFFSET_MS = 7 * HOUR_MS;
-/** Giờ bắt đầu các khung Flash Sale trong ngày (giờ Việt Nam), theo lịch Shopee */
-const SLOT_HOURS = [0, 9, 12, 15, 18, 21];
-/** Số tab: khung đang diễn ra + các khung kế tiếp */
-const TAB_COUNT = 4;
-/** Số thẻ mỗi khung */
-const SLOT_SIZE = 10;
-/**
- * Ảnh chữ "Flash Sale" như web cũ (ảnh của trang khác, đặt trong public/home/banners-temp, KHÔNG commit,
- * xem .gitignore). Máy không có file thì hiện chữ tự dựng.
- */
-const TITLE_IMAGE = '/home/banners-temp/flash-sale-title.png';
-
-interface Slot {
-  /** Số thứ tự khung tính từ mốc 1970 (khác nhau cho mọi khung, dùng làm khóa và để xoay sản phẩm) */
-  key: number;
-  start: number;
-  end: number;
-}
-
-/** Khung chứa thời điểm `now` (mốc UTC, ms) */
-function slotAt(now: number): Slot {
-  const vn = now + VN_OFFSET_MS;
-  const day = Math.floor(vn / DAY_MS);
-  const hour = Math.floor((vn % DAY_MS) / HOUR_MS);
-  let i = SLOT_HOURS.length - 1;
-  while (SLOT_HOURS[i]! > hour) i--;
-  const dayStart = day * DAY_MS - VN_OFFSET_MS;
-  const start = dayStart + SLOT_HOURS[i]! * HOUR_MS;
-  const end =
-    i + 1 < SLOT_HOURS.length ? dayStart + SLOT_HOURS[i + 1]! * HOUR_MS : dayStart + DAY_MS;
-  return { key: day * SLOT_HOURS.length + i, start, end };
-}
-
-/** Khung đang diễn ra và các khung kế tiếp */
-function upcomingSlots(now: number): Slot[] {
-  const slots = [slotAt(now)];
-  while (slots.length < TAB_COUNT) slots.push(slotAt(slots[slots.length - 1]!.end));
-  return slots;
-}
 
 const hhmm = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
@@ -128,20 +90,8 @@ function Countdown({ now, to, label }: { now: number; to: number; label: string 
   );
 }
 
-/** Ảnh chữ Flash Sale; không có ảnh thì chữ "FLASH ⚡ SALE" tự dựng */
+/** Chữ "FLASH ⚡ SALE" tự dựng bằng màu của sàn */
 function FlashSaleTitle() {
-  const [failed, setFailed] = useState(false);
-  if (!failed) {
-    return (
-      <img
-        src={TITLE_IMAGE}
-        alt="Flash Sale"
-        onError={() => setFailed(true)}
-        draggable={false}
-        className="h-10 w-auto object-contain select-none"
-      />
-    );
-  }
   return (
     <h2 className="flex items-center text-[1.625rem] leading-none font-extrabold tracking-tight uppercase italic select-none">
       <span className="bg-gradient-to-r from-header-from to-header-to bg-clip-text pr-0.5 text-transparent">
@@ -163,13 +113,13 @@ function SlotTab({
   now,
   onSelect,
 }: {
-  slot: Slot;
+  slot: FlashSlot;
   live: boolean;
   active: boolean;
   now: number;
   onSelect: () => void;
 }) {
-  const tomorrow = vnDay(slot.start) > vnDay(now);
+  const tomorrow = vnDay(Date.parse(slot.startAt)) > vnDay(now);
   return (
     <button
       type="button"
@@ -182,7 +132,7 @@ function SlotTab({
       )}
     >
       <span className="text-sm font-bold tabular-nums">
-        {hhmm.format(slot.start)} - {hhmm.format(slot.end)}
+        {hhmm.format(new Date(slot.startAt))} - {hhmm.format(new Date(slot.endAt))}
       </span>
       <span className={cn('text-xs font-medium', live && 'text-navy')}>
         {live ? 'Đang diễn ra' : tomorrow ? 'Ngày mai' : 'Sắp diễn ra'}
@@ -198,22 +148,30 @@ function SlotTab({
   );
 }
 
+/** Chữ trên thanh suất của thẻ đang bán */
+function stockText(quantity: number, sold: number): string {
+  const left = quantity - sold;
+  if (left <= 0) return 'Đã hết suất';
+  if (left <= Math.max(2, quantity * 0.2)) return `Chỉ còn ${left} suất`;
+  return `Đã bán ${sold}/${quantity}`;
+}
+
 /**
- * Thẻ sản phẩm Flash Sale: ô ảnh nền xám nhạt có nhãn -%, tên 2 dòng, giá cam + giá gốc gạch ngang, thanh
- * tiến độ "Đã bán" (độ dài so với món bán chạy nhất trong khung, chạy ra khi cuộn tới). Khung sắp diễn ra:
- * thanh ghi giờ mở bán.
+ * Thẻ sản phẩm Flash Sale: ô ảnh nền xám nhạt có nhãn -%, tên 2 dòng, giá Flash cam + giá gạch ngang, thanh suất
+ * "Đã bán N/M" (chạy ra khi cuộn tới). Khung sắp diễn ra: thanh ghi giờ mở bán và số suất.
  */
 function FlashCard({
   product: p,
-  fill,
   opensAt,
 }: {
-  product: ProductCardData;
-  fill: number;
+  product: FlashSaleCard;
   /** Có khi khung chưa bắt đầu: "12:00" */
   opensAt?: string;
 }) {
-  const pct = discountPercent(p.minPrice, p.originalPrice);
+  const { flashPrice, originalPrice, quantity, sold } = p.flashSale;
+  const pct = discountPercent(flashPrice, originalPrice);
+  const soldOut = sold >= quantity;
+  const fill = quantity > 0 ? Math.min(1, sold / quantity) : 0;
   return (
     <Link
       to={`/san-pham/${p.id}`}
@@ -226,7 +184,10 @@ function FlashCard({
             alt={p.name}
             loading="lazy"
             decoding="async"
-            className="max-h-[125px] w-auto object-contain mix-blend-multiply transition-transform duration-500 group-hover:scale-105"
+            className={cn(
+              'max-h-[125px] w-auto object-contain mix-blend-multiply transition-transform duration-500 group-hover:scale-105',
+              soldOut && !opensAt && 'opacity-50',
+            )}
           />
         )}
         {pct > 0 && (
@@ -241,34 +202,30 @@ function FlashCard({
           {p.name}
         </p>
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          <span className="text-sm font-bold text-navy">{formatMoney(p.minPrice)}</span>
+          <span className="text-sm font-bold text-navy">{formatMoney(flashPrice)}</span>
           {pct > 0 && (
             <span className="text-[11px] text-ink/50 line-through">
-              {formatMoney(p.originalPrice!)}
+              {formatMoney(originalPrice)}
             </span>
           )}
         </div>
 
-        {/* Thanh tiến độ: chữ nằm giữa thanh */}
+        {/* Thanh suất: chữ nằm giữa thanh */}
         <div className="mt-auto pt-2.5">
           <div className="relative h-5 overflow-hidden rounded-full bg-mist">
-            {!opensAt && p.inStock && (
+            {!opensAt && (
               <motion.div
                 className="h-full rounded-full bg-gradient-to-r from-navy-600 to-champagne"
                 initial={{ width: 0 }}
-                whileInView={{ width: `${Math.round(fill * 100)}%` }}
+                whileInView={{ width: `${Math.round(Math.max(fill, 0.06) * 100)}%` }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, ease: 'easeOut' }}
               />
             )}
             <div className="absolute inset-0 flex items-center justify-center gap-1">
-              {!opensAt && p.inStock && <IconFlameFilled className="size-[11px] text-navy" />}
+              {!opensAt && !soldOut && <IconFlameFilled className="size-[11px] text-navy" />}
               <span className="text-[10px] font-semibold text-charcoal">
-                {opensAt
-                  ? `Mở bán lúc ${opensAt}`
-                  : p.inStock
-                    ? `Đã bán ${formatSold(p.soldCount)}`
-                    : 'Tạm hết hàng'}
+                {opensAt ? `Mở bán lúc ${opensAt} · ${quantity} suất` : stockText(quantity, sold)}
               </span>
             </div>
           </div>
@@ -296,68 +253,87 @@ function CarouselArrow({ left, onClick }: { left?: boolean; onClick: () => void 
   );
 }
 
-/** Nhóm sản phẩm của một khung: xoay danh sách hàng giảm giá theo số thứ tự khung */
-function slotProducts(pool: ProductCardData[], slot: Slot) {
-  if (pool.length === 0) return [];
-  const start = (slot.key * 3) % pool.length;
-  return Array.from(
-    { length: Math.min(SLOT_SIZE, pool.length) },
-    (_, i) => pool[(start + i) % pool.length]!,
-  );
-}
-
 export function FlashSaleSection() {
-  const q = useProductSearch(HOME_BEST_SELLING);
   const now = useNow();
-  const liveKey = slotAt(now).key;
-  const slots = upcomingSlots(now);
-  // Khung đang chọn; null = khung đang diễn ra (tự sang khung mới khi hết giờ)
-  const [picked, setPicked] = useState<number | null>(null);
-  const slot = slots.find((s) => s.key === picked) ?? slots[0]!;
-  const live = slot.key === liveKey;
+  const qc = useQueryClient();
+  const slots = useQuery({
+    queryKey: ['flash', 'slots'],
+    queryFn: () => api<FlashSlot[]>(`${API.market}/flash-sales/slots`),
+    refetchInterval: 60_000,
+  });
+  // Khung đang chạy và các khung sắp tới có hàng
+  const all = slots.data ?? [];
+  const tabs = [
+    ...all.filter((s) => s.running),
+    ...all.filter((s) => !s.running && s.productCount > 0),
+  ].slice(0, TAB_COUNT);
+  // Khung đang chọn; null = khung có hàng đầu tiên (đang diễn ra nếu có hàng)
+  const [picked, setPicked] = useState<string | null>(null);
+  const slot =
+    tabs.find((s) => s.startAt === picked) ?? tabs.find((s) => s.productCount > 0) ?? tabs[0];
+  const live = !!slot?.running;
+
+  // Hết giờ khung đang chạy: tải lại khung và sản phẩm (mỗi lần hết khung một lần)
+  const liveEnd = all.find((s) => s.running)?.endAt;
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (liveEnd && now >= Date.parse(liveEnd) && handled.current !== liveEnd) {
+      handled.current = liveEnd;
+      setPicked(null);
+      void qc.invalidateQueries({ queryKey: ['flash'] });
+    }
+  }, [now, liveEnd, qc]);
+
+  const items = useQuery({
+    queryKey: ['flash', 'items', slot?.startAt],
+    queryFn: () =>
+      api<Page<FlashSaleCard>>(`${API.market}/flash-sales`, {
+        query: { startAt: slot!.startAt, pageSize: SLOT_SIZE },
+      }),
+    enabled: !!slot,
+    refetchInterval: live ? 60_000 : false,
+  });
 
   const trackRef = useRef<HTMLDivElement>(null);
   const scroll = useCallback((dir: number) => {
     trackRef.current?.scrollBy({ left: dir * 400, behavior: 'smooth' });
   }, []);
 
-  // Hàng giảm giá trong danh sách bán chạy, giảm nhiều trước
-  const pool = (q.data?.items ?? [])
-    .map((p) => ({ p, pct: discountPercent(p.minPrice, p.originalPrice) }))
-    .filter((d) => d.pct > 0)
-    .sort((a, b) => b.pct - a.pct)
-    .map((d) => d.p);
-  const products = slotProducts(pool, slot);
-  const maxSold = Math.max(1, ...products.map((p) => p.soldCount));
-
-  if (q.isError || (q.data && pool.length === 0)) return null;
+  // Lỗi tải hoặc không khung nào có hàng: ẩn cả khối
+  if (slots.isError || (slots.isSuccess && !tabs.some((s) => s.productCount > 0))) return null;
+  const loading = slots.isPending || items.isPending;
+  const products = items.data?.items ?? [];
 
   return (
     <MotionConfig reducedMotion="user">
       <section className="mx-auto max-w-7xl px-4 pt-8 md:pt-10">
         <div className="relative overflow-hidden rounded-2xl border border-black/[0.06] bg-card px-4 py-4 shadow-[0_4px_20px_rgba(0,0,0,0.05)] md:px-6">
-          {/* Đầu khối: ảnh chữ | đồng hồ | các khung giờ */}
+          {/* Đầu khối: chữ Flash Sale | đồng hồ | các khung giờ */}
           <div className="mt-1 mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
             <FlashSaleTitle />
-            <div className="h-7 w-px bg-black/[0.08]" />
-            <Countdown
-              now={now}
-              to={live ? slot.end : slot.start}
-              label={live ? 'Kết thúc trong' : 'Bắt đầu sau'}
-            />
+            {slot && (
+              <>
+                <div className="h-7 w-px bg-black/[0.08]" />
+                <Countdown
+                  now={now}
+                  to={Date.parse(live ? slot.endAt : slot.startAt)}
+                  label={live ? 'Kết thúc trong' : 'Bắt đầu sau'}
+                />
+              </>
+            )}
             <div
               role="tablist"
               aria-label="Khung giờ Flash Sale"
               className="-mx-4 flex w-[calc(100%+2rem)] overflow-x-auto border-b border-black/[0.06] px-4 [scrollbar-width:none] lg:mx-0 lg:ml-auto lg:w-auto lg:border-0 lg:px-0 [&::-webkit-scrollbar]:hidden"
             >
-              {slots.map((s) => (
+              {tabs.map((s) => (
                 <SlotTab
-                  key={s.key}
+                  key={s.startAt}
                   slot={s}
-                  live={s.key === liveKey}
-                  active={s.key === slot.key}
+                  live={s.running}
+                  active={s.startAt === slot?.startAt}
                   now={now}
-                  onSelect={() => setPicked(s.key === liveKey ? null : s.key)}
+                  onSelect={() => setPicked(s.startAt)}
                 />
               ))}
             </div>
@@ -368,7 +344,7 @@ export function FlashSaleSection() {
             <CarouselArrow left onClick={() => scroll(-1)} />
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={slot.key}
+                key={slot?.startAt ?? 'loading'}
                 ref={trackRef}
                 initial={{ opacity: 0, x: 24 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -376,18 +352,23 @@ export function FlashSaleSection() {
                 transition={{ duration: 0.25, ease: 'easeOut' }}
                 className="flex snap-x gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
-                {q.isPending
-                  ? Array.from({ length: 6 }, (_, i) => (
-                      <Skeleton key={i} className="h-[290px] w-[180px] shrink-0 rounded-2xl" />
-                    ))
-                  : products.map((p) => (
-                      <FlashCard
-                        key={p.id}
-                        product={p}
-                        fill={Math.max(0.12, p.soldCount / maxSold)}
-                        opensAt={live ? undefined : hhmm.format(slot.start)}
-                      />
-                    ))}
+                {loading ? (
+                  Array.from({ length: 6 }, (_, i) => (
+                    <Skeleton key={i} className="h-[290px] w-[180px] shrink-0 rounded-2xl" />
+                  ))
+                ) : products.length ? (
+                  products.map((p) => (
+                    <FlashCard
+                      key={p.id}
+                      product={p}
+                      opensAt={live || !slot ? undefined : hhmm.format(new Date(slot.startAt))}
+                    />
+                  ))
+                ) : (
+                  <p className="w-full py-10 text-center text-sm text-ink/55">
+                    Khung giờ này chưa có sản phẩm, bạn xem các khung sắp diễn ra nhé.
+                  </p>
+                )}
               </motion.div>
             </AnimatePresence>
             <CarouselArrow onClick={() => scroll(1)} />

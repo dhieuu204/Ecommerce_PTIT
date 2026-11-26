@@ -138,6 +138,14 @@ Bảng cũ đổi ở P6: `products` thêm `rating_count`, `rating_total` (sao t
 | `affiliates` | P7 | id<br>user_id ↗U (không trùng: mỗi tài khoản 1 hồ sơ)<br>code (mã CTV 8 ký tự, không trùng, có khi được duyệt)<br>status: PENDING \| REJECTED \| ACTIVE \| SUSPENDED, version (tăng mỗi lần nộp lại)<br>display_name, channels (1–3 đường dẫn), phone<br>bank_name, bank_account_number, bank_account_name<br>reject_reason, suspend_reason, request_key (Idempotency-Key, không trùng)<br>moderated_at (bỏ quyết định khóa/mở cũ tới sau), approved_at | Cộng tác viên (AFF-01) |
 | `affiliate_clicks` | P7 | id<br>affiliate_id → affiliates, shop_id → shops, product_id? (trống với link shop)<br>user_id? ↗U (người bấm đang đăng nhập)<br>created_at, expires_at | Lượt bấm link tiếp thị (AFF-03) |
 
+### Flash Sale (sau P7)
+
+| Bảng | Phase | Cột chính | Ghi chú |
+| --- | --- | --- | --- |
+| `flash_sale_items` | Sau P7 | id<br>shop_id → shops, product_id → products, variant_id → product_variants<br>start_at, end_at (khung giờ; cặp variant_id + start_at không trùng)<br>flash_price, quantity (số suất), sold (đã bán giá Flash) | Phân loại shop đăng ký bán giá Flash trong một khung (FLS-01) |
+
+Bảng cũ đổi: `order_items` thêm `flash_sale_item_id` → flash_sale_items (dòng mua giá Flash, FLS-02).
+
 Bảng cũ đổi ở P7: `products` thêm `commission_rate` (phần vạn, trống = không bật); `order_items` thêm `commission_rate`, `commission` (chụp lúc đặt); `shop_orders` thêm `affiliate_id` → affiliates, `affiliate_click_id`, `commission`.
 
 ## P: payment-service (payment_db)

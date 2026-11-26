@@ -117,6 +117,9 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | VCH-01 | Voucher shop/sàn | Seller/Admin | M | P2–P3 | Giới hạn quyền tạo, hiệu lực, điều kiện, mức giảm; xác định bên chịu chi phí. |
 | VCH-02 | Xem/lưu/áp mã | Buyer | M | P3 | Backend tính lại; lượt dùng/ngân sách giới hạn không bị vượt khi nhiều người đặt đồng thời. |
 | VCH-03 | Phân bổ và hoàn voucher | Hệ thống | M | P3, P5 | P3 hủy theo đơn con, P5 theo phần trả; làm tròn đúng và gửi dữ liệu đảo trợ giá cho P. |
+| FLS-01 | Shop đăng ký Flash Sale | Seller | M | Sau P7 | Khung giờ cố định mỗi ngày; giá Flash thấp hơn giá bán ít nhất 10% (cấu hình), số suất không vượt tồn; sửa/bỏ được trước giờ bắt đầu (`docs/phan-tich/16`). |
+| FLS-02 | Mua giá Flash Sale | Buyer | M | Sau P7 | Giỏ và đơn tính đúng giá Flash; không bán quá số suất khi đặt đồng thời; mỗi người tối đa N món (cấu hình); vượt thì cả dòng giá thường; hủy đơn trả suất. |
+| FLS-03 | Khu Flash Sale | Guest/Buyer | M, web | Sau P7 | Trang chủ có khung đang chạy và sắp tới, đồng hồ, giá Flash, suất đã bán từ dữ liệu thật; trang sản phẩm và thẻ sản phẩm hiện giá Flash. |
 | ORD-01 | Checkout và tách đơn | Buyer | M | P3 | Có đơn tổng/con, snapshot giá/địa chỉ/phí; double-click không tạo đơn ngoài ý muốn. |
 | ORD-02 | Xem/theo dõi đơn | Buyer/Seller/Admin | M | P3 | Đúng phạm vi dữ liệu; đơn tổng phản ánh trường hợp các đơn con khác trạng thái. |
 | ORD-03 | Seller xác nhận/từ chối | Seller | M | P3–P4 | Chỉ xử lý khi tiền/COD và kiểm tra đơn đủ điều kiện; có lý do, timeout và cách xử lý tồn/tiền. |
@@ -306,7 +309,7 @@ Một tính năng được coi là hoàn thành khi UI/API/dữ liệu/quyền v
 ## 11. Giữ trong lộ trình phát triển tiếp
 
 - Chatbot tư vấn/tra đơn; gợi ý sản phẩm cơ bản, cá nhân hóa và ML chống gian lận.
-- Flash sale/combo/quảng cáo/livestream và chương trình khuyến mãi phức tạp.
+- Combo/quảng cáo/livestream và chương trình khuyến mãi phức tạp. (Flash Sale theo khung giờ đã làm sau P7, mã FLS-01..03.)
 - Nhiều carrier, giá ship theo vùng/trọng lượng nếu giai đoạn đầu chỉ tích hợp một nhà vận chuyển và phí cố định.
 - Kho do sàn vận hành, đội shipper và app giao hàng riêng.
 - Tách thêm service khi số liệu tải, nhu cầu triển khai độc lập hoặc độ phức tạp thực tế chứng minh cần thiết.

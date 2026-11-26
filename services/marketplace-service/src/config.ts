@@ -43,6 +43,10 @@ export class AppConfig {
   readonly cartMaxItems = num('CART_MAX_ITEMS', 100);
   /** Voucher dài tối đa bao nhiêu ngày (VCH-01) */
   readonly voucherMaxDays = num('VOUCHER_MAX_DAYS', 180);
+  /** Giờ bắt đầu các khung Flash Sale trong ngày, giờ Việt Nam (FLS-01); khung kéo tới giờ bắt đầu khung sau */
+  readonly flashSaleHours = text('FLASH_SALE_HOURS', '0,9,12,15,18,21');
+  /** Shop đăng ký Flash Sale được cho các khung bắt đầu trong bao nhiêu ngày tới */
+  readonly flashSaleDaysAhead = num('FLASH_SALE_DAYS_AHEAD', 3);
   // ----- Con số cấu hình P2: sản phẩm (CAT-02, CAT-03, INV-01) -----
   /** Ảnh sản phẩm tối đa (MB) */
   readonly productImageMaxMb = num('PRODUCT_IMAGE_MAX_MB', 5);

@@ -265,6 +265,14 @@ export const router = createBrowserRouter([
                   })),
               },
               {
+                // Flash Sale (FLS-01)
+                path: 'flash-sale',
+                lazy: () =>
+                  import('@/pages/seller/flash-sales').then((m) => ({
+                    Component: m.SellerFlashSalesPage,
+                  })),
+              },
+              {
                 path: 'don-hang',
                 lazy: () =>
                   import('@/pages/seller/orders').then((m) => ({

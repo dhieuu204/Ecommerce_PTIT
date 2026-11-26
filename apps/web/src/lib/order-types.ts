@@ -5,6 +5,7 @@
 
 import type { BankAccount, ReturnSummary } from './after-sales-types';
 import type { EarningStatus } from './finance-types';
+import type { LineFlash } from './catalog-types';
 
 export type ShopOrderStatus =
   | 'PENDING'
@@ -53,6 +54,8 @@ export interface CheckoutLine {
   image: string | null;
   price: number;
   originalPrice: number | null;
+  /** Phân loại đang Flash Sale (FLS-02): đang áp hay vì sao không; null = không có */
+  flash: LineFlash | null;
   quantity: number;
   lineTotal: number;
   available: number;

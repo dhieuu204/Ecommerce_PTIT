@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { AppError } from '@san/nest-common';
+import { AppError, SettingsService } from '@san/nest-common';
 import { AppConfig } from '../config';
+import {
+  activeOffers,
+  boughtByBuyer,
+  priceLine,
+  type LineFlash,
+} from '../flash-sales/flash-pricing';
 import { PrismaService } from '../prisma.service';
+import { MarketSetting } from '../settings';
 import type { Prisma } from '../../generated/prisma';
 import type { AddCartItemDto, CartSelectionDto, UpdateCartItemDto } from './dto/cart.dto';
 
@@ -25,8 +32,11 @@ export interface CartItemView {
   /** '' nếu sản phẩm không có nhóm đó */
   option1Value: string;
   option2Value: string;
+  /** Giá đang tính cho dòng: giá Flash Sale khi đang áp (FLS-02), không thì giá bán */
   price: number;
   originalPrice: number | null;
+  /** Phân loại đang Flash Sale: đang áp giá Flash cho dòng này hay vì sao không; null = không có Flash Sale */
+  flash: LineFlash | null;
   /** Số còn bán được (0 khi UNAVAILABLE) */
   available: number;
   quantity: number;
@@ -81,6 +91,7 @@ export class CartService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: AppConfig,
+    private readonly settings: SettingsService,
   ) {}
 
   async count(userId: string): Promise<{ count: number }> {
@@ -113,6 +124,22 @@ export class CartService {
       },
     });
 
+    // Giá Flash Sale (FLS-02): cùng cách tính với lúc đặt hàng
+    const now = new Date();
+    const offers = await activeOffers(
+      this.prisma,
+      items.map((i) => i.variantId),
+      now,
+    );
+    const [bought, perUserLimit] = await Promise.all([
+      boughtByBuyer(
+        this.prisma,
+        userId,
+        [...offers.values()].map((o) => o.itemId),
+      ),
+      this.settings.get(MarketSetting.flashSalePerUserLimit),
+    ]);
+
     const groups = new Map<string, CartShopGroup>();
     let selectedCount = 0;
     let selectedTotal = 0;
@@ -128,9 +155,17 @@ export class CartService {
           : item.quantity > available
             ? 'NOT_ENOUGH_STOCK'
             : 'OK';
+      const offer = offers.get(v.id);
+      const priced = priceLine(
+        v,
+        item.quantity,
+        offer,
+        offer ? (bought.get(offer.itemId) ?? 0) : 0,
+        perUserLimit,
+      );
       if (item.selected && state === 'OK') {
         selectedCount += 1;
-        selectedTotal += v.price * item.quantity;
+        selectedTotal += priced.price * item.quantity;
       }
       const image =
         (v.option1Value && p.images.find((i) => i.option1Value === v.option1Value)) ||
@@ -155,8 +190,9 @@ export class CartService {
         option2Name: p.option2Name,
         option1Value: v.option1Value,
         option2Value: v.option2Value,
-        price: v.price,
-        originalPrice: v.originalPrice,
+        price: priced.price,
+        originalPrice: priced.originalPrice,
+        flash: priced.flash,
         available,
         quantity: item.quantity,
         selected: item.selected,

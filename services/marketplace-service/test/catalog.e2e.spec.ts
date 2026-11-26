@@ -139,6 +139,8 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
         createdAt: expect.any(String),
         ratingAvg: null,
         ratingCount: 0,
+        // Không có Flash Sale đang chạy (FLS-03)
+        flash: null,
       });
       expect(items.find((c) => c.id === p.case!.id)).toMatchObject({
         originalPrice: null,
@@ -258,6 +260,7 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
       const res = await t.http().get(`${API}/products/${p.iphone!.id}`).expect(200);
       expect(res.body).toEqual({
         commissionRate: null,
+        flashSale: null,
         id: p.iphone!.id,
         name: 'Điện thoại iPhone 16 Pro Max',
         description: 'Hàng chính hãng VN/A, nguyên seal, bảo hành 12 tháng.',

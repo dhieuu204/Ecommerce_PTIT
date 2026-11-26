@@ -93,6 +93,8 @@ describeDb('Giỏ hàng (CRT-01)', () => {
               option2Value: '128GB',
               price: 20_000_000,
               originalPrice: 22_000_000,
+              // Không có Flash Sale (FLS-02)
+              flash: null,
               available: 3,
               quantity: 3,
               selected: true,

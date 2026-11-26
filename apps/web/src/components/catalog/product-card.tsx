@@ -1,4 +1,5 @@
 import {
+  IconBoltFilled,
   IconMapPin,
   IconPhotoOff,
   IconRosetteDiscountCheckFilled,
@@ -83,7 +84,11 @@ export function ProductCard({
   className?: string;
 }) {
   const compact = variant === 'compact';
-  const percent = discountPercent(product.minPrice, product.originalPrice);
+  // Flash Sale đang chạy (FLS-03): chỉ hiện khi giá Flash thấp hơn giá thấp nhất của thẻ
+  const flash = product.flash && product.flash.price < product.minPrice ? product.flash : null;
+  const price = flash ? flash.price : product.minPrice;
+  const struck = flash ? (product.originalPrice ?? product.minPrice) : product.originalPrice;
+  const percent = discountPercent(price, struck);
   // Tối đa 3 chip trên một dòng để các thẻ cùng hàng thẳng giá với nhau; còn lại gộp thành "+N"
   const chips = product.option1Values.slice(0, 3);
   const more = product.option1Values.length - chips.length;
@@ -197,11 +202,11 @@ export function ProductCard({
               compact ? 'text-sm' : 'text-base leading-6',
             )}
           >
-            {formatMoney(product.minPrice)}
+            {formatMoney(price)}
           </span>
           {percent > 0 && (
             <span className="truncate text-xs text-ink/40 line-through">
-              {formatMoney(product.originalPrice!)}
+              {formatMoney(struck!)}
             </span>
           )}
         </div>
@@ -253,7 +258,10 @@ export function ProductCard({
 
       {/* Nhãn giảm giá dạng tab cam dính góc trên trái thẻ */}
       {percent > 0 && (
-        <span className="pointer-events-none absolute top-0 left-0 rounded-tl-2xl rounded-br-xl bg-gradient-to-r from-navy to-header-to px-3 py-1 text-[13px] leading-5 font-bold text-white">
+        <span className="pointer-events-none absolute top-0 left-0 inline-flex items-center gap-0.5 rounded-tl-2xl rounded-br-xl bg-gradient-to-r from-navy to-header-to px-3 py-1 text-[13px] leading-5 font-bold text-white">
+          {flash && (
+            <IconBoltFilled aria-label="Flash Sale" className="-ml-1 size-3.5 text-champagne" />
+          )}
           -{percent}%
         </span>
       )}

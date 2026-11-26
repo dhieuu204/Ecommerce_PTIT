@@ -63,6 +63,40 @@ export interface ProductCardData {
   /** P6: sao trung bình (null khi chưa có đánh giá) và số đánh giá */
   ratingAvg: number | null;
   ratingCount: number;
+  /** Giá Flash Sale đang chạy (FLS-03): giá Flash thấp nhất, giờ kết thúc khung; không có = giá thường */
+  flash?: { price: number; endAt: string } | null;
+}
+
+/** Một khung Flash Sale (GET /flash-sales/slots) */
+export interface FlashSlot {
+  startAt: string;
+  endAt: string;
+  /** Đang chạy (false = sắp tới) */
+  running: boolean;
+  productCount: number;
+}
+
+/** Thẻ trong khu Flash Sale (GET /flash-sales): thêm giá Flash thấp nhất và số suất của cả sản phẩm */
+export interface FlashSaleCard extends ProductCardData {
+  flashSale: { flashPrice: number; originalPrice: number; quantity: number; sold: number };
+}
+
+/** Flash Sale ở trang sản phẩm: khung đang chạy hoặc sắp tới gần nhất */
+export interface ProductFlashSale {
+  startAt: string;
+  endAt: string;
+  running: boolean;
+  /** Mỗi người mua tối đa bao nhiêu món giá Flash cho mỗi phân loại */
+  perUserLimit: number;
+  variants: Array<{ variantId: string; flashPrice: number; quantity: number; remaining: number }>;
+}
+
+/** Giá Flash của một dòng giỏ/đặt hàng: đang áp (itemId) hay vì sao không (note) */
+export interface LineFlash {
+  itemId: string | null;
+  endAt: string;
+  flashPrice: number;
+  note: string | null;
 }
 
 /** Một lựa chọn của bộ lọc kèm số kết quả */
@@ -184,6 +218,8 @@ export interface ProductDetail {
   ratingCount: number;
   likeCount: number;
   liked: boolean;
+  /** Flash Sale đang chạy hoặc sắp tới gần nhất (FLS-03) */
+  flashSale: ProductFlashSale | null;
 }
 
 /** GET /shops/{shopId} */
@@ -225,8 +261,11 @@ export interface CartItem {
   /** '' nếu sản phẩm không có nhóm đó */
   option1Value: string;
   option2Value: string;
+  /** Giá đang tính: giá Flash Sale khi đang áp, không thì giá bán */
   price: number;
   originalPrice: number | null;
+  /** Phân loại đang Flash Sale (FLS-02); null = không có */
+  flash: LineFlash | null;
   /** Số còn bán được (0 nếu không còn bán) */
   available: number;
   quantity: number;

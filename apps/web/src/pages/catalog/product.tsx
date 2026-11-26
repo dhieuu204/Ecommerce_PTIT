@@ -26,6 +26,7 @@ import {
   discountPercent,
   formatSold,
 } from '@/components/catalog/product-card';
+import { effectivePrice, FlashStrip } from '@/components/catalog/flash-strip';
 import { OtherSellers } from '@/components/catalog/other-sellers';
 import { ProductGallery } from '@/components/catalog/product-gallery';
 import { QuantityStepper } from '@/components/catalog/quantity-stepper';
@@ -121,7 +122,9 @@ function ProductView({ product }: { product: ProductDetail }) {
   const cart = useCartActions(product, thumb);
   const canBuy = available > 0;
   const quantity = Math.min(qty, available);
-  const percent = discountPercent(variant.price, variant.originalPrice);
+  // Giá Flash Sale khi khung đang chạy và phân loại còn suất (FLS-03)
+  const shown = effectivePrice(variant, product.flashSale);
+  const percent = discountPercent(shown.price, shown.originalPrice);
   const category = product.category;
 
   return (
@@ -174,9 +177,12 @@ function ProductView({ product }: { product: ProductDetail }) {
               }
             />
 
+            {product.flashSale && (
+              <FlashStrip productId={product.id} flash={product.flashSale} variantId={variant.id} />
+            )}
             <PriceBox
-              price={variant.price}
-              originalPrice={variant.originalPrice}
+              price={shown.price}
+              originalPrice={shown.originalPrice}
               percent={percent}
               available={available}
             />
@@ -339,11 +345,11 @@ function ProductView({ product }: { product: ProductDetail }) {
         <div className="mx-auto flex max-w-7xl items-center gap-2.5">
           <div className="min-w-0 flex-1">
             <div className="truncate text-lg leading-6 font-bold text-navy">
-              {formatMoney(variant.price)}
+              {formatMoney(shown.price)}
             </div>
             {percent > 0 && (
               <div className="text-xs text-ink/45 line-through">
-                {formatMoney(variant.originalPrice!)}
+                {formatMoney(shown.originalPrice!)}
               </div>
             )}
           </div>

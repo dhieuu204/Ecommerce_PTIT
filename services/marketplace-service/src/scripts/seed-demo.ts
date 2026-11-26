@@ -2,7 +2,8 @@
  * Nạp dữ liệu DEMO cho marketplace: bộ danh mục, 14 shop đã duyệt ở Hà Nội, TP.HCM, Đà Nẵng, gần 200 sản
  * phẩm điện tử có biến thể và ảnh (shop A, B có hàng gốc; 12 shop còn lại bán lại một phần với giá, tên, lượt bán
  * riêng, xem demo-listings.ts), ảnh bìa gian hàng (scripts/render-shop-covers.mjs), voucher shop, voucher sàn, và
- * đơn cũ đã hoàn tất kèm đánh giá, một phần đánh giá có ảnh (demo-history.ts).
+ * đơn cũ đã hoàn tất kèm đánh giá, một phần đánh giá có ảnh (demo-history.ts), Flash Sale các khung tới hết
+ * ngày mai (demo-flash-sales.ts).
  * Tên, giá, màu, dung lượng, thông số thu thập từ thegioididong.com (scripts/crawl-demo-products.mjs) và
  * fptshop.com.vn; ảnh là ảnh chính hãng (Apple, Samsung, Logitech...) hoặc ảnh của FPT Shop, chỉ dùng cho đồ án và
  * buổi demo. Ảnh nằm ở services/marketplace-service/seed/images.
@@ -18,6 +19,7 @@ import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
 import { StorageService } from '../uploads/storage.service';
 import { productImagePrefix, shopCoverPrefix, shopLogoPrefix } from '../uploads/uploads.controller';
+import { seedDemoFlashSales } from './demo-flash-sales';
 import { seedDemoFollows, seedDemoHistory, seedDemoReviewImages } from './demo-history';
 import { deriveListings, type DemoProduct } from './demo-listings';
 
@@ -33,7 +35,8 @@ const DEMO_OFFICIAL_SHOPS = ['A', 'B', 'C', 'E', 'L'] as const;
 
 async function main() {
   const prisma = new PrismaService();
-  const storage = new StorageService(new AppConfig());
+  const config = new AppConfig();
+  const storage = new StorageService(config);
   const upload = (key: string, file: string) =>
     storage.putPublic(key, readFileSync(join(SEED_DIR, 'images', file)), 'image/webp');
 
@@ -344,6 +347,7 @@ async function main() {
     await seedDemoHistory(prisma, new Set(products.map((p) => p.name)));
     await seedDemoReviewImages(prisma);
     await seedDemoFollows(prisma);
+    await seedDemoFlashSales(prisma, config);
   } finally {
     await prisma.$disconnect();
   }

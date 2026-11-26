@@ -12,6 +12,7 @@ import {
   IconTicket,
   IconTruck,
 } from '@tabler/icons-react';
+import { FlashLineTag } from '@/components/catalog/flash-strip';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -845,6 +846,11 @@ function ItemRow({ item, edit }: { item: CheckoutLine; edit: LineEdit }) {
                 onChange={(variantId) => edit.changeVariant(item, variantId)}
               />
             ))}
+          {item.flash && (
+            <div className="mt-1.5">
+              <FlashLineTag flash={item.flash} />
+            </div>
+          )}
           {item.state === 'NOT_ENOUGH_STOCK' && (
             <div className="mt-1.5 text-xs font-medium text-champagne-600">
               Chỉ còn {item.available} sản phẩm

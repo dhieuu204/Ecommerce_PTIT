@@ -27,6 +27,7 @@ const MENU: ConsoleMenuGroup[] = [
     title: 'Marketing',
     items: [
       { to: '/kenh-nguoi-ban/voucher', label: 'Voucher của shop' },
+      { to: '/kenh-nguoi-ban/flash-sale', label: 'Flash Sale' },
       { to: '/kenh-nguoi-ban/tiep-thi-lien-ket', label: 'Tiếp thị liên kết' },
     ],
   },

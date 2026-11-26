@@ -23,6 +23,7 @@ import { FollowsModule } from './follows/follows.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { ChatModule } from './chat/chat.module';
 import { AffiliatesModule } from './affiliates/affiliates.module';
+import { FlashSalesModule } from './flash-sales/flash-sales.module';
 
 // Mỗi nhóm nghiệp vụ là một module riêng trong src/<ten-module>/ (xem CLAUDE.md, mục Quy ước code).
 @Module({
@@ -50,6 +51,8 @@ import { AffiliatesModule } from './affiliates/affiliates.module';
     ShopAdminModule,
     CartModule,
     VouchersModule,
+    // Flash Sale theo khung giờ (FLS-01..03)
+    FlashSalesModule,
     CategoriesModule,
     ProductsModule,
     ReportsModule,

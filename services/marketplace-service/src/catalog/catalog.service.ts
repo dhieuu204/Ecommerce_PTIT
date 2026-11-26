@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { AppError, skipTake, toPage } from '@san/nest-common';
+import { AppError, SettingsService, skipTake, toPage } from '@san/nest-common';
 import type { Page } from '@san/shared';
+import {
+  productFlashSale,
+  withFlash,
+  type CardFlash,
+  type ProductFlashSale,
+} from '../flash-sales/flash-cards';
 import { PrismaService } from '../prisma.service';
+import { MarketSetting } from '../settings';
 import { sortImages, type CategoryRef, type ProductImageView } from '../products/products.service';
 import { Prisma, type Shop } from '../../generated/prisma';
 import type { ProductSearchQuery, ShopListQuery } from './dto/catalog.dto';
@@ -43,6 +50,8 @@ export interface ProductCard {
   /** Sao trung bình làm tròn 1 chữ số, null khi chưa có đánh giá (P6) */
   ratingAvg: number | null;
   ratingCount: number;
+  /** Giá Flash Sale đang chạy (FLS-03); null khi không có. Chỉ có ở trang tìm kiếm, danh mục, trang shop */
+  flash?: CardFlash | null;
 }
 
 /** Nạp kèm khi dựng thẻ sản phẩm (toProductCard) */
@@ -128,6 +137,8 @@ export interface ProductDetail {
   ratingCount: number;
   likeCount: number;
   liked: boolean;
+  /** Flash Sale đang chạy hoặc sắp tới gần nhất (FLS-03); null khi không có */
+  flashSale: ProductFlashSale | null;
 }
 
 /** Trang shop (CAT-04) */
@@ -214,6 +225,7 @@ export class CatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly engine: SearchEngine,
+    private readonly settings: SettingsService,
   ) {}
 
   /** Nạp thẻ sản phẩm, giữ đúng thứ tự mã */
@@ -223,7 +235,10 @@ export class CatalogService {
       include: PRODUCT_CARD_INCLUDE,
     });
     const byId = new Map(products.map((p) => [p.id, p]));
-    return ids.map((id) => toProductCard(byId.get(id)!));
+    return withFlash(
+      this.prisma,
+      ids.map((id) => toProductCard(byId.get(id)!)),
+    );
   }
 
   /**
@@ -285,13 +300,16 @@ export class CatalogService {
       },
     });
     if (!p) throw notFound();
-    const [productCount, joinedAt, likeCount, liked] = await Promise.all([
+    const [productCount, joinedAt, likeCount, liked, flashSale] = await Promise.all([
       this.sellableCount(p.shop),
       this.joinedAt(p.shop),
       this.prisma.productLike.count({ where: { productId: p.id } }),
       viewerId
         ? this.prisma.productLike.count({ where: { productId: p.id, userId: viewerId } })
         : 0,
+      this.settings
+        .get(MarketSetting.flashSalePerUserLimit)
+        .then((limit) => productFlashSale(this.prisma, p.id, limit)),
     ]);
     const ref = (c: { id: string; name: string; slug: string }): CategoryRef => ({
       id: c.id,
@@ -332,6 +350,7 @@ export class CatalogService {
       likeCount,
       liked: liked > 0,
       commissionRate: p.commissionRate,
+      flashSale,
     };
   }
 

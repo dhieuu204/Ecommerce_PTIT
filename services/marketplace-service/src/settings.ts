@@ -18,6 +18,8 @@ export const MarketSetting = {
   affiliateClickDays: 'affiliate_click_days',
   affiliateRateMin: 'affiliate_rate_min_percent_x100',
   affiliateRateMax: 'affiliate_rate_max_percent_x100',
+  flashSaleMinDiscount: 'flash_sale_min_discount_percent',
+  flashSalePerUserLimit: 'flash_sale_per_user_limit',
 } as const;
 
 export const MARKET_SETTINGS: SettingDefinition[] = [
@@ -189,5 +191,25 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
       v < all[MarketSetting.affiliateRateMin]!
         ? 'Mức cao nhất không được nhỏ hơn mức thấp nhất.'
         : null,
+  },
+  {
+    key: MarketSetting.flashSaleMinDiscount,
+    label: 'Flash Sale giảm tối thiểu',
+    unit: '%',
+    description:
+      'Giá Flash phải thấp hơn giá đang bán của phân loại ít nhất ngần này phần trăm (FLS-01).',
+    min: 1,
+    max: 90,
+    defaultValue: 10,
+  },
+  {
+    key: MarketSetting.flashSalePerUserLimit,
+    label: 'Flash Sale mỗi người mua tối đa',
+    unit: 'sản phẩm',
+    description:
+      'Số món giá Flash một người mua được cho mỗi phân loại trong một khung, tính cả đơn trước chưa hủy.',
+    min: 1,
+    max: 100,
+    defaultValue: 2,
   },
 ];
