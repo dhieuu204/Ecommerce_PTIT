@@ -61,7 +61,7 @@ Sơ đồ: `docs/so-do/10-erd-m-marketplace-service`
 
 | Bảng | Phase | Cột chính | Ghi chú |
 | --- | --- | --- | --- |
-| `shops` | P1 | id<br>owner_id ↗U (1 tài khoản 1 shop)<br>status: PENDING \| REJECTED \| ACTIVE \| SUSPENDED<br>name, description, logo_url, phone<br>địa chỉ lấy hàng<br>tài khoản ngân hàng<br>suspend_reason, moderated_at (P2) | Thông tin shop đang dùng<br>official, official_at (SHP-05: nhãn "Chính hãng" do admin gắn, lần gắn/gỡ gần nhất) |
+| `shops` | P1 | id<br>owner_id ↗U (1 tài khoản 1 shop)<br>status: PENDING \| REJECTED \| ACTIVE \| SUSPENDED<br>name, description, logo_url, cover_url (SHP-07), phone<br>địa chỉ lấy hàng<br>tài khoản ngân hàng<br>suspend_reason, moderated_at (P2) | Thông tin shop đang dùng<br>official, official_at (SHP-05: nhãn "Chính hãng" do admin gắn, lần gắn/gỡ gần nhất) |
 | `shop_applications` | P1 | id<br>shop_id → shops<br>version, type: REGISTER \| CHANGE<br>status: PENDING \| APPROVED \| REJECTED<br>data (hồ sơ đã nộp)<br>reject_reason | Hồ sơ mở shop / đổi thông tin |
 
 ### Sản phẩm (P2)

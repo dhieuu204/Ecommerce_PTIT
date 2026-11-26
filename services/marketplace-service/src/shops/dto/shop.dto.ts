@@ -133,6 +133,13 @@ export class UpdateShopDto {
   @Phone()
   phone?: string;
 
+  /** Ảnh bìa gian hàng: đường dẫn trả về từ POST /uploads/shop-cover; `null` để gỡ ảnh bìa (SHP-07) */
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsUrl({ require_tld: false }, { message: 'Ảnh bìa chưa hợp lệ.' })
+  @MaxLength(255)
+  coverUrl?: string | null;
+
   @ApiPropertyOptional({ type: PickupAddressDto })
   @IsOptional()
   @ValidateNested()

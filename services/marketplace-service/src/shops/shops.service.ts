@@ -13,7 +13,7 @@ import { LocationsService } from '../locations/locations.service';
 import { Notifier } from '../notifications/notifier.service';
 import { PrismaService } from '../prisma.service';
 import { StorageService } from '../uploads/storage.service';
-import { shopLogoPrefix } from '../uploads/uploads.controller';
+import { shopCoverPrefix, shopLogoPrefix } from '../uploads/uploads.controller';
 import { ratingAvg } from '../reviews/rating';
 import { Prisma, type Shop, type ShopApplication } from '../../generated/prisma';
 import type {
@@ -30,6 +30,8 @@ export interface ShopView {
   name: string | null;
   description: string | null;
   logoUrl: string | null;
+  /** Ảnh bìa gian hàng (SHP-07) */
+  coverUrl: string | null;
   phone: string | null;
   pickupAddress: {
     provinceId: number;
@@ -174,13 +176,16 @@ export class ShopsService implements OnModuleInit {
     return this.myShop(user.id);
   }
 
-  /** Sửa mô tả, logo, SĐT, địa chỉ lấy hàng: dùng ngay, ghi nhật ký (SHP-03) */
+  /** Sửa mô tả, logo, ảnh bìa, SĐT, địa chỉ lấy hàng: dùng ngay, ghi nhật ký (SHP-03, SHP-07) */
   async update(user: AuthUser, dto: UpdateShopDto): Promise<MyShop> {
     const shop = await this.activeShop(user.id);
     if (dto.logoUrl) this.checkLogo(user.id, dto.logoUrl);
+    if (dto.coverUrl) this.checkCover(user.id, dto.coverUrl);
     const changes: Prisma.ShopUpdateInput = {
       description: dto.description,
       logoUrl: dto.logoUrl,
+      // null: gỡ ảnh bìa
+      coverUrl: dto.coverUrl,
       phone: dto.phone,
       codEnabled: dto.codEnabled,
     };
@@ -404,6 +409,15 @@ export class ShopsService implements OnModuleInit {
     }
   }
 
+  /** Ảnh bìa phải là ảnh chính người này đã tải lên (POST /uploads/shop-cover) */
+  private checkCover(userId: string, url: string): void {
+    if (!url.startsWith(this.storage.publicUrl(shopCoverPrefix(userId)))) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Dữ liệu chưa hợp lệ.', {
+        fields: { coverUrl: 'Ảnh bìa phải là ảnh bạn tải lên ở mục ảnh bìa.' },
+      });
+    }
+  }
+
   private async resolvePickup(dto: PickupAddressDto, prefix: string): Promise<GhnAddress> {
     const names = await this.locations.resolve(
       dto.provinceId,
@@ -490,6 +504,7 @@ export class ShopsService implements OnModuleInit {
       name: shop.name,
       description: shop.description,
       logoUrl: shop.logoUrl,
+      coverUrl: shop.coverUrl,
       phone: shop.phone,
       pickupAddress:
         shop.pickupProvinceId && shop.pickupDistrictId && shop.pickupWardCode

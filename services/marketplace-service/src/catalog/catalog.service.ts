@@ -135,6 +135,8 @@ export interface PublicShop {
   id: string;
   name: string;
   logoUrl: string | null;
+  /** Ảnh bìa gian hàng do seller tải (SHP-07); null thì web dùng nền ghép từ ảnh sản phẩm */
+  coverUrl: string | null;
   description: string | null;
   /** Tỉnh/thành lấy hàng */
   provinceName: string | null;
@@ -153,6 +155,8 @@ export interface PublicShop {
   following: boolean;
   /** Nhãn "Chính hãng" do sàn gắn (SHP-05) */
   official: boolean;
+  /** Danh mục shop đang bán, nhiều sản phẩm trước (SHP-07); rỗng khi shop bị đình chỉ */
+  categories: Array<CategoryRef & { productCount: number }>;
 }
 
 /** Kết quả GET /products; có từ khóa thì kèm `search`: bộ tìm kiếm đã hiểu gì, số đếm bộ lọc (SRC-02) */
@@ -552,19 +556,24 @@ export class CatalogService {
     if (!shop || (shop.status !== 'ACTIVE' && shop.status !== 'SUSPENDED')) {
       throw notFound('shop');
     }
-    const [province, productCount, joinedAt, followerCount, following] = await Promise.all([
-      shop.pickupProvinceId
-        ? this.prisma.province.findUnique({ where: { id: shop.pickupProvinceId } })
-        : null,
-      this.sellableCount(shop),
-      this.joinedAt(shop),
-      this.prisma.shopFollow.count({ where: { shopId: shop.id } }),
-      viewerId ? this.prisma.shopFollow.count({ where: { shopId: shop.id, userId: viewerId } }) : 0,
-    ]);
+    const [province, productCount, joinedAt, followerCount, following, categories] =
+      await Promise.all([
+        shop.pickupProvinceId
+          ? this.prisma.province.findUnique({ where: { id: shop.pickupProvinceId } })
+          : null,
+        this.sellableCount(shop),
+        this.joinedAt(shop),
+        this.prisma.shopFollow.count({ where: { shopId: shop.id } }),
+        viewerId
+          ? this.prisma.shopFollow.count({ where: { shopId: shop.id, userId: viewerId } })
+          : 0,
+        this.shopCategories(shop),
+      ]);
     return {
       id: shop.id,
       name: shop.name ?? '',
       logoUrl: shop.logoUrl,
+      coverUrl: shop.coverUrl,
       description: shop.description,
       provinceName: province?.name ?? null,
       productCount,
@@ -576,7 +585,26 @@ export class CatalogService {
       followerCount,
       following: following > 0,
       official: shop.official,
+      categories,
     };
+  }
+
+  /** Danh mục (cấp lá) shop đang có sản phẩm bán, kèm số sản phẩm; shop không hoạt động thì rỗng */
+  private async shopCategories(shop: Shop): Promise<PublicShop['categories']> {
+    if (shop.status !== 'ACTIVE') return [];
+    const groups = await this.prisma.product.groupBy({
+      by: ['categoryId'],
+      where: { shopId: shop.id, status: 'ACTIVE' },
+      _count: true,
+    });
+    const cats = await this.prisma.category.findMany({
+      where: { id: { in: groups.map((g) => g.categoryId) } },
+      select: { id: true, name: true, slug: true },
+    });
+    const count = new Map(groups.map((g) => [g.categoryId, g._count]));
+    return cats
+      .map((c) => ({ ...c, productCount: count.get(c.id) ?? 0 }))
+      .sort((a, b) => b.productCount - a.productCount || a.name.localeCompare(b.name, 'vi'));
   }
 
   /** Số sản phẩm đang bán của shop (shop không hoạt động thì 0) */

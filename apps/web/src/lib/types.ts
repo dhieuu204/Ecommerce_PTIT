@@ -63,6 +63,8 @@ export interface ShopView {
   name: string | null;
   description: string | null;
   logoUrl: string | null;
+  /** Ảnh bìa gian hàng (SHP-07) */
+  coverUrl: string | null;
   phone: string | null;
   pickupAddress: {
     provinceId: number;

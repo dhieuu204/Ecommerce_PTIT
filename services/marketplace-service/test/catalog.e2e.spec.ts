@@ -348,6 +348,7 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
         id: shopA.id,
         name: 'Shop Táo Xanh',
         logoUrl: `http://localhost:9000/san-public/shop-logos/${sellerA.id}/logo.png`,
+        coverUrl: null,
         description: 'Shop bán đồ công nghệ chính hãng',
         provinceName: 'Hà Nội',
         productCount: 2,
@@ -359,13 +360,23 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
         followerCount: 0,
         following: false,
         official: false,
+        // Danh mục shop đang bán (SHP-07): bằng số sản phẩm thì xếp theo tên
+        categories: [
+          { id: cat('iphone'), name: 'iPhone', slug: 'iphone', productCount: 1 },
+          { id: cat('op-lung'), name: 'Ốp lưng', slug: 'op-lung', productCount: 1 },
+        ],
       });
     });
 
     it('shop bị đình chỉ vẫn mở được, ghi tạm ngừng bán, không còn sản phẩm đang bán', async () => {
       const shop = await t.prisma.shop.findFirstOrThrow({ where: { name: 'Shop Bị Đình Chỉ' } });
       const res = await t.http().get(`${API}/shops/${shop.id}`).expect(200);
-      expect(res.body).toMatchObject({ status: 'SUSPENDED', suspended: true, productCount: 0 });
+      expect(res.body).toMatchObject({
+        status: 'SUSPENDED',
+        suspended: true,
+        productCount: 0,
+        categories: [],
+      });
     });
 
     it('shop chưa duyệt hoặc mã sai → 404; GET /shops/me vẫn là shop của tôi', async () => {

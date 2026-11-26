@@ -432,18 +432,21 @@ export function ProductResults({
   onPage,
   empty,
   skeletonCount = 10,
+  gridClassName,
 }: {
   query: UseQueryResult<Page<ProductCardData>>;
   onPage: (page: number) => void;
   /** Ô trống khi không có kết quả */
   empty: React.ReactNode;
   skeletonCount?: number;
+  /** Đổi số cột lưới (ví dụ trang shop có cột danh mục bên trái nên chỉ 4 cột) */
+  gridClassName?: string;
 }) {
   const { data, isPending, isError, error, refetch, isPlaceholderData } = query;
 
   if (isPending) {
     return (
-      <ProductGrid>
+      <ProductGrid className={gridClassName}>
         {Array.from({ length: skeletonCount }, (_, i) => (
           <ProductCardSkeleton key={i} />
         ))}
@@ -465,7 +468,11 @@ export function ProductResults({
   return (
     <div>
       <ProductGrid
-        className={cn('transition-opacity', isPlaceholderData && 'pointer-events-none opacity-60')}
+        className={cn(
+          'transition-opacity',
+          isPlaceholderData && 'pointer-events-none opacity-60',
+          gridClassName,
+        )}
       >
         {data.items.map((p) => (
           <ProductCard key={p.id} product={p} />

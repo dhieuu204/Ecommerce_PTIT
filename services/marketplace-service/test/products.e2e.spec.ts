@@ -79,6 +79,30 @@ describeDb('Sản phẩm của seller và tồn kho (CAT-02, CAT-03, INV-01)', (
     });
   });
 
+  describe('Tải ảnh bìa gian hàng (SHP-07)', () => {
+    const upload = (user: TestUser, buf = PNG) =>
+      t.http().post(`${API}/uploads/shop-cover`).set(auth(user)).attach('file', buf, 'a.png');
+
+    it('chủ shop đã duyệt → lưu vào shop-covers/<userId>/; chưa có shop duyệt → 409', async () => {
+      const res = await upload(seller).expect(201);
+      expect(res.body.url).toMatch(
+        new RegExp(
+          `^http://localhost:9000/san-public/shop-covers/${seller.id}/[0-9a-f-]{36}\\.png$`,
+        ),
+      );
+      expect((await upload(makeUser()).expect(409)).body.code).toBe('SHOP_NOT_ACTIVE');
+      await t.http().post(`${API}/uploads/shop-cover`).attach('file', PNG, 'a.png').expect(401);
+    });
+
+    it('quá 3 MB → FILE_TOO_LARGE; không phải ảnh → INVALID_IMAGE', async () => {
+      const big = Buffer.concat([PNG, Buffer.alloc(3 * 1024 * 1024)]);
+      expect((await upload(seller, big).expect(400)).body.code).toBe('FILE_TOO_LARGE');
+      expect((await upload(seller, Buffer.from('hello')).expect(400)).body.code).toBe(
+        'INVALID_IMAGE',
+      );
+    });
+  });
+
   describe('Tạo sản phẩm', () => {
     it('2 nhóm phân loại: bán ngay, tồn ban đầu ghi lịch sử, khoảng giá tính từ biến thể', async () => {
       const res = await post(phoneBody(seller.id, cat('iphone'))).expect(201);

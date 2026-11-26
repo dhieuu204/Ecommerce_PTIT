@@ -452,3 +452,47 @@ export async function seedDemoHistory(
     console.log(`Shop ${shop.name}: thêm ${orders.length} đơn cũ đã hoàn tất kèm đánh giá.`);
   }
 }
+
+/** Khoảng 1/4 đánh giá 4–5 sao của người mua demo có ảnh */
+const PHOTO_REVIEW_RATE = 0.25;
+const MAX_REVIEW_PHOTOS = 3;
+
+/**
+ * Thêm ảnh vào một phần đánh giá demo (4–5 sao, chưa có ảnh) cho giống sàn thật. Ảnh là ảnh của chính sản
+ * phẩm đó, ảnh đúng màu đã mua đứng đầu. Chọn đánh giá nào và bao nhiêu ảnh theo mã đánh giá (cố định), nên
+ * chạy lại seed không thêm lần nữa; đánh giá người dùng tự viết không bị đụng tới.
+ */
+export async function seedDemoReviewImages(prisma: PrismaService): Promise<void> {
+  const reviews = await prisma.review.findMany({
+    where: {
+      buyerId: { in: DEMO_REVIEWERS.map((r) => r.id) },
+      rating: { gte: 4 },
+      images: { isEmpty: true },
+    },
+    select: {
+      id: true,
+      updatedAt: true,
+      orderItem: { select: { image: true } },
+      product: {
+        select: { images: { select: { url: true }, orderBy: { sort: 'asc' } } },
+      },
+    },
+  });
+  let updated = 0;
+  for (const r of reviews) {
+    const rnd = seededRandom(`review-photo-${r.id}`);
+    if (rnd() >= PHOTO_REVIEW_RATE) continue;
+    const urls = [
+      ...new Set([r.orderItem.image, ...r.product.images.map((i) => i.url)].filter(Boolean)),
+    ] as string[];
+    if (!urls.length) continue;
+    const count = Math.min(urls.length, randInt(rnd, 1, MAX_REVIEW_PHOTOS));
+    // Giữ nguyên updatedAt: thêm ảnh demo không phải là người mua sửa đánh giá
+    await prisma.review.update({
+      where: { id: r.id },
+      data: { images: urls.slice(0, count), updatedAt: r.updatedAt },
+    });
+    updated++;
+  }
+  if (updated) console.log(`Thêm ảnh cho ${updated} đánh giá demo.`);
+}

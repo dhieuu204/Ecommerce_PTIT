@@ -1,7 +1,8 @@
 /**
  * Nạp dữ liệu DEMO cho marketplace: bộ danh mục, 14 shop đã duyệt ở Hà Nội, TP.HCM, Đà Nẵng, gần 200 sản
  * phẩm điện tử có biến thể và ảnh (shop A, B có hàng gốc; 12 shop còn lại bán lại một phần với giá, tên, lượt bán
- * riêng, xem demo-listings.ts), voucher shop, 1 voucher sàn, và đơn cũ đã hoàn tất kèm đánh giá (demo-history.ts).
+ * riêng, xem demo-listings.ts), ảnh bìa gian hàng (scripts/render-shop-covers.mjs), voucher shop, voucher sàn, và
+ * đơn cũ đã hoàn tất kèm đánh giá, một phần đánh giá có ảnh (demo-history.ts).
  * Tên, giá, màu, dung lượng, thông số thu thập từ thegioididong.com (scripts/crawl-demo-products.mjs) và
  * fptshop.com.vn; ảnh là ảnh chính hãng (Apple, Samsung, Logitech...) hoặc ảnh của FPT Shop, chỉ dùng cho đồ án và
  * buổi demo. Ảnh nằm ở services/marketplace-service/seed/images.
@@ -10,14 +11,14 @@
  */
 import '../env';
 import { DEMO_SHOPS, type ShopApplicationData } from '@san/shared';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { seedCategories } from '../categories/seed-categories';
 import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
 import { StorageService } from '../uploads/storage.service';
-import { productImagePrefix, shopLogoPrefix } from '../uploads/uploads.controller';
-import { seedDemoFollows, seedDemoHistory } from './demo-history';
+import { productImagePrefix, shopCoverPrefix, shopLogoPrefix } from '../uploads/uploads.controller';
+import { seedDemoFollows, seedDemoHistory, seedDemoReviewImages } from './demo-history';
 import { deriveListings, type DemoProduct } from './demo-listings';
 
 const SEED_DIR = join(__dirname, '..', '..', 'seed');
@@ -223,6 +224,22 @@ async function main() {
 
     if (marked.count) console.log(`Gắn nhãn Chính hãng cho ${marked.count} shop.`);
 
+    // Ảnh bìa gian hàng (SHP-07) cho shop demo chưa có ảnh bìa; seller đã tự đặt ảnh khác thì giữ nguyên
+    let covers = 0;
+    for (const [code, shop] of Object.entries(DEMO_SHOPS)) {
+      const file = `shop-${code.toLowerCase()}-cover.webp`;
+      if (!existsSync(join(SEED_DIR, 'images', file))) continue;
+      const row = await prisma.shop.findUnique({
+        where: { id: shop.id },
+        select: { coverUrl: true },
+      });
+      if (!row || row.coverUrl) continue;
+      const coverUrl = await upload(`${shopCoverPrefix(shop.owner.id)}demo-cover.webp`, file);
+      await prisma.shop.update({ where: { id: shop.id }, data: { coverUrl } });
+      covers++;
+    }
+    if (covers) console.log(`Đặt ảnh bìa cho ${covers} shop demo.`);
+
     // Voucher: 2 voucher shop + 1 voucher sàn, chạy 30 ngày (P2 chỉ hiện, áp vào đơn ở P3)
     const start = new Date();
     const end = new Date(start.getTime() + VOUCHER_DAYS * DAY);
@@ -325,6 +342,7 @@ async function main() {
     }
 
     await seedDemoHistory(prisma, new Set(products.map((p) => p.name)));
+    await seedDemoReviewImages(prisma);
     await seedDemoFollows(prisma);
   } finally {
     await prisma.$disconnect();

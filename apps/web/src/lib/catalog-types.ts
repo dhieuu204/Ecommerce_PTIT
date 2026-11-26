@@ -191,6 +191,8 @@ export interface PublicShop {
   id: string;
   name: string;
   logoUrl: string | null;
+  /** Ảnh bìa gian hàng (SHP-07); null thì trang shop dùng nền ghép từ ảnh sản phẩm */
+  coverUrl: string | null;
   description: string | null;
   provinceName: string | null;
   productCount: number;
@@ -204,6 +206,8 @@ export interface PublicShop {
   following: boolean;
   /** Nhãn "Chính hãng" do sàn gắn (SHP-05) */
   official: boolean;
+  /** Danh mục shop đang bán, nhiều sản phẩm trước (SHP-07); rỗng khi shop tạm ngừng bán */
+  categories: Array<{ id: string; name: string; slug: string; productCount: number }>;
 }
 
 // ----- Giỏ hàng (CRT-01) -----

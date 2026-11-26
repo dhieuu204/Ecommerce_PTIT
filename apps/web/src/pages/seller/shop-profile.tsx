@@ -7,16 +7,19 @@ import {
   IconCash,
   IconCircleX,
   IconClock,
+  IconExternalLink,
   IconLoader2,
   IconMapPin,
   IconPhone,
+  IconPhoto,
   IconRosetteDiscountCheck,
   IconShieldExclamation,
+  IconTrash,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { toast } from 'sonner';
 import { FormField, inputClass, SectionCard } from '@/components/console/form-field';
 import { LoadError } from '@/components/console/empty-state';
@@ -41,6 +44,8 @@ import { ChangeRequestDialog, type ChangeField } from './change-request-dialog';
 /** Logo: JPG/PNG/WebP, tối đa 2 MB (máy chủ kiểm lại theo cấu hình của nó) */
 const LOGO_MAX_MB = 2;
 const LOGO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+/** Ảnh bìa gian hàng tối đa (MB), máy chủ kiểm lại theo SHOP_COVER_MAX_MB */
+const COVER_MAX_MB = 3;
 /** Báo "đã duyệt" của yêu cầu đổi chỉ hiện trong 7 ngày sau khi duyệt */
 const APPROVED_NOTICE_DAYS = 7;
 
@@ -70,7 +75,7 @@ export const bankText = (b: BankAccount) =>
 
 /**
  * Kênh người bán › Hồ sơ shop (SHP-03, docs/so-do/13 mục I).
- * - Mô tả, logo, SĐT, địa chỉ lấy hàng, nhận COD: PATCH /shops/me, dùng ngay.
+ * - Mô tả, logo, ảnh bìa, SĐT, địa chỉ lấy hàng, nhận COD: PATCH /shops/me, dùng ngay.
  * - Tên shop, tài khoản ngân hàng: POST /shops/me/change-requests, admin duyệt lại.
  */
 export function ShopProfilePage() {
@@ -108,6 +113,7 @@ export function ShopProfilePage() {
       <ShopHero shop={current} />
       <ChangeRequestBanner data={data} />
       <EditNowCard shop={current} suspended={suspended} />
+      <CoverCard shop={current} suspended={suspended} />
       <CodCard shop={current} suspended={suspended} />
       <ReviewCard data={data} suspended={suspended} />
     </div>
@@ -273,7 +279,132 @@ function ChangeRequestBanner({ data }: { data: MyShop }) {
   );
 }
 
-/** Thông tin sửa ngay: mô tả, logo, SĐT, địa chỉ lấy hàng */
+/**
+ * Ảnh bìa gian hàng (SHP-07): chọn ảnh là tải lên và dùng ngay (như công tắc COD); gỡ ảnh thì trang shop dùng
+ * nền ghép từ ảnh sản phẩm bán chạy.
+ */
+function CoverCard({ shop, suspended }: { shop: ShopView; suspended: boolean }) {
+  const user = useCurrentUser();
+  const queryClient = useQueryClient();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<'upload' | 'remove' | null>(null);
+
+  const save = async (coverUrl: string | null) => {
+    const result = await api<MyShop>(`${API.market}/shops/me`, {
+      method: 'PATCH',
+      body: { coverUrl },
+    });
+    queryClient.setQueryData([...MY_SHOP_KEY, user?.id], result);
+    void queryClient.invalidateQueries({ queryKey: ['public-shop', shop.id] });
+  };
+
+  async function onPick(file: File | undefined) {
+    if (!file) return;
+    if (!LOGO_TYPES.includes(file.type)) {
+      toast.error('Chỉ nhận ảnh JPG, PNG hoặc WebP.');
+      return;
+    }
+    if (file.size > COVER_MAX_MB * 1024 * 1024) {
+      toast.error(`Ảnh tối đa ${COVER_MAX_MB} MB.`);
+      return;
+    }
+    setBusy('upload');
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const { url } = await api<{ url: string }>(`${API.market}/uploads/shop-cover`, {
+        method: 'POST',
+        formData,
+      });
+      await save(url);
+      toast.success('Đã đổi ảnh bìa gian hàng.');
+    } catch (e) {
+      showApiError(e);
+    } finally {
+      setBusy(null);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  }
+
+  async function onRemove() {
+    setBusy('remove');
+    try {
+      await save(null);
+      toast.success('Đã gỡ ảnh bìa.');
+    } catch (e) {
+      showApiError(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <SectionCard
+      id="anh-bia"
+      title="Ảnh bìa gian hàng"
+      description={`Hiện ở đầu trang shop, phía sau logo. Nên dùng ảnh ngang tỉ lệ 4:1 (ví dụ 1600 × 400 điểm ảnh), JPG, PNG hoặc WebP, tối đa ${COVER_MAX_MB} MB.`}
+    >
+      <div className="relative overflow-hidden rounded-xl border border-ink/10 bg-page">
+        {shop.coverUrl ? (
+          <img
+            src={shop.coverUrl}
+            alt="Ảnh bìa gian hàng"
+            className="aspect-[4/1] w-full object-cover"
+          />
+        ) : (
+          <div className="flex aspect-[4/1] min-h-24 flex-col items-center justify-center gap-1.5 px-4 text-center text-sm text-muted-foreground">
+            <IconPhoto className="size-6 text-ink/35" />
+            Chưa có ảnh bìa. Trang shop đang dùng nền ghép từ ảnh sản phẩm bán chạy.
+          </div>
+        )}
+        {busy === 'upload' && (
+          <span className="absolute inset-0 flex items-center justify-center bg-white/70">
+            <IconLoader2 className="size-6 animate-spin text-navy" />
+          </span>
+        )}
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept={LOGO_TYPES.join(',')}
+        className="hidden"
+        onChange={(e) => void onPick(e.target.files?.[0])}
+      />
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="rounded-lg border-champagne/60"
+          disabled={!!busy || suspended}
+          onClick={() => fileRef.current?.click()}
+        >
+          <IconCamera /> {shop.coverUrl ? 'Đổi ảnh bìa' : 'Tải ảnh bìa'}
+        </Button>
+        {shop.coverUrl && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="rounded-lg text-ink/70"
+            disabled={!!busy || suspended}
+            onClick={() => void onRemove()}
+          >
+            {busy === 'remove' ? <IconLoader2 className="animate-spin" /> : <IconTrash />}
+            Gỡ ảnh bìa
+          </Button>
+        )}
+        <Link
+          to={`/shop/${shop.id}`}
+          target="_blank"
+          className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-navy hover:underline"
+        >
+          Xem trang shop <IconExternalLink className="size-4" />
+        </Link>
+      </div>
+      {suspended && <SuspendedNote className="mt-4" />}
+    </SectionCard>
+  );
+}
+
 /** Công tắc nhận COD (COD-01): đổi là lưu ngay, áp dụng cho đơn đặt sau đó */
 function CodCard({ shop, suspended }: { shop: ShopView; suspended: boolean }) {
   const user = useCurrentUser();

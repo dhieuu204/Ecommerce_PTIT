@@ -1,5 +1,5 @@
 /**
- * Tải lại ảnh sản phẩm và logo shop demo lên MinIO sau khi ảnh trong seed/images đổi (ví dụ chạy
+ * Tải lại ảnh sản phẩm, logo và ảnh bìa shop demo lên MinIO sau khi ảnh trong seed/images đổi (ví dụ chạy
  * scripts/normalize-demo-images.mjs), mà không phải xóa database rồi nạp lại.
  *
  * Ảnh demo được `seed-demo` đưa lên với tên `<thư mục shop>/demo-<tên file>`; script này đọc các ảnh sản
@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
 import { StorageService } from '../uploads/storage.service';
-import { shopLogoPrefix } from '../uploads/uploads.controller';
+import { shopCoverPrefix, shopLogoPrefix } from '../uploads/uploads.controller';
 
 const SEED_IMAGES = join(__dirname, '..', '..', 'seed', 'images');
 
@@ -67,6 +67,21 @@ async function main() {
       logos++;
     }
     console.log(`Đã tải lại ${logos} logo shop demo.`);
+
+    // Ảnh bìa demo (`<thư mục ảnh bìa>/demo-cover.webp` ← seed/images/shop-<mã>-cover.webp), như logo
+    let covers = 0;
+    for (const [code, demo] of Object.entries(DEMO_SHOPS)) {
+      const key = `${shopCoverPrefix(demo.owner.id)}demo-cover.webp`;
+      const shop = await prisma.shop.findUnique({
+        where: { id: demo.id },
+        select: { coverUrl: true },
+      });
+      const path = join(SEED_IMAGES, `shop-${code.toLowerCase()}-cover.webp`);
+      if (!shop?.coverUrl?.endsWith(key) || !existsSync(path)) continue;
+      await storage.putPublic(key, readFileSync(path), 'image/webp');
+      covers++;
+    }
+    console.log(`Đã tải lại ${covers} ảnh bìa shop demo.`);
   } finally {
     await prisma.$disconnect();
   }

@@ -226,6 +226,37 @@ describeDb('Shop của tôi và áp quyết định duyệt (SHP-01..03)', () =>
       });
     });
 
+    it('ảnh bìa (SHP-07): đặt ảnh mình tải, không nhận ảnh của người khác, gửi null để gỡ', async () => {
+      const cover = `http://localhost:9000/san-public/shop-covers/${seller.id}/b.webp`;
+      const patch = (body: object) =>
+        t.http().patch(`${API}/shops/me`).set('Authorization', `Bearer ${seller.token}`).send(body);
+
+      const set = await patch({ coverUrl: cover }).expect(200);
+      expect(set.body.shop.coverUrl).toBe(cover);
+      const pub = await t.http().get(`${API}/shops/${set.body.shop.id}`).expect(200);
+      expect(pub.body.coverUrl).toBe(cover);
+
+      // Ảnh logo hay ảnh bìa của người khác đều không được dùng làm ảnh bìa
+      for (const wrong of [
+        logo(seller.id),
+        `http://localhost:9000/san-public/shop-covers/${randomUUID()}/b.webp`,
+      ]) {
+        const res = await patch({ coverUrl: wrong }).expect(400);
+        expect(res.body.details.fields.coverUrl).toBeDefined();
+      }
+      await patch({ coverUrl: 'không phải đường dẫn' }).expect(400);
+      expect((await t.prisma.shop.findFirstOrThrow()).coverUrl).toBe(cover);
+
+      const removed = await patch({ coverUrl: null }).expect(200);
+      expect(removed.body.shop.coverUrl).toBeNull();
+      const log = await t.prisma.auditLog.findFirstOrThrow({ orderBy: { createdAt: 'desc' } });
+      expect(log).toMatchObject({
+        action: 'UPDATE_SHOP',
+        before: { coverUrl: cover },
+        after: { coverUrl: null },
+      });
+    });
+
     it('PATCH không đổi được tên shop hay tài khoản ngân hàng', async () => {
       await t
         .http()
