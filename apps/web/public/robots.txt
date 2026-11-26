@@ -1,0 +1,3 @@
+# Bản công khai trên Google Cloud: không cho máy tìm kiếm lập chỉ mục (ảnh sản phẩm, banner là ảnh của hãng)
+User-agent: *
+Disallow: /

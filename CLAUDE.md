@@ -66,7 +66,7 @@ Cách làm: **cuốn chiếu theo phase**. Phân tích tổng thể đã xong ch
 - Node.js 22 + TypeScript 5.9, quản lý gói bằng **pnpm** (monorepo pnpm workspaces).
 - Backend: **NestJS 11**, **Prisma 6** (mỗi service schema và migration riêng, client sinh ra ở `services/<ten>/generated/prisma`). Câu lệnh đặc biệt (ví dụ "chỉ trừ tồn khi còn đủ") được viết SQL trực tiếp qua Prisma.
 - Frontend: **React 19 + Vite + Tailwind CSS 4 + shadcn/ui**. Bảng và form lớn ở seller/admin có thể cần TanStack Table, react-hook-form: **hỏi chủ đồ án trước khi thêm**.
-- Hạ tầng: PostgreSQL 16 (1 máy chủ, 4 database), RabbitMQ, Redis (chỉ làm Socket.IO adapter), MinIO (ảnh, bằng chứng, biên lai), Mailpit (hộp thư giả khi dev), Ingress NGINX.
+- Hạ tầng: PostgreSQL 16 (1 máy chủ, 4 database), RabbitMQ, Redis (chỉ làm Socket.IO adapter), MinIO (ảnh, bằng chứng, biên lai), Mailpit (hộp thư giả khi dev), cửa vào cụm k3s là **Traefik** có sẵn trong k3s (chủ đồ án đổi từ Ingress NGINX ngày 26/11/2026 vì Ingress NGINX đã ngừng phát triển từ 3/2026).
 - Realtime chat/thông báo: Socket.IO trong marketplace-service + Redis adapter.
 - Tìm kiếm: PostgreSQL full-text + `unaccent` (gõ có dấu hay không dấu đều ra) + `pg_trgm` (sửa lỗi chính tả, chủ đồ án duyệt 21/11/2026). Bộ tìm kiếm riêng ở `services/marketplace-service/src/catalog/search`, quyết định ở `docs/phan-tich/15-quyet-dinh-tim-kiem.md`.
 - Biểu đồ báo cáo: **Recharts** ở web (chủ đồ án duyệt 21/10/2026), chỉ tải khi mở trang báo cáo.

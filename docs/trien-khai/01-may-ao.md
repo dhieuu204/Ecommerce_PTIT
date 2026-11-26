@@ -1,5 +1,7 @@
 # Máy ảo cho Kubernetes (k3s): cấu hình cần tạo
 
+> Phương án xin máy của công ty. Ngày 26/11/2026 chuyển sang Google Cloud (4 máy, 8 vCPU): xem `03-cach-trien-khai.md` mục 2 và `05-tao-may-google-cloud.md`.
+
 Dùng cho DEPLOY-01 (chạy thử và demo trên hạ tầng công ty). Lúc code hằng ngày vẫn dùng Docker Compose như cũ.
 
 ## 1. Đề xuất: 5 máy ảo

@@ -1,0 +1,132 @@
+# Nhật ký triển khai (DEPLOY-01)
+
+Ghi theo thứ tự thời gian mọi việc đã làm khi triển khai: làm gì, kết quả, lỗi gặp và cách xử lý, quyết định đã chốt. Dùng làm nguồn để viết báo cáo. Cách làm và các bước ở `03-cach-trien-khai.md`.
+
+Mẫu một mục:
+
+```
+### dd/mm/yyyy: <việc>
+- Làm: ...
+- Kết quả: ...
+- Lỗi gặp và cách xử lý: ...
+- Quyết định: ...
+```
+
+## Trước khi triển khai
+
+### 20/11/2026: chốt hạ tầng
+
+- Quyết định: công ty chỉ cho một máy ra Internet, nên dùng 5 máy ảo (`san-gateway` làm cửa ra vào và NAT, `san-master`, 2 worker, `san-data`), tổng 16 vCPU, 32 GB RAM, 210 GB SSD. Chi tiết ở `01-may-ao.md`; đã gửi phiếu xin cấp hạ tầng.
+- Quyết định: chỉ chịu lỗi ở tầng ứng dụng (không làm cụm dữ liệu dự phòng 9 máy) để giữ hệ thống đủ đơn giản khi trình bày.
+
+### 26/11/2026: rà soát và hoàn thiện trước khi triển khai
+
+- Làm: rà lại toàn bộ hệ thống. Chạy kiểm tra định dạng, lint, kiểu, build và toàn bộ test.
+- Kết quả: 723 test qua (user 64, approval 75, payment 104, marketplace 451, nền tảng chung 29). Kiểm thử tổng hợp qua 4 service: 18/18 bước (mua bán, giao hàng, thông báo, chat, đánh giá, kiểm duyệt, báo cáo), 12/12 bước vòng cộng tác viên.
+- Lỗi gặp và cách xử lý: kịch bản kiểm thử tổng hợp còn tìm "túi tote" (dữ liệu cũ trước khi chuyển sang đồ điện tử) → đổi sang sạc nhanh Samsung 25W.
+- Làm thêm trước triển khai: trang Tất cả gian hàng (SHP-06), trang shop dạng gian hàng có ảnh bìa (SHP-07), Flash Sale thật theo khung giờ (FLS-01..03), voucher miễn phí vận chuyển của sàn (VCH-04).
+- Quyết định: khi chạy trên máy dev dùng GHN thật (phí ship giá GHN); trạng thái giao hàng chờ có tên miền để GHN gọi webhook về.
+- Quyết định: triển khai bằng k3s, file Kubernetes viết thuần bằng YAML + Kustomize, image để trên GitHub Container Registry (ghcr.io).
+- Mã code mang đi triển khai: commit `01cc8c0` trên nhánh `feat/SRC-02-cai-tien-giong-san`.
+
+### 26/11/2026: chuyển sang Google Cloud
+
+- Quyết định: không chờ máy của công ty, dùng **Google Cloud** tài khoản dùng thử $300 (90 ngày), vùng Singapore `asia-southeast1`, tên miền riêng của chủ đồ án.
+- Quyết định: tài khoản dùng thử chỉ cho chạy tối đa 8 vCPU cùng lúc, nên dùng **4 máy, đúng 8 vCPU**: `san-master` (e2-medium, 2 vCPU, 4 GB, kiêm cửa vào Ingress, IP công khai tĩnh), `san-worker-1`, `san-worker-2`, `san-data` (e2-standard-2, 2 vCPU, 8 GB). Bỏ máy `san-gateway` riêng vì trên Google Cloud không bị giới hạn chỉ một máy ra Internet; 3 máy không có IP công khai ra Internet qua Cloud NAT.
+- Cơ sở: đo trên máy dev, 4 service dùng tổng khoảng 520 MB RAM, PostgreSQL 540 MB, RabbitMQ 185 MB, MinIO 105 MB; CPU gần 0 khi không có người dùng. RabbitMQ thỉnh thoảng nhảy CPU do chế độ chờ bận của Erlang, sẽ tắt chế độ này trên cụm.
+- Quyết định: chủ đồ án tự chạy lệnh, Claude đưa lệnh và kiểm tra kết quả.
+- Làm: viết `03-cach-trien-khai.md` (cách làm, các bước) và `05-tao-may-google-cloud.md` (lệnh tạo máy).
+
+## Triển khai
+
+### 26/11/2026: Bước 1. Tài khoản và project Google Cloud
+
+- Làm: đăng ký tài khoản dùng thử Google Cloud (loại cá nhân, xác minh bằng thẻ); tạo project `HK Shop`, Project ID `hk-shop-515908`; tạo cảnh báo ngân sách bằng tiền dùng thử, báo qua email ở các ngưỡng 50%, 90%, 100%.
+- Lỗi gặp và cách xử lý: trang Google đã đổi tên mục "Budgets & alerts" thành **Budgets & caps**. Tài khoản thanh toán tính bằng **đồng Việt Nam** (Google đặt theo quốc gia lúc đăng ký, không đổi được), nên ngân sách nhập theo ₫, tương đương $300 tiền dùng thử. Ô "Services" khi tạo ngân sách để trống (theo dõi mọi dịch vụ).
+
+### 26/11/2026: Bước 2. Cloud Shell, chọn project, bật dịch vụ
+
+- Làm: mở Cloud Shell (dòng lệnh chạy trong trình duyệt, có sẵn `gcloud`); đặt project `hk-shop-515908`, vùng `asia-southeast1` (Singapore), khu vực `asia-southeast1-b`; bật Compute Engine API (máy ảo) và Identity-Aware Proxy API (SSH qua tài khoản Google, không mở cổng 22 ra Internet).
+- Kết quả: `gcloud config list` đúng project, vùng, khu vực; cả 2 API ở trạng thái bật.
+- Lỗi gặp và cách xử lý: lệnh đặt vùng mặc định báo `ERROR: (gcloud.config.set) Retry` vì Compute Engine đang được bật dở cùng lúc; chạy lại lệnh sau khi API bật xong thì được.
+
+### 26/11/2026: Bước 3. Mạng, tường lửa, Cloud NAT, IP công khai
+
+- Làm (Cloud Shell):
+  - Mạng riêng (VPC) `san-net`, mạng con `san-subnet` dải `10.10.0.0/24` ở Singapore. Dải nội bộ tự chọn; IP cố định: `san-master` .10, `san-worker-1` .11, `san-worker-2` .12, `san-data` .20.
+  - Tường lửa `san-allow-internal`: 4 máy thông nhau (tcp, udp, icmp trong dải `10.10.0.0/24`).
+  - Tường lửa `san-allow-iap-ssh`: cổng 22 chỉ từ dải IAP của Google `35.235.240.0/20`, không mở SSH ra Internet.
+  - Tường lửa `san-allow-web`: cổng 80, 443 từ mọi nơi, chỉ vào máy có nhãn `san-ingress` (`san-master`).
+  - Router `san-router` và Cloud NAT `san-nat`: 3 máy không có IP công khai vẫn ra Internet.
+  - IP công khai tĩnh `san-ip`: **136.85.10.106**.
+- Kết quả: mọi lệnh báo `Created`; không lỗi.
+- Ghi chú: không tạo máy `san-gateway` như phương án công ty; vai trò cửa vào gộp vào `san-master`, NAT do Cloud NAT làm, SSH đi qua IAP, giờ do Google đồng bộ.
+
+### 26/11/2026: Bước 4. Tạo 4 máy ảo
+
+- Làm:
+  - `san-master` tạo bằng giao diện web (Compute Engine → VM instances → Create instance): e2-medium (2 vCPU, 4 GB), kiểu cấp phát **Standard** (không dùng Spot vì Google có thể tắt máy bất cứ lúc nào), Ubuntu 24.04 LTS x86/64, ổ Balanced 30 GB, nhãn mạng `san-ingress`, mạng `san-net`/`san-subnet`, IP nội bộ cố định 10.10.0.10, IP công khai `san-ip`. Ước tính trên trang tạo máy: khoảng $33/tháng nếu chạy liên tục.
+  - 3 máy còn lại tạo bằng lệnh trong Cloud Shell: `san-worker-1`, `san-worker-2` (e2-standard-2, 2 vCPU, 8 GB, ổ 40 GB, IP .11, .12), `san-data` (e2-standard-2, ổ 30 GB + ổ dữ liệu `san-data-disk` 50 GB, giữ lại khi xóa máy, IP .20); không có IP công khai.
+- Kết quả: `gcloud compute instances list` có 4 máy RUNNING, đúng IP nội bộ; chỉ `san-master` có IP công khai 136.85.10.106.
+- Ghi chú: cảnh báo "Disk size larger than image size" là bình thường, Ubuntu tự nới phân vùng gốc ra hết ổ khi khởi động.
+- Ghi chú: máy tạo từ ảnh Ubuntu 24.04 LTS của Google nên đã có sẵn hệ điều hành, OpenSSH, công cụ của Google; đồng bộ giờ (chrony trỏ tới máy chủ giờ nội bộ của Google) và không có swap đều là mặc định, không phải cấu hình tay như phương án máy công ty.
+
+### 26/11/2026: Bước 5. Định dạng và gắn ổ dữ liệu trên `san-data`
+
+- Làm: mở cửa sổ SSH của `san-data` bằng nút **SSH** trên trang VM instances (đi qua IAP); định dạng ổ 50 GB kiểu ext4 (`mkfs.ext4`), tạo thư mục `/data`, ghi vào `/etc/fstab` theo UUID với tùy chọn `nofail` để tự gắn khi khởi động, `mount -a`.
+- Kết quả: `/dev/sdb` 49G gắn ở `/data`.
+
+### 26/11/2026: Bước 6. Kiểm tra 4 máy
+
+- Làm: từ Cloud Shell SSH lần lượt vào 4 máy (qua IAP), xem dung lượng ổ, thử ra Internet, trạng thái đồng bộ giờ, swap.
+- Kết quả: ổ hệ điều hành đã tự nới đủ (master và data 29G, 2 worker 38G); `/data` 49G trên `san-data`; cả 4 máy ra Internet được (HTTP 200, 3 máy không IP công khai đi qua Cloud NAT); đồng bộ giờ `yes`; không có swap.
+- Lỗi gặp và cách xử lý: lần đầu chạy nhầm lệnh kiểm tra bên trong máy `san-data` thay vì Cloud Shell, báo `Request had insufficient authentication scopes` (lệnh `gcloud` trong máy ảo dùng quyền hạn chế của máy, không SSH sang máy khác được). Xóa khóa SSH thừa vừa sinh trên `san-data`, chạy lại trong Cloud Shell (dùng quyền tài khoản chủ project) thì được.
+
+### 26/11/2026: Bước 7. Tên miền
+
+- Làm: tên miền của chủ đồ án đã chuyển nameserver sang Cloudflare từ trước, nên thêm bản ghi trên Cloudflare (DNS → Records): loại `A` trỏ vào IP công khai `136.85.10.106` của `san-master`, Proxy status **DNS only** (đám mây xám) để người dùng, VNPay, GHN đi thẳng tới máy và cert-manager tự xin chứng chỉ Let's Encrypt.
+- Ghi chú: bản ghi trỏ phải tạo ở nơi đang quản lý DNS của tên miền (ở đây là Cloudflare), Google Cloud không tạo được khi chưa quản lý tên miền đó.
+
+### 26/11/2026: Quyết định về ảnh trên bản công khai
+
+- Bối cảnh: ảnh sản phẩm demo là ảnh chính hãng và một phần ảnh của FPT Shop; banner trang chủ là ảnh quảng cáo mượn của hãng (thư mục `apps/web/public/home/banners-temp`, không commit). Google Cloud không quét ảnh, chỉ xử lý khi có khiếu nại bản quyền.
+- Quyết định (chủ đồ án): **giữ banner mượn** trên bản công khai, **chặn máy tìm kiếm lập chỉ mục** để trang không lên Google Search: thêm `apps/web/public/robots.txt` (Disallow toàn bộ), thẻ `<meta name="robots" content="noindex, nofollow">` trong `index.html`, header `X-Robots-Tag: noindex, nofollow` ở `apps/web/nginx.conf`. Tắt máy khi không demo.
+- Hệ quả: image web phải build từ máy dev (có thư mục `banners-temp`), không build từ mã trên GitHub.
+
+### 26/11/2026: Giai đoạn 2, bước 8. Cài k3s server trên `san-master`
+
+- Làm: từ Cloud Shell SSH vào `san-master`, cài k3s bằng script chính thức `get.k3s.io` với các tùy chọn: `--node-ip`/`--advertise-address 10.10.0.10` (cụm nói chuyện qua IP nội bộ), `--disable traefik` (dùng Ingress NGINX theo stack đã chốt), `--disable servicelb` (NGINX nghe thẳng cổng 80/443), `--node-taint CriticalAddonsOnly=true:NoExecute` (master không chạy ứng dụng), `--write-kubeconfig-mode 644` (dùng `kubectl` không cần sudo).
+- Kết quả: k3s **v1.37.2+k3s1** (kênh stable), containerd 2.3.7; `san-master` Ready vai trò control-plane; `coredns`, `local-path-provisioner` chạy; `helm-install-gateway-api-crd` chờ (Pending) vì master không nhận pod thường, sẽ chạy khi có worker.
+- Lỗi gặp và cách xử lý: tên máy trong cụm là tên đầy đủ Google tự đặt (`san-master.asia-southeast1-b.c.hk-shop-515908.internal`), khó đọc khi demo. Gỡ k3s (`k3s-uninstall.sh`) và cài lại với `--node-name san-master`, ghim `INSTALL_K3S_VERSION=v1.37.2+k3s1` để 4 máy cùng phiên bản.
+
+### 26/11/2026: Giai đoạn 2, bước 9. 3 máy tham gia cụm
+
+- Làm: từ Cloud Shell lấy mã tham gia cụm (`/var/lib/rancher/k3s/server/node-token` trên master) vào biến, không in ra màn hình; cài k3s **agent** v1.37.2+k3s1 trên 3 máy với `K3S_URL=https://10.10.0.10:6443`, `--node-name` gọn, `--node-ip` nội bộ. Dán nhãn `hkshop/role=app` cho 2 worker; `san-data` dán nhãn `hkshop/role=data` và đặt taint `hkshop/role=data:NoSchedule` để chỉ thành phần dữ liệu (được cho phép riêng) chạy trên máy này.
+- Kết quả: `kubectl get nodes` có 4 máy Ready: `san-master` (control-plane), `san-worker-1`, `san-worker-2` (app), `san-data` (data). Pod `helm-install-gateway-api-crd` chạy xong trên `san-worker-1`.
+- Lỗi gặp và cách xử lý: gõ `kubectl` thẳng trong Cloud Shell báo `connection to the server localhost:8080 was refused`, vì Cloud Shell không có cấu hình vào cụm. `kubectl` phải chạy trên `san-master` (cửa sổ SSH của máy, hoặc `gcloud compute ssh san-master --command=...`).
+
+### 26/11/2026: Quyết định cửa vào: Traefik thay Ingress NGINX
+
+- Bối cảnh: kiểm tra trước khi cài thì Ingress NGINX (cửa vào đã chốt trong stack) đã bị Kubernetes cho ngừng phát triển từ tháng 3/2026: không còn bản mới, không còn vá lỗi bảo mật; nhóm Kubernetes khuyên chuyển sang công cụ khác (thông báo trên kubernetes.io ngày 11/11/2025 và tuyên bố ngày 29/01/2026).
+- Quyết định (chủ đồ án): dùng **Traefik có sẵn trong k3s**. Chạy 2 bản trên 2 worker (tắt một worker cửa vào vẫn sống); ServiceLB của k3s chỉ mở cổng 80/443 trên `san-master` (gắn nhãn `svccontroller.k3s.cattle.io/enablelb=true`). Web vẫn dùng NGINX bên trong image web để phục vụ file tĩnh và chuyển `/api/...` tới các service; đó là máy chủ web, không phải cửa vào cụm.
+- Làm: sửa CLAUDE.md (mục Công nghệ) và `03-cach-trien-khai.md`.
+- Tên miền của sàn: **hktech.space** (bản ghi A trên Cloudflare trỏ 136.85.10.106, DNS only).
+
+### 26/11/2026: Giai đoạn 3, bước 10. Bật Traefik (lần 1 chạy nhầm chỗ)
+
+- Lỗi gặp và cách xử lý: đoạn lệnh bật Traefik bị chạy trong Cloud Shell thay vì cửa sổ SSH của `san-master`: ghi file cấu hình báo `No such file or directory`, `kubectl` báo `localhost:8080`, script cài k3s cài nhầm vào Cloud Shell rồi không khởi động được (Cloud Shell không chạy systemd). Cụm không bị ảnh hưởng. Khởi động lại Cloud Shell (Restart) để dọn file thừa, chạy lại trong cửa sổ SSH của `san-master` (kiểm tra `hostname` trước). Từ đây mỗi đoạn lệnh ghi rõ chạy ở Cloud Shell hay trên máy nào.
+- Làm (lần 2, trong cửa sổ SSH của `san-master`): ghi file `/var/lib/rancher/k3s/server/manifests/traefik-config.yaml` (HelmChartConfig: Traefik 2 bản, chỉ chạy trên máy nhãn `hkshop/role=app`, mỗi máy một bản); gắn nhãn `svccontroller.k3s.cattle.io/enablelb=true` cho `san-master` để ServiceLB chỉ mở cổng 80/443 trên master; chạy lại script cài k3s với cùng tùy chọn nhưng bỏ `--disable traefik --disable servicelb` (không xóa cụm, chỉ cập nhật tùy chọn và khởi động lại k3s).
+- Kết quả: 2 pod `traefik` Running trên `san-worker-1` và `san-worker-2`; `svclb-traefik` Running trên `san-master`; service `traefik` kiểu LoadBalancer có EXTERNAL-IP 10.10.0.10. Gọi `http://10.10.0.10/` trong cụm và `http://hktech.space/` từ Internet đều ra 404 của Traefik (đã thông đường, chưa khai trang). Pod cài đặt `helm-install-traefik` khởi động lại 2 lần trước khi xong vì chờ bộ định nghĩa (CRD) cài trước, bình thường.
+- Tên miền: ban đầu `hktech.space` phân giải ra IP của Cloudflare (bản ghi đang bật Proxied, đám mây cam); chuyển sang DNS only thì phân giải đúng 136.85.10.106. Để Cloudflare ở chế độ DNS only trong lúc dựng (đỡ cấu hình HTTPS hai đầu, webhook VNPay/GHN không bị lớp chống bot chặn, dễ tìm lỗi); bật Proxied sau nếu cần.
+
+### 26/11/2026: Kế hoạch dùng Cloudflare (làm sau khi sàn chạy ổn)
+
+- Quyết định (chủ đồ án): dùng Cloudflare phía trước sàn. Không bắt buộc để sàn chạy, nhưng có lợi: lưu đệm ảnh và file web ở máy chủ Cloudflare tại Việt Nam (máy chủ sàn đặt ở Singapore), giấu IP thật của `san-master`, chống tấn công từ chối dịch vụ.
+- Cách làm: Cloudflare (đám mây cam) → HTTPS → `san-master`; SSL mode **Full (strict)**, chứng chỉ trên cụm vẫn do cert-manager xin từ Let's Encrypt; chuyển cert-manager sang chứng minh tên miền qua DNS của Cloudflare (DNS-01, API token lưu trong Secret); thêm luật bỏ qua chống bot cho đường webhook VNPay, GHN.
+- Thứ tự: dựng và kiểm tra cụm với Cloudflare ở chế độ DNS only (đám mây xám) trước để dễ tìm lỗi, bật Cloudflare sau.
+
+### 26/11/2026: Giai đoạn 3, bước 11. cert-manager
+
+- Làm (cửa sổ SSH `san-master`): đặt file HelmChart `cert-manager` (kho `https://charts.jetstack.io`, cài kèm CRD, namespace `cert-manager`) vào thư mục tự triển khai của k3s `/var/lib/rancher/k3s/server/manifests/`; tạo ClusterIssuer `letsencrypt` (máy chủ ACME chính thức của Let's Encrypt, chứng minh tên miền bằng HTTP-01 qua Traefik, khóa tài khoản lưu ở Secret `letsencrypt-account`).
+- Kết quả: cert-manager **v1.21.3**, 3 pod (controller, cainjector, webhook) Running trên 2 worker; ClusterIssuer `letsencrypt` READY True. Chưa xin chứng chỉ thật: chứng chỉ cho `hktech.space` được xin tự động khi khai Ingress của web (giai đoạn 6).
+- Ghi chú trình bày: cert-manager là "certbot dành cho Kubernetes": tự xin, cất chứng chỉ vào Secret cho cả cụm dùng, tự gia hạn. Không dùng certbot trên một máy vì Traefik chạy 2 bản trên 2 worker, chứng chỉ phải ở chỗ cả cụm đọc được.
