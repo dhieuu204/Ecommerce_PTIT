@@ -117,6 +117,7 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | VCH-01 | Voucher shop/sàn | Seller/Admin | M | P2–P3 | Giới hạn quyền tạo, hiệu lực, điều kiện, mức giảm; xác định bên chịu chi phí. |
 | VCH-02 | Xem/lưu/áp mã | Buyer | M | P3 | Backend tính lại; lượt dùng/ngân sách giới hạn không bị vượt khi nhiều người đặt đồng thời. |
 | VCH-03 | Phân bổ và hoàn voucher | Hệ thống | M | P3, P5 | P3 hủy theo đơn con, P5 theo phần trả; làm tròn đúng và gửi dữ liệu đảo trợ giá cho P. |
+| VCH-04 | Voucher miễn phí vận chuyển | Admin/Buyer | M, P | Sau P7 | Admin `FINANCE` tạo mã giảm phí ship tối đa X; mỗi đơn dùng thêm 1 mã này ngoài voucher sàn; chia theo phí ship từng đơn con, không vượt phí; sàn chịu, tiền seller không đổi; hoàn tiền, đối soát COD, báo cáo tính đúng phần giảm (`docs/phan-tich/16`). |
 | FLS-01 | Shop đăng ký Flash Sale | Seller | M | Sau P7 | Khung giờ cố định mỗi ngày; giá Flash thấp hơn giá bán ít nhất 10% (cấu hình), số suất không vượt tồn; sửa/bỏ được trước giờ bắt đầu (`docs/phan-tich/16`). |
 | FLS-02 | Mua giá Flash Sale | Buyer | M | Sau P7 | Giỏ và đơn tính đúng giá Flash; không bán quá số suất khi đặt đồng thời; mỗi người tối đa N món (cấu hình); vượt thì cả dòng giá thường; hủy đơn trả suất. |
 | FLS-03 | Khu Flash Sale | Guest/Buyer | M, web | Sau P7 | Trang chủ có khung đang chạy và sắp tới, đồng hồ, giá Flash, suất đã bán từ dữ liệu thật; trang sản phẩm và thẻ sản phẩm hiện giá Flash. |

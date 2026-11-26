@@ -377,7 +377,8 @@ export interface StockHistoryRow {
 // ----- Voucher (VCH-01) -----
 
 export type VoucherState = 'UPCOMING' | 'RUNNING' | 'ENDED';
-export type DiscountType = 'AMOUNT' | 'PERCENT';
+/** SHIPPING (VCH-04): mã miễn phí vận chuyển, chỉ voucher sàn; value = giảm phí ship tối đa */
+export type DiscountType = 'AMOUNT' | 'PERCENT' | 'SHIPPING';
 
 export interface Voucher {
   id: string;

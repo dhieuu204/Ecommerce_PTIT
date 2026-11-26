@@ -4,8 +4,8 @@
  */
 
 export interface VoucherRule {
-  discountType: 'AMOUNT' | 'PERCENT';
-  /** AMOUNT: số đồng; PERCENT: số % */
+  discountType: 'AMOUNT' | 'PERCENT' | 'SHIPPING';
+  /** AMOUNT: số đồng; PERCENT: số %; SHIPPING: giảm phí ship tối đa (đồng) */
   value: number;
   /** Chỉ với PERCENT */
   maxDiscount: number | null;
@@ -17,12 +17,23 @@ export interface VoucherRule {
  * với voucher sàn). Chưa đạt đơn tối thiểu thì 0. Không bao giờ giảm quá `base`.
  */
 export function voucherDiscount(v: VoucherRule, base: number): number {
+  // Mã miễn phí vận chuyển không giảm tiền hàng (tính ở shippingVoucherDiscount)
+  if (v.discountType === 'SHIPPING') return 0;
   if (base <= 0 || base < v.minOrder) return 0;
   const raw =
     v.discountType === 'AMOUNT'
       ? v.value
       : Math.min(Math.floor((base * v.value) / 100), v.maxDiscount ?? Number.MAX_SAFE_INTEGER);
   return Math.max(0, Math.min(raw, base));
+}
+
+/**
+ * Số tiền mã miễn phí vận chuyển giảm (VCH-04): tối đa `value` đồng và không quá tổng phí ship `fee`.
+ * Đơn tối thiểu tính trên `base` = tổng tiền hàng sau voucher shop (như voucher sàn). Chưa đạt thì 0.
+ */
+export function shippingVoucherDiscount(v: VoucherRule, base: number, fee: number): number {
+  if (v.discountType !== 'SHIPPING' || base < v.minOrder) return 0;
+  return Math.max(0, Math.min(v.value, fee));
 }
 
 /**
@@ -48,11 +59,13 @@ export interface ShopAmounts {
   subtotal: number;
   shopDiscount: number;
   shippingFee: number;
+  /** Phần mã miễn phí vận chuyển của đơn con (VCH-04), mặc định 0 */
+  shippingDiscount?: number;
 }
 
 export interface ShopTotals extends ShopAmounts {
   platformDiscount: number;
-  /** Buyer trả cho đơn con = subtotal - shopDiscount - platformDiscount + shippingFee */
+  /** Buyer trả cho đơn con = subtotal - shopDiscount - platformDiscount + shippingFee - shippingDiscount */
   total: number;
 }
 
@@ -68,9 +81,30 @@ export function applyPlatformVoucher(
   const parts = splitByWeight(platformDiscount, bases);
   const result = shops.map((s, i) => {
     const pd = parts[i]!;
-    return { ...s, platformDiscount: pd, total: s.subtotal - s.shopDiscount - pd + s.shippingFee };
+    return {
+      ...s,
+      platformDiscount: pd,
+      total: s.subtotal - s.shopDiscount - pd + s.shippingFee - (s.shippingDiscount ?? 0),
+    };
   });
   return { shops: result, total: result.reduce((a, s) => a + s.total, 0) };
+}
+
+/**
+ * Chia phần giảm phí ship của mã miễn phí vận chuyển (VCH-04) cho các đơn con theo tỉ lệ phí ship, làm tròn
+ * xuống, phần dư vào đơn con phí lớn nhất; không đơn con nào được giảm quá phí ship của chính nó (phần vượt
+ * chuyển sang đơn con còn chỗ). `discount` không lớn hơn tổng phí ship.
+ */
+export function splitShippingDiscount(discount: number, fees: number[]): number[] {
+  const parts = splitByWeight(discount, fees).map((p, i) => Math.min(p, fees[i]!));
+  let left = discount - parts.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < parts.length && left > 0; i++) {
+    const room = fees[i]! - parts[i]!;
+    const add = Math.min(room, left);
+    parts[i]! += add;
+    left -= add;
+  }
+  return parts;
 }
 
 /** Phần giảm giá (voucher shop + phần voucher sàn) chia về từng dòng hàng theo thành tiền của dòng */

@@ -317,6 +317,27 @@ async function main() {
         minOrder: 5_000_000,
         createdBy: SYSTEM_ID,
       },
+      // Mã miễn phí vận chuyển (VCH-04): giảm phí ship tối đa value, sàn chịu
+      {
+        shopId: null,
+        code: 'FREESHIP30K',
+        name: 'Miễn phí vận chuyển tối đa 30.000đ',
+        discountType: 'SHIPPING' as const,
+        value: 30_000,
+        maxDiscount: null,
+        minOrder: 300_000,
+        createdBy: SYSTEM_ID,
+      },
+      {
+        shopId: null,
+        code: 'FREESHIP50K',
+        name: 'Miễn phí vận chuyển tối đa 50.000đ cho đơn nhiều shop',
+        discountType: 'SHIPPING' as const,
+        value: 50_000,
+        maxDiscount: null,
+        minOrder: 2_000_000,
+        createdBy: SYSTEM_ID,
+      },
       {
         shopId: null,
         code: 'SAN50K',

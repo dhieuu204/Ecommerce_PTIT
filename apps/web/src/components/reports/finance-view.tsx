@@ -295,9 +295,16 @@ export function AdminFinanceView({ data }: { data: AdminFinanceReport }) {
         />
         <StatTile
           icon={IconTicket}
-          label="Trợ giá voucher sàn"
-          value={formatMoney(s.platformSubsidy)}
-          hint="Sàn chịu"
+          label="Sàn trợ giá"
+          value={formatMoney(s.platformSubsidy + s.shippingSubsidy)}
+          hint={
+            s.shippingSubsidy > 0
+              ? 'Voucher sàn ' +
+                formatMoney(s.platformSubsidy) +
+                ' · phí ship ' +
+                formatMoney(s.shippingSubsidy)
+              : 'Voucher sàn, sàn chịu'
+          }
         />
         <StatTile
           icon={IconCash}

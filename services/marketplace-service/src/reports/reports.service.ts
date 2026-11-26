@@ -255,7 +255,8 @@ export class ReportsService {
   /**
    * Hiệu quả từng mã voucher: số đơn con dùng, tổng tiền giảm, giá trị đặt hàng của các đơn đó. Không tính
    * đơn đã hủy (lượt dùng đã trả lại cho người mua). Voucher sàn (chỉ admin): đơn con thuộc đơn tổng dùng
-   * mã, tiền giảm là phần voucher sàn chia cho đơn con đó.
+   * mã, tiền giảm là phần voucher sàn chia cho đơn con đó; mã miễn phí vận chuyển (VCH-04) tính phần giảm phí
+   * ship của đơn con.
    */
   private async vouchers(base: Prisma.Sql, withPlatform: boolean): Promise<VoucherPerformance[]> {
     const platform = withPlatform
@@ -265,6 +266,13 @@ export class ReportsService {
           count(*) AS order_count, sum(b.platform_discount) AS discount_total,
           sum(b.subtotal) AS order_value
         FROM base b JOIN vouchers v ON v.id = b.platform_voucher_id
+        WHERE b.status <> 'CANCELLED'
+        GROUP BY v.id
+        UNION ALL
+        SELECT v.id, v.code, v.name, 'PLATFORM' AS scope, NULL::uuid AS shop_id, NULL AS shop_name,
+          count(*) AS order_count, sum(b.shipping_discount) AS discount_total,
+          sum(b.subtotal) AS order_value
+        FROM base b JOIN vouchers v ON v.id = b.shipping_voucher_id
         WHERE b.status <> 'CANCELLED'
         GROUP BY v.id`
       : Prisma.empty;
@@ -356,8 +364,8 @@ function baseSql(range: ReportRange, shopId: string | null): Prisma.Sql {
   const shopFilter = shopId ? Prisma.sql`AND so.shop_id = ${shopId}::uuid` : Prisma.empty;
   return Prisma.sql`
     SELECT so.id, so.shop_id, so.shop_name, so.status, so.subtotal, so.shop_discount,
-      so.platform_discount, so.delivered_at, so.created_at, so.shop_voucher_id,
-      o.platform_voucher_id, r.status AS return_status,
+      so.platform_discount, so.shipping_discount, so.delivered_at, so.created_at, so.shop_voucher_id,
+      o.platform_voucher_id, o.shipping_voucher_id, r.status AS return_status,
       CASE
         WHEN r.status = 'REFUNDED' AND NOT r.platform_covers THEN
           CASE

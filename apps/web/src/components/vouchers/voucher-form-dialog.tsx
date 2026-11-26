@@ -4,6 +4,7 @@ import {
   IconLoader2,
   IconLock,
   IconRosetteDiscount,
+  IconTruckDelivery,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -304,12 +305,25 @@ export function VoucherFormDialog({
                   <div
                     role="radiogroup"
                     aria-label="Loại giảm giá"
-                    className="grid grid-cols-2 gap-2 rounded-xl bg-ivory p-1"
+                    className={cn(
+                      'grid gap-2 rounded-xl bg-ivory p-1',
+                      kind === 'platform' ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2',
+                    )}
                   >
                     {(
                       [
                         { value: 'AMOUNT', label: 'Giảm số tiền', icon: IconCash },
                         { value: 'PERCENT', label: 'Giảm theo %', icon: IconRosetteDiscount },
+                        // VCH-04: chỉ voucher sàn (sàn chịu phí ship)
+                        ...(kind === 'platform'
+                          ? [
+                              {
+                                value: 'SHIPPING',
+                                label: 'Miễn phí vận chuyển',
+                                icon: IconTruckDelivery,
+                              } as const,
+                            ]
+                          : []),
                       ] as const
                     ).map(({ value, label, icon: Icon }) => (
                       <button
@@ -354,7 +368,13 @@ export function VoucherFormDialog({
                   }}
                   render={({ field, fieldState }) => (
                     <FormField
-                      label={percent ? 'Phần trăm giảm' : 'Số tiền giảm'}
+                      label={
+                        percent
+                          ? 'Phần trăm giảm'
+                          : values.discountType === 'SHIPPING'
+                            ? 'Giảm phí vận chuyển tối đa'
+                            : 'Số tiền giảm'
+                      }
                       htmlFor="v-value"
                       required
                       error={fieldState.error?.message}

@@ -1,4 +1,11 @@
-import { applyPlatformVoucher, itemDiscounts, splitByWeight, voucherDiscount } from './pricing';
+import {
+  applyPlatformVoucher,
+  itemDiscounts,
+  shippingVoucherDiscount,
+  splitByWeight,
+  splitShippingDiscount,
+  voucherDiscount,
+} from './pricing';
 
 describe('Tính tiền checkout', () => {
   describe('voucherDiscount', () => {
@@ -70,5 +77,43 @@ describe('Tính tiền checkout', () => {
 
   it('itemDiscounts: chia giảm giá của đơn con về từng dòng hàng', () => {
     expect(itemDiscounts([200_000, 100_000], 30_001)).toEqual([20_001, 10_000]);
+  });
+});
+
+describe('Mã miễn phí vận chuyển (VCH-04)', () => {
+  const ship = {
+    discountType: 'SHIPPING' as const,
+    value: 30_000,
+    maxDiscount: null,
+    minOrder: 200_000,
+  };
+
+  it('giảm tối đa value, không quá tổng phí ship; chưa đạt đơn tối thiểu thì 0', () => {
+    expect(shippingVoucherDiscount(ship, 500_000, 45_000)).toBe(30_000);
+    expect(shippingVoucherDiscount(ship, 500_000, 18_000)).toBe(18_000);
+    expect(shippingVoucherDiscount(ship, 199_999, 45_000)).toBe(0);
+    // Không giảm tiền hàng; mã giảm tiền hàng không dùng làm mã vận chuyển
+    expect(voucherDiscount(ship, 500_000)).toBe(0);
+    expect(shippingVoucherDiscount({ ...ship, discountType: 'AMOUNT' }, 500_000, 45_000)).toBe(0);
+  });
+
+  it('chia theo phí ship, tổng đúng bằng phần giảm, không đơn con nào vượt phí của mình', () => {
+    expect(splitShippingDiscount(30_000, [30_000, 15_000])).toEqual([20_000, 10_000]);
+    const parts = splitShippingDiscount(89_999, [30_000, 30_000, 30_000]);
+    expect(parts.reduce((a, b) => a + b, 0)).toBe(89_999);
+    expect(Math.max(...parts)).toBeLessThanOrEqual(30_000);
+    expect(splitShippingDiscount(45_000, [30_000, 15_000])).toEqual([30_000, 15_000]);
+  });
+
+  it('tổng tiền đơn con trừ phần giảm phí ship', () => {
+    const { shops, total } = applyPlatformVoucher(
+      [
+        { subtotal: 300_000, shopDiscount: 0, shippingFee: 30_000, shippingDiscount: 20_000 },
+        { subtotal: 100_000, shopDiscount: 0, shippingFee: 15_000, shippingDiscount: 10_000 },
+      ],
+      0,
+    );
+    expect(shops.map((s) => s.total)).toEqual([310_000, 105_000]);
+    expect(total).toBe(415_000);
   });
 });

@@ -75,19 +75,27 @@ describeDb('Thanh toán và hoàn tiền (PAY-01..04, REF-01) — cổng MÔ PH�
     const p = placedOrder(buyer, {});
     p.shopOrders[1]!.subtotal = 99_999;
     p.shopOrders[1]!.total = 112_142;
+    // Đơn con 1 dùng mã miễn phí vận chuyển 20.000đ (VCH-04): người mua trả ít hơn, tiền seller không đổi
+    p.shopOrders[0]!.shippingDiscount = 20_000;
+    p.shopOrders[0]!.total = 157_857;
     await placed(p);
     await placed(p);
     const rows = await earnings(p.orderId);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({
-      buyerPaid: 177_857,
+      buyerPaid: 157_857,
+      shippingDiscount: 20_000,
       platformFeeRate: 500,
       platformFee: 9_000,
       sellerAmount: 171_000,
       status: 'UNPAID',
     });
     // 99.999 × 5% = 4.999,95 → 4.999đ
-    expect(rows[1]).toMatchObject({ platformFee: 4_999, sellerAmount: 95_000 });
+    expect(rows[1]).toMatchObject({
+      platformFee: 4_999,
+      sellerAmount: 95_000,
+      shippingDiscount: 0,
+    });
   });
 
   it('tạo lần thanh toán: chưa nhận đơn → 409; đơn người khác → 404; cùng key / còn lần chờ → trả lại lần cũ', async () => {

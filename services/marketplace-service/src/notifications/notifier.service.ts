@@ -205,7 +205,7 @@ export class Notifier {
       case 'RETURNING': {
         const refund =
           so.refundStatus === 'PROCESSING'
-            ? ` Sàn sẽ hoàn ${money(so.total - so.shippingFee)} tiền hàng cho bạn.`
+            ? ` Sàn sẽ hoàn ${money(so.total - (so.shippingFee - so.shippingDiscount))} tiền hàng cho bạn.`
             : '';
         await buyer(
           'ORDER_FAILED',

@@ -112,6 +112,8 @@ export interface AdminFinanceReport {
     collectedCod: number;
     refunded: number;
     platformSubsidy: number;
+    /** Trợ giá phí vận chuyển: mã miễn phí vận chuyển (VCH-04), sàn chịu */
+    shippingSubsidy: number;
     platformFee: number;
     payableToSellers: number;
     paidToSellers: number;

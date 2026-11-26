@@ -408,6 +408,20 @@ describeDb('Ví seller và đối soát (P4: FIN-01/02, COD-02, PAY-05)', () => 
       await expectLedgerMatches(so(p).shopId);
     });
 
+    it('đơn có mã miễn phí vận chuyển (VCH-04): chênh lệch phí ship tính trên phí người mua thực trả', async () => {
+      const p = order('COD');
+      p.shopOrders[0]!.shippingDiscount = 10_000;
+      p.shopOrders[0]!.total -= 10_000;
+      await placed(p);
+      await delivered(p, 0, 'GHNA1');
+      await completed(p);
+      const res = await upload(await file([['GHNA1', so(p).total]])).expect(201);
+      expect(res.body.items[0]).toMatchObject({
+        result: 'MATCHED',
+        shippingDifference: so(p).shippingFee - 10_000 - 22_000,
+      });
+    });
+
     it('chưa hoàn tất mà đã đối soát: chờ hoàn tất mới khả dụng', async () => {
       const p = order('COD');
       await placed(p);

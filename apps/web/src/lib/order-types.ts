@@ -65,7 +65,7 @@ export interface CheckoutLine {
 export interface VoucherOption {
   code: string;
   name: string;
-  discountType: 'AMOUNT' | 'PERCENT';
+  discountType: 'AMOUNT' | 'PERCENT' | 'SHIPPING';
   value: number;
   maxDiscount: number | null;
   minOrder: number;
@@ -91,6 +91,8 @@ export interface CheckoutShop {
   shippingFee: number;
   shippingFeeSource: ShippingFeeSource;
   platformDiscount: number;
+  /** Phần mã miễn phí vận chuyển của shop này (VCH-04) */
+  shippingDiscount: number;
   total: number;
 }
 
@@ -110,10 +112,14 @@ export interface CheckoutPreview {
   shops: CheckoutShop[];
   platformVoucher: AppliedVoucher | null;
   platformVouchers: VoucherOption[];
+  /** Mã miễn phí vận chuyển đang áp và các mã đang chạy (VCH-04) */
+  shippingVoucher: AppliedVoucher | null;
+  shippingVouchers: VoucherOption[];
   subtotal: number;
   shopDiscount: number;
   platformDiscount: number;
   shippingFee: number;
+  shippingDiscount: number;
   total: number;
   problems: Array<{ cartItemId: string | null; message: string }>;
   voucherErrors: Array<{ shopId: string | null; code: string; message: string }>;
@@ -208,6 +214,8 @@ export interface ShopOrder {
   platformDiscount: number;
   shippingFee: number;
   shippingFeeSource: ShippingFeeSource;
+  /** Phần mã miễn phí vận chuyển (VCH-04) */
+  shippingDiscount: number;
   total: number;
   codAmount: number;
   confirmBefore: string | null;
@@ -248,10 +256,12 @@ export interface Order {
   canCancel: boolean;
   receiver: { name: string; phone: string; address: string };
   platformVoucherCode: string | null;
+  shippingVoucherCode: string | null;
   subtotal: number;
   shopDiscount: number;
   platformDiscount: number;
   shippingFee: number;
+  shippingDiscount: number;
   total: number;
   shopOrders: ShopOrder[];
   buyer?: { id: string; name: string; email: string };
@@ -287,6 +297,8 @@ export interface SellerOrder {
   shopDiscount: number;
   shippingFee: number;
   shippingFeeSource: ShippingFeeSource;
+  /** Sàn giảm phí ship cho người mua (VCH-04): sàn chịu, không trừ tiền shop */
+  shippingDiscount: number;
   platformFeeRate: number | null;
   platformFee: number | null;
   sellerAmount: number | null;

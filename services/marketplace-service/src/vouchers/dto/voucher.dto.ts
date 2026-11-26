@@ -17,7 +17,8 @@ import {
 
 export const VOUCHER_STATES = ['UPCOMING', 'RUNNING', 'ENDED'] as const;
 export type VoucherState = (typeof VOUCHER_STATES)[number];
-export const DISCOUNT_TYPES = ['AMOUNT', 'PERCENT'] as const;
+/** SHIPPING (VCH-04): mã miễn phí vận chuyển, chỉ voucher sàn */
+export const DISCOUNT_TYPES = ['AMOUNT', 'PERCENT', 'SHIPPING'] as const;
 
 /** Giới hạn kỹ thuật để số tiền vừa cột số nguyên trong database */
 const MAX_MONEY = 1_000_000_000;
@@ -47,12 +48,12 @@ export class VoucherDto {
   @IsNotEmpty({ message: 'Vui lòng nhập tên voucher.' })
   name!: string;
 
-  /** AMOUNT: giảm số tiền, PERCENT: giảm % (có mức giảm tối đa) */
+  /** AMOUNT: giảm số tiền; PERCENT: giảm % (có mức giảm tối đa); SHIPPING: giảm phí vận chuyển (chỉ voucher sàn) */
   @ApiProperty({ enum: DISCOUNT_TYPES })
-  @IsIn(DISCOUNT_TYPES, { message: 'Loại giảm giá phải là AMOUNT hoặc PERCENT.' })
+  @IsIn(DISCOUNT_TYPES, { message: 'Loại giảm giá không hợp lệ.' })
   discountType!: (typeof DISCOUNT_TYPES)[number];
 
-  /** AMOUNT: số đồng giảm (≥ 1.000đ); PERCENT: số % giảm (1–90) */
+  /** AMOUNT: số đồng giảm (≥ 1.000đ); PERCENT: số % giảm (1–90); SHIPPING: giảm phí ship tối đa (≥ 1.000đ) */
   @IsInt({ message: 'Mức giảm phải là số nguyên.' })
   @Min(1, { message: 'Mức giảm phải lớn hơn 0.' })
   @Max(MAX_MONEY, { message: 'Mức giảm quá lớn.' })

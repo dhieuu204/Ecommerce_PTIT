@@ -63,6 +63,8 @@ interface Choices {
   addressId?: string;
   shopVouchers?: Record<string, string | null>;
   platformVoucherCode?: string | null;
+  /** Mã miễn phí vận chuyển (VCH-04): undefined = để máy chủ tự chọn, null = không dùng */
+  shippingVoucherCode?: string | null;
   paymentMethod?: PaymentMethod;
 }
 
@@ -149,7 +151,7 @@ export function CheckoutPage() {
   });
 
   const [addressOpen, setAddressOpen] = useState(false);
-  const [voucherFor, setVoucherFor] = useState<CheckoutShop | 'PLATFORM' | null>(null);
+  const [voucherFor, setVoucherFor] = useState<CheckoutShop | 'PLATFORM' | 'SHIPPING' | null>(null);
   const [placing, setPlacing] = useState<null | 'ORDER' | 'PAY'>(null);
   const [changed, setChanged] = useState<string[] | null>(null);
   /** Số thay đổi số lượng/phân loại chưa lưu xong: còn thì chưa cho đặt hàng */
@@ -240,6 +242,17 @@ export function CheckoutPage() {
         c.shopVouchers ??
         Object.fromEntries(data.shops.map((s) => [s.shop.id, s.shopVoucher?.code ?? null])),
       platformVoucherCode: code,
+    }));
+  };
+  const pickShippingVoucher = (code: string | null) => {
+    if (!data) return;
+    setChoices((c) => ({
+      ...c,
+      shopVouchers:
+        c.shopVouchers ??
+        Object.fromEntries(data.shops.map((s) => [s.shop.id, s.shopVoucher?.code ?? null])),
+      platformVoucherCode: c.platformVoucherCode ?? data.platformVoucher?.code ?? null,
+      shippingVoucherCode: code,
     }));
   };
 
@@ -343,8 +356,11 @@ export function CheckoutPage() {
     (sum, s) => sum + s.items.reduce((a, i) => a + i.quantity, 0),
     0,
   );
-  const saved = data.shopDiscount + data.platformDiscount;
+  const saved = data.shopDiscount + data.platformDiscount + data.shippingDiscount;
   const eligiblePlatform = data.platformVouchers.filter((v) => v.eligible).length;
+  const eligibleShipping = data.shippingVouchers.filter((v) => v.eligible).length;
+  // Lỗi mã gõ tay ở ô mã vận chuyển và ô voucher sàn (cùng shopId = null)
+  const isShippingError = (code: string) => code === choices.shippingVoucherCode;
 
   return (
     <Shell>
@@ -418,13 +434,59 @@ export function CheckoutPage() {
               </div>
             )}
             {voucherErrors
-              .filter((v) => v.shopId === null)
+              .filter((v) => v.shopId === null && !isShippingError(v.code))
               .map((v) => (
                 <p key={v.code} className="mt-2 text-xs text-red-600">
                   Mã {v.code}: {v.message}
                 </p>
               ))}
           </section>
+
+          {/* Mã miễn phí vận chuyển của sàn (VCH-04): chỉ hiện khi sàn đang có mã */}
+          {(data.shippingVouchers.length > 0 || data.shippingVoucher) && (
+            <section className={cn(CARD, 'px-4 py-4 lg:px-5')}>
+              <div className="flex items-center justify-between gap-3">
+                <CardTitle>Mã miễn phí vận chuyển</CardTitle>
+                <button
+                  type="button"
+                  onClick={() => setVoucherFor('SHIPPING')}
+                  className="group flex shrink-0 items-center gap-0.5 text-sm font-semibold text-navy transition hover:text-navy-900"
+                >
+                  {data.shippingVoucher
+                    ? 'Đổi mã'
+                    : eligibleShipping > 0
+                      ? `${eligibleShipping} mã dùng được`
+                      : 'Nhập mã'}
+                  <IconChevronRight className="size-4 [stroke-width:2] transition group-hover:translate-x-0.5" />
+                </button>
+              </div>
+              {data.shippingVoucher && (
+                <div className="mt-3 flex overflow-hidden rounded-lg border border-ship/30 bg-ship/[0.06]">
+                  <TicketStub className="w-14 bg-ship">
+                    <IconTruck className="size-5 [stroke-width:1.75]" />
+                  </TicketStub>
+                  <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-sm">
+                    <div className="min-w-0">
+                      <div className="font-bold text-charcoal">{data.shippingVoucher.code}</div>
+                      <div className="truncate text-xs text-ink/60">
+                        {data.shippingVoucher.name}
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-bold text-navy">
+                      -{formatMoney(data.shippingVoucher.discount)}
+                    </span>
+                  </div>
+                </div>
+              )}
+              {voucherErrors
+                .filter((v) => v.shopId === null && isShippingError(v.code))
+                .map((v) => (
+                  <p key={v.code} className="mt-2 text-xs text-red-600">
+                    Mã {v.code}: {v.message}
+                  </p>
+                ))}
+            </section>
+          )}
 
           {/* Phương thức thanh toán: VNPay hoặc COD (khi mọi shop trong đơn nhận COD) */}
           <section className={cn(CARD, 'px-4 py-4 lg:px-5')}>
@@ -470,6 +532,9 @@ export function CheckoutPage() {
             )}
             {data.platformDiscount > 0 && (
               <SummaryRow label="Voucher của sàn" value={data.platformDiscount} minus />
+            )}
+            {data.shippingDiscount > 0 && (
+              <SummaryRow label="Giảm phí vận chuyển" value={data.shippingDiscount} minus />
             )}
           </dl>
           <div className="mt-4 border-t border-dashed border-ink/15 pt-4">
@@ -541,19 +606,31 @@ export function CheckoutPage() {
         title={
           voucherFor === 'PLATFORM'
             ? 'Voucher của sàn'
-            : `Voucher của ${voucherFor?.shop.name ?? 'shop'}`
+            : voucherFor === 'SHIPPING'
+              ? 'Mã miễn phí vận chuyển'
+              : `Voucher của ${voucherFor?.shop.name ?? 'shop'}`
         }
-        options={voucherFor === 'PLATFORM' ? data.platformVouchers : (voucherFor?.vouchers ?? [])}
+        options={
+          voucherFor === 'PLATFORM'
+            ? data.platformVouchers
+            : voucherFor === 'SHIPPING'
+              ? data.shippingVouchers
+              : (voucherFor?.vouchers ?? [])
+        }
         current={
           voucherFor === 'PLATFORM'
             ? (data.platformVoucher?.code ?? null)
-            : (voucherFor?.shopVoucher?.code ?? null)
+            : voucherFor === 'SHIPPING'
+              ? (data.shippingVoucher?.code ?? null)
+              : (voucherFor?.shopVoucher?.code ?? null)
         }
-        allowCode={voucherFor === 'PLATFORM'}
+        allowCode={voucherFor === 'PLATFORM' || voucherFor === 'SHIPPING'}
         onPick={(code) =>
           voucherFor === 'PLATFORM'
             ? pickPlatformVoucher(code)
-            : voucherFor && pickShopVoucher(voucherFor.shop.id, code)
+            : voucherFor === 'SHIPPING'
+              ? pickShippingVoucher(code)
+              : voucherFor && pickShopVoucher(voucherFor.shop.id, code)
         }
       />
       <Dialog open={!!changed} onOpenChange={(o) => !o && setChanged(null)}>
@@ -585,6 +662,7 @@ function toBody(c: Choices) {
     body.shopVouchers = Object.entries(c.shopVouchers).map(([shopId, code]) => ({ shopId, code }));
   }
   if (c.platformVoucherCode !== undefined) body.platformVoucherCode = c.platformVoucherCode;
+  if (c.shippingVoucherCode !== undefined) body.shippingVoucherCode = c.shippingVoucherCode;
   if (c.paymentMethod) body.paymentMethod = c.paymentMethod;
   return body;
 }
@@ -956,8 +1034,14 @@ function ShopBlock({
               <span className="text-xs text-ink/50">{SHIPPING_SOURCE[shop.shippingFeeSource]}</span>
             )}
           </span>
-          <span className="shrink-0 font-medium text-charcoal">
-            {formatMoney(shop.shippingFee)}
+          {/* Có mã miễn phí vận chuyển: gạch phí gốc, hiện phí sau giảm */}
+          <span className="flex shrink-0 items-baseline gap-2 font-medium text-charcoal">
+            {shop.shippingDiscount > 0 && (
+              <span className="text-xs font-normal text-ink/40 line-through">
+                {formatMoney(shop.shippingFee)}
+              </span>
+            )}
+            {formatMoney(shop.shippingFee - shop.shippingDiscount)}
           </span>
         </div>
 

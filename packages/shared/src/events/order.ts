@@ -29,7 +29,12 @@ export interface PlacedShopOrder {
   /** Phần voucher sàn chia cho đơn con này */
   platformDiscount: number;
   shippingFee: number;
-  /** Buyer trả cho đơn con này = subtotal - shopDiscount - platformDiscount + shippingFee */
+  /**
+   * Phần mã miễn phí vận chuyển của đơn con (VCH-04, sàn chịu). Sự kiện cũ (trước VCH-04) không có trường
+   * này: coi là 0
+   */
+  shippingDiscount?: number;
+  /** Buyer trả cho đơn con này = subtotal - shopDiscount - platformDiscount + shippingFee - shippingDiscount */
   total: number;
   items: PlacedOrderItem[];
   /**

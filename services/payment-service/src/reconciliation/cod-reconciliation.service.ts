@@ -191,7 +191,8 @@ export class CodReconciliationService {
           returnFee: r.returnFee,
           shopOrderId: e?.shopOrderId ?? null,
           expectedCod: e?.codAmount ?? null,
-          buyerShippingFee: e?.shippingFee ?? null,
+          // Phí ship người mua thực trả: trừ phần mã miễn phí vận chuyển (VCH-04)
+          buyerShippingFee: e ? e.shippingFee - e.shippingDiscount : null,
           result,
         },
       });

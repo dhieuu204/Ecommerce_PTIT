@@ -28,6 +28,7 @@ export function nowVnInput(addMinutes = 0): string {
 
 /** "Giảm 500.000đ" hoặc "Giảm 10% tối đa 300.000đ" */
 export function discountText(v: Pick<Voucher, 'discountType' | 'value' | 'maxDiscount'>): string {
+  if (v.discountType === 'SHIPPING') return `Giảm phí vận chuyển tối đa ${formatMoney(v.value)}`;
   if (v.discountType === 'AMOUNT') return `Giảm ${formatMoney(v.value)}`;
   return `Giảm ${v.value}%${v.maxDiscount ? ` tối đa ${formatMoney(v.maxDiscount)}` : ''}`;
 }

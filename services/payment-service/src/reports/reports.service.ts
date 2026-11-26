@@ -69,6 +69,8 @@ export interface AdminFinanceSummary {
   refunded: number;
   /** Trợ giá voucher sàn (sàn chịu) của đơn ghi nhận không bị hủy/giao thất bại */
   platformSubsidy: number;
+  /** Trợ giá phí vận chuyển: phần mã miễn phí vận chuyển (VCH-04, sàn chịu), cùng cách tính */
+  shippingSubsidy: number;
   /** Phí sàn sau khi đã đảo phần trả hàng */
   platformFee: number;
   /** Phải trả seller: số dư hiện tại của mọi ví shop (đang giữ + khả dụng + đang khóa) */
@@ -209,6 +211,7 @@ export class FinanceReportsService {
         collectedCod,
         refunded: total(refunds, 'amount'),
         platformSubsidy: total(earnings, 'platform_subsidy'),
+        shippingSubsidy: total(earnings, 'shipping_subsidy'),
         platformFee: total(earnings, 'platform_fee'),
         payableToSellers: payable.total,
         paidToSellers: total(withdrawn, 'amount'),
@@ -244,7 +247,8 @@ export class FinanceReportsService {
         sum(seller_amount - return_deduction) FILTER (WHERE kept) AS seller_receives,
         sum(commission - return_commission_reversed) FILTER (WHERE kept AND status <> 'COMPENSATED')
           AS affiliate_commission,
-        sum(platform_discount) FILTER (WHERE kept) AS platform_subsidy
+        sum(platform_discount) FILTER (WHERE kept) AS platform_subsidy,
+        sum(shipping_discount) FILTER (WHERE kept) AS shipping_subsidy
       FROM (
         SELECT e.*,
           CASE WHEN e.payment_method = 'VNPAY' THEN e.paid_at ELSE e.delivered_at END AS recorded_at,

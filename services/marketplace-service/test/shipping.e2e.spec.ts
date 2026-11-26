@@ -515,6 +515,20 @@ describeDb('Giao hàng và COD (P4: SHIP-01..04, COD-01)', () => {
       await simulate(shipment.id, 'DELIVERY_FAILED').expect(409);
     });
 
+    it('trả trước có mã Free Ship (VCH-04): hoàn đủ tiền hàng, chỉ giữ phí ship người mua thực trả', async () => {
+      const c = await confirmed('VNPAY');
+      // Đơn con được sàn giảm 20.000đ phí ship: người mua trả ít hơn đúng chừng đó
+      await t.prisma.shopOrder.update({
+        where: { id: c.so.id },
+        data: { shippingDiscount: 20_000, total: c.so.total - 20_000 },
+      });
+      await simulate(c.shipment.id, 'PICKED').expect(200);
+      for (let i = 0; i < 3; i++) await simulate(c.shipment.id, 'DELIVERY_FAILED').expect(200);
+      const [failed] = await events(SHOP_ORDER_DELIVERY_FAILED);
+      // Vẫn hoàn đúng tiền hàng sau voucher như đơn không có mã Free Ship
+      expect(failed).toMatchObject({ refundAmount: c.so.total - c.so.shippingFee });
+    });
+
     it('COD: không có tiền để hoàn', async () => {
       const { so } = await failDelivery('COD');
       const [failed] = await events(SHOP_ORDER_DELIVERY_FAILED);

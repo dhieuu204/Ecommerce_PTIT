@@ -379,7 +379,8 @@ export class OrderLifecycle {
     if (so.status !== 'SHIPPING') return;
     const order = await tx.order.findUniqueOrThrow({ where: { id: so.orderId } });
     const paid = order.paymentStatus === 'PAID';
-    const refundAmount = paid ? so.total - so.shippingFee : 0;
+    // Hoàn tiền hàng sau voucher, giữ phần phí ship chiều đi người mua thực trả (đã trừ mã Free Ship, VCH-04)
+    const refundAmount = paid ? so.total - (so.shippingFee - so.shippingDiscount) : 0;
     await tx.shopOrder.update({
       where: { id: so.id },
       data: {

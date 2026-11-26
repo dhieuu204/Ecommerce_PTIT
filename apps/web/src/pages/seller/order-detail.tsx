@@ -276,6 +276,8 @@ export function SellerOrderDetailPage() {
             )}
             <p className="mt-3 text-xs leading-relaxed text-ink/50">
               Phí vận chuyển {formatMoney(o.shippingFee)} ({SHIPPING_SOURCE[o.shippingFeeSource]})
+              {o.shippingDiscount > 0 &&
+                `, phần sàn giảm phí ship cho người mua ${formatMoney(o.shippingDiscount)}`}{' '}
               và voucher của sàn không tính vào tiền của shop. Tiền vào ngăn <b>đang giữ</b> khi{' '}
               {cod ? 'GHN giao xong' : 'người mua đã trả'}, sang <b>khả dụng</b> khi đơn hoàn tất
               {cod ? ' và sàn đã đối soát tiền COD với GHN' : ''}.

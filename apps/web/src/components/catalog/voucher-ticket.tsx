@@ -18,8 +18,9 @@ export function dayMonth(iso: string) {
   return `${get('day')}/${get('month')}`;
 }
 
-/** "Giảm 500.000đ" hoặc "Giảm 10% tối đa 300.000đ" */
+/** "Giảm 500.000đ", "Giảm 10% tối đa 300.000đ" hoặc "Giảm phí vận chuyển tối đa 30.000đ" */
 export function voucherDiscountText(v: Pick<Voucher, 'discountType' | 'value' | 'maxDiscount'>) {
+  if (v.discountType === 'SHIPPING') return `Giảm phí vận chuyển tối đa ${formatMoney(v.value)}`;
   if (v.discountType === 'PERCENT') {
     return `Giảm ${v.value}%${v.maxDiscount ? ` tối đa ${formatMoney(v.maxDiscount)}` : ''}`;
   }

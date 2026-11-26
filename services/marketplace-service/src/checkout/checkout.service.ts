@@ -16,7 +16,13 @@ import { MarketSetting } from '../settings';
 import { UserClient, type BuyerAddress } from '../clients/user.client';
 import type { Prisma, Voucher } from '../../generated/prisma';
 import type { PreviewCheckoutDto } from './dto/checkout.dto';
-import { applyPlatformVoucher, itemDiscounts, voucherDiscount } from './pricing';
+import {
+  applyPlatformVoucher,
+  itemDiscounts,
+  shippingVoucherDiscount,
+  splitShippingDiscount,
+  voucherDiscount,
+} from './pricing';
 import { ShippingFeeService, type ShippingQuote } from './shipping-fee.service';
 
 type Db = Prisma.TransactionClient | PrismaService;
@@ -50,7 +56,7 @@ export interface CheckoutLine {
 export interface VoucherOption {
   code: string;
   name: string;
-  discountType: 'AMOUNT' | 'PERCENT';
+  discountType: 'AMOUNT' | 'PERCENT' | 'SHIPPING';
   value: number;
   maxDiscount: number | null;
   minOrder: number;
@@ -81,6 +87,8 @@ export interface CheckoutShop {
   /** GHN: giá GHN; FALLBACK: GHN lỗi, phí dự phòng; FIXED: chưa nối GHN, phí cố định */
   shippingFeeSource: ShippingQuote['source'];
   platformDiscount: number;
+  /** Phần mã miễn phí vận chuyển của đơn con này (VCH-04, sàn chịu) */
+  shippingDiscount: number;
   /** Buyer trả cho shop này */
   total: number;
 }
@@ -119,10 +127,15 @@ export interface CheckoutData {
   shops: CheckoutShop[];
   platformVoucher: AppliedVoucher | null;
   platformVouchers: VoucherOption[];
+  /** Mã miễn phí vận chuyển đang áp (VCH-04) và các mã đang chạy */
+  shippingVoucher: AppliedVoucher | null;
+  shippingVouchers: VoucherOption[];
   subtotal: number;
   shopDiscount: number;
   platformDiscount: number;
   shippingFee: number;
+  /** Tổng phần giảm phí vận chuyển */
+  shippingDiscount: number;
   total: number;
   /** Dòng hết hàng, không còn bán, vượt tồn... phải sửa giỏ trước khi đặt */
   problems: CheckoutProblem[];
@@ -143,6 +156,8 @@ interface CheckoutInput {
   addressId: string;
   shopVouchers: Record<string, string | null>;
   platformVoucherCode: string | null;
+  /** Bản xem trước cũ (trước VCH-04) không có trường này: coi như tự chọn */
+  shippingVoucherCode?: string | null;
   paymentMethod: 'VNPAY' | 'COD';
 }
 
@@ -152,6 +167,7 @@ interface ComputeInput {
   shopVouchers?: Record<string, string | null>;
   autoShopVouchers: boolean;
   platformVoucherCode?: string | null;
+  shippingVoucherCode?: string | null;
   paymentMethod: 'VNPAY' | 'COD';
 }
 
@@ -210,6 +226,7 @@ export class CheckoutService {
       shopVouchers,
       autoShopVouchers: true,
       platformVoucherCode: dto.platformVoucherCode,
+      shippingVoucherCode: dto.shippingVoucherCode,
       paymentMethod: dto.paymentMethod ?? 'VNPAY',
     });
     const input: CheckoutInput = {
@@ -220,6 +237,7 @@ export class CheckoutService {
         data.shops.map((s) => [s.shop.id, s.shopVoucher?.code ?? null]),
       ),
       platformVoucherCode: data.platformVoucher?.code ?? null,
+      shippingVoucherCode: data.shippingVoucher?.code ?? null,
     };
     const expiresAt = new Date(Date.now() + this.config.checkoutPreviewMinutes * 60_000);
     const row = await this.prisma.checkout.create({
@@ -283,6 +301,7 @@ export class CheckoutService {
           shopVouchers: input.shopVouchers,
           autoShopVouchers: false,
           platformVoucherCode: input.platformVoucherCode,
+          shippingVoucherCode: input.shippingVoucherCode,
           paymentMethod: input.paymentMethod ?? 'VNPAY',
         });
         const changes = diff(snapshot, fresh);
@@ -378,6 +397,7 @@ export class CheckoutService {
     const vouchers = [
       ...d.shops.flatMap((x) => (x.shopVoucher ? [x.shopVoucher] : [])),
       ...(d.platformVoucher ? [d.platformVoucher] : []),
+      ...(d.shippingVoucher ? [d.shippingVoucher] : []),
     ];
     for (const v of vouchers) {
       const ok = await tx.$executeRaw`
@@ -413,6 +433,9 @@ export class CheckoutService {
         platformVoucherId: d.platformVoucher?.voucherId ?? null,
         platformVoucherCode: d.platformVoucher?.code ?? null,
         platformDiscount: d.platformDiscount,
+        shippingVoucherId: d.shippingVoucher?.voucherId ?? null,
+        shippingVoucherCode: d.shippingVoucher?.code ?? null,
+        shippingDiscount: d.shippingDiscount,
         subtotal: d.subtotal,
         shippingFee: d.shippingFee,
         total: d.total,
@@ -429,6 +452,16 @@ export class CheckoutService {
           userId: buyer.id,
           orderId: order.id,
           amount: d.platformVoucher.discount,
+        },
+      });
+    }
+    if (d.shippingVoucher) {
+      await tx.voucherUsage.create({
+        data: {
+          voucherId: d.shippingVoucher.voucherId,
+          userId: buyer.id,
+          orderId: order.id,
+          amount: d.shippingVoucher.discount,
         },
       });
     }
@@ -464,6 +497,7 @@ export class CheckoutService {
           platformDiscount: shop.platformDiscount,
           shippingFee: shop.shippingFee,
           shippingFeeSource: shop.shippingFeeSource,
+          shippingDiscount: shop.shippingDiscount,
           total: shop.total,
           codAmount: cod ? shop.total : 0,
           affiliateId: affiliate?.affiliateId ?? null,
@@ -543,6 +577,7 @@ export class CheckoutService {
         shopDiscount: shop.shopDiscount,
         platformDiscount: shop.platformDiscount,
         shippingFee: shop.shippingFee,
+        shippingDiscount: shop.shippingDiscount,
         total: shop.total,
         items: shop.items.map((l) => ({
           name: l.productName,
@@ -816,6 +851,7 @@ export class CheckoutService {
     const typedCodes = [
       ...Object.values(input.shopVouchers ?? {}),
       input.platformVoucherCode ?? null,
+      input.shippingVoucherCode ?? null,
     ].filter((c): c is string => Boolean(c));
     const typed = await db.voucher.findMany({ where: { code: { in: typedCodes } } });
     const allVouchers = [...running, ...typed.filter((t) => !running.some((r) => r.id === t.id))];
@@ -829,8 +865,8 @@ export class CheckoutService {
       _count: { _all: true },
     });
     const usedByMe = new Map(usage.map((u) => [u.voucherId, u._count._all]));
-    const evaluate = (v: Voucher, base: number) =>
-      evaluateVoucher(v, base, now, usedByMe.get(v.id) ?? 0);
+    const evaluate = (v: Voucher, base: number, fee = 0) =>
+      evaluateVoucher(v, base, now, usedByMe.get(v.id) ?? 0, fee);
 
     const voucherErrors: VoucherError[] = [];
     const shops: CheckoutShop[] = [];
@@ -884,13 +920,16 @@ export class CheckoutService {
         shippingFee: quote.fee,
         shippingFeeSource: quote.source,
         platformDiscount: 0,
+        shippingDiscount: 0,
         total: 0,
       });
     }
 
     // Voucher sàn: tính trên tổng tiền hàng sau voucher shop
     const base = shops.reduce((a, s) => a + s.subtotal - s.shopDiscount, 0);
-    const platformRunning = running.filter((v) => v.shopId === null);
+    const platformRunning = running.filter(
+      (v) => v.shopId === null && v.discountType !== 'SHIPPING',
+    );
     const platformVouchers = platformRunning.map((v) => toOption(v, evaluate(v, base)));
     let platformVoucher: AppliedVoucher | null = null;
     const platformCode = input.platformVoucherCode;
@@ -909,6 +948,12 @@ export class CheckoutService {
           code: platformCode,
           message: 'Đây là voucher của shop, hãy chọn ở phần voucher của shop đó.',
         });
+      } else if (v.discountType === 'SHIPPING') {
+        voucherErrors.push({
+          shopId: null,
+          code: platformCode,
+          message: 'Đây là mã miễn phí vận chuyển, hãy nhập ở phần mã vận chuyển.',
+        });
       } else if (!result!.eligible) {
         voucherErrors.push({ shopId: null, code: platformCode, message: result!.reason! });
       } else {
@@ -922,6 +967,49 @@ export class CheckoutService {
     } else if (platformCode === undefined) {
       platformVoucher = best(platformRunning, (v) => evaluate(v, base));
     }
+
+    // Mã miễn phí vận chuyển (VCH-04): đơn tối thiểu tính như voucher sàn, giảm trên tổng phí ship
+    const fee = shops.reduce((a, s) => a + s.shippingFee, 0);
+    const shippingRunning = running.filter(
+      (v) => v.shopId === null && v.discountType === 'SHIPPING',
+    );
+    const shippingVouchers = shippingRunning.map((v) => toOption(v, evaluate(v, base, fee)));
+    let shippingVoucher: AppliedVoucher | null = null;
+    const shippingCode = input.shippingVoucherCode;
+    if (shippingCode) {
+      const v = typed.find((x) => x.code === shippingCode);
+      const ok = v && v.shopId === null && v.discountType === 'SHIPPING';
+      const result = ok ? evaluate(v, base, fee) : null;
+      if (!v) {
+        voucherErrors.push({
+          shopId: null,
+          code: shippingCode,
+          message: 'Mã voucher không tồn tại.',
+        });
+      } else if (!ok) {
+        voucherErrors.push({
+          shopId: null,
+          code: shippingCode,
+          message: 'Đây không phải mã miễn phí vận chuyển.',
+        });
+      } else if (!result!.eligible) {
+        voucherErrors.push({ shopId: null, code: shippingCode, message: result!.reason! });
+      } else {
+        shippingVoucher = {
+          voucherId: v.id,
+          code: v.code,
+          name: v.name,
+          discount: result!.discount,
+        };
+      }
+    } else if (shippingCode === undefined) {
+      shippingVoucher = best(shippingRunning, (v) => evaluate(v, base, fee));
+    }
+    const shipParts = splitShippingDiscount(
+      shippingVoucher?.discount ?? 0,
+      shops.map((s) => s.shippingFee),
+    );
+    shops.forEach((s, i) => (s.shippingDiscount = shipParts[i]!));
 
     const totals = applyPlatformVoucher(shops, platformVoucher?.discount ?? 0);
     totals.shops.forEach((t, i) => {
@@ -946,10 +1034,13 @@ export class CheckoutService {
       shops,
       platformVoucher,
       platformVouchers,
+      shippingVoucher,
+      shippingVouchers,
       subtotal: shops.reduce((a, s) => a + s.subtotal, 0),
       shopDiscount: shops.reduce((a, s) => a + s.shopDiscount, 0),
       platformDiscount: platformVoucher?.discount ?? 0,
-      shippingFee: shops.reduce((a, s) => a + s.shippingFee, 0),
+      shippingFee: fee,
+      shippingDiscount: shippingVoucher?.discount ?? 0,
       total: totals.total,
       problems,
       voucherErrors,
@@ -965,11 +1056,13 @@ interface VoucherResult {
 }
 
 /** Voucher có dùng được cho khoản `base` không, giảm bao nhiêu, nếu không thì vì sao */
+/** `fee`: tổng phí ship, chỉ dùng với mã miễn phí vận chuyển (SHIPPING) */
 export function evaluateVoucher(
   v: Voucher,
   base: number,
   now: Date,
   usedByMe: number,
+  fee = 0,
 ): VoucherResult {
   const no = (reason: string): VoucherResult => ({ eligible: false, discount: 0, reason });
   if (now < v.startAt) return no('Voucher chưa bắt đầu.');
@@ -977,7 +1070,10 @@ export function evaluateVoucher(
   if (v.usedCount >= v.quantity) return no('Voucher đã hết lượt.');
   if (usedByMe >= v.perUserLimit) return no('Bạn đã dùng hết lượt của voucher này.');
   if (base < v.minOrder) return no(`Mua thêm ${money(v.minOrder - base)} để dùng mã này.`);
-  const discount = voucherDiscount(v, base);
+  const discount =
+    v.discountType === 'SHIPPING'
+      ? shippingVoucherDiscount(v, base, fee)
+      : voucherDiscount(v, base);
   if (discount <= 0) return no('Voucher không giảm được cho đơn này.');
   return { eligible: true, discount, reason: null };
 }
@@ -1025,6 +1121,7 @@ function diff(before: CheckoutData, now: CheckoutData): string[] {
         s.shopDiscount,
         s.platformDiscount,
         s.shippingFee,
+        s.shippingDiscount ?? 0,
         s.total,
       ]),
     );

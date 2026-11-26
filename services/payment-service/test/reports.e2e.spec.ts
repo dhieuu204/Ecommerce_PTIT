@@ -168,6 +168,8 @@ describeDb('Báo cáo tài chính (P6: RPT-02)', () => {
       moneyReceivedAt: at('2026-09-30T17:00:00Z'),
       buyerPaid: 200_000,
       platformDiscount: 10_000,
+      // Mã miễn phí vận chuyển (VCH-04): sàn chịu
+      shippingDiscount: 15_000,
       platformFee: 10_000,
       sellerAmount: 170_000,
     });
@@ -201,6 +203,8 @@ describeDb('Báo cáo tài chính (P6: RPT-02)', () => {
       paidAt: at('2026-10-01T17:00:00Z'),
       buyerPaid: 100_000,
       platformDiscount: 5_000,
+      // Đơn bị hủy: không tính trợ giá
+      shippingDiscount: 8_000,
       platformFee: 5_000,
       sellerAmount: 95_000,
     });
@@ -336,6 +340,7 @@ describeDb('Báo cáo tài chính (P6: RPT-02)', () => {
       collectedCod: 300_000,
       refunded: 270_000,
       platformSubsidy: 30_000,
+      shippingSubsidy: 15_000,
       platformFee: 45_000,
       payableToSellers: 200_000,
       paidToSellers: 100_000,

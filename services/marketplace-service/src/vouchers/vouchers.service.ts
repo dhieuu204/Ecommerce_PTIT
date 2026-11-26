@@ -171,7 +171,7 @@ export class VouchersService {
 
   async create(scope: VoucherScope, dto: VoucherDto): Promise<VoucherView> {
     const data = columns(dto);
-    this.validate(data, true);
+    this.validate(data, true, scope);
     try {
       const v = await this.prisma.$transaction(async (tx) => {
         const created = await tx.voucher.create({
@@ -198,7 +198,7 @@ export class VouchersService {
     const data = columns(dto);
 
     if (state === 'UPCOMING') {
-      this.validate(data, true);
+      this.validate(data, true, scope);
     } else {
       const fixed = [
         'code',
@@ -221,7 +221,7 @@ export class VouchersService {
           'Voucher đang chạy: chỉ lùi được giờ kết thúc và tăng số lượt.',
         );
       }
-      this.validate(data, false);
+      this.validate(data, false, scope);
     }
 
     try {
@@ -292,9 +292,13 @@ export class VouchersService {
   }
 
   /** Kiểm các quy tắc liên quan nhiều trường; checkStart: giờ bắt đầu phải từ bây giờ trở đi */
-  private validate(d: ReturnType<typeof columns>, checkStart: boolean): void {
+  private validate(d: ReturnType<typeof columns>, checkStart: boolean, scope: VoucherScope): void {
     const fields: Record<string, string> = {};
-    if (d.discountType === 'AMOUNT' && d.value < 1000) {
+    // VCH-04: mã miễn phí vận chuyển do sàn chịu, shop không tạo được
+    if (d.discountType === 'SHIPPING' && scope.shopId !== null) {
+      fields.discountType = 'Chỉ sàn tạo được mã miễn phí vận chuyển.';
+    }
+    if ((d.discountType === 'AMOUNT' || d.discountType === 'SHIPPING') && d.value < 1000) {
       fields.value = 'Mức giảm ít nhất 1.000đ.';
     }
     if (d.discountType === 'PERCENT' && d.value > 90) {

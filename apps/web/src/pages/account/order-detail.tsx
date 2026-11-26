@@ -201,6 +201,14 @@ export function OrderDetailPage() {
                   minus
                 />
               )}
+              {o.shippingDiscount > 0 && (
+                <MoneyRow
+                  label="Giảm phí vận chuyển"
+                  hint={o.shippingVoucherCode ?? undefined}
+                  value={o.shippingDiscount}
+                  minus
+                />
+              )}
             </div>
             <div className="mt-3 flex items-end justify-between gap-3 border-t border-dashed border-ink/15 pt-3.5">
               <span className="text-sm font-medium text-charcoal">Tổng thanh toán</span>

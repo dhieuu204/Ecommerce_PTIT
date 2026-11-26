@@ -772,3 +772,14 @@ Quyết định và luật ở `docs/phan-tich/16-quyet-dinh-flash-sale-free-shi
 | GET `/products`, `/me/liked-products` (bổ sung) | | FLS-03 | Thẻ thêm `flash: { price, endAt }` khi có phân loại đang trong khung và còn suất; lọc, sắp xếp theo giá vẫn dùng giá thường. |
 | GET `/cart`, POST `/checkout/preview` (bổ sung) | Người mua | FLS-02 | Mỗi dòng thêm `flash: { itemId, endAt, flashPrice, note }` khi phân loại đang Flash Sale: `itemId` có giá trị = dòng tính giá Flash; trống = tính giá thường, `note` ghi lý do (vượt suất còn lại hoặc vượt `flash_sale_per_user_limit`, tính cả đơn trước chưa hủy). `price`, `lineTotal` theo giá đang tính. |
 | POST `/orders` (bổ sung) | Người mua | FLS-02 | Trong cùng giao dịch đặt hàng tăng số đã bán của dòng Flash bằng câu lệnh có điều kiện (còn đủ suất, khung còn chạy); không đủ → 409 `CHECKOUT_CHANGED` ("… không còn giá Flash Sale"). Dòng đơn lưu `flash_sale_item_id`. Hủy đơn con trả lại suất. |
+
+### Voucher Free Ship (VCH-04)
+
+| API | Ai gọi | Mã | Quy tắc |
+| --- | --- | --- | --- |
+| POST/PUT `/admin/vouchers` (bổ sung) | Admin `FINANCE` | VCH-04 | `discountType` thêm `SHIPPING`: mã miễn phí vận chuyển, `value` = giảm phí ship tối đa (≥ 1.000đ), `minOrder` tính trên tổng tiền hàng sau voucher shop. Shop tạo `SHIPPING` ở `/shops/me/vouchers` → 400 ô `discountType`. |
+| GET `/vouchers/platform` (bổ sung) | Mọi người | VCH-04 | Gồm cả mã `SHIPPING` đang chạy. |
+| POST `/checkout/preview` (bổ sung) | Người mua | VCH-04 | Thêm `shippingVoucherCode` (bỏ trống = tự chọn mã giảm nhiều nhất, `null` = không dùng). Kết quả thêm `shippingVoucher`, `shippingVouchers`, `shippingDiscount`; mỗi đơn con thêm `shippingDiscount`. Mức giảm = min(`value`, tổng phí ship), chia theo phí ship từng đơn con, không đơn con nào giảm quá phí của mình; `total` đơn con trừ phần này. Gõ mã vận chuyển vào ô voucher sàn (hoặc ngược lại) → `voucherErrors` ghi rõ. |
+| POST `/orders` (bổ sung) | Người mua | VCH-04 | Giữ lượt mã như voucher sàn (câu lệnh có điều kiện); đơn tổng lưu `shippingVoucherCode`, `shippingDiscount`; trả lượt khi cả đơn tổng bị hủy. |
+| GET đơn hàng (người mua, shop, admin) (bổ sung) | | VCH-04 | Đơn tổng thêm `shippingVoucherCode`, `shippingDiscount`; đơn con thêm `shippingDiscount`. Giao thất bại (trả trước): hoàn `total − (shippingFee − shippingDiscount)`, tức tiền hàng sau voucher. |
+| GET `/admin/reports/finance` (payment, bổ sung) | Admin `FINANCE` | VCH-04 | `summary.shippingSubsidy`: tổng phần giảm phí ship của đơn ghi nhận không bị hủy/giao thất bại (sàn chịu). |

@@ -83,6 +83,8 @@ export class PaymentOrderEvents implements OnModuleInit {
         shopDiscount: so.shopDiscount,
         platformDiscount: so.platformDiscount,
         shippingFee: so.shippingFee,
+        // VCH-04: sàn chịu phần giảm phí ship, không đổi tiền seller (sự kiện cũ không có trường này)
+        shippingDiscount: so.shippingDiscount ?? 0,
         buyerPaid: so.total,
         platformFeeRate: rate,
         platformFee: fee,

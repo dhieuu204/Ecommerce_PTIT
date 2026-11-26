@@ -354,6 +354,14 @@ export function AdminOrderDetailPage() {
               value={o.platformDiscount}
               minus
             />
+            {o.shippingDiscount > 0 && (
+              <MoneyRow
+                label="Giảm phí vận chuyển"
+                hint={o.shippingVoucherCode ?? undefined}
+                value={o.shippingDiscount}
+                minus
+              />
+            )}
             <div className="my-2 border-t" />
             <MoneyRow label="Tổng" value={o.total} strong />
           </section>

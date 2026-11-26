@@ -89,13 +89,15 @@ function Ticket({
 
 /**
  * Vé voucher: cuống cam ghi mức giảm, thân ghi điều kiện, shop (hoặc "Mọi shop" với voucher sàn) và hạn
- * dùng, nút "Lưu" trong vé. Voucher sàn có nhãn gập góc "Voucher sàn".
+ * dùng, nút "Lưu" trong vé. Voucher sàn có nhãn gập góc "Voucher sàn"; mã miễn phí vận chuyển (VCH-04) cuống
+ * xanh ngọc, nhãn "Mã vận chuyển".
  * "Lưu" = sao chép mã: bước thanh toán tự chọn voucher tốt nhất và cho đổi voucher, nên không cần kho
  * voucher đã lưu riêng.
  */
 function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string } | null }) {
   const [saved, setSaved] = useState(false);
   const expiry = expiryText(v.endAt);
+  const ship = v.discountType === 'SHIPPING';
   const save = async () => {
     try {
       await navigator.clipboard.writeText(v.code);
@@ -103,7 +105,9 @@ function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string
       toast.success(`Đã lưu mã ${v.code}`, {
         description: shop
           ? `Dùng khi thanh toán đơn của ${shop.name}.`
-          : 'Dùng cho đơn của mọi shop, chọn ở mục Voucher sàn khi thanh toán.',
+          : ship
+            ? 'Dùng cho đơn của mọi shop, chọn ở mục Mã miễn phí vận chuyển khi thanh toán.'
+            : 'Dùng cho đơn của mọi shop, chọn ở mục Voucher sàn khi thanh toán.',
       });
     } catch {
       toast.error(`Không lưu được. Mã voucher là ${v.code}.`);
@@ -112,25 +116,35 @@ function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string
 
   return (
     <Ticket
-      ribbon={shop ? undefined : 'Voucher sàn'}
-      stubClass="bg-gradient-to-br from-header-from to-header-to"
+      ribbon={shop ? undefined : ship ? 'Mã vận chuyển' : 'Voucher sàn'}
+      stubClass={ship ? 'bg-ship' : 'bg-gradient-to-br from-header-from to-header-to'}
       stub={
-        <>
-          <span className="text-[10px] font-semibold tracking-[0.16em] uppercase opacity-90">
-            Giảm
+        ship ? (
+          <span className="text-center text-[17px] leading-[1.05] font-extrabold tracking-tight uppercase italic">
+            Free
+            <br />
+            Ship
           </span>
-          <span className="mt-0.5 text-[1.375rem] leading-none font-bold tracking-tight">
-            {shortValue(v)}
-          </span>
-        </>
+        ) : (
+          <>
+            <span className="text-[10px] font-semibold tracking-[0.16em] uppercase opacity-90">
+              Giảm
+            </span>
+            <span className="mt-0.5 text-[1.375rem] leading-none font-bold tracking-tight">
+              {shortValue(v)}
+            </span>
+          </>
+        )
       }
     >
       <div className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-3 pl-4">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-semibold text-charcoal" title={v.name}>
-            {v.discountType === 'PERCENT'
-              ? `Giảm ${v.value}%${v.maxDiscount ? `, tối đa ${shortValue({ discountType: 'AMOUNT', value: v.maxDiscount })}` : ''}`
-              : `Giảm ${formatMoney(v.value)}`}
+            {ship
+              ? `Giảm ${shortValue(v)} phí ship`
+              : v.discountType === 'PERCENT'
+                ? `Giảm ${v.value}%${v.maxDiscount ? `, tối đa ${shortValue({ discountType: 'AMOUNT', value: v.maxDiscount })}` : ''}`
+                : `Giảm ${formatMoney(v.value)}`}
           </div>
           <div className="mt-0.5 truncate text-xs text-ink/60">
             {v.minOrder > 0 ? `Đơn từ ${minOrderText(v.minOrder)}` : 'Cho mọi đơn hàng'}
@@ -174,41 +188,6 @@ function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string
   );
 }
 
-/**
- * Vé mã vận chuyển (Free Ship) kiểu Shopee, cuống xanh ngọc. Sàn CHƯA có voucher miễn phí vận chuyển (bước
- * thanh toán chưa áp được), nên vé ghi "Sắp ra mắt" và không có nút lưu; có tính năng thật thì thay bằng
- * dữ liệu voucher vận chuyển.
- */
-function FreeShipCard({ className }: { className?: string }) {
-  return (
-    <Ticket
-      className={className}
-      ribbon="Mọi shop"
-      stubClass="bg-ship"
-      stub={
-        <>
-          <span className="text-center text-[17px] leading-[1.05] font-extrabold tracking-tight uppercase italic">
-            Free
-            <br />
-            Ship
-          </span>
-          <span className="mt-1 text-[10px] font-medium opacity-90">Mã vận chuyển</span>
-        </>
-      }
-    >
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5 pr-3 pl-4">
-        <div className="truncate text-[15px] leading-tight font-bold text-charcoal">
-          Miễn phí vận chuyển
-        </div>
-        <div className="truncate text-xs text-ink/60">Cho đơn của mọi shop trên sàn</div>
-        <span className="mt-1 w-fit rounded border border-navy px-1.5 py-px text-[11px] leading-4 text-navy">
-          Sắp ra mắt
-        </span>
-      </div>
-    </Ticket>
-  );
-}
-
 /** Tối đa bao nhiêu vé trong dải, và bao nhiêu vé dành cho voucher sàn */
 const STRIP_SIZE = 4;
 const PLATFORM_SLOTS = 2;
@@ -216,7 +195,7 @@ const PLATFORM_SLOTS = 2;
 /**
  * Khối "Mã giảm giá" dưới đầu trang: tối đa 2 voucher sàn (GET /vouchers/platform, áp cho mọi shop) đứng
  * trước, còn lại là voucher shop sắp hết hạn nhất của các shop bán chạy (GET /shops/{id}/vouchers), tổng tối
- * đa 4 vé. Ít hơn 3 vé thì thêm vé mã vận chuyển để hàng vé luôn cân.
+ * đa 4 vé. Có mã miễn phí vận chuyển (VCH-04) thì dành một vé cho mã giảm nhiều nhất.
  */
 function VoucherStrip() {
   const platform = useQuery({
@@ -236,9 +215,19 @@ function VoucherStrip() {
     })),
   });
   const loading = platform.isPending || products.isPending || lists.some((l) => l.isPending);
-  const platformPicks = (platform.data ?? [])
-    .slice(0, PLATFORM_SLOTS)
+  const all = platform.data ?? [];
+  const shipPick = all
+    .filter((v) => v.discountType === 'SHIPPING')
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 1)
     .map((v) => ({ v, shop: null }));
+  const platformPicks = [
+    ...all
+      .filter((v) => v.discountType !== 'SHIPPING')
+      .slice(0, PLATFORM_SLOTS - shipPick.length)
+      .map((v) => ({ v, shop: null })),
+    ...shipPick,
+  ];
   const shopPicks = lists
     .flatMap((l, i) => (l.data ?? []).map((v) => ({ v, shop: shops[i]! })))
     .sort((a, b) => a.v.endAt.localeCompare(b.v.endAt))
@@ -257,11 +246,6 @@ function VoucherStrip() {
         {loading
           ? Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)
           : vouchers.map(({ v, shop }) => <VoucherCard key={v.id} v={v} shop={shop} />)}
-        {!loading && vouchers.length < 3 && (
-          <FreeShipCard
-            className={cn('hidden lg:flex', vouchers.length === 1 && 'lg:col-span-2')}
-          />
-        )}
       </div>
     </div>
   );

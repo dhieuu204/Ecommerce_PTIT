@@ -348,6 +348,8 @@ enum DiscountType {
   AMOUNT
   /// Giảm theo %, có mức giảm tối đa
   PERCENT
+  /// Giảm phí vận chuyển tối đa value đồng, chỉ voucher sàn (VCH-04, sàn chịu)
+  SHIPPING
 }
 
 /// Voucher shop (shop_id có giá trị, shop chịu tiền giảm) hoặc voucher sàn (shop_id trống, sàn chịu). Áp vào đơn từ P3
@@ -473,6 +475,10 @@ model Order {
   platformVoucherId   String?            @map("platform_voucher_id") @db.Uuid
   platformVoucherCode String?            @map("platform_voucher_code") @db.VarChar(20)
   platformDiscount    Int                @default(0) @map("platform_discount")
+  /// Mã miễn phí vận chuyển (VCH-04, cả đơn tối đa 1, sàn chịu) và tổng phần giảm phí ship
+  shippingVoucherId   String?            @map("shipping_voucher_id") @db.Uuid
+  shippingVoucherCode String?            @map("shipping_voucher_code") @db.VarChar(20)
+  shippingDiscount    Int                @default(0) @map("shipping_discount")
   /// Tổng tiền hàng các đơn con
   subtotal            Int
   /// Tổng phí ship các đơn con
@@ -569,7 +575,9 @@ model ShopOrder {
   platformDiscount    Int               @default(0) @map("platform_discount")
   shippingFee         Int               @map("shipping_fee")
   shippingFeeSource   ShippingFeeSource @map("shipping_fee_source")
-  /// Buyer trả = subtotal - shopDiscount - platformDiscount + shippingFee
+  /// Phần mã miễn phí vận chuyển chia cho đơn con này (VCH-04, sàn chịu), không vượt shippingFee
+  shippingDiscount    Int               @default(0) @map("shipping_discount")
+  /// Buyer trả = subtotal - shopDiscount - platformDiscount + shippingFee - shippingDiscount
   total               Int
   /// Phí sàn theo phần vạn (500 = 5%), payment-service chụp; có khi đơn đã trả
   platformFeeRate     Int?              @map("platform_fee_rate")

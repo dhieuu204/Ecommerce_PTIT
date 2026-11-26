@@ -57,6 +57,13 @@ export class PreviewCheckoutDto {
   @MaxLength(20, { message: 'Mã voucher dài tối đa 20 ký tự.' })
   platformVoucherCode?: string | null;
 
+  /** Mã miễn phí vận chuyển của sàn (VCH-04). Bỏ trống trường = tự chọn mã giảm nhiều nhất; null = không dùng */
+  @IsOptional()
+  @Transform(upper)
+  @IsString({ message: 'Mã voucher phải là chữ.' })
+  @MaxLength(20, { message: 'Mã voucher dài tối đa 20 ký tự.' })
+  shippingVoucherCode?: string | null;
+
   /** Cách thanh toán: VNPAY (mặc định, trả trước) hoặc COD (trả khi nhận hàng) */
   @IsOptional()
   @IsIn(['VNPAY', 'COD'], { message: 'Cách thanh toán không hợp lệ.' })

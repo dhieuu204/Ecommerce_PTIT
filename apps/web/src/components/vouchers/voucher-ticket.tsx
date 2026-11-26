@@ -1,4 +1,10 @@
-import { IconBuildingStore, IconCalendarTime, IconTicket, IconUser } from '@tabler/icons-react';
+import {
+  IconBuildingStore,
+  IconCalendarTime,
+  IconTicket,
+  IconTruckDelivery,
+  IconUser,
+} from '@tabler/icons-react';
 import { StatusBadge } from '@/components/status-badge';
 import type { Voucher } from '@/lib/catalog-types';
 import { formatDateTime } from '@/lib/format';
@@ -43,12 +49,18 @@ function Stub({
       className={cn(
         'relative flex shrink-0 items-center justify-center gap-3 overflow-hidden text-center',
         compact ? 'w-28 flex-col gap-1 px-3 py-4' : 'px-5 py-4 sm:w-40 sm:flex-col sm:gap-1.5',
-        dim ? 'bg-ink/30' : 'bg-gradient-to-br from-header-from to-header-to',
+        dim
+          ? 'bg-ink/30'
+          : v.discountType === 'SHIPPING'
+            ? 'bg-ship'
+            : 'bg-gradient-to-br from-header-from to-header-to',
       )}
     >
       <span className="relative flex size-8 items-center justify-center rounded-full bg-white/15 text-white">
         {kind === 'shop' ? (
           <IconBuildingStore className="size-4" />
+        ) : v.discountType === 'SHIPPING' ? (
+          <IconTruckDelivery className="size-4" />
         ) : (
           <IconTicket className="size-4" />
         )}
@@ -63,7 +75,11 @@ function Stub({
           {discountShort(v)}
         </div>
         <div className="mt-1 text-[10px] font-medium text-white/85">
-          {kind === 'shop' ? 'Voucher shop' : 'Voucher sàn'}
+          {kind === 'shop'
+            ? 'Voucher shop'
+            : v.discountType === 'SHIPPING'
+              ? 'Mã vận chuyển'
+              : 'Voucher sàn'}
         </div>
       </div>
     </div>

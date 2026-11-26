@@ -75,6 +75,8 @@ export interface ShopOrderView {
   platformDiscount: number;
   shippingFee: number;
   shippingFeeSource: string;
+  /** Phần mã miễn phí vận chuyển (VCH-04, sàn chịu) */
+  shippingDiscount: number;
   total: number;
   /** Số GHN thu hộ (COD) */
   codAmount: number;
@@ -124,10 +126,13 @@ export interface OrderView {
   canCancel: boolean;
   receiver: { name: string; phone: string; address: string };
   platformVoucherCode: string | null;
+  /** Mã miễn phí vận chuyển (VCH-04) */
+  shippingVoucherCode: string | null;
   subtotal: number;
   shopDiscount: number;
   platformDiscount: number;
   shippingFee: number;
+  shippingDiscount: number;
   total: number;
   shopOrders: ShopOrderView[];
   /** Chỉ admin thấy */
@@ -155,6 +160,8 @@ export interface SellerOrderView {
   shopDiscount: number;
   shippingFee: number;
   shippingFeeSource: string;
+  /** Sàn giảm phí ship cho người mua (VCH-04): sàn chịu, không trừ tiền shop */
+  shippingDiscount: number;
   codAmount: number;
   /** Payment-service tính khi nhận đơn */
   platformFeeRate: number | null;
@@ -782,10 +789,12 @@ export class OrdersService {
       canCancel: unpaid && !allCancelled,
       receiver: { name: o.receiverName, phone: o.receiverPhone, address: o.address },
       platformVoucherCode: o.platformVoucherCode,
+      shippingVoucherCode: o.shippingVoucherCode,
       subtotal: o.subtotal,
       shopDiscount: o.shopOrders.reduce((a, so) => a + so.shopDiscount, 0),
       platformDiscount: o.platformDiscount,
       shippingFee: o.shippingFee,
+      shippingDiscount: o.shippingDiscount,
       total: o.total,
       shopOrders: (o.shopOrders as ShopOrderRow[]).map((so) => ({
         id: so.id,
@@ -798,6 +807,7 @@ export class OrdersService {
         platformDiscount: so.platformDiscount,
         shippingFee: so.shippingFee,
         shippingFeeSource: so.shippingFeeSource,
+        shippingDiscount: so.shippingDiscount,
         total: so.total,
         codAmount: so.codAmount,
         confirmBefore: so.confirmBefore,
@@ -859,6 +869,7 @@ export class OrdersService {
       shopDiscount: so.shopDiscount,
       shippingFee: so.shippingFee,
       shippingFeeSource: so.shippingFeeSource,
+      shippingDiscount: so.shippingDiscount,
       codAmount: so.codAmount,
       platformFeeRate: so.platformFeeRate,
       platformFee: so.platformFee,

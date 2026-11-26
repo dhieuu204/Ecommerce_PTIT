@@ -65,7 +65,9 @@ model SellerEarning {
   /// Phần voucher sàn (sàn chịu, không trừ vào tiền seller)
   platformDiscount         Int           @map("platform_discount")
   shippingFee              Int           @map("shipping_fee")
-  /// Buyer trả cho đơn con = subtotal - shopDiscount - platformDiscount + shippingFee
+  /// Phần mã miễn phí vận chuyển của đơn con (VCH-04): sàn chịu, không trừ vào tiền seller
+  shippingDiscount         Int           @default(0) @map("shipping_discount")
+  /// Buyer trả cho đơn con = subtotal - shopDiscount - platformDiscount + shippingFee - shippingDiscount
   buyerPaid                Int           @map("buyer_paid")
   /// Phí sàn theo phần vạn (500 = 5%), chụp lúc nhận đơn
   platformFeeRate          Int           @map("platform_fee_rate")
