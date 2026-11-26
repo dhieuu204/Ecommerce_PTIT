@@ -9,7 +9,7 @@ import { compareListings, sameProductKey, type ComparedListing } from './same-pr
 import { toPrefixQuery } from './search';
 import { hasSearchIntent, parseQuery } from './search/parse-query';
 import { SearchEngine, type SearchMeta } from './search/search-engine.service';
-import { shopLocation } from './shop-location';
+import { locationLabel, provinceOfLabel, shopLocation } from './shop-location';
 import { ratingAvg, ratingTenthsSql } from '../reviews/rating';
 
 export { shopLocation };
@@ -175,7 +175,25 @@ export interface ShopSummary {
   matchedCount: number;
   /** Nhãn "Chính hãng" (SHP-05) */
   official: boolean;
+  /** Số người theo dõi */
+  followerCount: number;
+  /** Ngày tham gia sàn */
+  joinedAt: Date;
+  /** Sản phẩm bán chạy của shop, khi gọi kèm `products` (không gọi thì mảng rỗng) */
+  topProducts: Array<{ id: string; name: string; image: string | null; minPrice: number }>;
 }
+
+/** GET /shops: trang shop kèm số đếm để lọc (mỗi bộ lọc đếm trên các bộ lọc còn lại) */
+export type ShopListPage = Page<ShopSummary> & {
+  facets: {
+    locations: Array<{ value: string; label: string; count: number }>;
+    /** Số shop có nhãn "Chính hãng" */
+    official: number;
+  };
+};
+
+/** Tỉnh/thành ở cuối địa chỉ lấy hàng, bỏ "Thành phố"/"Tỉnh" (giống shopLocation nhưng trong SQL) */
+const PROVINCE_SQL = Prisma.sql`regexp_replace(regexp_replace(coalesce(s.pickup_address, ''), '^.*,\\s*', ''), '^(Thành phố|Tỉnh|TP\\.?)\\s+', '', 'i')`;
 
 /** Tối đa bao nhiêu shop khác trong bảng so giá, và số sản phẩm cùng danh mục đem ra so tên */
 const MAX_OTHER_SELLERS = 8;
@@ -366,10 +384,11 @@ export class CatalogService {
   }
 
   /**
-   * Shop đang bán (có ít nhất 1 sản phẩm đang bán), bán chạy trước. Có từ khóa: shop khớp tên hoặc có sản phẩm
-   * khớp; shop khớp tên lên đầu, sau đó xếp theo số đã bán của các sản phẩm khớp.
+   * Shop đang bán (có ít nhất 1 sản phẩm đang bán). Có từ khóa: shop khớp tên hoặc có sản phẩm khớp; shop khớp
+   * tên lên đầu, sau đó theo số đã bán của các sản phẩm khớp. Lọc nơi bán, nhãn "Chính hãng"; sắp xếp bán
+   * chạy, sao cao, mới tham gia. Kèm số đếm để lọc và (tùy chọn) vài sản phẩm bán chạy của mỗi shop.
    */
-  async shops(q: ShopListQuery): Promise<Page<ShopSummary>> {
+  async shops(q: ShopListQuery): Promise<ShopListPage> {
     const tsq = toPrefixQuery(q.q);
     // Sản phẩm khớp theo bộ tìm kiếm (hiểu viết tắt, sửa chính tả, tính cả dung lượng, màu, giá);
     // tên shop khớp theo chữ khách gõ
@@ -383,52 +402,148 @@ export class CatalogService {
     const nameMatch = tsq
       ? Prisma.sql`to_tsvector('simple', f_unaccent(lower(s.name))) @@ to_tsquery('simple', ${tsq})`
       : Prisma.sql`FALSE`;
-    const from = Prisma.sql`
+    const base = Prisma.sql`
+      SELECT s.id, s.name, s.logo_url, s.pickup_address, s.rating_count, s.rating_total, s.official,
+        s.created_at, ${PROVINCE_SQL} AS province,
+        count(*)::int AS product_count,
+        coalesce(sum(p.sold_count), 0)::bigint AS sold_count,
+        (count(*) FILTER (WHERE ${productMatch}))::int AS matched_count,
+        coalesce(sum(p.sold_count) FILTER (WHERE ${productMatch}), 0)::bigint AS matched_sold,
+        (${nameMatch}) AS name_hit
       FROM shops s JOIN products p ON p.shop_id = s.id AND p.status = 'ACTIVE'
       WHERE s.status = 'ACTIVE'
       GROUP BY s.id
       HAVING count(*) FILTER (WHERE ${productMatch}) > 0 OR ${nameMatch}`;
+
+    const byLocation = q.location
+      ? Prisma.sql`province = ${provinceOfLabel(q.location)}`
+      : Prisma.sql`TRUE`;
+    const byOfficial = q.official ? Prisma.sql`official` : Prisma.sql`TRUE`;
+    const order = {
+      best_selling: Prisma.sql`${tsq ? Prisma.sql`name_hit DESC,` : Prisma.empty} matched_sold DESC`,
+      rating: Prisma.sql`CASE WHEN rating_count > 0 THEN rating_total::float / rating_count END DESC NULLS LAST, rating_count DESC`,
+      newest: Prisma.sql`created_at DESC`,
+    }[q.sort ?? 'best_selling'];
     const { skip, take } = skipTake(q);
-    const [countRows, rows] = await Promise.all([
+
+    type Row = {
+      id: string;
+      name: string | null;
+      logo_url: string | null;
+      pickup_address: string | null;
+      rating_count: number;
+      rating_total: number;
+      official: boolean;
+      created_at: Date;
+      product_count: number;
+      sold_count: bigint;
+      matched_count: number;
+    };
+    const [rows, countRows, locationRows, officialRows] = await Promise.all([
+      this.prisma.$queryRaw<Row[]>`
+        WITH base AS (${base})
+        SELECT * FROM base WHERE ${byLocation} AND ${byOfficial}
+        ORDER BY ${order}, id LIMIT ${take} OFFSET ${skip}`,
       this.prisma.$queryRaw<Array<{ total: bigint }>>`
-        SELECT count(*) AS total FROM (SELECT s.id ${from}) x`,
-      this.prisma.$queryRaw<
-        Array<{
-          id: string;
-          name: string | null;
-          logoUrl: string | null;
-          pickupAddress: string | null;
-          ratingCount: number;
-          ratingTotal: number;
-          official: boolean;
-          productCount: number;
-          soldCount: bigint;
-          matchedCount: number;
-        }>
-      >`
-        SELECT s.id, s.name, s.logo_url AS "logoUrl", s.pickup_address AS "pickupAddress",
-          s.rating_count AS "ratingCount", s.rating_total AS "ratingTotal", s.official,
-          count(*)::int AS "productCount",
-          coalesce(sum(p.sold_count), 0)::bigint AS "soldCount",
-          (count(*) FILTER (WHERE ${productMatch}))::int AS "matchedCount"
-        ${from}
-        ORDER BY ${tsq ? Prisma.sql`(${nameMatch}) DESC,` : Prisma.empty}
-          coalesce(sum(p.sold_count) FILTER (WHERE ${productMatch}), 0) DESC, s.id
-        LIMIT ${take} OFFSET ${skip}`,
+        WITH base AS (${base})
+        SELECT count(*) AS total FROM base WHERE ${byLocation} AND ${byOfficial}`,
+      this.prisma.$queryRaw<Array<{ province: string; count: bigint }>>`
+        WITH base AS (${base})
+        SELECT province, count(*) AS count FROM base
+        WHERE ${byOfficial} AND province <> '' GROUP BY province ORDER BY count(*) DESC, province`,
+      this.prisma.$queryRaw<Array<{ count: bigint }>>`
+        WITH base AS (${base})
+        SELECT count(*) AS count FROM base WHERE ${byLocation} AND official`,
     ]);
-    const items = rows.map((r) => ({
+
+    const ids = rows.map((r) => r.id);
+    const [joined, followers, tops] = await Promise.all([
+      this.joinedAtMany(rows),
+      ids.length
+        ? this.prisma.shopFollow.groupBy({
+            by: ['shopId'],
+            where: { shopId: { in: ids } },
+            _count: true,
+          })
+        : [],
+      this.topProducts(ids, q.products ?? 0, matched),
+    ]);
+    const followerOf = new Map(followers.map((f) => [f.shopId, f._count]));
+
+    const items: ShopSummary[] = rows.map((r) => ({
       id: r.id,
       name: r.name ?? '',
-      logoUrl: r.logoUrl,
-      location: shopLocation(r.pickupAddress),
-      ratingAvg: ratingAvg(r.ratingTotal, r.ratingCount),
-      ratingCount: r.ratingCount,
-      productCount: r.productCount,
-      soldCount: Number(r.soldCount),
-      matchedCount: r.matchedCount,
+      logoUrl: r.logo_url,
+      location: shopLocation(r.pickup_address),
+      ratingAvg: ratingAvg(r.rating_total, r.rating_count),
+      ratingCount: r.rating_count,
+      productCount: r.product_count,
+      soldCount: Number(r.sold_count),
+      matchedCount: r.matched_count,
       official: r.official,
+      followerCount: followerOf.get(r.id) ?? 0,
+      joinedAt: joined.get(r.id) ?? r.created_at,
+      topProducts: tops.get(r.id) ?? [],
     }));
-    return toPage(items, Number(countRows[0]?.total ?? 0), q);
+    return {
+      ...toPage(items, Number(countRows[0]?.total ?? 0), q),
+      facets: {
+        locations: locationRows.map((l) => ({
+          value: locationLabel(l.province),
+          label: locationLabel(l.province),
+          count: Number(l.count),
+        })),
+        official: Number(officialRows[0]?.count ?? 0),
+      },
+    };
+  }
+
+  /** Ngày tham gia của nhiều shop (lúc hồ sơ mở shop được duyệt) */
+  private async joinedAtMany(shops: Array<{ id: string }>): Promise<Map<string, Date>> {
+    if (!shops.length) return new Map();
+    const apps = await this.prisma.shopApplication.findMany({
+      where: { shopId: { in: shops.map((s) => s.id) }, type: 'REGISTER', status: 'APPROVED' },
+      select: { shopId: true, decidedAt: true },
+    });
+    return new Map(apps.filter((a) => a.decidedAt).map((a) => [a.shopId, a.decidedAt!]));
+  }
+
+  /**
+   * `limit` sản phẩm bán chạy nhất của mỗi shop, ảnh như thẻ sản phẩm (ảnh chung đầu tiên). Có `matched`
+   * (đang tìm theo từ khóa) thì sản phẩm khớp đứng trước, để thẻ shop cho thấy đúng hàng khách đang tìm.
+   */
+  private async topProducts(
+    shopIds: string[],
+    limit: number,
+    matched: string[] | null = null,
+  ): Promise<Map<string, ShopSummary['topProducts']>> {
+    const out = new Map<string, ShopSummary['topProducts']>();
+    if (!shopIds.length || limit <= 0) return out;
+    const matchedFirst = matched
+      ? Prisma.sql`(p.id::text = ANY(${matched}::text[])) DESC,`
+      : Prisma.empty;
+    const rows = await this.prisma.$queryRaw<
+      Array<{ id: string; shop_id: string; name: string; min_price: number; image: string | null }>
+    >`
+      SELECT x.id, x.shop_id, x.name, x.min_price,
+        (SELECT i.url FROM product_images i WHERE i.product_id = x.id
+          ORDER BY (i.option1_value IS NOT NULL), i.sort LIMIT 1) AS image
+      FROM (
+        SELECT p.id, p.shop_id, p.name, p.min_price,
+          row_number() OVER (
+            PARTITION BY p.shop_id ORDER BY ${matchedFirst} p.sold_count DESC, p.id
+          ) AS rn
+        FROM products p
+        WHERE p.status = 'ACTIVE' AND p.shop_id::text = ANY(${shopIds}::text[])
+      ) x
+      WHERE x.rn <= ${limit}
+      ORDER BY x.shop_id, x.rn`;
+    for (const r of rows) {
+      const list = out.get(r.shop_id) ?? [];
+      list.push({ id: r.id, name: r.name, image: r.image, minPrice: r.min_price });
+      out.set(r.shop_id, list);
+    }
+    return out;
   }
 
   /** Trang shop: shop đang hoạt động hoặc bị đình chỉ; shop chưa được duyệt → 404. `viewerId`: để biết đang theo dõi chưa */

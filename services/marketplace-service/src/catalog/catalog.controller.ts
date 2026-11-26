@@ -1,14 +1,13 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, ParseIdPipe, Public, type AuthUser } from '@san/nest-common';
-import type { Page } from '@san/shared';
 import {
   CatalogService,
   type ProductCard,
   type ProductDetail,
   type ProductSearchPage,
   type PublicShop,
-  type ShopSummary,
+  type ShopListPage,
 } from './catalog.service';
 import { ProductSearchQuery, ShopListQuery } from './dto/catalog.dto';
 import type { ComparedListing } from './same-product';
@@ -56,9 +55,12 @@ export class CatalogController {
 export class PublicShopsController {
   constructor(private readonly catalog: CatalogService) {}
 
-  /** Shop đang bán, bán chạy trước; `q`: shop khớp tên hoặc có sản phẩm khớp từ khóa */
+  /**
+   * Shop đang bán, bán chạy trước; `q`: shop khớp tên hoặc có sản phẩm khớp từ khóa. Lọc nơi bán, nhãn
+   * "Chính hãng"; sắp xếp; kèm số đếm để lọc và tùy chọn vài sản phẩm bán chạy của mỗi shop
+   */
   @Get()
-  list(@Query() q: ShopListQuery): Promise<Page<ShopSummary>> {
+  list(@Query() q: ShopListQuery): Promise<ShopListPage> {
     return this.catalog.shops(q);
   }
 

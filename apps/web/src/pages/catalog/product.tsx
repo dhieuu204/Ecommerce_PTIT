@@ -31,7 +31,7 @@ import { ProductGallery } from '@/components/catalog/product-gallery';
 import { QuantityStepper } from '@/components/catalog/quantity-stepper';
 import { dayMonth, shortValue } from '@/components/catalog/voucher-ticket';
 import { SectionTitle } from '@/components/home/home-sections';
-import { FollowButton } from '@/components/home/home-shops';
+import { FollowButton, joinedFor } from '@/components/home/home-shops';
 import { ProductEngagementBar } from '@/components/reviews/engagement';
 import { ReviewsSection } from '@/components/reviews/review-list';
 import { LoadError } from '@/components/console/empty-state';
@@ -606,14 +606,6 @@ function compactMoney(n: number): string {
     return `${(n / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}tr`;
   if (n >= 1000) return `${Math.round(n / 1000)}k`;
   return formatMoney(n);
-}
-
-/** Thời gian đã tham gia sàn: "8 tháng", "2 năm", "Mới tham gia" */
-function joinedFor(joinedAt: string): string {
-  const months = Math.floor((Date.now() - new Date(joinedAt).getTime()) / (30.44 * 86_400_000));
-  if (months < 1) return 'Mới tham gia';
-  if (months < 12) return `${months} tháng`;
-  return `${Math.floor(months / 12)} năm`;
 }
 
 /**

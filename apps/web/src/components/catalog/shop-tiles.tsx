@@ -7,8 +7,7 @@ import { OfficialBadge } from './official-badge';
 import { SectionTitle } from '@/components/home/home-sections';
 import { Skeleton } from '@/components/ui/skeleton';
 import { API, api } from '@/lib/api';
-import type { ShopSummary } from '@/lib/catalog-types';
-import type { Page } from '@/lib/types';
+import type { ShopListPage, ShopSummary } from '@/lib/catalog-types';
 import { cn } from '@/lib/utils';
 
 /** Ô một shop: logo, tên, nơi bán, số sản phẩm (có từ khóa thì số sản phẩm phù hợp), sao, số đã bán */
@@ -57,17 +56,20 @@ export function ShopTiles({
   title,
   q,
   limit,
+  more,
   className,
 }: {
   title: React.ReactNode;
   q?: string;
   limit: 4 | 10;
+  /** Đường dẫn "Xem tất cả" cạnh tiêu đề */
+  more?: string;
   className?: string;
 }) {
   const params = { q: q || undefined, pageSize: limit };
   const shops = useQuery({
     queryKey: ['shops', params],
-    queryFn: () => api<Page<ShopSummary>>(`${API.market}/shops`, { query: params }),
+    queryFn: () => api<ShopListPage>(`${API.market}/shops`, { query: params }),
     staleTime: 60_000,
   });
   const items = shops.data?.items ?? [];
@@ -76,7 +78,7 @@ export function ShopTiles({
 
   return (
     <section className={className}>
-      <SectionTitle title={title} />
+      <SectionTitle title={title} more={more} />
       <div
         className={cn(
           '-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:overflow-visible lg:px-0 lg:pb-0 [&::-webkit-scrollbar]:hidden',

@@ -27,7 +27,10 @@ export const PRODUCT_SORTS = [
 ] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];
 
-/** Danh sách shop đang bán (trang chủ, "Shop liên quan" ở trang tìm kiếm) */
+export const SHOP_SORTS = ['best_selling', 'rating', 'newest'] as const;
+export type ShopSort = (typeof SHOP_SORTS)[number];
+
+/** Danh sách shop đang bán (trang chủ, "Shop liên quan", trang Tất cả shop) */
 export class ShopListQuery extends PageQuery {
   /** Từ khóa: khớp tên shop hoặc sản phẩm shop đang bán, có dấu hay không dấu đều được */
   @IsOptional()
@@ -35,6 +38,32 @@ export class ShopListQuery extends PageQuery {
   @IsString()
   @MaxLength(100, { message: 'Từ khóa tối đa 100 ký tự.' })
   q?: string;
+
+  /** Nơi bán, đúng nhãn trong `facets.locations` (ví dụ "Hà Nội", "TP.HCM") */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  location?: string;
+
+  /** Chỉ shop có nhãn "Chính hãng" (SHP-05) */
+  @IsOptional()
+  @Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => toBool(obj[key]))
+  @IsBoolean({ message: 'Giá trị shop chính hãng không hợp lệ.' })
+  official?: boolean;
+
+  /** best_selling (mặc định): bán chạy; rating: sao cao; newest: mới tham gia */
+  @ApiPropertyOptional({ enum: SHOP_SORTS })
+  @IsOptional()
+  @IsIn(SHOP_SORTS, { message: 'Cách sắp xếp không hợp lệ.' })
+  sort?: ShopSort;
+
+  /** Kèm bao nhiêu sản phẩm bán chạy của mỗi shop (0–6, mặc định 0) */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Số sản phẩm kèm theo phải là số nguyên từ 0 đến 6.' })
+  @Min(0, { message: 'Số sản phẩm kèm theo phải là số nguyên từ 0 đến 6.' })
+  @Max(6, { message: 'Số sản phẩm kèm theo phải là số nguyên từ 0 đến 6.' })
+  products?: number;
 }
 
 /** Tìm và lọc hàng đang bán (SRC-01, CAT-04) */

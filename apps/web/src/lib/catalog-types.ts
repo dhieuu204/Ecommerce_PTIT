@@ -113,6 +113,24 @@ export interface ShopSummary {
   matchedCount: number;
   /** Nhãn "Chính hãng" (SHP-05) */
   official: boolean;
+  followerCount: number;
+  joinedAt: string;
+  /** Sản phẩm bán chạy của shop (khi gọi kèm `products`) */
+  topProducts: Array<{ id: string; name: string; image: string | null; minPrice: number }>;
+}
+
+export type ShopSort = 'best_selling' | 'rating' | 'newest';
+
+/** GET /shops: kèm số đếm để lọc nơi bán và nhãn "Chính hãng" */
+export interface ShopListPage {
+  items: ShopSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  facets: {
+    locations: FacetValue[];
+    official: number;
+  };
 }
 
 export interface CategoryRef {

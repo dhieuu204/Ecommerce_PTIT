@@ -505,11 +505,95 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
       }
     });
 
+    it('GET /shops: lọc nơi bán và nhãn, sắp xếp, số đếm, kèm sản phẩm bán chạy', async () => {
+      await t.prisma.shop.update({
+        where: { id: shopA.id },
+        data: { official: true, ratingCount: 2, ratingTotal: 6 },
+      });
+      await t.prisma.shop.update({
+        where: { id: shopB.id },
+        data: { ratingCount: 1, ratingTotal: 5 },
+      });
+      try {
+        const all = (
+          await t.http().get(`${API}/shops`).query({ pageSize: 50, products: 2 }).expect(200)
+        ).body;
+        expect(all.facets.official).toBe(1);
+        expect(all.facets.locations).toEqual([
+          { value: 'Hà Nội', label: 'Hà Nội', count: all.total },
+        ]);
+        const a = all.items.find((s: { id: string }) => s.id === shopA.id);
+        expect(a.topProducts.length).toBeGreaterThan(0);
+        expect(a.topProducts.length).toBeLessThanOrEqual(2);
+        expect(a.topProducts[0]).toEqual({
+          id: expect.any(String),
+          name: expect.any(String),
+          image: expect.anything(),
+          minPrice: expect.any(Number),
+        });
+        expect(a).toMatchObject({ followerCount: 0, joinedAt: expect.any(String) });
+        // Không xin sản phẩm kèm thì mảng rỗng
+        const plain = (await t.http().get(`${API}/shops`).expect(200)).body;
+        expect(plain.items[0].topProducts).toEqual([]);
+
+        const official = (await t.http().get(`${API}/shops`).query({ official: true }).expect(200))
+          .body;
+        expect(official.items.map((s: { id: string }) => s.id)).toEqual([shopA.id]);
+        expect(official.facets.locations).toEqual([{ value: 'Hà Nội', label: 'Hà Nội', count: 1 }]);
+
+        const hn = (await t.http().get(`${API}/shops`).query({ location: 'Hà Nội' }).expect(200))
+          .body;
+        expect(hn.total).toBe(all.total);
+        const hcm = (await t.http().get(`${API}/shops`).query({ location: 'TP.HCM' }).expect(200))
+          .body;
+        expect(hcm).toMatchObject({ total: 0, items: [] });
+
+        const rating = (await t.http().get(`${API}/shops`).query({ sort: 'rating' }).expect(200))
+          .body;
+        expect(rating.items.slice(0, 2).map((s: { id: string }) => s.id)).toEqual([
+          shopB.id,
+          shopA.id,
+        ]);
+        const newest = (
+          await t.http().get(`${API}/shops`).query({ sort: 'newest', pageSize: 50 }).expect(200)
+        ).body;
+        const created = await t.prisma.shop.findMany({
+          where: { id: { in: newest.items.map((s: { id: string }) => s.id) } },
+          select: { id: true, createdAt: true },
+        });
+        const at = new Map(created.map((c) => [c.id, c.createdAt.getTime()]));
+        const times = newest.items.map((s: { id: string }) => at.get(s.id)!);
+        expect(times).toEqual([...times].sort((x, y) => y - x));
+
+        for (const query of [{ sort: 'cheap' }, { products: 9 }, { official: 'abc' }]) {
+          await t.http().get(`${API}/shops`).query(query).expect(400);
+        }
+      } finally {
+        await t.prisma.shop.updateMany({
+          where: { id: { in: [shopA.id, shopB.id] } },
+          data: { official: false, ratingCount: 0, ratingTotal: 0 },
+        });
+      }
+    });
+
     it('GET /shops?q= hiểu viết tắt, sửa chính tả, đếm đúng theo dung lượng', async () => {
       const short = await t.http().get(`${API}/shops`).query({ q: 'ss s24' }).expect(200);
       expect(short.body.items.map((s: { id: string }) => s.id)).toEqual([shopB.id]);
       const typo = await t.http().get(`${API}/shops`).query({ q: 'samsumg s24' }).expect(200);
       expect(typo.body.items.map((s: { id: string }) => s.id)).toEqual([shopB.id]);
+      // Sản phẩm kèm thẻ shop: không tìm thì hàng bán chạy nhất (tai nghe), có từ khóa thì hàng khớp trước
+      const plain = await t.http().get(`${API}/shops`).query({ products: 1 }).expect(200);
+      const plainB = plain.body.items.find((s: { id: string }) => s.id === shopB.id);
+      expect(plainB.topProducts.map((x: { id: string }) => x.id)).toEqual([p.headphone!.id]);
+      const found = await t
+        .http()
+        .get(`${API}/shops`)
+        .query({ q: 'samsung', products: 2 })
+        .expect(200);
+      expect(found.body.items[0].topProducts.map((x: { id: string }) => x.id)).toEqual([
+        p.samsung!.id,
+        p.headphone!.id,
+      ]);
       // Chỉ iPhone của shop A có bản 256GB
       const storage = await t
         .http()

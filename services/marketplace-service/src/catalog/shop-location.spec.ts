@@ -1,4 +1,5 @@
 import { shopLocation } from './catalog.service';
+import { locationLabel, provinceOfLabel } from './shop-location';
 
 describe('shopLocation: nơi gửi hàng trên thẻ sản phẩm', () => {
   it('lấy tỉnh/thành ở cuối địa chỉ lấy hàng', () => {
@@ -15,5 +16,14 @@ describe('shopLocation: nơi gửi hàng trên thẻ sản phẩm', () => {
   it('chưa có địa chỉ thì null', () => {
     expect(shopLocation(null)).toBeNull();
     expect(shopLocation('  ')).toBeNull();
+  });
+});
+describe('nhãn nơi bán <-> tên tỉnh (lọc trang Tất cả shop)', () => {
+  it('đi hai chiều', () => {
+    expect(locationLabel('Hồ Chí Minh')).toBe('TP.HCM');
+    expect(locationLabel('Đà Nẵng')).toBe('Đà Nẵng');
+    expect(provinceOfLabel('TP.HCM')).toBe('Hồ Chí Minh');
+    expect(provinceOfLabel('Hà Nội')).toBe('Hà Nội');
+    expect(provinceOfLabel('Tỉnh Bắc Ninh')).toBe('Bắc Ninh');
   });
 });

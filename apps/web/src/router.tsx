@@ -70,6 +70,12 @@ export const router = createBrowserRouter([
         lazy: () => import('@/pages/catalog/shop').then((m) => ({ Component: m.ShopPage })),
       },
       {
+        // Tất cả gian hàng (SHP-06)
+        path: 'gian-hang',
+        lazy: () =>
+          import('@/pages/catalog/shops').then((m) => ({ Component: m.ShopsDirectoryPage })),
+      },
+      {
         // Cổng thanh toán MÔ PHỎNG (khi chưa có khóa VNPay): không cần đăng nhập, giống trang của cổng thật
         path: 'thanh-toan/mo-phong',
         lazy: () =>

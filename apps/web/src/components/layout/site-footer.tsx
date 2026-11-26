@@ -21,6 +21,7 @@ const COLUMNS: Array<{ title: string; items: FooterItem[] }> = [
       { label: 'Tài khoản của tôi', to: '/tai-khoan/ho-so' },
       { label: 'Đơn mua', to: '/tai-khoan/don-mua' },
       { label: 'Giỏ hàng', to: '/gio-hang' },
+      { label: 'Tất cả gian hàng', to: '/gian-hang' },
       { label: 'Quên mật khẩu', to: '/quen-mat-khau' },
     ],
   },

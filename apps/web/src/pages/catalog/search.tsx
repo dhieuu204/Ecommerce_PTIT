@@ -177,7 +177,13 @@ export function SearchPage() {
       )}
 
       {q && browse.state.page <= 1 && (
-        <ShopTiles title="Shop liên quan" q={q} limit={4} className="mt-6" />
+        <ShopTiles
+          title="Shop liên quan"
+          q={q}
+          limit={4}
+          more={`/gian-hang?q=${encodeURIComponent(q)}`}
+          className="mt-6"
+        />
       )}
 
       {!(total === 0 && !filtered) && (

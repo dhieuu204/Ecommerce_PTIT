@@ -92,6 +92,7 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | SHP-03 | Hồ sơ, địa chỉ lấy/trả hàng | Seller | M | P1 | Seller chỉ sửa shop mình; thông tin cần cho vận chuyển được kiểm tra. |
 | SHP-04 | Đình chỉ/khôi phục shop | Admin kiểm duyệt | A | P2 | M áp quyết định lên khả năng bán; các đơn cũ có cách tiếp tục/hủy theo chính sách. |
 | SHP-05 | Nhãn shop "Chính hãng" | Admin kiểm duyệt | M | Sau P7 | Admin `MODERATION` gắn/gỡ nhãn kèm lý do, ghi nhật ký, không tự gắn cho shop của mình; nhãn hiện ở thẻ sản phẩm, trang shop, bảng so giá, gợi ý tìm kiếm; người mua lọc được "Shop chính hãng"; shop có nhãn được đủ điểm uy tín khi xếp hạng tìm kiếm. |
+| SHP-06 | Trang "Tất cả gian hàng" | Người mua | M | Sau P7 | Trang `/gian-hang` liệt kê mọi shop đang bán; tìm theo tên shop hoặc sản phẩm shop bán; lọc nơi bán và "Shop chính hãng" có số đếm; sắp xếp bán chạy, đánh giá cao, mới tham gia; mỗi thẻ có sao, số sản phẩm, đã bán, người theo dõi, thời gian tham gia và 3 sản phẩm bán chạy; trang chủ và trang tìm kiếm có link "Xem tất cả" sang đây. |
 
 ### 5.2. Sản phẩm, tồn và tìm kiếm
 

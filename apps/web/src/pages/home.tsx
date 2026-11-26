@@ -81,6 +81,7 @@ export function HomePage() {
       <Reveal>
         <ShopTiles
           title="Gian hàng trên HK Shop"
+          more="/gian-hang"
           limit={10}
           className="mx-auto max-w-7xl px-4 pt-8 md:pt-10"
         />
