@@ -130,3 +130,16 @@ Mẫu một mục:
 - Làm (cửa sổ SSH `san-master`): đặt file HelmChart `cert-manager` (kho `https://charts.jetstack.io`, cài kèm CRD, namespace `cert-manager`) vào thư mục tự triển khai của k3s `/var/lib/rancher/k3s/server/manifests/`; tạo ClusterIssuer `letsencrypt` (máy chủ ACME chính thức của Let's Encrypt, chứng minh tên miền bằng HTTP-01 qua Traefik, khóa tài khoản lưu ở Secret `letsencrypt-account`).
 - Kết quả: cert-manager **v1.21.3**, 3 pod (controller, cainjector, webhook) Running trên 2 worker; ClusterIssuer `letsencrypt` READY True. Chưa xin chứng chỉ thật: chứng chỉ cho `hktech.space` được xin tự động khi khai Ingress của web (giai đoạn 6).
 - Ghi chú trình bày: cert-manager là "certbot dành cho Kubernetes": tự xin, cất chứng chỉ vào Secret cho cả cụm dùng, tự gia hạn. Không dùng certbot trên một máy vì Traefik chạy 2 bản trên 2 worker, chứng chỉ phải ở chỗ cả cụm đọc được.
+
+### 26/11/2026: Giai đoạn 4 (đang dở). Đóng gói image
+
+- Làm: build 5 image trên máy dev từ commit `6cfad7d` (web phải build ở máy dev vì có thư mục `banners-temp`): `ghcr.io/dhieuu204/hkshop-{user,marketplace,payment,approval}-service` và `ghcr.io/dhieuu204/hkshop-web`, tag `6cfad7d`.
+- Kết quả: image service khoảng 1,2 GB mỗi cái, image web khoảng 80 MB. Chưa đẩy lên ghcr.
+- Việc còn lại: chủ đồ án tạo 2 token GitHub (một quyền `write:packages` để đẩy image từ máy dev, một quyền `read:packages` để cụm kéo image), `docker login ghcr.io` trên máy dev; token không gửi qua chat. Cân nhắc giảm kích thước image trước khi đẩy (`06-y-tuong-mo-rong.md` mục 1).
+
+### 26/11/2026: Tạm tắt 4 máy
+
+- Làm: Compute Engine → VM instances → chọn 4 máy → **Stop** (không tích "Skip graceful shutdown", để Ubuntu dừng k3s và ghi dữ liệu xuống ổ rồi mới tắt). Lệnh tương đương: `gcloud compute instances stop san-worker-1 san-worker-2 san-data san-master --zone=asia-southeast1-b`.
+- Lý do: tiết kiệm tiền dùng thử trong lúc chưa làm tiếp. Khi tắt chỉ còn tính ổ đĩa (khoảng 190 GB) và IP tĩnh, ước tính khoảng 1 USD/ngày so với 6–7 USD/ngày khi chạy. Không xóa ổ, không trả IP tĩnh (giữ bản ghi DNS `hktech.space`).
+- Bật lại: `gcloud compute instances start san-master` trước, rồi `san-data san-worker-1 san-worker-2`; khoảng 2 phút sau chạy `kubectl get nodes` trên `san-master`, đủ 4 máy Ready là tiếp tục được.
+- Các ý tưởng trao đổi trong lúc chờ (thử tải và HPA, nhớ phí GHN, giảm image, phát hiện giao dịch bất thường, tính năng khác, hạ tầng đầy đủ cho báo cáo) ghi ở `06-y-tuong-mo-rong.md`.
