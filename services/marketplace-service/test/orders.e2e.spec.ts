@@ -653,6 +653,30 @@ describeDb('Đặt hàng và đơn (P3: ORD-01..05, INV-02, VCH-02/03)', () => {
       expect(o2.shopOrders.every((s) => s.status === 'CANCELLED')).toBe(true);
       expect((await variant(shirt.id)).reserved).toBe(0);
     });
+
+    it('shop bị đình chỉ, đơn COD nhiều shop → chỉ hủy đơn con của shop đó (lỗi sheet test 2, SH-07)', async () => {
+      const { orderId } = await placeTwoShops({ paymentMethod: 'COD' });
+      expect((await order(orderId)).paymentStatus).toBe('COD');
+
+      await t.prisma.$transaction((tx) =>
+        t.app.get(ShopSuspensionEvents).apply(
+          {
+            shopId: shopA.id,
+            action: 'SUSPEND',
+            reason: 'Bán hàng giả',
+            decidedBy: { userId: randomUUID(), name: 'Kiểm Duyệt' },
+            decidedAt: new Date().toISOString(),
+          },
+          tx,
+        ),
+      );
+      const o = await order(orderId);
+      expect(o.shopOrders.find((s) => s.shopId === shopA.id)).toMatchObject({
+        status: 'CANCELLED',
+        cancelReason: 'Shop tạm ngừng bán.',
+      });
+      expect(o.shopOrders.find((s) => s.shopId === shopB.id)!.status).not.toBe('CANCELLED');
+    });
   });
 
   // ----- hết hạn, thanh toán -----

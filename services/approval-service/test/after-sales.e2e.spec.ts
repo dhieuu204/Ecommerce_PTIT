@@ -201,6 +201,30 @@ describeDb('Tranh chấp, duyệt rút tiền, điều chỉnh (P5: DIS-01, DIS-
       expect(await t.prisma.auditLog.count({ where: { action: 'APPROVE_WITHDRAWAL' } })).toBe(1);
     });
 
+    it('lọc danh sách chờ duyệt theo loại ví (shop / cộng tác viên)', async () => {
+      const shop = requested();
+      const aff = requested();
+      aff.owner = { ...aff.owner, type: 'AFFILIATE', shopId: null, affiliateId: randomUUID() };
+      await run((tx) => svc().onRequested(shop, tx));
+      await run((tx) => svc().onRequested(aff, tx));
+      const list = (ownerType?: string) =>
+        t
+          .http()
+          .get(`${API}/admin/withdrawal-approvals`)
+          .query(ownerType ? { ownerType } : {})
+          .set(as(fin1))
+          .expect(200)
+          .then((r) => r.body as { total: number; items: { ownerType: string }[] });
+      expect((await list()).total).toBe(2);
+      expect((await list('AFFILIATE')).items.map((i) => i.ownerType)).toEqual(['AFFILIATE']);
+      expect((await list('SHOP')).items.map((i) => i.ownerType)).toEqual(['SHOP']);
+      await t
+        .http()
+        .get(`${API}/admin/withdrawal-approvals?ownerType=BANK`)
+        .set(as(fin1))
+        .expect(400);
+    });
+
     it('seller hủy trước khi duyệt: hồ sơ thành đã hủy, admin không duyệt được nữa', async () => {
       const p = requested();
       await run((tx) => svc().onRequested(p, tx));

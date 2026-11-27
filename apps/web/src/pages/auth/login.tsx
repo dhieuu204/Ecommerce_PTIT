@@ -32,6 +32,8 @@ import {
 
 /** Lỗi user-service gửi kèm khi đăng nhập Google không thành (GET /auth/google/callback → /dang-nhap?error=) */
 const GOOGLE_ERRORS: Record<string, string> = {
+  google_not_configured:
+    'Đăng nhập bằng Google chưa được bật trên sàn. Bạn đăng nhập bằng email và mật khẩu nhé.',
   google_state:
     'Phiên đăng nhập Google đã hết hạn hoặc không hợp lệ. Bạn bấm "Đăng nhập bằng Google" lại nhé.',
   google_failed: 'Chưa đăng nhập được bằng Google lúc này. Bạn thử lại sau ít phút.',

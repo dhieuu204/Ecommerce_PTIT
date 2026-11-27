@@ -65,6 +65,12 @@ export function WithdrawalsPage() {
   const tab = (params.get('tab') ?? 'APPROVE') as Tab;
   const page = Math.max(1, Number(params.get('page')) || 1);
   const setTab = (t: Tab) => setParams(t === 'APPROVE' ? {} : { tab: t }, { replace: true });
+  // Loại ví dùng chung cho cả 3 tab; đổi thì về trang 1
+  const [ownerType, setOwnerType] = useState<OwnerFilter>('ALL');
+  const pickOwner = (o: OwnerFilter) => {
+    setOwnerType(o);
+    setParams(tab === 'APPROVE' ? {} : { tab }, { replace: true });
+  };
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader
@@ -96,28 +102,94 @@ export function WithdrawalsPage() {
             </button>
           ))}
         </nav>
+        <OwnerChips value={ownerType} onChange={pickOwner} />
         {tab === 'APPROVE' ? (
-          <ApprovalList page={page} onPage={(p) => setParams({ page: String(p) })} />
+          <ApprovalList
+            ownerType={ownerType}
+            page={page}
+            onPage={(p) => setParams({ page: String(p) })}
+          />
         ) : (
-          <PayoutList mode={tab} page={page} onPage={(p) => setParams({ tab, page: String(p) })} />
+          <PayoutList
+            mode={tab}
+            ownerType={ownerType}
+            page={page}
+            onPage={(p) => setParams({ tab, page: String(p) })}
+          />
         )}
       </div>
     </div>
   );
 }
 
+type OwnerFilter = WalletOwnerType | 'ALL';
+
+/** Lọc theo loại ví (shop / cộng tác viên), dùng chung cho cả 3 tab */
+function OwnerChips({
+  value,
+  onChange,
+}: {
+  value: OwnerFilter;
+  onChange: (o: OwnerFilter) => void;
+}) {
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5 md:px-5"
+      role="group"
+      aria-label="Loại ví"
+    >
+      <span className="text-xs text-ink/60">Loại ví:</span>
+      {(
+        [
+          ['ALL', 'Tất cả'],
+          ['SHOP', 'Shop'],
+          ['AFFILIATE', 'Cộng tác viên'],
+        ] as const
+      ).map(([v, label]) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={value === v}
+          onClick={() => onChange(v)}
+          className={cn(
+            'rounded-lg border px-3 py-1 text-xs transition',
+            value === v
+              ? 'border-navy bg-champagne-50 font-semibold text-navy'
+              : 'border-ink/[0.06] bg-card text-ink/70 hover:border-champagne',
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ----- duyệt (approval-service) -----
 
-function ApprovalList({ page, onPage }: { page: number; onPage: (p: number) => void }) {
+function ApprovalList({
+  ownerType,
+  page,
+  onPage,
+}: {
+  ownerType: OwnerFilter;
+  page: number;
+  onPage: (p: number) => void;
+}) {
   const qc = useQueryClient();
   const me = useCurrentUser();
   const [open, setOpen] = useState<WithdrawalApproval | null>(null);
   const [rejecting, setRejecting] = useState<WithdrawalApproval | null>(null);
   const list = useQuery({
-    queryKey: [...key, 'approvals', page],
+    queryKey: [...key, 'approvals', ownerType, page],
     queryFn: () =>
       api<Page<WithdrawalApproval>>(`${API.approval}/admin/withdrawal-approvals`, {
-        query: { status: 'PENDING', page, pageSize: PAGE_SIZE },
+        query: {
+          status: 'PENDING',
+          ownerType: ownerType === 'ALL' ? undefined : ownerType,
+          page,
+          pageSize: PAGE_SIZE,
+        },
       }),
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
@@ -273,16 +345,17 @@ function WalletSource({ approval: a }: { approval: WithdrawalApproval }) {
 
 function PayoutList({
   mode,
+  ownerType,
   page,
   onPage,
 }: {
   mode: 'PAY' | 'HISTORY';
+  ownerType: OwnerFilter;
   page: number;
   onPage: (p: number) => void;
 }) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<WithdrawalStatus | 'ALL'>('ALL');
-  const [ownerType, setOwnerType] = useState<WalletOwnerType | 'ALL'>('ALL');
   const [paying, setPaying] = useState<Withdrawal | null>(null);
   const [failing, setFailing] = useState<Withdrawal | null>(null);
   const filter = mode === 'PAY' ? 'APPROVED' : status === 'ALL' ? undefined : status;
@@ -330,16 +403,6 @@ function PayoutList({
               </button>
             ),
           )}
-          <select
-            aria-label="Loại ví"
-            value={ownerType}
-            onChange={(e) => setOwnerType(e.target.value as WalletOwnerType | 'ALL')}
-            className="h-7 rounded-lg border border-ink/15 bg-card px-2 text-xs text-ink/80"
-          >
-            <option value="ALL">Shop và cộng tác viên</option>
-            <option value="SHOP">Chỉ shop</option>
-            <option value="AFFILIATE">Chỉ cộng tác viên</option>
-          </select>
           {list.data && (
             <span className="ml-auto text-sm text-ink/70">
               Tổng: <b className="text-navy">{formatMoney(list.data.totalAmount)}</b> (

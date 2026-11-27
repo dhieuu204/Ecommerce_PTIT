@@ -58,7 +58,8 @@ export class ShopSuspensionEvents implements OnModuleInit {
 
   /**
    * Shop bị đình chỉ (quyết định P3 số 8): hủy mọi đơn con chưa bàn giao của shop, hoàn tiền nếu đã trả.
-   * Đơn tổng chưa trả thì hủy cả đơn tổng (chưa trả chỉ hủy được cả đơn).
+   * Đơn trả trước chưa trả tiền thì hủy cả đơn tổng (quyết định 7: chưa trả chỉ hủy được cả đơn). Đơn đã trả
+   * hoặc COD chỉ hủy đơn con của shop này, đơn con của shop khác giữ nguyên.
    */
   private async cancelOpenOrders(tx: Prisma.TransactionClient, shopId: string): Promise<void> {
     const open = await tx.shopOrder.findMany({
@@ -69,7 +70,7 @@ export class ShopSuspensionEvents implements OnModuleInit {
       await this.lifecycle.cancel(
         tx,
         so.orderId,
-        so.order.paymentStatus === 'PAID' ? [so.id] : 'ALL',
+        so.order.paymentStatus === 'UNPAID' ? 'ALL' : [so.id],
         SYSTEM,
         'Shop tạm ngừng bán.',
       );

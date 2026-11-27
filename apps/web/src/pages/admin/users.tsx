@@ -164,74 +164,77 @@ export function UsersPage() {
           />
         ) : (
           <div className={cn('transition-opacity', list.isFetching && 'opacity-60')}>
-            <table className="hidden w-full text-sm md:table">
-              <thead>
-                <tr className="border-b border-ink/[0.06] text-left text-[13px] text-ink/55">
-                  <th className="px-5 py-3 font-normal">Người dùng</th>
-                  <th className="px-3 py-3 font-normal">Trạng thái</th>
-                  <th className="px-3 py-3 font-normal">Bộ quyền</th>
-                  <th className="px-3 py-3 font-normal">Đăng nhập gần nhất</th>
-                  <th className="px-3 py-3 font-normal">Đăng ký</th>
-                  <th className="w-10" />
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((u) => (
-                  <tr
-                    key={u.id}
-                    tabIndex={0}
-                    onClick={() => update({ u: u.id }, true)}
-                    onKeyDown={(e) => e.key === 'Enter' && update({ u: u.id }, true)}
-                    className={cn(
-                      'cursor-pointer transition outline-none hover:bg-champagne-50/40 focus-visible:bg-champagne-50/60',
-                      selected === u.id && 'bg-champagne-50',
-                    )}
-                  >
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-3">
-                        <UserAvatar name={u.fullName} className="size-9 text-xs" />
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-ink">
-                            {u.fullName}
-                            {me?.id === u.id && (
-                              <span className="ml-1.5 text-xs font-normal text-champagne-600">
-                                (bạn)
-                              </span>
-                            )}
-                          </div>
-                          <div className="truncate text-xs text-muted-foreground">{u.email}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3">
-                      <UserStatusBadge status={u.status} />
-                    </td>
-                    <td className="px-3 py-3">
-                      <PermissionChips perms={u.permissions} />
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">
-                      {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Chưa đăng nhập'}
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">
-                      {formatDate(u.createdAt)}
-                    </td>
-                    <td className="pr-4">
-                      <IconChevronRight className="size-4 text-navy" />
-                    </td>
+            {/* Lỗi sheet test 2 (QT-01, UI-04): email dài làm bảng và thẻ rộng hơn màn hình */}
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-ink/[0.06] text-left text-[13px] text-ink/55">
+                    <th className="px-5 py-3 font-normal">Người dùng</th>
+                    <th className="px-3 py-3 font-normal">Trạng thái</th>
+                    <th className="px-3 py-3 font-normal">Bộ quyền</th>
+                    <th className="px-3 py-3 font-normal">Đăng nhập gần nhất</th>
+                    <th className="px-3 py-3 font-normal">Đăng ký</th>
+                    <th className="w-10" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y">
+                  {rows.map((u) => (
+                    <tr
+                      key={u.id}
+                      tabIndex={0}
+                      onClick={() => update({ u: u.id }, true)}
+                      onKeyDown={(e) => e.key === 'Enter' && update({ u: u.id }, true)}
+                      className={cn(
+                        'cursor-pointer transition outline-none hover:bg-champagne-50/40 focus-visible:bg-champagne-50/60',
+                        selected === u.id && 'bg-champagne-50',
+                      )}
+                    >
+                      <td className="max-w-[18rem] px-5 py-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <UserAvatar name={u.fullName} className="size-9 shrink-0 text-xs" />
+                          <div className="min-w-0">
+                            <div className="truncate font-medium text-ink">
+                              {u.fullName}
+                              {me?.id === u.id && (
+                                <span className="ml-1.5 text-xs font-normal text-champagne-600">
+                                  (bạn)
+                                </span>
+                              )}
+                            </div>
+                            <div className="truncate text-xs text-muted-foreground">{u.email}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <UserStatusBadge status={u.status} />
+                      </td>
+                      <td className="px-3 py-3">
+                        <PermissionChips perms={u.permissions} />
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">
+                        {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Chưa đăng nhập'}
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">
+                        {formatDate(u.createdAt)}
+                      </td>
+                      <td className="pr-4">
+                        <IconChevronRight className="size-4 text-navy" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-            <ul className="grid gap-2.5 p-3 md:hidden">
+            <ul className="grid grid-cols-1 gap-2.5 p-3 lg:hidden">
               {rows.map((u) => (
-                <li key={u.id}>
+                <li key={u.id} className="min-w-0">
                   <button
                     type="button"
                     onClick={() => update({ u: u.id }, true)}
                     className="flex w-full items-center gap-3 rounded-xl border bg-white p-3.5 text-left shadow-xs transition active:bg-champagne-50/50"
                   >
-                    <UserAvatar name={u.fullName} className="size-10 text-xs" />
+                    <UserAvatar name={u.fullName} className="size-10 shrink-0 text-xs" />
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="truncate font-medium text-ink">
                         {u.fullName}

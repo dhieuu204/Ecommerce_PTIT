@@ -7,9 +7,9 @@ import {
   IconUser,
   IconX,
 } from '@tabler/icons-react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Fragment, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { inputClass, nativeSelectClass } from '@/components/console/form-field';
 import { PageHeader } from '@/components/layout/page-header';
@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { AuditLogRow } from '@/lib/admin-types';
 import { API, api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import type { SettingRow } from '@/lib/order-types';
 import type { Page, Permission } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -59,6 +60,33 @@ export const AUDIT_ACTIONS: Record<string, { label: string; source: SourceKey }>
   IMPORT_COD_RECONCILIATION: { label: 'Nhập file đối soát COD', source: 'payment' },
   RESOLVE_COD_ITEM: { label: 'Xử lý dòng lệch đối soát COD', source: 'payment' },
   RESOLVE_VNPAY_RECONCILE: { label: 'Xử lý khoản lệch VNPay', source: 'payment' },
+  PAY_WITHDRAWAL: { label: 'Ghi đã chi tiền rút', source: 'payment' },
+  FAIL_WITHDRAWAL: { label: 'Ghi chuyển khoản rút lỗi', source: 'payment' },
+  APPROVE_WITHDRAWAL: { label: 'Duyệt yêu cầu rút tiền', source: 'approval' },
+  REJECT_WITHDRAWAL: { label: 'Từ chối yêu cầu rút tiền', source: 'approval' },
+  SUSPEND_SHOP: { label: 'Đình chỉ shop', source: 'approval' },
+  RESTORE_SHOP: { label: 'Khôi phục shop', source: 'approval' },
+  APPROVE_AFFILIATE: { label: 'Duyệt cộng tác viên', source: 'approval' },
+  REJECT_AFFILIATE: { label: 'Từ chối cộng tác viên', source: 'approval' },
+  SUSPEND_AFFILIATE: { label: 'Khóa cộng tác viên', source: 'approval' },
+  RESTORE_AFFILIATE: { label: 'Mở khóa cộng tác viên', source: 'approval' },
+  DISMISS_REPORT: { label: 'Bỏ qua báo cáo vi phạm', source: 'approval' },
+  RESOLVE_REPORT: { label: 'Xử lý báo cáo vi phạm', source: 'approval' },
+  REMOVE_PRODUCT: { label: 'Gỡ sản phẩm', source: 'approval' },
+  RESTORE_PRODUCT: { label: 'Khôi phục sản phẩm', source: 'approval' },
+  DECIDE_DISPUTE: { label: 'Phân xử tranh chấp', source: 'approval' },
+  CREATE_ADJUSTMENT: { label: 'Lập điều chỉnh ví', source: 'approval' },
+  APPROVE_ADJUSTMENT: { label: 'Duyệt điều chỉnh ví', source: 'approval' },
+  REJECT_ADJUSTMENT: { label: 'Từ chối điều chỉnh ví', source: 'approval' },
+  CREATE_CATEGORY: { label: 'Thêm danh mục', source: 'market' },
+  UPDATE_CATEGORY: { label: 'Sửa danh mục', source: 'market' },
+  DELETE_CATEGORY: { label: 'Xóa danh mục', source: 'market' },
+  CREATE_VOUCHER: { label: 'Tạo voucher sàn', source: 'market' },
+  UPDATE_VOUCHER: { label: 'Sửa voucher sàn', source: 'market' },
+  END_VOUCHER: { label: 'Kết thúc voucher sàn', source: 'market' },
+  DELETE_VOUCHER: { label: 'Xóa voucher sàn', source: 'market' },
+  CONFIRM_RETURN_LOST: { label: 'Xác nhận thất lạc hàng trả', source: 'market' },
+  RESOLVE_RETURN_SHIPMENT_FAILED: { label: 'Xử lý vận đơn trả lỗi', source: 'market' },
 };
 
 const TARGET_TYPES: Record<string, string> = {
@@ -71,7 +99,42 @@ const TARGET_TYPES: Record<string, string> = {
   PAYMENT: 'Giao dịch thanh toán',
   COD_RECONCILIATION: 'File đối soát COD',
   COD_RECONCILIATION_ITEM: 'Dòng đối soát COD',
+  WITHDRAWAL: 'Yêu cầu rút tiền',
+  AFFILIATE: 'Cộng tác viên',
+  REPORT: 'Báo cáo vi phạm',
+  PRODUCT: 'Sản phẩm',
+  RETURN: 'Yêu cầu trả hàng',
+  CATEGORY: 'Danh mục',
+  VOUCHER: 'Voucher',
 };
+
+/** Trang xem đối tượng (có trang riêng thì mở được từ nhật ký) */
+const TARGET_LINKS: Record<string, (id: string) => string> = {
+  USER: (id) => `/quan-tri/nguoi-dung?u=${id}`,
+  SHOP: (id) => `/quan-tri/shop/${id}`,
+  ORDER: (id) => `/quan-tri/don-hang/${id}`,
+  RETURN: (id) => `/quan-tri/tra-hang/${id}`,
+  REPORT: (id) => `/quan-tri/bao-cao-vi-pham/${id}`,
+  PRODUCT: (id) => `/san-pham/${id}`,
+};
+
+/** Tên đối tượng nếu dữ liệu trước / sau có sẵn (mã đơn, tên shop, tên sản phẩm…) */
+function nameFrom(row: AuditLogRow): string | null {
+  for (const o of [asObject(row.after), asObject(row.before)]) {
+    for (const k of [
+      'code',
+      'name',
+      'shopName',
+      'productName',
+      'displayName',
+      'fullName',
+      'email',
+    ]) {
+      if (typeof o[k] === 'string' && o[k]) return o[k] as string;
+    }
+  }
+  return null;
+}
 
 const FIELD_LABELS: Record<string, string> = {
   permissions: 'Bộ quyền',
@@ -510,12 +573,46 @@ function ActionLabel({ row }: { row: Row }) {
   );
 }
 
+/** Tên mục cấu hình theo mã (dùng chung dữ liệu với trang Cấu hình chính sách) */
+function useSettingLabel(row: Row): string | null {
+  const source = SOURCES.find((s) => s.key === row.source)!;
+  const isSetting = row.targetType === 'SETTING';
+  const settings = useQuery({
+    queryKey: ['admin', 'settings', source.key],
+    queryFn: () => api<SettingRow[]>(`${source.prefix}/admin/settings`),
+    enabled: isSetting,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+  if (!isSetting) return null;
+  return settings.data?.find((s) => s.key === row.targetId)?.label ?? null;
+}
+
+/** Đối tượng: tên khi biết (mục cấu hình, mã đơn, tên shop…), không thì mã rút gọn; có trang riêng thì là link */
 function Target({ row }: { row: Row }) {
   const version = asObject(row.after).version;
+  const settingLabel = useSettingLabel(row);
+  const name = settingLabel ?? (row.targetType === 'SETTING' ? row.targetId : nameFrom(row));
+  const link = TARGET_LINKS[row.targetType]?.(row.targetId);
+  const text = name ? (
+    <span className="font-medium">{name}</span>
+  ) : (
+    <span className="font-mono text-xs text-muted-foreground">{row.targetId.slice(0, 8)}</span>
+  );
   return (
     <span className="text-ink" title={row.targetId}>
       {TARGET_TYPES[row.targetType] ?? row.targetType}{' '}
-      <span className="font-mono text-xs text-muted-foreground">{row.targetId.slice(0, 8)}</span>
+      {link ? (
+        <Link
+          to={link}
+          onClick={(e) => e.stopPropagation()}
+          className="hover:text-navy hover:underline"
+        >
+          {text}
+        </Link>
+      ) : (
+        text
+      )}
       {typeof version === 'number' && <span className="text-muted-foreground"> (v{version})</span>}
     </span>
   );

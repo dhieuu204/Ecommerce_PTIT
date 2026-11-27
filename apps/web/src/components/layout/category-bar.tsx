@@ -275,6 +275,8 @@ function DesktopBar({ tree, activeId }: { tree: CategoryNode[]; activeId: string
   const panelRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<number | undefined>(undefined);
   const prefetched = useRef(false);
+  /** Menu vừa mở do rê chuột: cú bấm ngay sau đó giữ menu mở, không đóng (lỗi sheet test 2, SP-09) */
+  const hoverOpened = useRef(false);
   const qc = useQueryClient();
   const { pathname, search } = useLocation();
 
@@ -328,9 +330,21 @@ function DesktopBar({ tree, activeId }: { tree: CategoryNode[]; activeId: string
             aria-controls="mega-menu"
             aria-label="Tất cả danh mục"
             // Chỉ chuột mới mở bằng rê; màn cảm ứng dùng cú chạm (onClick)
-            onPointerEnter={(e) => e.pointerType === 'mouse' && openMenu()}
+            onPointerEnter={(e) => {
+              if (e.pointerType !== 'mouse') return;
+              hoverOpened.current = !open;
+              openMenu();
+            }}
             onPointerLeave={(e) => e.pointerType === 'mouse' && scheduleClose()}
-            onClick={() => (open ? setOpen(false) : openMenu())}
+            onClick={() => {
+              if (open && hoverOpened.current) {
+                hoverOpened.current = false;
+                return;
+              }
+              hoverOpened.current = false;
+              if (open) setOpen(false);
+              else openMenu();
+            }}
             onKeyDown={onTriggerKey}
             className={cn(
               'flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-champagne-50 text-navy outline-none transition-colors focus-visible:ring-2 focus-visible:ring-champagne',

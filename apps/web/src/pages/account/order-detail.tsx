@@ -33,6 +33,8 @@ import {
   RefundBadge,
   SHIPPING_SOURCE,
   ShopOrderStatusBadge,
+  checkPollInterval,
+  checkingQuickly,
   useCountdown,
 } from '@/components/orders/order-parts';
 import { CopyCode, PAYMENT_METHOD, ShipmentPanel } from '@/components/orders/shipment-parts';
@@ -63,9 +65,10 @@ export function OrderDetailPage() {
   const detail = useQuery({
     queryKey: [...ordersKey, 'detail', orderId],
     queryFn: () => api<Order>(`${API.market}/orders/${orderId}`),
-    // Đang chờ tiền về / đang hoàn tiền: tải lại để thấy trạng thái mới
+    // Đang chờ sàn kiểm tra / đang hoàn tiền: tải lại để thấy trạng thái mới
     refetchInterval: (q) =>
-      q.state.data?.shopOrders.some((s) => s.refundStatus === 'PROCESSING') ? 5000 : false,
+      checkPollInterval(q.state.data) ||
+      (q.state.data?.shopOrders.some((s) => s.refundStatus === 'PROCESSING') ? 5000 : false),
   });
   const [cancelTarget, setCancelTarget] = useState<'ORDER' | ShopOrder | null>(null);
   const [receiveTarget, setReceiveTarget] = useState<ShopOrder | null>(null);
@@ -350,6 +353,17 @@ function StatusPanel({
   }
   const cod = order.paymentMethod === 'COD';
   if (order.checkStatus === 'PENDING') {
+    if (checkingQuickly(order)) {
+      return (
+        <Panel
+          tone="info"
+          icon={IconShieldCheck}
+          title={cod ? 'Đặt hàng thành công' : 'Thanh toán thành công'}
+        >
+          Sàn đang kiểm tra đơn tự động, thường xong sau vài giây rồi chuyển cho shop xác nhận.
+        </Panel>
+      );
+    }
     return (
       <Panel
         tone="info"
@@ -360,7 +374,7 @@ function StatusPanel({
             : 'Đã thanh toán, đơn đang được sàn kiểm tra'
         }
       >
-        Đơn có giá trị lớn nên sàn kiểm tra trước khi shop xử lý (tối đa 24 giờ).
+        Đơn cần sàn xem kỹ (ví dụ đơn giá trị lớn) trước khi shop xử lý, tối đa 24 giờ.
         {cod
           ? ' Không qua kiểm tra thì đơn bị hủy.'
           : ' Không qua kiểm tra thì đơn bị hủy và bạn được hoàn tiền.'}

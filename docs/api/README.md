@@ -294,7 +294,7 @@ P3 (đặt hàng và trả trước): ORD-01..05, INV-02, VCH-02, VCH-03 (hủy 
 - **Shop bị đình chỉ** (SHP-04): mọi đơn con chưa bàn giao của shop bị hủy (`SYSTEM`, lý do "Shop tạm ngừng bán"); đơn tổng chưa trả thì hủy cả đơn tổng.
 - **Thanh toán** (PAY-01..03): tối đa `max_payment_attempts` lần trong hạn, mỗi lần một mã giao dịch riêng (`vnp_TxnRef`). Còn lần đang chờ (buyer đóng tab VNPay) → bấm lại trả **đúng link cũ**; lần trước "không rõ" → không tạo lần mới (409 `PAYMENT_UNKNOWN`). Chỉ ghi "đã trả" khi IPN hợp lệ (đúng chữ ký, đúng số tiền) hoặc tra cứu VNPay báo thành công; trang web báo thành công không đủ. Tiền về sau khi đơn đã hết hạn/hủy, hoặc trả trùng → tự tạo khoản hoàn.
 - **Chế độ VNPay**: `services/payment-service/.env` có `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` → VNPay sandbox. Không có → **MÔ PHỎNG**: link thanh toán trỏ về trang `/thanh-toan/mo-phong` của web, mọi màn hình và log ghi "MÔ PHỎNG".
-- **Phí ship** (SHIP-01): có `GHN_TOKEN` → gọi API phí của GHN cho từng đơn con (khối lượng = tổng `weight × số lượng`, từ địa chỉ lấy hàng của shop tới địa chỉ nhận); GHN lỗi → `shipping_fixed_fee` và `shippingFeeSource = FALLBACK` ("phí dự phòng", sàn chịu chênh lệch). Không có token → `shipping_fixed_fee`, `shippingFeeSource = FIXED` ("Phí cố định (chưa nối GHN)"). Phí chốt ở bước xem trước và chép vào đơn con.
+- **Phí ship** (SHIP-01): có `GHN_TOKEN` → gọi API phí của GHN cho từng đơn con (khối lượng = tổng `weight × số lượng`, từ địa chỉ lấy hàng của shop tới địa chỉ nhận); GHN lỗi → `shipping_fixed_fee` và `shippingFeeSource = FALLBACK` ("phí dự phòng", sàn chịu chênh lệch). Không có token → `shipping_fixed_fee`, `shippingFeeSource = FIXED` ("MÔ PHỎNG: phí cố định, chưa nối GHN"). Phí chốt ở bước xem trước và chép vào đơn con.
 - **Chống làm lặp**: xem trước tạo `checkoutId`; đặt hàng gửi lại cùng `checkoutId` trả đơn đã tạo. Tạo lần thanh toán nhận `Idempotency-Key`. IPN/callback trùng, sự kiện trùng không ghi tiền hai lần. Lệnh hoàn có mã riêng, kết quả không rõ thì tra cứu, không gửi lại mù quáng.
 
 ### Cấu hình chính sách (cả marketplace, payment, approval)
@@ -743,7 +743,7 @@ Quy ước như các phase trước: cần đăng nhập trừ chỗ ghi "công 
 | GET `/admin/affiliate-approvals/{id}` | `MODERATION` | AFF-01 | Hồ sơ, các lần nộp trước, lý do từ chối cũ. |
 | POST `/admin/affiliate-approvals/{id}/decision` | `MODERATION` | AFF-01 | `{ decision: APPROVE \| REJECT, reason? }` (lý do bắt buộc khi từ chối). Admin là chính CTV → 403 `SELF_APPROVAL_FORBIDDEN`; đã quyết → 409 `ALREADY_DECIDED`. Phát `affiliate.decided`. |
 | POST `/admin/affiliates/{affiliateId}/suspension` | `MODERATION` | AFF-01 | `{ action: SUSPEND \| RESTORE, reason }`. Lưu quyết định rồi phát `affiliate.decided`; marketplace kiểm trạng thái hiện tại khi áp. |
-| `/admin/withdrawal-approvals` (bổ sung) | `FINANCE` | AFF-05 | Hiện thêm loại chủ ví và tên CTV; quy tắc chặn tự duyệt áp cho cả CTV. |
+| `/admin/withdrawal-approvals` (bổ sung) | `FINANCE` | AFF-05 | Hiện thêm loại chủ ví và tên CTV; lọc `ownerType` (`SHOP`, `AFFILIATE`, bỏ trống = cả hai); quy tắc chặn tự duyệt áp cho cả CTV. |
 
 ### Luồng P7 dùng các API trên
 

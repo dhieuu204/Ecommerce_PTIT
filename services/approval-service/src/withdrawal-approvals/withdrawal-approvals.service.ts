@@ -96,10 +96,16 @@ export class WithdrawalApprovalsService {
   }
 
   async list(
-    q: PageQuery & { status?: WithdrawalApprovalStatus },
+    q: PageQuery & {
+      status?: WithdrawalApprovalStatus;
+      ownerType?: WithdrawalApproval['ownerType'];
+    },
   ): Promise<Page<WithdrawalApprovalView>> {
     const status = q.status ?? 'PENDING';
-    const where: Prisma.WithdrawalApprovalWhereInput = { status };
+    const where: Prisma.WithdrawalApprovalWhereInput = {
+      status,
+      ...(q.ownerType && { ownerType: q.ownerType }),
+    };
     const [rows, total] = await Promise.all([
       this.prisma.withdrawalApproval.findMany({
         where,

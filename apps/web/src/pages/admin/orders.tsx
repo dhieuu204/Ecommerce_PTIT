@@ -286,11 +286,11 @@ export function AdminOrderDetailPage() {
                 <div className="mt-2 flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-900 sm:flex-row sm:items-center">
                   <IconAlertTriangle className="hidden size-5 shrink-0 sm:block" />
                   <span className="min-w-0 flex-1">
-                    GHN báo kiện hàng thất lạc / hư hỏng. IconXác minh với GHN rồi xác nhận: người
-                    mua trả trước được hoàn tiền, seller được đền tiền hàng.
+                    GHN báo kiện hàng thất lạc / hư hỏng. Xác minh với GHN rồi xác nhận: người mua
+                    trả trước được hoàn tiền, seller được đền tiền hàng.
                   </span>
                   <Button size="sm" onClick={() => setIncidentTarget(so)}>
-                    IconXác nhận sự cố
+                    Xác nhận sự cố
                   </Button>
                 </div>
               )}

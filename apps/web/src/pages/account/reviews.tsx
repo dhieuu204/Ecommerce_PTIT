@@ -6,7 +6,7 @@ import {
   IconPencil,
   IconStar,
 } from '@tabler/icons-react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
@@ -47,7 +47,9 @@ export function MyReviewsPage() {
       api<Page<PendingReviewItem | MyReview>>(`${API.market}/me/reviews`, {
         query: { state: tab, page, pageSize: PAGE_SIZE },
       }),
-    placeholderData: keepPreviousData,
+    // Chỉ giữ dữ liệu cũ khi đổi trang trong cùng tab: món chờ đánh giá không có số sao, vẽ thành
+    // đánh giá đã viết thì sập trang (lỗi sheet test 2, DG-01)
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === tab ? prev : undefined),
   });
   // Số trên tab còn lại (tải nhẹ: 1 dòng)
   const otherTab: Tab = tab === 'PENDING' ? 'DONE' : 'PENDING';

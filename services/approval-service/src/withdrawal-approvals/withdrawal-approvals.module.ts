@@ -29,6 +29,7 @@ import {
 } from './withdrawal-approvals.service';
 
 const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+const OWNER_TYPES = ['SHOP', 'AFFILIATE'] as const;
 
 export class WithdrawalApprovalsQuery extends PageQuery {
   /** Mặc định PENDING (chờ duyệt) */
@@ -36,6 +37,12 @@ export class WithdrawalApprovalsQuery extends PageQuery {
   @IsOptional()
   @IsIn(STATUSES, { message: 'Trạng thái không hợp lệ.' })
   status?: (typeof STATUSES)[number];
+
+  /** Lọc theo loại ví: shop hoặc cộng tác viên; bỏ trống = cả hai */
+  @ApiPropertyOptional({ enum: OWNER_TYPES })
+  @IsOptional()
+  @IsIn(OWNER_TYPES, { message: 'Loại ví không hợp lệ.' })
+  ownerType?: (typeof OWNER_TYPES)[number];
 }
 
 /** Duyệt rút tiền (FIN-05). Chỉ admin có bộ quyền FINANCE */

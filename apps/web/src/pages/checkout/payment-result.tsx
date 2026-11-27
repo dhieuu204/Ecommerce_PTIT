@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { useProductSearch } from '@/components/catalog/browse-query';
 import { LoadError } from '@/components/console/empty-state';
 import { ProductRow, SectionTitle } from '@/components/home/home-sections';
-import { useCountdown } from '@/components/orders/order-parts';
+import { checkPollInterval, checkingQuickly, useCountdown } from '@/components/orders/order-parts';
 import { API, api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import type { Order, OrderPayment } from '@/lib/order-types';
@@ -62,7 +62,9 @@ export function PaymentResultPage() {
     queryFn: () => api<Order>(`${API.market}/orders/${orderId}`),
     enabled: !!orderId,
     refetchInterval: (q) =>
-      status.data?.status === 'PAID' && q.state.data?.paymentStatus !== 'PAID' ? 1500 : false,
+      status.data?.status === 'PAID' && q.state.data?.paymentStatus !== 'PAID'
+        ? 1500
+        : checkPollInterval(q.state.data),
   });
 
   const [retrying, setRetrying] = useState(false);
@@ -107,6 +109,7 @@ export function PaymentResultPage() {
   const mock = s.gateway === 'MOCK';
   if (s.status === 'PAID') {
     const checking = order.data?.checkStatus === 'PENDING';
+    const quick = checking && checkingQuickly(order.data!);
     return (
       <>
         <Frame mock={mock}>
@@ -114,9 +117,11 @@ export function PaymentResultPage() {
             tone="success"
             title="Thanh toán thành công"
             text={
-              checking
-                ? 'Đơn giá trị lớn đang được sàn kiểm tra. Sau khi qua kiểm tra, shop sẽ xác nhận đơn.'
-                : 'Shop sẽ xác nhận và chuẩn bị hàng cho bạn.'
+              quick
+                ? 'Sàn đang kiểm tra đơn tự động, thường xong sau vài giây rồi chuyển cho shop xác nhận.'
+                : checking
+                  ? 'Đơn cần sàn xem kỹ (ví dụ đơn giá trị lớn), tối đa 24 giờ. Sau khi qua kiểm tra, shop sẽ xác nhận đơn.'
+                  : 'Shop sẽ xác nhận và chuẩn bị hàng cho bạn.'
             }
           />
           <Receipt payment={s} order={order.data} />

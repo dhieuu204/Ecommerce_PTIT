@@ -143,8 +143,11 @@ export function ProductsPage() {
       />
 
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]">
-        <div className="flex flex-col gap-3 border-b px-4 pt-2 md:px-5 lg:flex-row lg:items-end lg:justify-between">
-          <nav className="-mb-px flex gap-1 overflow-x-auto" aria-label="Trạng thái sản phẩm">
+        <div className="flex flex-col gap-3 border-b px-4 pt-2 md:px-5 xl:flex-row xl:items-end xl:justify-between">
+          <nav
+            className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            aria-label="Trạng thái sản phẩm"
+          >
             {TABS.map((t) => {
               const active = status === t.value;
               const n = counts.data?.[t.value];
@@ -175,8 +178,8 @@ export function ProductsPage() {
               );
             })}
           </nav>
-          <div className="flex flex-col gap-2 pb-3 sm:flex-row lg:pb-2.5">
-            <div className="relative sm:flex-1 lg:w-64 lg:flex-none">
+          <div className="flex flex-col gap-2 pb-3 sm:flex-row xl:pb-2.5">
+            <div className="relative sm:flex-1 xl:w-64 xl:flex-none">
               <IconSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
@@ -255,8 +258,8 @@ export function ProductsPage() {
           )
         ) : (
           <div className={cn('transition-opacity', list.isFetching && 'opacity-60')}>
-            {/* Máy tính: bảng */}
-            <div className="hidden lg:block">
+            {/* Màn rộng: bảng (lỗi sheet test 2, SP-03: màn 1150px bảng tràn khung) */}
+            <div className="hidden overflow-x-auto xl:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-ivory text-left text-xs tracking-wide whitespace-nowrap text-muted-foreground uppercase">
@@ -271,7 +274,7 @@ export function ProductsPage() {
                 <tbody className="divide-y">
                   {rows.map((p) => (
                     <tr key={p.id} className="group transition hover:bg-champagne-50/40">
-                      <td className="min-w-[260px] px-5 py-3">
+                      <td className="min-w-[240px] px-5 py-3">
                         <div className="flex items-center gap-3">
                           <ProductThumb url={p.image} className="size-14" />
                           <div className="min-w-0">
@@ -337,8 +340,8 @@ export function ProductsPage() {
               </table>
             </div>
 
-            {/* Điện thoại, máy tính bảng: thẻ */}
-            <ul className="grid gap-3 p-3 md:grid-cols-2 lg:hidden">
+            {/* Điện thoại, máy tính bảng, laptop nhỏ: thẻ */}
+            <ul className="grid gap-3 p-3 md:grid-cols-2 xl:hidden">
               {rows.map((p) => (
                 <li key={p.id} className="rounded-xl border bg-white p-3.5 shadow-xs">
                   <div className="flex gap-3">

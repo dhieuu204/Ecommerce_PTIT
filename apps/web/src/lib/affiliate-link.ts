@@ -37,6 +37,9 @@ export function affiliateClickIds(): string[] {
   return Object.values(alive).map((c) => c.clickId);
 }
 
+/** Lượt vừa ghi (mã CTV + trang) → thời điểm, chặn ghi trùng trong vài giây */
+const recent = new Map<string, number>();
+
 /**
  * Ghi lượt bấm cho link vừa mở. Mã sai hoặc CTV không còn hoạt động thì bỏ qua lặng lẽ: trang vẫn mở
  * bình thường, người mua không thấy lỗi.
@@ -45,6 +48,11 @@ export async function recordAffiliateClick(
   code: string,
   target: { productId: string } | { shopId: string },
 ): Promise<void> {
+  // Cùng một lần mở trang chỉ ghi 1 lượt: React chế độ dev chạy effect 2 lần (lỗi sheet test 2, CTV-10)
+  const key = `${code}:${'productId' in target ? target.productId : target.shopId}`;
+  const last = recent.get(key);
+  if (last && Date.now() - last < 5000) return;
+  recent.set(key, Date.now());
   try {
     const r = await api<{ clickId: string; shopId: string; expiresAt: string }>(
       `${API.market}/affiliate-clicks`,

@@ -586,7 +586,7 @@ function DecisionBar({
               className={cn('min-w-40', mode === 'REJECT' && 'bg-red-600 hover:bg-red-700')}
             >
               {busy && <IconLoader2 className="animate-spin" />}
-              {mode === 'REJECT' ? 'IconXác nhận từ chối' : 'IconXác nhận duyệt'}
+              {mode === 'REJECT' ? 'Xác nhận từ chối' : 'Xác nhận duyệt'}
             </Button>
           </DialogFooter>
         </DialogContent>

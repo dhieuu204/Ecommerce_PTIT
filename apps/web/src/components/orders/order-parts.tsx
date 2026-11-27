@@ -39,6 +39,22 @@ import { cn } from '@/lib/utils';
 
 type Tone = 'pending' | 'danger' | 'success' | 'neutral' | 'info';
 
+/**
+ * Mọi đơn qua bước sàn kiểm tra tự động ngay sau khi đặt (thường vài giây). Quá 1 phút vẫn chờ nghĩa là đơn
+ * phải để người xem kỹ (ví dụ đơn giá trị lớn, tối đa 24 giờ).
+ */
+export function checkingQuickly(o: { createdAt: string; paidAt: string | null }): boolean {
+  return Date.now() - new Date(o.paidAt ?? o.createdAt).getTime() < 60_000;
+}
+
+/** Tải lại đơn trong lúc chờ sàn kiểm tra: dày lúc mới đặt, thưa khi đơn phải chờ người xem */
+export function checkPollInterval(
+  o: { checkStatus: string; createdAt: string; paidAt: string | null } | undefined,
+): number | false {
+  if (!o || o.checkStatus !== 'PENDING') return false;
+  return checkingQuickly(o) ? 2000 : 30_000;
+}
+
 /** Tên trạng thái đơn con. PENDING tùy đơn đã trả chưa: "Chờ thanh toán" / "Chờ duyệt đơn" */
 export function shopOrderStatusLabel(status: ShopOrderStatus, paid: boolean): string {
   switch (status) {
@@ -127,7 +143,8 @@ export const CANCEL_ACTOR: Record<CancelActor, string> = {
 export const SHIPPING_SOURCE: Record<ShippingFeeSource, string> = {
   GHN: 'Theo giá GHN',
   FALLBACK: 'Phí dự phòng (GHN tạm lỗi)',
-  FIXED: 'Phí cố định (chưa nối GHN)',
+  // Chưa có khóa GHN: phí là con số cấu hình, ghi rõ MÔ PHỎNG (luật môi trường thử, lỗi sheet test 2 UI-05)
+  FIXED: 'MÔ PHỎNG: phí cố định, chưa nối GHN',
 };
 
 /** Đếm ngược tới một thời điểm: "12:05"; hết giờ thì null */

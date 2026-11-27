@@ -35,9 +35,16 @@ export class GoogleController {
 
   /** Bắt đầu: chuyển sang trang chọn tài khoản Google. returnTo: trang web quay về sau khi xong */
   @Get('start')
-  @ApiResponse({ status: 302, description: 'Chuyển sang Google' })
-  @ApiResponse({ status: 503, description: 'GOOGLE_NOT_CONFIGURED' })
+  @ApiResponse({
+    status: 302,
+    description:
+      'Chuyển sang Google; chưa cấu hình Google thì về trang đăng nhập kèm ?error=google_not_configured',
+  })
   start(@Query('returnTo') returnTo: string | undefined, @Res() res: Response): void {
+    // Đây là trang trình duyệt mở thẳng, trả JSON lỗi thì người dùng thấy trang trắng (lỗi sheet test 2, TK-10)
+    if (!this.google.configured) {
+      return res.redirect(`${this.config.webUrl}/dang-nhap?error=google_not_configured`);
+    }
     const state = randomBytes(16).toString('base64url');
     const url = this.google.authorizeUrl(state);
     // Ghi state vào cookie, lúc Google gọi về so lại để chặn yêu cầu giả mạo (CSRF)

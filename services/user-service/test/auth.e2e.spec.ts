@@ -428,6 +428,18 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
       expect(user).toMatchObject({ status: 'ACTIVE', passwordHash: null });
     });
 
+    it('chưa cấu hình Google → về trang đăng nhập báo lỗi, không trả JSON', async () => {
+      t.google.configured = false;
+      try {
+        const res = await t.http().get(`${API}/auth/google/start`).expect(302);
+        expect(res.headers.location).toBe(
+          'http://localhost:5173/dang-nhap?error=google_not_configured',
+        );
+      } finally {
+        t.google.configured = true;
+      }
+    });
+
     it('state sai → về trang đăng nhập báo lỗi', async () => {
       const res = await t.http().get(`${API}/auth/google/callback?code=abc&state=gia`).expect(302);
       expect(res.headers.location).toBe('http://localhost:5173/dang-nhap?error=google_state');
