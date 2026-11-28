@@ -19,5 +19,6 @@ import { ReviewsService } from './reviews.service';
     PublicShopReviewsController,
   ],
   providers: [ReviewsService],
+  exports: [ReviewsService],
 })
 export class ReviewsModule {}

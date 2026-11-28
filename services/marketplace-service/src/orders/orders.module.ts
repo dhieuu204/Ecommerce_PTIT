@@ -63,6 +63,7 @@ import { OrdersService } from './orders.service';
     OrderEvents,
     OrderJobs,
   ],
-  exports: [OrderLifecycle, ShipmentsService],
+  // OrdersService: trợ lý AI tra đơn của chính người hỏi (AI-03)
+  exports: [OrderLifecycle, ShipmentsService, OrdersService],
 })
 export class OrdersModule {}

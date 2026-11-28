@@ -20,6 +20,10 @@ export default function globalSetup(): void {
   // Test không gửi sự kiện thật lên RabbitMQ (sự kiện nằm lại trong bảng outbox để kiểm).
   // Đặt rỗng chứ không xóa, vì Prisma tự đọc .env và sẽ điền lại biến đã xóa.
   process.env.RABBITMQ_URL = '';
+  // Trợ lý AI: test dùng mô hình giả, tên model cố định để không phụ thuộc .env của từng máy
+  process.env.GEMINI_API_KEY = '';
+  process.env.ASSISTANT_MODEL = 'model-chinh';
+  process.env.ASSISTANT_FALLBACK_MODEL = 'model-du-phong-1,model-du-phong-2';
 
   try {
     execSync('prisma migrate deploy', { stdio: 'pipe', env: process.env });

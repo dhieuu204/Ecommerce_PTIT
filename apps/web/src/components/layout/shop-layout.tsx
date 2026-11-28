@@ -1,4 +1,5 @@
 import { Outlet, ScrollRestoration } from 'react-router';
+import { AssistantWidget } from '@/components/assistant/assistant-widget';
 import { SiteFooter } from './site-footer';
 import { SiteHeader } from './site-header';
 
@@ -14,6 +15,8 @@ export function ShopLayout() {
         <Outlet />
       </main>
       <SiteFooter />
+      {/* Trợ lý AI tư vấn mua hàng (AI-01): tự ẩn ở Kênh người bán, quản trị, đăng nhập, đặt hàng */}
+      <AssistantWidget />
       <ScrollRestoration getKey={(location) => location.pathname} />
     </div>
   );

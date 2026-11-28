@@ -241,6 +241,17 @@ export class CatalogService {
     );
   }
 
+  /** Thẻ của các sản phẩm còn đang bán, giữ thứ tự mã (trợ lý AI dựng thẻ từ database, AI-01) */
+  async activeCards(ids: string[]): Promise<ProductCard[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.product.findMany({
+      where: { id: { in: ids }, status: 'ACTIVE', shop: { status: 'ACTIVE' } },
+      select: { id: true },
+    });
+    const active = new Set(rows.map((r) => r.id));
+    return this.cards(ids.filter((id) => active.has(id)));
+  }
+
   /**
    * Có từ khóa: qua bộ tìm kiếm SRC-02. Không có (trang danh mục, trang shop): lọc và sắp xếp bằng SQL,
    * lấy mã + tổng rồi nạp chi tiết bằng Prisma.

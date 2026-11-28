@@ -17,5 +17,6 @@ import { VouchersService } from './vouchers.service';
     ShopVouchersController,
   ],
   providers: [VouchersService],
+  exports: [VouchersService],
 })
 export class VouchersModule {}

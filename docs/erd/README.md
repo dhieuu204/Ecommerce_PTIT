@@ -146,6 +146,12 @@ Bảng cũ đổi ở P6: `products` thêm `rating_count`, `rating_total` (sao t
 
 Bảng cũ đổi: `order_items` thêm `flash_sale_item_id` → flash_sale_items (dòng mua giá Flash, FLS-02).
 
+### Trợ lý AI (sau P7)
+
+| Bảng | Phase | Cột chính | Ghi chú |
+| --- | --- | --- | --- |
+| `assistant_chats` | Sau P7 | id, user_id<br>messages (JSON: các lượt hỏi đáp, mã ngắn đã nhắc, câu gợi ý, đánh giá hữu ích, model, công cụ, thời gian)<br>refs (JSON: mã ngắn P1/D1 → mã sản phẩm/đơn)<br>message_count, token_count<br>busy_until (khóa khi đang trả lời)<br>created_at, updated_at | Cuộc trò chuyện với trợ lý AI tư vấn mua hàng (AI-01..05). Tin nhắn gộp vào cột JSON thay vì bảng con. |
+
 Voucher Free Ship (VCH-04): `vouchers.discount_type` thêm `SHIPPING` (chỉ voucher sàn, `value` = giảm phí ship tối đa); `orders` thêm `shipping_voucher_id`, `shipping_voucher_code`, `shipping_discount`; `shop_orders` thêm `shipping_discount`.
 
 Bảng cũ đổi ở P7: `products` thêm `commission_rate` (phần vạn, trống = không bật); `order_items` thêm `commission_rate`, `commission` (chụp lúc đặt); `shop_orders` thêm `affiliate_id` → affiliates, `affiliate_click_id`, `commission`.

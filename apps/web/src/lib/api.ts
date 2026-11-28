@@ -176,6 +176,78 @@ export async function api<T>(
   );
 }
 
+/**
+ * Gửi POST và đọc phản hồi trả dần dạng NDJSON (mỗi dòng một JSON), ví dụ trợ lý AI. Lỗi trước khi bắt đầu trả
+ * (giới hạn, quyền…) ném ApiError như `api()`; vé hết hạn thì làm mới một lần rồi gửi lại.
+ */
+export async function apiStream<E>(
+  path: string,
+  body: unknown,
+  onEvent: (event: E) => void,
+  signal?: AbortSignal,
+  retried = false,
+): Promise<void> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new ApiError(
+      0,
+      'NETWORK_ERROR',
+      'Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại.',
+    );
+  }
+  if (!res.ok || !res.body) {
+    let err: Partial<ErrorBody> = {};
+    try {
+      err = (await res.json()) as ErrorBody;
+    } catch {
+      // không đúng dạng lỗi chung
+    }
+    if (
+      res.status === 401 &&
+      err.code === 'TOKEN_EXPIRED' &&
+      !retried &&
+      (await refreshSession())
+    ) {
+      return apiStream(path, body, onEvent, signal, true);
+    }
+    if (res.status === 401 && accessToken) clearSession();
+    throw new ApiError(
+      res.status,
+      err.code ?? 'INTERNAL_ERROR',
+      err.message ?? (res.status >= 500 ? 'Máy chủ đang bận, bạn thử lại sau.' : 'Có lỗi xảy ra.'),
+      err.details,
+    );
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    let nl = buffer.indexOf('\n');
+    while (nl >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (line) onEvent(JSON.parse(line) as E);
+      nl = buffer.indexOf('\n');
+    }
+    if (done) break;
+  }
+  if (buffer.trim()) onEvent(JSON.parse(buffer) as E);
+}
+
 /** Tải file cần đăng nhập (ví dụ ảnh biên lai trong bucket riêng tư), trả Blob */
 export async function apiBlob(path: string, retried = false): Promise<Blob> {
   const res = await fetch(path, {

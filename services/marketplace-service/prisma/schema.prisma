@@ -1165,6 +1165,28 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+/// Cuộc trò chuyện với trợ lý AI tư vấn mua hàng (AI-01..05). Tin nhắn gộp vào cột JSON (bảng ít, dễ trình bày)
+model AssistantChat {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  /// Các lượt hỏi đáp theo thứ tự: người hỏi, câu trả lời (kèm mã sản phẩm đã gợi ý, câu gợi ý, đánh giá hữu ích)
+  messages     Json      @default("[]")
+  /// Mã ngắn trợ lý dùng để nhắc sản phẩm / đơn (P1, D1…) → mã thật, giữ suốt cuộc trò chuyện
+  refs         Json      @default("{}")
+  /// Số câu hỏi đã gửi (để giới hạn độ dài cuộc trò chuyện)
+  messageCount Int       @default(0) @map("message_count")
+  /// Tổng token đã dùng (theo dõi chi phí)
+  tokenCount   Int       @default(0) @map("token_count")
+  /// Đang trả lời tới lúc này: chặn gửi câu mới khi câu trước chưa xong (kể cả khi chạy nhiều bản service)
+  busyUntil    DateTime? @map("busy_until") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([userId, updatedAt])
+  @@index([updatedAt])
+  @@map("assistant_chats")
+}
+
 /// Sự kiện chờ gửi lên RabbitMQ. Ghi cùng lúc (cùng giao dịch) với dữ liệu nghiệp vụ, tiến trình riêng gửi đi.
 model OutboxEvent {
   /// = eventId của sự kiện

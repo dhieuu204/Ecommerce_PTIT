@@ -1,4 +1,4 @@
-import { IconBulb, IconSearchOff } from '@tabler/icons-react';
+import { IconBulb, IconSearchOff, IconSparkles } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { useBrowseState, useProductSearch } from '@/components/catalog/browse-query';
 import {
@@ -12,6 +12,8 @@ import {
 import { CategoryIcon } from '@/components/catalog/category-icon';
 import { SearchFacetRows, SearchNotice } from '@/components/catalog/search-insights';
 import { ShopTiles } from '@/components/catalog/shop-tiles';
+import { Button } from '@/components/ui/button';
+import { openAssistant, useAssistantStatus } from '@/hooks/use-assistant';
 import { findCategory, useCategories } from '@/hooks/use-catalog';
 import type { CategoryNode, ProductSort } from '@/lib/catalog-types';
 
@@ -40,6 +42,7 @@ function CategorySuggestions({ tree }: { tree: CategoryNode[] }) {
 }
 
 function NoMatch({ q, tree }: { q: string; tree: CategoryNode[] }) {
+  const assistant = useAssistantStatus();
   return (
     <div className="px-5 py-12 text-center sm:px-10">
       <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-champagne-50 text-navy">
@@ -56,6 +59,22 @@ function NoMatch({ q, tree }: { q: string; tree: CategoryNode[] }) {
           Gõ có dấu hay không dấu đều được: “điện thoại” và “dien thoai” cho cùng kết quả.
         </li>
       </ul>
+      {/* AI-01: tìm không ra thì mời mô tả nhu cầu cho Trợ lý HK, điền sẵn câu khách vừa gõ */}
+      {assistant.data?.enabled && assistant.data.configured && (
+        <div className="mx-auto mt-6 flex max-w-md flex-col items-center gap-3 rounded-xl bg-champagne-50 p-4 text-left sm:flex-row">
+          <IconSparkles className="size-6 shrink-0 text-navy" />
+          <p className="flex-1 text-sm text-charcoal">
+            Không chắc gõ tên gì? Kể nhu cầu và tầm giá, Trợ lý HK tìm hàng phù hợp trên sàn cho
+            bạn.
+          </p>
+          <Button
+            className="shrink-0 rounded-lg"
+            onClick={() => openAssistant(`Tìm giúp mình: ${q}`)}
+          >
+            Hỏi Trợ lý HK
+          </Button>
+        </div>
+      )}
       {tree.length > 0 && (
         <div className="mt-8 text-left">
           <div className="mb-3 text-sm font-bold text-charcoal">Xem theo danh mục</div>

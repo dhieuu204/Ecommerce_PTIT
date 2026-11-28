@@ -86,7 +86,8 @@ export function BackToTop() {
         })
       }
       className={cn(
-        'fixed right-4 bottom-5 z-30 flex size-12 items-center justify-center rounded-full bg-card text-ink shadow-[0_12px_28px_-12px_rgba(15,26,61,0.4)] ring-1 ring-black/[0.05] transition-all duration-300 hover:bg-navy hover:text-white md:right-6 md:bottom-8',
+        // Nằm trên nút Trợ lý HK (góc phải dưới)
+        'fixed right-4 bottom-20 z-30 flex size-12 items-center justify-center rounded-full bg-card text-ink shadow-[0_12px_28px_-12px_rgba(15,26,61,0.4)] ring-1 ring-black/[0.05] transition-all duration-300 hover:bg-navy hover:text-white md:right-6 md:bottom-22',
         show ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0',
       )}
     >

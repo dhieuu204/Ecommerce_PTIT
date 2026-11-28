@@ -620,6 +620,13 @@ export const router = createBrowserRouter([
                         Component: m.AuditLogsPage,
                       })),
                   },
+                  {
+                    path: 'tro-ly-ai',
+                    lazy: () =>
+                      import('@/pages/admin/assistant').then((m) => ({
+                        Component: m.AssistantStatsPage,
+                      })),
+                  },
                 ],
               },
             ],

@@ -20,6 +20,10 @@ export const MarketSetting = {
   affiliateRateMax: 'affiliate_rate_max_percent_x100',
   flashSaleMinDiscount: 'flash_sale_min_discount_percent',
   flashSalePerUserLimit: 'flash_sale_per_user_limit',
+  assistantEnabled: 'assistant_enabled',
+  assistantDailyLimit: 'assistant_daily_limit',
+  assistantChatMaxQuestions: 'assistant_chat_max_questions',
+  assistantQuestionMaxChars: 'assistant_question_max_chars',
 } as const;
 
 export const MARKET_SETTINGS: SettingDefinition[] = [
@@ -211,5 +215,43 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 100,
     defaultValue: 2,
+  },
+  // ----- Trợ lý AI tư vấn mua hàng (AI-04) -----
+  {
+    key: MarketSetting.assistantEnabled,
+    label: 'Bật trợ lý AI',
+    unit: '1 = bật, 0 = tắt',
+    description: 'Tắt thì nút Trợ lý biến khỏi khu mua hàng, API trả lỗi ASSISTANT_DISABLED.',
+    min: 0,
+    max: 1,
+    defaultValue: 1,
+  },
+  {
+    key: MarketSetting.assistantDailyLimit,
+    label: 'Trợ lý AI: số câu hỏi mỗi người mỗi ngày',
+    unit: 'câu',
+    description:
+      'Tính theo ngày giờ Việt Nam, cộng mọi cuộc trò chuyện. Chống spam làm hết lượt Gemini.',
+    min: 1,
+    max: 500,
+    defaultValue: 30,
+  },
+  {
+    key: MarketSetting.assistantChatMaxQuestions,
+    label: 'Trợ lý AI: số câu hỏi tối đa trong một cuộc trò chuyện',
+    unit: 'câu',
+    description:
+      'Quá số này thì mời mở cuộc trò chuyện mới (cuộc dài làm câu trả lời chậm và kém chính xác).',
+    min: 2,
+    max: 100,
+    defaultValue: 20,
+  },
+  {
+    key: MarketSetting.assistantQuestionMaxChars,
+    label: 'Trợ lý AI: độ dài tối đa một câu hỏi',
+    unit: 'ký tự',
+    min: 50,
+    max: 2000,
+    defaultValue: 500,
   },
 ];

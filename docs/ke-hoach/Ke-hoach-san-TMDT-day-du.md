@@ -121,6 +121,11 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | FLS-01 | Shop đăng ký Flash Sale | Seller | M | Sau P7 | Khung giờ cố định mỗi ngày; giá Flash thấp hơn giá bán ít nhất 10% (cấu hình), số suất không vượt tồn; sửa/bỏ được trước giờ bắt đầu (`docs/phan-tich/16`). |
 | FLS-02 | Mua giá Flash Sale | Buyer | M | Sau P7 | Giỏ và đơn tính đúng giá Flash; không bán quá số suất khi đặt đồng thời; mỗi người tối đa N món (cấu hình); vượt thì cả dòng giá thường; hủy đơn trả suất. |
 | FLS-03 | Khu Flash Sale | Guest/Buyer | M, web | Sau P7 | Trang chủ có khung đang chạy và sắp tới, đồng hồ, giá Flash, suất đã bán từ dữ liệu thật; trang sản phẩm và thẻ sản phẩm hiện giá Flash. |
+| AI-01 | Trợ lý AI tư vấn mua hàng | Buyer | M, web | Sau P7 | Đăng nhập mới dùng; hiểu ngân sách, nhu cầu, tiếng Việt không dấu; chỉ gợi ý hàng đang bán, giá và thẻ sản phẩm lấy từ database (không bịa); hỏi lại khi quá chung; nhớ ngữ cảnh trong cuộc; trả chữ dần; dùng được trên điện thoại (`docs/phan-tich/17`). |
+| AI-02 | Trợ lý so sánh và so giá | Buyer | M | Sau P7 | So sánh 2–4 sản phẩm theo thông số; chỉ các shop cùng bán một mẫu, shop Chính hãng, giá tốt nhất. |
+| AI-03 | Trợ lý hỏi chính sách và tra đơn | Buyer | M | Sau P7 | Trả lời chính sách theo con số đang cấu hình; tra đơn của chính mình, chỉ gửi mã đơn, món, trạng thái cho Gemini; không hủy hay sửa đơn thay người dùng. |
+| AI-04 | Giới hạn và chống lạm dụng trợ lý | Admin/Hệ thống | M | Sau P7 | Bật/tắt, số câu mỗi ngày, số câu mỗi cuộc, độ dài câu hỏi là cấu hình; không gửi được câu mới khi câu trước chưa xong; Gemini lỗi thì chuyển model dự phòng rồi báo bận, sàn vẫn chạy; không làm theo lệnh cài trong mô tả sản phẩm. |
+| AI-05 | Đánh giá chất lượng trợ lý | Admin/Nhóm | M, web | Sau P7 | Người dùng bấm hữu ích / không hữu ích; admin `SYSTEM` xem thống kê và câu bị chê; bộ 40 câu hỏi đánh giá chạy lại được (`eval:assistant`) để chọn model và chỉnh lời dặn. |
 | ORD-01 | Checkout và tách đơn | Buyer | M | P3 | Có đơn tổng/con, snapshot giá/địa chỉ/phí; double-click không tạo đơn ngoài ý muốn. |
 | ORD-02 | Xem/theo dõi đơn | Buyer/Seller/Admin | M | P3 | Đúng phạm vi dữ liệu; đơn tổng phản ánh trường hợp các đơn con khác trạng thái. |
 | ORD-03 | Seller xác nhận/từ chối | Seller | M | P3–P4 | Chỉ xử lý khi tiền/COD và kiểm tra đơn đủ điều kiện; có lý do, timeout và cách xử lý tồn/tiền. |

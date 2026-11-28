@@ -74,7 +74,9 @@ Lưu ý:
 | Hỏi đáp sản phẩm công khai | Vừa | Thêm 1 bảng |
 | Bảo hành điện tử | Lớn | Phiếu bảo hành sinh khi đơn hoàn tất |
 
-Không khuyên lúc này: chatbot AI (tốn phí, cần khóa API), trả góp (VNPay sandbox không có, chỉ mô phỏng được), Grafana/Prometheus (nặng với 8 vCPU).
+Trợ lý AI tư vấn mua hàng: ngày 28/11/2026 chủ đồ án muốn làm, dùng Gemini gói miễn phí; kế hoạch ở `docs/phan-tich/17-quyet-dinh-tro-ly-ai.md`.
+
+Không khuyên lúc này: trả góp (VNPay sandbox không có, chỉ mô phỏng được), Grafana/Prometheus (nặng với 8 vCPU).
 
 ## 6. Cho báo cáo: hạ tầng đầy đủ khi chạy thật
 

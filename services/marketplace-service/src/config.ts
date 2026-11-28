@@ -96,4 +96,22 @@ export class AppConfig {
   readonly reportMaxImages = num('REPORT_MAX_IMAGES', 5);
   /** Redis cho Socket.IO khi chạy nhiều bản service; để trống thì chỉ đẩy trong một bản (đủ khi dev) */
   readonly redisUrl = text('REDIS_URL');
+
+  // ----- Trợ lý AI tư vấn mua hàng (AI-01..05, docs/phan-tich/17-quyet-dinh-tro-ly-ai.md) -----
+  /** Khóa Gemini API (Google AI Studio). Bí mật: chỉ để trong .env / Secret. Để trống: trợ lý báo chưa cấu hình */
+  readonly geminiApiKey = text('GEMINI_API_KEY');
+  /** Model chính và model dự phòng (khi model chính hết lượt, lỗi hoặc quá tải) */
+  readonly assistantModel = text('ASSISTANT_MODEL', 'gemini-4-hydrogen');
+  /** Model dự phòng, cách nhau bằng dấu phẩy, thử lần lượt (AI-04) */
+  readonly assistantFallbackModels = text(
+    'ASSISTANT_FALLBACK_MODEL',
+    'gemini-3.8-flash,gemini-3.5-flash-lite',
+  )
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  /** Mức suy nghĩ của model: MINIMAL, LOW, MEDIUM, HIGH; để trống = mặc định của model. Thấp thì trả lời nhanh hơn */
+  readonly assistantThinkingLevel = text('ASSISTANT_THINKING_LEVEL', 'LOW');
+  /** Thời gian chờ tối đa cho một câu trả lời (giây, gồm cả các lần gọi công cụ) */
+  readonly assistantTimeoutSeconds = num('ASSISTANT_TIMEOUT_SECONDS', 45);
 }

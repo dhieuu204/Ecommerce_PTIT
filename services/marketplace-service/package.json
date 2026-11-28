@@ -15,9 +15,11 @@
     "prisma:migrate": "prisma migrate dev",
     "seed:categories": "nest build && node dist/scripts/seed-categories.js",
     "seed:demo": "nest build && node dist/scripts/seed-demo.js",
-    "seed:refresh-images": "nest build && node dist/scripts/refresh-demo-images.js"
+    "seed:refresh-images": "nest build && node dist/scripts/refresh-demo-images.js",
+    "eval:assistant": "nest build && node dist/scripts/eval-assistant.js"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@nestjs/common": "^11.1.6",
     "@nestjs/core": "^11.1.6",
     "@nestjs/platform-express": "^11.1.6",

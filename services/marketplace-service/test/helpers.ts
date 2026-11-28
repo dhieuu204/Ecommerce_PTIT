@@ -1,3 +1,5 @@
+import { FakeLlmProvider } from '../src/assistant/llm/fake.provider';
+import { LlmProvider } from '../src/assistant/llm/llm.types';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
@@ -138,6 +140,8 @@ export interface TestApp {
   payments: { createPayment: jest.Mock };
   /** GHN giả */
   carrier: FakeCarrier;
+  /** Mô hình AI giả của trợ lý (không gọi Gemini) */
+  llm: FakeLlmProvider;
   http: () => ReturnType<typeof request>;
 }
 
@@ -153,6 +157,7 @@ export async function createTestApp(): Promise<TestApp> {
   const users = { addresses: jest.fn(async () => [BUYER_ADDRESS]) };
   const payments = { createPayment: jest.fn() };
   const carrier = new FakeCarrier();
+  const llm = new FakeLlmProvider();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(JwtVerifier)
     .useValue(new JwtVerifier({ privateKey }))
@@ -166,6 +171,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(payments)
     .overrideProvider(SHIPPING_CARRIER)
     .useValue(carrier)
+    .overrideProvider(LlmProvider)
+    .useValue(llm)
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
   setupApp(app, { apiPrefix: 'api/market/v1', title: 'test', description: 'test' });
@@ -178,13 +185,14 @@ export async function createTestApp(): Promise<TestApp> {
     users,
     payments,
     carrier,
+    llm,
     http: () => request(app.getHttpServer()),
   };
 }
 
 export async function resetDb(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE shop_applications, shops, audit_logs, outbox_events, inbox_events, cart_items, vouchers, stock_history, product_images, product_variants, products, categories, voucher_usages, checkouts, orders, shop_orders, order_items, order_history, shipments, shipment_history, returns, return_items, settings, affiliates, affiliate_clicks, flash_sale_items CASCADE',
+    'TRUNCATE shop_applications, shops, audit_logs, outbox_events, inbox_events, cart_items, vouchers, stock_history, product_images, product_variants, products, categories, voucher_usages, checkouts, orders, shop_orders, order_items, order_history, shipments, shipment_history, returns, return_items, settings, affiliates, affiliate_clicks, flash_sale_items, assistant_chats CASCADE',
   );
 }
 

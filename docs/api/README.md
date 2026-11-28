@@ -783,3 +783,31 @@ Quyết định và luật ở `docs/phan-tich/16-quyet-dinh-flash-sale-free-shi
 | POST `/orders` (bổ sung) | Người mua | VCH-04 | Giữ lượt mã như voucher sàn (câu lệnh có điều kiện); đơn tổng lưu `shippingVoucherCode`, `shippingDiscount`; trả lượt khi cả đơn tổng bị hủy. |
 | GET đơn hàng (người mua, shop, admin) (bổ sung) | | VCH-04 | Đơn tổng thêm `shippingVoucherCode`, `shippingDiscount`; đơn con thêm `shippingDiscount`. Giao thất bại (trả trước): hoàn `total − (shippingFee − shippingDiscount)`, tức tiền hàng sau voucher. |
 | GET `/admin/reports/finance` (payment, bổ sung) | Admin `FINANCE` | VCH-04 | `summary.shippingSubsidy`: tổng phần giảm phí ship của đơn ghi nhận không bị hủy/giao thất bại (sàn chịu). |
+
+## 11. Trợ lý AI tư vấn mua hàng (AI-01..05)
+
+Quyết định ở `docs/phan-tich/17-quyet-dinh-tro-ly-ai.md`. Mô hình: Google Gemini (`ASSISTANT_MODEL`, các model dự phòng `ASSISTANT_FALLBACK_MODEL` cách nhau bằng dấu phẩy, khóa `GEMINI_API_KEY` trong `.env`). Chưa có khóa: trợ lý báo `ASSISTANT_NOT_CONFIGURED`, sàn vẫn chạy bình thường.
+
+Quy tắc chung:
+
+- Trợ lý **chỉ đọc**: tìm sản phẩm đang bán, xem chi tiết, so sánh, so giá giữa các shop, chính sách đang áp dụng, đơn của chính người hỏi. Không đặt, hủy đơn, không đụng tiền.
+- Sản phẩm được nhắc bằng mã ngắn `[[P1]]`, đơn bằng `[[D1]]`; mã chỉ sinh ra khi công cụ trả dữ liệu thật, mã mô hình tự bịa bị bỏ. Web vẽ thẻ sản phẩm từ `cards` (giá, ảnh, tồn lấy từ database).
+- Tra đơn chỉ gửi cho Gemini mã đơn, tên món, trạng thái, mốc thời gian; không gửi tên, số điện thoại, địa chỉ, tiền.
+- Giới hạn là cấu hình (bảng `settings`): `assistant_enabled`, `assistant_daily_limit` (câu/người/ngày, giờ Việt Nam, câu trả lời lỗi không tính), `assistant_chat_max_questions`, `assistant_question_max_chars`.
+- Model hết lượt trong phút (429) thì chờ 1,5 giây thử lại đúng model đó một lần; quá tải, lỗi, từ chối thì chạy lại cả lượt bằng model dự phòng kế tiếp; hết model thì lưu câu trả lời lỗi và báo bận.
+- Chống bịa: câu trả lời liệt kê sản phẩm mà lượt đó chưa gọi công cụ nào, nhắc mã ngắn không có thật, hoặc câu hỏi về đơn mà chưa gọi `get_my_orders` thì máy chủ gửi sự kiện `reset` (xóa chữ đã hiện) và bắt mô hình tra lại, tối đa một lần.
+
+### marketplace-service (`/api/market/v1`)
+
+| API | Ai gọi | Mã | Quy tắc |
+| --- | --- | --- | --- |
+| GET `/assistant/status` | Mọi người | AI-04 | `{ enabled, configured, questionsLeftToday, dailyLimit, maxQuestionChars }`; chưa đăng nhập thì `questionsLeftToday` = `dailyLimit`. Web chỉ hiện nút Trợ lý khi `enabled` và `configured`. |
+| GET `/assistant/chats/current` | Người dùng đã đăng nhập | AI-01 | Cuộc trò chuyện gần nhất của mình hoặc `null`: `messages` (`index, role, text, refs, suggestions, feedback, error`), `cards` (mã ngắn → thẻ sản phẩm còn bán, giá mới), `orders` (mã ngắn → `{ id, code }`), `questionCount`, `maxQuestions`. |
+| POST `/assistant/chats` | Người dùng đã đăng nhập | AI-01 | Mở cuộc mới. Tắt hoặc chưa cấu hình → 503 `ASSISTANT_DISABLED` / `ASSISTANT_NOT_CONFIGURED`. |
+| POST `/assistant/chats/{chatId}/messages` | Chủ cuộc trò chuyện | AI-01..04 | `{ text, productId? }` (`productId`: sản phẩm khách đang xem ở trang sản phẩm, để trợ lý hiểu "máy này"; sai dạng → 400; sản phẩm không còn bán thì bỏ qua). Kiểm trước: trống → 400 `VALIDATION_FAILED`; dài quá → 400 `QUESTION_TOO_LONG`; không phải cuộc của mình → 404; đủ câu trong cuộc → 409 `CHAT_FULL`; đang trả lời câu trước → 409 `ASSISTANT_BUSY`; hết lượt trong ngày → 429 `DAILY_LIMIT`. Qua kiểm tra thì trả **200 `application/x-ndjson`**, mỗi dòng một sự kiện: `status` (đang chạy công cụ), `text` (mảnh chữ), `reset` (xóa chữ đã hiện khi chuyển model dự phòng), `cards`, `orders`, `done` (`message` đã lưu, `questionsLeftToday`), `error`. Header `X-Accel-Buffering: no` để NGINX không gom phản hồi. |
+| PUT `/assistant/chats/{chatId}/messages/{index}/feedback` | Chủ cuộc trò chuyện | AI-05 | `{ value: 'up' | 'down' | null }`. Chỉ câu trả lời không lỗi; sai → 404. |
+| GET `/admin/assistant/stats` | Admin `SYSTEM` | AI-05 | Hôm nay và 7 ngày: số câu hỏi, số người hỏi, hữu ích / không hữu ích, số lần lỗi, thời gian trả lời trung bình; 20 câu trả lời bị chê gần nhất kèm câu hỏi và model. |
+
+Công cụ trợ lý gọi (không phải API công khai): `search_products`, `get_product`, `compare_products`, `get_offers`, `get_policies`, `get_my_orders` (`src/assistant/assistant.tools.ts`).
+
+Kiểm chất lượng bằng Gemini thật: `pnpm --filter @san/marketplace-service eval:assistant -- --model <tên model>` (48 câu hỏi trên dữ liệu demo, gồm nhóm giọng văn; câu khuôn kiểu "Chắc chắn rồi", "Dưới đây là" bị tính trượt; báo cáo ở `services/marketplace-service/eval-results/`).

@@ -19,6 +19,8 @@ coverage/
 
 # Prisma client sinh ra ở từng service
 services/*/generated/
+# Báo cáo đánh giá trợ lý AI (pnpm eval:assistant), chứa câu trả lời thật của Gemini
+services/*/eval-results/
 
 # Ảnh banner mượn tạm (trang hãng) chỉ để trên máy chủ đồ án, không commit; thiếu thì web dùng banner HK Shop
 apps/web/public/home/banners-temp/

@@ -7,5 +7,7 @@ import { SearchEngine } from './search/search-engine.service';
 @Module({
   controllers: [CatalogController, PublicShopsController],
   providers: [CatalogService, SearchEngine],
+  // Trợ lý AI tìm và xem sản phẩm qua đúng các hàm của trang công khai (AI-01)
+  exports: [CatalogService],
 })
 export class CatalogModule {}

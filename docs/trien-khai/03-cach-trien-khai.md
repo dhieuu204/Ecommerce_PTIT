@@ -86,7 +86,7 @@ Ký hiệu: **[Bạn]** chủ đồ án làm, **[Claude]** viết file, đưa l�
 
 ### Giai đoạn 6: ứng dụng
 
-16. Tạo Secret và ConfigMap cho từng service, giống `.env` trên máy dev.
+16. Tạo Secret và ConfigMap cho từng service, giống `.env` trên máy dev. Riêng marketplace-service có thêm `GEMINI_API_KEY` (trợ lý AI, Secret) và `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODEL` (ConfigMap); thiếu khóa thì trợ lý tự ẩn, sàn vẫn chạy.
 17. Triển khai 4 service và web, mỗi cái 2 bản chia ra 2 worker; service tự áp migration khi khởi động.
 18. Khai **Ingress**: `https://<tên-miền>/` vào web, `/api/user|market|payment|approval/...` vào đúng service; Socket.IO đi qua `/api/market`.
 19. Chạy **Job seed** dữ liệu demo.
