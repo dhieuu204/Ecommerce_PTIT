@@ -1,0 +1,71 @@
+# payment-service: VNPay, hoàn tiền, ví seller, đối soát, chi trả. Khóa VNPay ở Secret "payment-service".
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+spec:
+  selector: { app: payment-service }
+  ports:
+    - port: 3003
+      targetPort: 3003
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: payment-service }
+  template:
+    metadata:
+      labels: { app: payment-service }
+    spec:
+      nodeSelector:
+        hkshop/role: app
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: payment-service }
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: payment-service
+          image: ghcr.io/dhieuu204/hkshop-payment-service:main
+          ports:
+            - containerPort: 3003
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: payment-service }
+          env:
+            - { name: PORT, value: '3003' }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: payment-svc-password } }
+            - name: DATABASE_URL
+              value: postgresql://payment_svc:$(DB_PASSWORD)@postgres:5432/payment_db?schema=public
+            - name: MQ_USER
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: username } }
+            - name: MQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: password } }
+            - name: RABBITMQ_URL
+              value: amqp://$(MQ_USER):$(MQ_PASSWORD)@rabbitmq:5672
+            - name: MINIO_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: minio, key: access-key } }
+            - name: MINIO_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: minio, key: secret-key } }
+          startupProbe:
+            httpGet: { path: /health, port: 3003 }
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /health, port: 3003 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 3003 }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 512Mi }

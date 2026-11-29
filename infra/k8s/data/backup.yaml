@@ -1,0 +1,41 @@
+# Sao lưu PostgreSQL hằng ngày 3 giờ sáng giờ Việt Nam (20:00 UTC) ra /data/backups trên san-data, giữ 7 ngày.
+# Khôi phục: gunzip -c <file> | psql -U postgres (xem README).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+spec:
+  schedule: '0 20 * * *'
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            hkshop/role: data
+          tolerations:
+            - { key: hkshop/role, operator: Equal, value: data, effect: NoSchedule }
+          containers:
+            - name: backup
+              image: postgres:16-alpine
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  f="/backups/san-$(date -u +%Y%m%d-%H%M).sql.gz"
+                  pg_dumpall -h postgres -U postgres | gzip > "$f"
+                  echo "Đã sao lưu: $f ($(du -h "$f" | cut -f1))"
+                  find /backups -name 'san-*.sql.gz' -mtime +7 -delete
+              env:
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: postgres, key: superuser-password } }
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+          volumes:
+            - name: backups
+              hostPath: { path: /data/backups, type: DirectoryOrCreate }

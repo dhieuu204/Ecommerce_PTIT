@@ -1,0 +1,38 @@
+# Cửa vào https://hktech.space qua Traefik (có sẵn trong k3s). Chứng chỉ Let's Encrypt do cert-manager tự xin và
+# gia hạn (ClusterIssuer "letsencrypt"), lưu ở Secret hktech-space-tls.
+#   /            → web (NGINX trong image web chuyển tiếp /api/<service>/... tới đúng service)
+#   /san-public/ → MinIO, bucket ảnh công khai (ảnh sản phẩm, logo, ảnh bìa)
+# HTTP tự chuyển sang HTTPS (riêng đường xác minh tên miền của Let's Encrypt do cert-manager tự lo).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: san
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    traefik.ingress.kubernetes.io/router.middlewares: san-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [hktech.space]
+      secretName: hktech-space-tls
+  rules:
+    - host: hktech.space
+      http:
+        paths:
+          - path: /san-public/
+            pathType: Prefix
+            backend:
+              service: { name: minio, port: { number: 9000 } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: web, port: { number: 80 } }

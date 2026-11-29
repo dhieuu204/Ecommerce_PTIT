@@ -1,0 +1,66 @@
+# approval-service: duyệt shop, kiểm tra đơn, phân xử tranh chấp, duyệt rút tiền. Không có khóa bên ngoài.
+apiVersion: v1
+kind: Service
+metadata:
+  name: approval-service
+spec:
+  selector: { app: approval-service }
+  ports:
+    - port: 3004
+      targetPort: 3004
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: approval-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: approval-service }
+  template:
+    metadata:
+      labels: { app: approval-service }
+    spec:
+      nodeSelector:
+        hkshop/role: app
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: approval-service }
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: approval-service
+          image: ghcr.io/dhieuu204/hkshop-approval-service:main
+          ports:
+            - containerPort: 3004
+          envFrom:
+            - configMapRef: { name: app-config }
+          env:
+            - { name: PORT, value: '3004' }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: approval-svc-password } }
+            - name: DATABASE_URL
+              value: postgresql://approval_svc:$(DB_PASSWORD)@postgres:5432/approval_db?schema=public
+            - name: MQ_USER
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: username } }
+            - name: MQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: password } }
+            - name: RABBITMQ_URL
+              value: amqp://$(MQ_USER):$(MQ_PASSWORD)@rabbitmq:5672
+          startupProbe:
+            httpGet: { path: /health, port: 3004 }
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /health, port: 3004 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 3004 }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 160Mi }
+            limits: { memory: 512Mi }

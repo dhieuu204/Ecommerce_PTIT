@@ -121,8 +121,10 @@ Ký hiệu: **[Bạn]** chủ đồ án làm, **[Claude]** viết file, đưa l�
 | `apps/*.yaml` | Deployment + Service cho 4 service và web, 2 bản, chia đều 2 worker |
 | `ingress.yaml` | Đường vào theo tên miền và tiền tố API, HTTPS |
 | `jobs/seed-demo.yaml` | Nạp dữ liệu demo |
-| `secrets.example.yaml` | Mẫu các khóa cần có (không chứa giá trị thật) |
-| `cai-dat-k3s.md` | Lệnh cài k3s cho từng máy, theo thứ tự |
+| `secrets/tao-secret.sh`, `secrets/*.env.example` | Tạo Secret: tự sinh mật khẩu và khóa JWT, đọc khóa bên ngoài từ file `.env` không commit |
+| `README.md` | Các bước triển khai lần đầu, cập nhật bản mới, lệnh hay dùng |
+
+Lệnh cài k3s cho từng máy đã ghi trong `04-nhat-ky-trien-khai.md` (giai đoạn 2, 3).
 
 ## 5. Rủi ro và cách xử lý
 

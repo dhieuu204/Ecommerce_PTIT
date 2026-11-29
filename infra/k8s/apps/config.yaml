@@ -1,0 +1,18 @@
+# Cấu hình chung (không bí mật) cho 4 service: địa chỉ gọi nhau trong cụm và địa chỉ công khai của sàn.
+# Đổi tên miền thì sửa WEB_URL, PUBLIC_FILE_URL, GOOGLE_REDIRECT_URL và ingress.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  WEB_URL: https://hktech.space
+  # Ảnh công khai: https://hktech.space/san-public/... (Ingress chuyển tới MinIO)
+  PUBLIC_FILE_URL: https://hktech.space
+  GOOGLE_REDIRECT_URL: https://hktech.space/api/user/v1/auth/google/callback
+  JWKS_URL: http://user-service:3001/api/user/v1/.well-known/jwks.json
+  USER_API_URL: http://user-service:3001/api/user/v1
+  MARKETPLACE_API_URL: http://marketplace-service:3002/api/market/v1
+  PAYMENT_API_URL: http://payment-service:3003/api/payment/v1
+  MINIO_ENDPOINT: minio
+  MINIO_PORT: '9000'
+  REDIS_URL: redis://redis:6379

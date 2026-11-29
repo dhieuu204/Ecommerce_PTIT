@@ -1,0 +1,56 @@
+# MinIO: lưu ảnh sản phẩm, logo, ảnh bìa (bucket công khai san-public) và bằng chứng, biên lai (bucket riêng
+# tư). Ghim vào san-data, dữ liệu ở /data/minio. Service tự tạo bucket khi khởi động. Ảnh công khai ra Internet
+# qua Ingress https://<tên miền>/san-public/... ; bucket riêng tư chỉ đọc qua API có kiểm quyền.
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+spec:
+  selector: { app: minio }
+  ports:
+    - { name: api, port: 9000, targetPort: 9000 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minio
+spec:
+  serviceName: minio
+  replicas: 1
+  selector:
+    matchLabels: { app: minio }
+  template:
+    metadata:
+      labels: { app: minio }
+    spec:
+      nodeSelector:
+        hkshop/role: data
+      tolerations:
+        - { key: hkshop/role, operator: Equal, value: data, effect: NoSchedule }
+      containers:
+        - name: minio
+          # Bản minio/minio trên Docker Hub đã bị gỡ (2025); dùng bản build cộng đồng như docker-compose
+          image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+          args: ['server', '/data']
+          ports:
+            - containerPort: 9000
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom: { secretKeyRef: { name: minio, key: access-key } }
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: minio, key: secret-key } }
+          readinessProbe:
+            httpGet: { path: /minio/health/ready, port: 9000 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /minio/health/live, port: 9000 }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          hostPath: { path: /data/minio, type: DirectoryOrCreate }

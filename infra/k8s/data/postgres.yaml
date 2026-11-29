@@ -1,0 +1,93 @@
+# PostgreSQL 16: một máy chủ, 4 database, mỗi service một tài khoản (ARCH-01). Ghim vào máy san-data,
+# dữ liệu ở ổ /data/postgres (xóa pod hay cài lại k3s không mất). Mật khẩu lấy từ Secret "postgres"
+# (secrets/tao-secret.sh tự sinh), không có mật khẩu nào trong file này.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+data:
+  # Chạy một lần khi thư mục dữ liệu còn trống (giống infra/postgres/init khi chạy local)
+  01-create-dbs.sh: |
+    #!/bin/sh
+    set -e
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<EOSQL
+    CREATE USER user_svc WITH PASSWORD '${USER_SVC_PASSWORD}';
+    CREATE USER marketplace_svc WITH PASSWORD '${MARKETPLACE_SVC_PASSWORD}';
+    CREATE USER payment_svc WITH PASSWORD '${PAYMENT_SVC_PASSWORD}';
+    CREATE USER approval_svc WITH PASSWORD '${APPROVAL_SVC_PASSWORD}';
+    CREATE DATABASE user_db OWNER user_svc;
+    CREATE DATABASE market_db OWNER marketplace_svc;
+    CREATE DATABASE payment_db OWNER payment_svc;
+    CREATE DATABASE approval_db OWNER approval_svc;
+    REVOKE CONNECT ON DATABASE user_db FROM PUBLIC;
+    REVOKE CONNECT ON DATABASE market_db FROM PUBLIC;
+    REVOKE CONNECT ON DATABASE payment_db FROM PUBLIC;
+    REVOKE CONNECT ON DATABASE approval_db FROM PUBLIC;
+    \connect market_db
+    CREATE EXTENSION IF NOT EXISTS unaccent;
+    CREATE EXTENSION IF NOT EXISTS pg_trgm;
+    EOSQL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: { app: postgres }
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      nodeSelector:
+        hkshop/role: data
+      tolerations:
+        - { key: hkshop/role, operator: Equal, value: data, effect: NoSchedule }
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - { name: POSTGRES_USER, value: postgres }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: superuser-password } }
+            - name: USER_SVC_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: user-svc-password } }
+            - name: MARKETPLACE_SVC_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: marketplace-svc-password } }
+            - name: PAYMENT_SVC_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: payment-svc-password } }
+            - name: APPROVAL_SVC_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: approval-svc-password } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: ['pg_isready', '-U', 'postgres'] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: ['pg_isready', '-U', 'postgres'] }
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+      volumes:
+        - name: data
+          hostPath: { path: /data/postgres, type: DirectoryOrCreate }
+        - name: init
+          configMap: { name: postgres-init, defaultMode: 0755 }

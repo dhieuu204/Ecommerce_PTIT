@@ -1,0 +1,72 @@
+# marketplace-service: shop, sản phẩm, giỏ, đơn, GHN, chat realtime, trợ lý AI. 2 bản chia ra 2 worker; Socket.IO
+# giữa 2 bản đi qua Redis. Khóa riêng (GHN_*, GEMINI_API_KEY…) ở Secret "marketplace-service".
+apiVersion: v1
+kind: Service
+metadata:
+  name: marketplace-service
+spec:
+  selector: { app: marketplace-service }
+  ports:
+    - port: 3002
+      targetPort: 3002
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marketplace-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: marketplace-service }
+  template:
+    metadata:
+      labels: { app: marketplace-service }
+    spec:
+      nodeSelector:
+        hkshop/role: app
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: marketplace-service }
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: marketplace-service
+          image: ghcr.io/dhieuu204/hkshop-marketplace-service:main
+          ports:
+            - containerPort: 3002
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: marketplace-service }
+          env:
+            - { name: PORT, value: '3002' }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: marketplace-svc-password } }
+            - name: DATABASE_URL
+              value: postgresql://marketplace_svc:$(DB_PASSWORD)@postgres:5432/market_db?schema=public
+            - name: MQ_USER
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: username } }
+            - name: MQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: password } }
+            - name: RABBITMQ_URL
+              value: amqp://$(MQ_USER):$(MQ_PASSWORD)@rabbitmq:5672
+            - name: MINIO_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: minio, key: access-key } }
+            - name: MINIO_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: minio, key: secret-key } }
+          startupProbe:
+            httpGet: { path: /health, port: 3002 }
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /health, port: 3002 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 3002 }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 150m, memory: 256Mi }
+            limits: { memory: 768Mi }

@@ -1,0 +1,5 @@
+# Mọi thành phần của sàn nằm trong không gian tên "san"
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: san
