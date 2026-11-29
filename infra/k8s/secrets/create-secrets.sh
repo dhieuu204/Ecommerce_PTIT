@@ -43,17 +43,21 @@ apply_env() {
   if [ ! -f "$file" ]; then
     echo "$name: thiếu $file (chép từ $name.env.example rồi điền)"; return 1
   fi
-  extra=""
+  # kubectl không cho trộn --from-env-file với --from-literal, nên đọc từng dòng KEY=giá trị thành --from-literal
+  # (giữ nguyên dấu cách trong giá trị, bỏ dòng trống và dòng chú thích)
+  set --
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=$(printf '%s' "$line" | tr -d '\r')
+    case "$line" in '' | '#'*) continue ;; esac
+    set -- "$@" "--from-literal=$line"
+  done <"$file"
   if [ "$name" = user-service ]; then
     key=$(kubectl -n "$NS" get secret user-service -o jsonpath='{.data.JWT_PRIVATE_KEY}' 2>/dev/null | base64 -d 2>/dev/null || true)
     if [ -z "$key" ]; then key=$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null); fi
-    kubectl -n "$NS" create secret generic "$name" --from-env-file="$file" --from-literal=JWT_PRIVATE_KEY="$key" \
-      --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  else
-    kubectl -n "$NS" create secret generic "$name" --from-env-file="$file" \
-      --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    set -- "$@" "--from-literal=JWT_PRIVATE_KEY=$key"
   fi
-  echo "$name: đã cập nhật từ $name.env$extra"
+  kubectl -n "$NS" create secret generic "$name" "$@" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  echo "$name: đã cập nhật từ $name.env ($(($# )) khóa)"
 }
 apply_env user-service
 apply_env payment-service

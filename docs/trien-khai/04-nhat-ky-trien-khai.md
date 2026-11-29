@@ -200,3 +200,9 @@ Mẫu một mục:
 ### 30/11/2026: Đổi tên script tạo Secret
 
 - Đổi `infra/k8s/secrets/tao-secret.sh` thành `create-secrets.sh` cho đồng bộ quy ước tên trong code bằng tiếng Anh (các script khác: `gen-jwt-key.mjs`, `e2e.mjs`). Nội dung không đổi.
+
+### 30/11/2026: Giai đoạn 6, bước 16. Tạo Secret (lỗi lần 1)
+
+- Làm: tạo 3 file khóa ngoài trên `san-master` bằng một đoạn lệnh dựng sẵn từ `.env` trên laptop (khóa không đi qua chat), rồi chạy `create-secrets.sh`.
+- Lỗi gặp và cách xử lý: Secret `postgres`, `rabbitmq`, `minio` tạo được; Secret của service báo `from-env-file cannot be combined with from-file or from-literal`, vì kubectl không cho trộn đọc file env với khóa JWT sinh thêm. Sửa script: đọc từng dòng `KEY=giá trị` thành `--from-literal` (giữ dấu cách, dấu `=`, giá trị trống; bỏ dòng trống, chú thích, ký tự xuống dòng kiểu Windows); thử trước trên máy dev bằng `kubectl` giả.
+- Sự cố bảo mật: kết quả lệnh tạo file khóa bị dán vào chat nên coi như lộ; đổi mật khẩu ứng dụng Gmail sớm, các khóa môi trường thử (VNPay sandbox, GHN dev, Gemini) đổi sau buổi demo. Từ đây chỉ dán kết quả lệnh in tên và trạng thái.
