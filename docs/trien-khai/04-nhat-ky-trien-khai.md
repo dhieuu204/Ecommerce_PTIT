@@ -159,3 +159,10 @@ Mẫu một mục:
 
 - Kiểm tra: mỗi image áp đủ migration vào database trống, khởi động và trả `/docs` HTTP 200; image marketplace có đủ `seed/` (ảnh demo) và `dist/scripts` cho job nạp dữ liệu demo.
 - Còn có thể giảm thêm khoảng 120 MB giải nén nếu chuyển việc áp migration sang Job riêng của k8s (bỏ Prisma CLI khỏi image chạy); chưa làm vì thêm một thành phần phải giải thích.
+
+### 29/11/2026: Quyết định build image bằng CI (GitHub Actions)
+
+- Bối cảnh: đẩy 5 image từ laptop qua 4G tốn khoảng 400–550 MB mỗi lần; image build trên laptop có thể lẫn code chưa commit, không đảm bảo đã qua test.
+- Quyết định (chủ đồ án): build và đẩy image bằng **GitHub Actions**, cách làm chuẩn của dự án thật: code vào `main`, qua lint, typecheck, test thì mới đóng gói; tag là mã commit nên truy ngược được image nào từ code nào.
+- Làm: thêm job `images` vào `.github/workflows/ci.yml` (cần job `check` qua trước; chỉ chạy khi push vào `main`; matrix 5 image; `docker/build-push-action` có bộ nhớ đệm của GitHub; nhãn `org.opencontainers.image.source` gắn package với repo). Laptop chỉ `git push` (vài MB).
+- Hệ quả: không cần token đẩy image trên laptop nữa (bỏ việc "token 1 quyền `write:packages`" trong kế hoạch cũ); vẫn cần token chỉ đọc cho cụm. Web build từ Git không có thư mục banner mượn (`banners-temp`, không commit) nên dùng banner HK Shop; đưa banner mượn lên MinIO là việc làm sau.

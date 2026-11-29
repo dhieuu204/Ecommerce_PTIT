@@ -75,40 +75,41 @@ Ký hiệu: **[Bạn]** chủ đồ án làm, **[Claude]** viết file, đưa l�
 
 ### Giai đoạn 4: đưa code lên và đóng gói
 
-11. **[Bạn]** Đẩy code lên GitHub; tạo token cho phép đẩy image (không gửi qua chat).
-12. **[Claude + Bạn]** Build 5 image (4 service + web) và đẩy lên ghcr.io, nhãn theo mã commit.
+11. **[Bạn]** Đưa code vào nhánh `main` trên GitHub.
+12. **[Tự động, GitHub Actions]** Job `images` trong `.github/workflows/ci.yml`: chỉ chạy khi code vào `main` và đã qua lint, typecheck, test; build song song 5 image (4 service + web) từ đúng code trên Git, đẩy lên `ghcr.io/<chủ repo>/hkshop-<tên>` với 2 tag: 7 ký tự đầu mã commit (k3s chạy tag này) và `main`. Đẩy bằng `GITHUB_TOKEN` của lần chạy, không cần token cá nhân, laptop không phải tải image lên (chủ đồ án chọn ngày 29/11/2026 thay cho build trên laptop qua 4G).
+13. **[Bạn]** Tạo một token GitHub chỉ quyền `read:packages` để cụm k3s kéo image riêng tư; tự nhập trên `san-master` thành Secret, không gửi qua chat.
 
 ### Giai đoạn 5: dữ liệu (trên `san-data`)
 
-13. Tạo Secret mật khẩu database, MinIO, RabbitMQ.
-14. Dựng **PostgreSQL** (4 database và extension `unaccent`, `pg_trgm`), **RabbitMQ**, **Redis**, **MinIO**, dữ liệu dưới `/data`.
-15. Kiểm tra từng thành phần sống và kết nối được từ trong cụm.
+14. Tạo Secret mật khẩu database, MinIO, RabbitMQ.
+15. Dựng **PostgreSQL** (4 database và extension `unaccent`, `pg_trgm`), **RabbitMQ**, **Redis**, **MinIO**, dữ liệu dưới `/data`.
+16. Kiểm tra từng thành phần sống và kết nối được từ trong cụm.
 
 ### Giai đoạn 6: ứng dụng
 
-16. Tạo Secret và ConfigMap cho từng service, giống `.env` trên máy dev. Riêng marketplace-service có thêm `GEMINI_API_KEY` (trợ lý AI, Secret) và `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODEL` (ConfigMap); thiếu khóa thì trợ lý tự ẩn, sàn vẫn chạy.
-17. Triển khai 4 service và web, mỗi cái 2 bản chia ra 2 worker; service tự áp migration khi khởi động.
-18. Khai **Ingress**: `https://<tên-miền>/` vào web, `/api/user|market|payment|approval/...` vào đúng service; Socket.IO đi qua `/api/market`.
-19. Chạy **Job seed** dữ liệu demo.
-20. Kiểm tra: mở web bằng tên miền (khóa xanh HTTPS), đăng nhập tài khoản demo, xem trang chủ, Flash Sale, đặt thử một đơn.
+17. Tạo Secret và ConfigMap cho từng service, giống `.env` trên máy dev. Riêng marketplace-service có thêm `GEMINI_API_KEY` (trợ lý AI, Secret) và `ASSISTANT_MODEL`, `ASSISTANT_FALLBACK_MODEL` (ConfigMap); thiếu khóa thì trợ lý tự ẩn, sàn vẫn chạy.
+18. Triển khai 4 service và web, mỗi cái 2 bản chia ra 2 worker; service tự áp migration khi khởi động.
+19. Khai **Ingress**: `https://<tên-miền>/` vào web, `/api/user|market|payment|approval/...` vào đúng service; Socket.IO đi qua `/api/market`.
+20. Chạy **Job seed** dữ liệu demo.
+21. Kiểm tra: mở web bằng tên miền (khóa xanh HTTPS), đăng nhập tài khoản demo, xem trang chủ, Flash Sale, đặt thử một đơn.
 
 ### Giai đoạn 7: đối tác thật
 
-21. **[Bạn]** Khai theo tên miền mới (xem `02-tich-hop-doi-tac.md`): VNPay IPN URL, GHN webhook, Google redirect URI.
-22. Chạy `pnpm check:integrations` trong cụm để kiểm tra khóa đối tác.
-23. Đi trọn một vòng thật: thanh toán VNPay sandbox → shop xác nhận → GHN tạo vận đơn → đổi trạng thái trên trang GHN dev → webhook về sàn → đơn hoàn tất.
+22. **[Bạn]** Khai theo tên miền mới (xem `02-tich-hop-doi-tac.md`): VNPay IPN URL, GHN webhook, Google redirect URI.
+23. Chạy `pnpm check:integrations` trong cụm để kiểm tra khóa đối tác.
+24. Đi trọn một vòng thật: thanh toán VNPay sandbox → shop xác nhận → GHN tạo vận đơn → đổi trạng thái trên trang GHN dev → webhook về sàn → đơn hoàn tất.
 
 ### Giai đoạn 8: kiểm thử và diễn tập demo
 
-24. Chạy kịch bản kiểm thử tổng hợp qua tên miền.
-25. **Diễn tập chịu lỗi**: đang đặt hàng và chat thì tắt `san-worker-1`; sàn vẫn phục vụ, Kubernetes dựng lại bản bị mất trên `san-worker-2`. Bật lại, cụm tự cân lại.
-26. Ghi số liệu (thời gian dựng lại, ảnh chụp màn hình) vào nhật ký để đưa vào báo cáo.
+25. Chạy kịch bản kiểm thử tổng hợp qua tên miền.
+26. **Diễn tập chịu lỗi**: đang đặt hàng và chat thì tắt `san-worker-1`; sàn vẫn phục vụ, Kubernetes dựng lại bản bị mất trên `san-worker-2`. Bật lại, cụm tự cân lại.
+27. Ghi số liệu (thời gian dựng lại, ảnh chụp màn hình) vào nhật ký để đưa vào báo cáo.
 
 ### Giai đoạn 9: vận hành
 
-27. Sao lưu PostgreSQL hằng ngày bằng **CronJob** (`pg_dump` vào `/data/backup`, giữ 7 bản).
-28. Cập nhật bản mới: build image mới → đổi nhãn image → Kubernetes thay dần từng bản, không dừng sàn.
-29. Không dùng thì tắt 4 máy để giữ tiền dùng thử; trước buổi demo bật lại và chạy lại Job seed cho Flash Sale có khung giờ mới.
+28. Sao lưu PostgreSQL hằng ngày bằng **CronJob** (`pg_dump` vào `/data/backup`, giữ 7 bản).
+29. Cập nhật bản mới: đưa code vào `main` → GitHub Actions tự kiểm tra và build image tag theo mã commit → đổi tag trong `kustomization.yaml` rồi `kubectl apply -k` (thay dần từng bản, không gián đoạn).
+30. Không dùng thì tắt 4 máy để giữ tiền dùng thử; trước buổi demo bật lại và chạy lại Job seed cho Flash Sale có khung giờ mới.
 
 ## 4. File sẽ có trong `infra/k8s/`
 

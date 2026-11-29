@@ -39,3 +39,57 @@ jobs:
           PGPASSWORD: postgres
       - name: Test
         run: pnpm test
+
+  # DEPLOY-01: code vào main và qua hết kiểm tra thì build 5 image, đẩy lên GitHub Container Registry (ghcr.io).
+  # Tag = 7 ký tự đầu mã commit (k3s chạy đúng tag này, truy ngược được về commit) và "main" (bản mới nhất).
+  # Đẩy bằng GITHUB_TOKEN của chính lần chạy, không cần token cá nhân.
+  images:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: user-service
+            dockerfile: services/Dockerfile
+          - name: marketplace-service
+            dockerfile: services/Dockerfile
+          - name: payment-service
+            dockerfile: services/Dockerfile
+          - name: approval-service
+            dockerfile: services/Dockerfile
+          - name: web
+            dockerfile: apps/web/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tên image và tag
+        id: meta
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "image=ghcr.io/${owner}/hkshop-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+          echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          build-args: SERVICE=${{ matrix.name }}
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha }}
+            ${{ steps.meta.outputs.image }}:main
+          # Gắn image với repo để package trên ghcr nhận quyền truy cập theo repo
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
