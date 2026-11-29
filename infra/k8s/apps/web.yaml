@@ -29,8 +29,6 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: { app: web }
-      imagePullSecrets:
-        - name: ghcr
       containers:
         - name: web
           image: ghcr.io/dhieuu204/hkshop-web:main

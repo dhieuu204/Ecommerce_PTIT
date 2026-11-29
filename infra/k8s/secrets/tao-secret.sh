@@ -6,7 +6,8 @@
 # - Khóa bên ngoài (Gmail, Google, VNPay, GHN, Gemini): điền vào user-service.env, payment-service.env,
 #   marketplace-service.env cạnh file này (chép từ *.env.example). Các file .env này không commit, không gửi qua chat.
 #   Sửa file .env rồi chạy lại script là cập nhật (sau đó: kubectl -n san rollout restart deployment <tên>).
-# - Token GitHub chỉ đọc để kéo image: script hỏi khi Secret "ghcr" chưa có (gõ không hiện ra màn hình).
+# - Image trên ghcr công khai (theo repo công khai) nên cụm kéo không cần token. Nếu đổi repo sang riêng tư: tạo
+#   Secret docker-registry "ghcr" bằng token read:packages và thêm imagePullSecrets vào các Deployment.
 set -eu
 NS=san
 DIR=$(cd "$(dirname "$0")" && pwd)
@@ -58,12 +59,4 @@ apply_env user-service
 apply_env payment-service
 apply_env marketplace-service
 
-if exists ghcr; then echo "ghcr: đã có, giữ nguyên"; else
-  printf 'Tài khoản GitHub chủ repo: '; read -r GH_USER
-  printf 'Token GitHub chỉ quyền read:packages (gõ không hiện): '; stty -echo; read -r GH_TOKEN; stty echo; echo
-  kubectl -n "$NS" create secret docker-registry ghcr --docker-server=ghcr.io \
-    --docker-username="$GH_USER" --docker-password="$GH_TOKEN"
-  unset GH_TOKEN
-  echo "ghcr: đã tạo"
-fi
 echo "Xong. Kiểm tra: kubectl -n $NS get secrets"

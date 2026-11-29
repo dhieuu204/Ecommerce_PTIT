@@ -31,8 +31,6 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: { app: user-service }
-      imagePullSecrets:
-        - name: ghcr
       containers:
         - name: user-service
           image: ghcr.io/dhieuu204/hkshop-user-service:main

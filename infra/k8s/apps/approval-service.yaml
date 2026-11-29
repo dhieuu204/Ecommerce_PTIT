@@ -29,8 +29,6 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: { app: approval-service }
-      imagePullSecrets:
-        - name: ghcr
       containers:
         - name: approval-service
           image: ghcr.io/dhieuu204/hkshop-approval-service:main

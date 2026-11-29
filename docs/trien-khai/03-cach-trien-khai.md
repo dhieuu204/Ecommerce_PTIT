@@ -77,7 +77,7 @@ Ký hiệu: **[Bạn]** chủ đồ án làm, **[Claude]** viết file, đưa l�
 
 11. **[Bạn]** Đưa code vào nhánh `main` trên GitHub.
 12. **[Tự động, GitHub Actions]** Job `images` trong `.github/workflows/ci.yml`: chỉ chạy khi code vào `main` và đã qua lint, typecheck, test; build song song 5 image (4 service + web) từ đúng code trên Git, đẩy lên `ghcr.io/<chủ repo>/hkshop-<tên>` với 2 tag: 7 ký tự đầu mã commit (k3s chạy tag này) và `main`. Đẩy bằng `GITHUB_TOKEN` của lần chạy, không cần token cá nhân, laptop không phải tải image lên (chủ đồ án chọn ngày 29/11/2026 thay cho build trên laptop qua 4G).
-13. **[Bạn]** Tạo một token GitHub chỉ quyền `read:packages` để cụm k3s kéo image riêng tư; tự nhập trên `san-master` thành Secret, không gửi qua chat.
+13. Image trên ghcr công khai theo repo công khai (không chứa khóa hay mật khẩu), nên cụm kéo không cần token (kiểm ngày 29/11/2026).
 
 ### Giai đoạn 5: dữ liệu (trên `san-data`)
 

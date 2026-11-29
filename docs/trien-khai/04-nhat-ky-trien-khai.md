@@ -166,3 +166,14 @@ Mẫu một mục:
 - Quyết định (chủ đồ án): build và đẩy image bằng **GitHub Actions**, cách làm chuẩn của dự án thật: code vào `main`, qua lint, typecheck, test thì mới đóng gói; tag là mã commit nên truy ngược được image nào từ code nào.
 - Làm: thêm job `images` vào `.github/workflows/ci.yml` (cần job `check` qua trước; chỉ chạy khi push vào `main`; matrix 5 image; `docker/build-push-action` có bộ nhớ đệm của GitHub; nhãn `org.opencontainers.image.source` gắn package với repo). Laptop chỉ `git push` (vài MB).
 - Hệ quả: không cần token đẩy image trên laptop nữa (bỏ việc "token 1 quyền `write:packages`" trong kế hoạch cũ); vẫn cần token chỉ đọc cho cụm. Web build từ Git không có thư mục banner mượn (`banners-temp`, không commit) nên dùng banner HK Shop; đưa banner mượn lên MinIO là việc làm sau.
+
+### 29/11/2026: Giai đoạn 4 xong. CI build image lần đầu
+
+- Làm: đẩy 3 commit lên `main` (trợ lý AI, giảm dung lượng image, job `images`). GitHub Actions chạy lần đầu cho commit `1f3d636`.
+- Kết quả: job `check` (format, lint, build, typecheck, test với PostgreSQL thật) qua trong 216 giây; 5 job build image chạy song song, mỗi image 83–150 giây, đã đẩy lên `ghcr.io/dhieuu204/hkshop-{user,marketplace,payment,approval}-service` và `hkshop-web` với tag `1f3d636` và `main`.
+- Image công khai theo repo công khai (kiểm bằng cách kéo manifest không đăng nhập: HTTP 200), nên cụm kéo không cần token; bỏ bước tạo token GitHub. Image không chứa khóa hay mật khẩu.
+
+### 29/11/2026: Giai đoạn 5–6. Viết file Kubernetes
+
+- Làm: `infra/k8s/` (Kustomize, YAML thuần): dữ liệu ghim vào `san-data` lưu ở `/data` (PostgreSQL 16 với script tạo 4 database đọc mật khẩu từ Secret, RabbitMQ tắt chờ bận, Redis, MinIO, CronJob sao lưu 3 giờ sáng giữ 7 ngày); 4 service và web mỗi cái 2 bản chia 2 worker, kiểm tra sống bằng `/health`, giới hạn RAM, chuỗi kết nối database/RabbitMQ ghép từ Secret; Ingress `hktech.space` qua Traefik + cert-manager, `/san-public/` vào MinIO, HTTP chuyển HTTPS; Job nạp dữ liệu demo; script `secrets/tao-secret.sh` tự sinh mật khẩu và khóa ký JWT trên `san-master`.
+- Kiểm tra trên máy dev: `kubectl kustomize infra/k8s` ghép đủ 24 đối tượng, đúng tag image.

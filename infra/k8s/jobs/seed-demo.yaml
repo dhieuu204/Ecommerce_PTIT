@@ -17,8 +17,6 @@ spec:
       restartPolicy: Never
       nodeSelector:
         hkshop/role: app
-      imagePullSecrets:
-        - name: ghcr
       initContainers:
         - name: user
           image: ghcr.io/dhieuu204/hkshop-user-service:main

@@ -19,7 +19,7 @@ Dùng khi chạy thử và demo (DEPLOY-01); khi code hằng ngày dùng `infra/
 
 Bố trí: dữ liệu ghim vào máy `san-data` (nhãn `hkshop/role=data`, lưu ở ổ `/data` riêng); ứng dụng chạy trên 2 worker (nhãn `hkshop/role=app`); `san-master` chỉ điều khiển và nhận cổng 80/443. Không có mật khẩu hay khóa nào trong các file YAML: tất cả nằm trong Secret tạo trên `san-master`.
 
-Image do GitHub Actions build khi code vào `main` (job `images` trong `.github/workflows/ci.yml`), tag là 7 ký tự đầu mã commit.
+Image do GitHub Actions build khi code vào `main` (job `images` trong `.github/workflows/ci.yml`), tag là 7 ký tự đầu mã commit. Image công khai trên ghcr (theo repo công khai, không chứa khóa hay mật khẩu) nên cụm kéo không cần token.
 
 ## Triển khai lần đầu (trên `san-master`)
 
@@ -40,7 +40,7 @@ Image do GitHub Actions build khi code vào `main` (job `images` trong `.github/
    cd ../../..
    ```
 
-3. Tạo Secret (hỏi token GitHub chỉ quyền `read:packages` để kéo image):
+3. Tạo Secret:
 
    ```bash
    sh infra/k8s/secrets/tao-secret.sh

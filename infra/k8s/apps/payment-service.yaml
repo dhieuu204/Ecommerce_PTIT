@@ -29,8 +29,6 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: { app: payment-service }
-      imagePullSecrets:
-        - name: ghcr
       containers:
         - name: payment-service
           image: ghcr.io/dhieuu204/hkshop-payment-service:main
