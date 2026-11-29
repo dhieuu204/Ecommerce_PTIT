@@ -206,3 +206,10 @@ Mẫu một mục:
 - Làm: tạo 3 file khóa ngoài trên `san-master` bằng một đoạn lệnh dựng sẵn từ `.env` trên laptop (khóa không đi qua chat), rồi chạy `create-secrets.sh`.
 - Lỗi gặp và cách xử lý: Secret `postgres`, `rabbitmq`, `minio` tạo được; Secret của service báo `from-env-file cannot be combined with from-file or from-literal`, vì kubectl không cho trộn đọc file env với khóa JWT sinh thêm. Sửa script: đọc từng dòng `KEY=giá trị` thành `--from-literal` (giữ dấu cách, dấu `=`, giá trị trống; bỏ dòng trống, chú thích, ký tự xuống dòng kiểu Windows); thử trước trên máy dev bằng `kubectl` giả.
 - Sự cố bảo mật: kết quả lệnh tạo file khóa bị dán vào chat nên coi như lộ; đổi mật khẩu ứng dụng Gmail sớm, các khóa môi trường thử (VNPay sandbox, GHN dev, Gemini) đổi sau buổi demo. Từ đây chỉ dán kết quả lệnh in tên và trạng thái.
+
+### 30/11/2026: Giai đoạn 6, bước 16. Tạo Secret xong; tạm dừng
+
+- Kết quả: sau khi sửa script, đủ 6 Secret trong không gian tên `san`: `postgres` (5 khóa), `rabbitmq` (2), `minio` (2), `user-service` (5, gồm khóa ký JWT tự sinh), `payment-service` (4), `marketplace-service` (7).
+- Tạm dừng, tắt 4 máy. Secret lưu trong cụm (cơ sở dữ liệu của k3s trên `san-master`) nên tắt máy không mất.
+- Làm tiếp: bật máy (`san-master` trước), `cd ~/hkshop && git pull && kubectl apply -k infra/k8s`, theo dõi `kubectl -n san get pods -o wide -w`; rồi nạp dữ liệu demo, kiểm tra HTTPS `hktech.space`.
+- Chờ chủ đồ án: có đặt mật khẩu tài khoản demo riêng cho bản công khai không (biến `DEMO_PASSWORD`); đổi mật khẩu ứng dụng Gmail đã lộ trong chat.
