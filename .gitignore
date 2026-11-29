@@ -25,5 +25,5 @@ services/*/eval-results/
 # Ảnh banner mượn tạm (trang hãng) chỉ để trên máy chủ đồ án, không commit; thiếu thì web dùng banner HK Shop
 apps/web/public/home/banners-temp/
 
-# Khóa thật để tạo Secret k8s (infra/k8s/secrets/tao-secret.sh), không commit
+# Khóa thật để tạo Secret k8s (infra/k8s/secrets/create-secrets.sh), không commit
 infra/k8s/secrets/*.env

@@ -15,7 +15,7 @@ Dùng khi chạy thử và demo (DEPLOY-01); khi code hằng ngày dùng `infra/
 | `apps/config.yaml`                                         | Cấu hình chung: tên miền, địa chỉ các service gọi nhau trong cụm                                           |
 | `ingress.yaml`                                             | `https://hktech.space`: `/` vào web, `/san-public/` vào MinIO (ảnh công khai); HTTP tự chuyển HTTPS        |
 | `jobs/seed-demo.yaml`                                      | Nạp dữ liệu demo, chạy tay một lần                                                                         |
-| `secrets/tao-secret.sh`                                    | Tạo Secret: tự sinh mật khẩu database, RabbitMQ, MinIO, khóa ký JWT; đọc khóa bên ngoài từ `secrets/*.env` |
+| `secrets/create-secrets.sh`                                | Tạo Secret: tự sinh mật khẩu database, RabbitMQ, MinIO, khóa ký JWT; đọc khóa bên ngoài từ `secrets/*.env` |
 
 Bố trí: dữ liệu ghim vào máy `san-data` (nhãn `hkshop/role=data`, lưu ở ổ `/data` riêng); ứng dụng chạy trên 2 worker (nhãn `hkshop/role=app`); `san-master` chỉ điều khiển và nhận cổng 80/443. Không có mật khẩu hay khóa nào trong các file YAML: tất cả nằm trong Secret tạo trên `san-master`.
 
@@ -43,7 +43,7 @@ Image do GitHub Actions build khi code vào `main` (job `images` trong `.github/
 3. Tạo Secret:
 
    ```bash
-   sh infra/k8s/secrets/tao-secret.sh
+   sh infra/k8s/secrets/create-secrets.sh
    ```
 
 4. Dựng cả hệ thống, theo dõi tới khi mọi pod `Running` và `READY`:
@@ -76,7 +76,7 @@ git pull && kubectl apply -k infra/k8s
 kubectl -n san rollout status deployment/marketplace-service
 ```
 
-Sửa khóa trong `secrets/*.env`: chạy lại `tao-secret.sh` rồi `kubectl -n san rollout restart deployment <tên>`.
+Sửa khóa trong `secrets/*.env`: chạy lại `create-secrets.sh` rồi `kubectl -n san rollout restart deployment <tên>`.
 
 ## Lệnh hay dùng
 

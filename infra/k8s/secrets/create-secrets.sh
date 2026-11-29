@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tạo các Secret của sàn trong không gian tên "san". Chạy trên san-master: sh infra/k8s/secrets/tao-secret.sh
+# Tạo các Secret của sàn trong không gian tên "san". Chạy trên san-master: sh infra/k8s/secrets/create-secrets.sh
 #
 # - Mật khẩu PostgreSQL, RabbitMQ, MinIO và khóa ký JWT: script TỰ SINH ngẫu nhiên, chỉ khi Secret chưa có.
 #   Chạy lại không đổi mật khẩu cũ (đổi sẽ làm service không vào được database đang có dữ liệu).

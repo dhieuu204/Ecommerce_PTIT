@@ -196,3 +196,7 @@ Mẫu một mục:
 
 - Phát hiện khi kiểm việc để repo và image công khai: lịch sử Git sạch (không có khóa, không có file `.env`), image không chứa bí mật, nhưng mật khẩu tài khoản demo `demo12345` ghi thẳng trong `packages/shared/src/demo.ts`. Trên `hktech.space`, ai đọc repo cũng đăng nhập được `admin@example.com` với toàn quyền quản trị.
 - Đề xuất (chờ chủ đồ án duyệt): script nạp dữ liệu demo đọc mật khẩu từ biến `DEMO_PASSWORD` nếu có (không có thì vẫn `demo12345` khi chạy local); khi triển khai, chủ đồ án tự đặt mật khẩu riêng trong `user-service.env` trên `san-master`.
+
+### 30/11/2026: Đổi tên script tạo Secret
+
+- Đổi `infra/k8s/secrets/tao-secret.sh` thành `create-secrets.sh` cho đồng bộ quy ước tên trong code bằng tiếng Anh (các script khác: `gen-jwt-key.mjs`, `e2e.mjs`). Nội dung không đổi.

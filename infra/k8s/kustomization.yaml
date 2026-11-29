@@ -1,4 +1,4 @@
-# Toàn bộ sàn trên k3s: kubectl apply -k infra/k8s (chạy trên san-master, sau khi tạo Secret: secrets/tao-secret.sh)
+# Toàn bộ sàn trên k3s: kubectl apply -k infra/k8s (chạy trên san-master, sau khi tạo Secret: secrets/create-secrets.sh)
 # Cập nhật bản mới: đổi newTag thành 7 ký tự đầu mã commit mà GitHub Actions đã build (tab Actions / Packages),
 # rồi apply lại; Kubernetes thay dần từng bản, không dừng sàn.
 apiVersion: kustomize.config.k8s.io/v1beta1

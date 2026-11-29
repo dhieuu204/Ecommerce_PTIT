@@ -1,6 +1,6 @@
 # PostgreSQL 16: một máy chủ, 4 database, mỗi service một tài khoản (ARCH-01). Ghim vào máy san-data,
 # dữ liệu ở ổ /data/postgres (xóa pod hay cài lại k3s không mất). Mật khẩu lấy từ Secret "postgres"
-# (secrets/tao-secret.sh tự sinh), không có mật khẩu nào trong file này.
+# (secrets/create-secrets.sh tự sinh), không có mật khẩu nào trong file này.
 apiVersion: v1
 kind: ConfigMap
 metadata:
