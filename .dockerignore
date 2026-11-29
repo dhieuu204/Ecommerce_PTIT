@@ -9,3 +9,5 @@ services/*/generated
 **/coverage
 **/*.log
 docs
+# Báo cáo đánh giá trợ lý AI (chứa câu trả lời thật của Gemini)
+**/eval-results

@@ -143,3 +143,19 @@ Mẫu một mục:
 - Lý do: tiết kiệm tiền dùng thử trong lúc chưa làm tiếp. Khi tắt chỉ còn tính ổ đĩa (khoảng 190 GB) và IP tĩnh, ước tính khoảng 1 USD/ngày so với 6–7 USD/ngày khi chạy. Không xóa ổ, không trả IP tĩnh (giữ bản ghi DNS `hktech.space`).
 - Bật lại: `gcloud compute instances start san-master` trước, rồi `san-data san-worker-1 san-worker-2`; khoảng 2 phút sau chạy `kubectl get nodes` trên `san-master`, đủ 4 máy Ready là tiếp tục được.
 - Các ý tưởng trao đổi trong lúc chờ (thử tải và HPA, nhớ phí GHN, giảm image, phát hiện giao dịch bất thường, tính năng khác, hạ tầng đầy đủ cho báo cáo) ghi ở `06-y-tuong-mo-rong.md`.
+
+### 29/11/2026: Giai đoạn 4. Giảm dung lượng image service
+
+- Bối cảnh: image service khoảng 1,2 GB (giải nén), vì Dockerfile một giai đoạn giữ cả thư viện chỉ dùng lúc build (TypeScript, Nest CLI, Jest, ESLint…), mã nguồn, kho tạm của pnpm (khoảng 157 MB) và bộ nhớ đệm (khoảng 58 MB). Image to làm chậm việc đẩy lên ghcr và việc worker kéo image khi tăng bản (HPA) hay khi một worker chết.
+- Làm: `services/Dockerfile` thành 3 giai đoạn: build (như cũ, kho tạm pnpm để ở bộ nhớ đệm của BuildKit), prod (`pnpm deploy --prod --legacy` tạo thư mục độc lập chỉ gồm service và thư viện production, chép `dist`, `generated`; bỏ `@prisma/client` vì client sinh ra đã tự đủ, bỏ TypeScript và mã nguồn), runtime (`node:22-alpine` + thư mục đó, chạy bằng người dùng `node`, không có pnpm). Chuyển `prisma` (CLI) sang thư viện chạy thật ở 4 service để vẫn tự áp migration khi khởi động. `.dockerignore` bỏ thêm `eval-results`.
+- Kết quả (tag thử trên máy dev):
+
+| Service | Giải nén: cũ → mới | Nén (dung lượng tải): cũ → mới |
+| --- | --- | --- |
+| user | 1,2 GB → 545 MB | 264 → 117 MB |
+| payment | 1,26 GB → 618 MB | 273 → 126 MB |
+| approval | 1,2 GB → 544 MB | 263 → 117 MB |
+| marketplace | 1,26 GB → 639 MB | 276 → 134 MB |
+
+- Kiểm tra: mỗi image áp đủ migration vào database trống, khởi động và trả `/docs` HTTP 200; image marketplace có đủ `seed/` (ảnh demo) và `dist/scripts` cho job nạp dữ liệu demo.
+- Còn có thể giảm thêm khoảng 120 MB giải nén nếu chuyển việc áp migration sang Job riêng của k8s (bỏ Prisma CLI khỏi image chạy); chưa làm vì thêm một thành phần phải giải thích.
