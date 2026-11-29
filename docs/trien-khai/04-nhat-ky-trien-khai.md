@@ -177,3 +177,22 @@ Mẫu một mục:
 
 - Làm: `infra/k8s/` (Kustomize, YAML thuần): dữ liệu ghim vào `san-data` lưu ở `/data` (PostgreSQL 16 với script tạo 4 database đọc mật khẩu từ Secret, RabbitMQ tắt chờ bận, Redis, MinIO, CronJob sao lưu 3 giờ sáng giữ 7 ngày); 4 service và web mỗi cái 2 bản chia 2 worker, kiểm tra sống bằng `/health`, giới hạn RAM, chuỗi kết nối database/RabbitMQ ghép từ Secret; Ingress `hktech.space` qua Traefik + cert-manager, `/san-public/` vào MinIO, HTTP chuyển HTTPS; Job nạp dữ liệu demo; script `secrets/tao-secret.sh` tự sinh mật khẩu và khóa ký JWT trên `san-master`.
 - Kiểm tra trên máy dev: `kubectl kustomize infra/k8s` ghép đủ 24 đối tượng, đúng tag image.
+
+### 30/11/2026: Bật lại 4 máy, kiểm cụm trước khi triển khai
+
+- Làm: bật `san-master` trước rồi 3 máy còn lại; vào `san-master` bằng nút SSH trên trang VM instances (hoặc `gcloud compute ssh san-master --zone=asia-southeast1-b --tunnel-through-iap` từ Cloud Shell).
+- Kết quả: 4 máy `Ready` (k3s v1.37.2+k3s1); Traefik 2 bản và `svclb-traefik` Running; cert-manager 3 pod Running; ClusterIssuer `letsencrypt` READY True; `coredns`, `metrics-server`, `local-path-provisioner` Running. Số lần khởi động lại của các pod tăng 1, đúng như sau khi tắt máy.
+- Ghi chú trình bày:
+  - `hostname` in tên đầy đủ do Google đặt (`san-master.asia-southeast1-b.c.hk-shop-515908.internal`), còn tên máy trong cụm là `san-master` (đã đặt bằng `--node-name` ở bước 8).
+  - Cột ROLES của `kubectl get nodes` chỉ hiện `control-plane` cho master, các máy khác `<none>`: k3s chỉ gắn nhãn vai trò cho máy chủ. Pod được xếp lên máy nào là theo nhãn riêng `hkshop/role=app|data`; muốn cột ROLES dễ nhìn khi demo thì gắn thêm `node-role.kubernetes.io/worker=` và `node-role.kubernetes.io/data=`.
+  - Không SSH kiểu `ssh root@<IP>`: tường lửa chỉ cho cổng 22 từ dải IAP của Google (35.235.240.0/20), Google tắt đăng nhập root, máy chưa có khóa SSH của laptop. Muốn dùng terminal trên laptop thì cài gcloud CLI và dùng `gcloud compute ssh … --tunnel-through-iap`, không mở cổng 22 ra Internet.
+
+### 30/11/2026: Cân nhắc GKE (Kubernetes do Google quản lý)
+
+- Bối cảnh: chủ đồ án thấy mục Kubernetes Engine trên Google Cloud.
+- Quyết định: giữ k3s tự dựng cho buổi demo. Cụm đã dựng xong tới bước triển khai; tự dựng giúp trình bày được từng thành phần (máy điều khiển, máy chạy ứng dụng, cửa vào, chứng chỉ, ổ dữ liệu). GKE (Google lo máy điều khiển, tự thay máy hỏng, tự thêm bớt máy, vá bảo mật; tính thêm tiền bộ cân bằng tải, ổ đĩa, vẫn trong giới hạn 8 vCPU của tài khoản dùng thử) đưa vào mục "Hướng mở rộng khi chạy thật" của báo cáo; file Kubernetes của đồ án dùng lại được phần lớn.
+
+### 30/11/2026: Rủi ro mật khẩu tài khoản demo trên bản công khai
+
+- Phát hiện khi kiểm việc để repo và image công khai: lịch sử Git sạch (không có khóa, không có file `.env`), image không chứa bí mật, nhưng mật khẩu tài khoản demo `demo12345` ghi thẳng trong `packages/shared/src/demo.ts`. Trên `hktech.space`, ai đọc repo cũng đăng nhập được `admin@example.com` với toàn quyền quản trị.
+- Đề xuất (chờ chủ đồ án duyệt): script nạp dữ liệu demo đọc mật khẩu từ biến `DEMO_PASSWORD` nếu có (không có thì vẫn `demo12345` khi chạy local); khi triển khai, chủ đồ án tự đặt mật khẩu riêng trong `user-service.env` trên `san-master`.
