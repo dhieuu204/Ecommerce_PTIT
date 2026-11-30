@@ -279,3 +279,8 @@ Mẫu một mục:
 - Cũng sửa: nhãn "Môi trường thử" cho VNPay sandbox và GHN dev; con số chính sách trên web lấy từ cấu hình; giới hạn số mã email mỗi giờ; header bảo vệ; IP khách.
 - Ghi chú trình bày: bẫy khi tắt êm là websocket. Cổng HTTP chờ mọi kết nối đóng mới tắt, kết nối chat không tự đóng nên phải ngắt trước (`test/shutdown.e2e.spec.ts` bắt đúng lỗi này).
 - Chưa làm: chặn theo IP, làm cùng Cloudflare vì ServiceLB của k3s có thể che IP khách.
+
+### 01/12/2026: Đổi tag sang `6e50f2f` (đợt 1 và banner)
+
+- CI cho `6e50f2f` xanh, đủ 5 image. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `26e0edf` sang `6e50f2f`. Cụm đang chạy `1f3d636` nên lần cập nhật tới gồm cả banner (ADM-03) và đợt 1.
+- Trước khi `kubectl apply`: kiểm Secret `payment-service`, `marketplace-service`, `minio` có đủ khóa (bản mới thiếu khóa thì không khởi động) và sao lưu database.
