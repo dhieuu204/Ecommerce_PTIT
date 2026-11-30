@@ -1,8 +1,8 @@
 import {
   Injectable,
   Logger,
+  type BeforeApplicationShutdown,
   type OnApplicationBootstrap,
-  type OnApplicationShutdown,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { JwtVerifier, TokenError } from '@san/nest-common';
@@ -53,7 +53,7 @@ type RedisClient = { destroy(): void };
  * này tới được người đang nối vào bản khác. Redis lỗi lúc khởi động thì ghi log và chạy như một bản.
  */
 @Injectable()
-export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShutdown {
+export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private readonly logger = new Logger('Realtime');
   private io?: Server;
   private redis: RedisClient[] = [];
@@ -81,7 +81,8 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnApplicationShu
     this.io = io;
   }
 
-  async onApplicationShutdown(): Promise<void> {
+  /** Ngắt chat trước khi đóng cổng HTTP: cổng chờ mọi kết nối đóng, kết nối websocket thì không tự đóng */
+  async beforeApplicationShutdown(): Promise<void> {
     if (this.io) {
       this.io.disconnectSockets(true);
       this.io.engine.close();

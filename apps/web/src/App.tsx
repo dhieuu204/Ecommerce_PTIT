@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router';
 import { RealtimeConnector } from '@/components/realtime-connector';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { PublicConfigLoader } from '@/hooks/use-public-config';
 import { refreshSession } from '@/lib/api';
 import { queryClient } from '@/lib/query';
 import { router } from '@/router';
@@ -17,6 +18,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <RealtimeConnector />
+      <PublicConfigLoader />
       <TooltipProvider>
         <RouterProvider router={router} />
         <Toaster />

@@ -1,3 +1,4 @@
+import { AppConfig } from '../src/config';
 import { createTestApp, describeDb, refreshCookie, resetDb, signUp, type TestApp } from './helpers';
 
 const API = '/api/user/v1';
@@ -185,6 +186,37 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
         .expect(503);
       expect(res.body.code).toBe('MAIL_SEND_FAILED');
       expect(await t.prisma.user.count()).toBe(1);
+    });
+  });
+
+  describe('giới hạn số mã gửi mỗi giờ của cả sàn', () => {
+    const limit = (n: number) => Object.assign(t.app.get(AppConfig), { codesPerHourMax: n });
+    afterEach(() => limit(200));
+
+    it('đủ số mã thì đăng ký mới bị từ chối, không gửi mail, không tạo tài khoản', async () => {
+      limit(1);
+      const body = (email: string) => ({ email, password: 'matkhau123', fullName: 'Nguyễn An' });
+      await t.http().post('/api/user/v1/auth/register').send(body('a1@gmail.com')).expect(201);
+      const res = await t
+        .http()
+        .post('/api/user/v1/auth/register')
+        .send(body('a2@gmail.com'))
+        .expect(429);
+      expect(res.body.code).toBe('TOO_MANY_REQUESTS');
+      expect(t.mail.sent.map((m) => m.to)).toEqual(['a1@gmail.com']);
+      expect(await t.prisma.user.count({ where: { email: 'a2@gmail.com' } })).toBe(0);
+    });
+
+    it('quên mật khẩu vẫn im lặng (202) nhưng không gửi thêm mail', async () => {
+      await signUp(t, 'a3@gmail.com');
+      limit(1);
+      const before = t.mail.sent.length;
+      await t
+        .http()
+        .post('/api/user/v1/auth/forgot-password')
+        .send({ email: 'a3@gmail.com' })
+        .expect(202);
+      expect(t.mail.sent).toHaveLength(before);
     });
   });
 

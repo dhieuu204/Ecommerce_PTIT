@@ -294,7 +294,7 @@ function BuyerStatus({
           title={`Đang hoàn ${formatMoney(r.decidedRefund ?? 0)}`}
           text={
             r.refundStatus === 'NEEDS_MANUAL'
-              ? 'Sàn đang chuyển khoản cho bạn, thường trong 1–2 ngày làm việc.'
+              ? 'Sàn đang chuyển khoản cho bạn.'
               : 'Tiền về tài khoản thanh toán VNPay trong vài ngày làm việc tùy ngân hàng.'
           }
         />

@@ -261,3 +261,21 @@ Mẫu một mục:
 - CI cho commit `26e0edf` (banner, ADM-03) xanh, đủ 5 image trên ghcr. Đổi `newTag` của 5 image trong `infra/k8s/kustomization.yaml` từ `1f3d636` sang `26e0edf`.
 - Job `seed-demo` giữ tag `40e9fcd` (code nạp dữ liệu demo không đổi; Job đã tạo thì không sửa image được).
 - Dự kiến khi `kubectl apply`: mỗi Deployment 2 bản, Kubernetes dựng thêm 1 pod mới, đợi Ready rồi mới bỏ 1 pod cũ (mặc định với 2 bản), nên web không gián đoạn. Pod marketplace mới tự áp migration `add_banners` trước khi chạy.
+
+### 01/12/2026: Rà lại bản production, sửa đợt 1
+
+- Bối cảnh: chủ đồ án yêu cầu rà kỹ chỗ viết cứng và lỗi khi lên production. Kết quả rà và quyết định: `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md` (nguyên tắc: nội dung và cách vận hành do người dùng đặt trên web).
+- Lỗi vận hành phát hiện và cách sửa (thử bằng image production trong Docker với database tạm):
+
+| Lỗi | Trước | Sau |
+| --- | --- | --- |
+| Service không xử lý SIGTERM | Bị giết sau 30 giây, mã 137 | Thoát trong 0–1 giây, mã 0, kể cả khi còn khách nối chat |
+| Thiếu khóa VNPay/GHN/MinIO | Âm thầm chạy mô phỏng | Service không khởi động, Kubernetes giữ bản cũ |
+| Hai bản cùng khởi động trên database trống | Deadlock làm một pod chết (gặp ngày 01/12) | Dựng lại: PostgreSQL ghi 7 lần deadlock trong 4 vòng, cả hai bản đều chạy tiếp |
+| File JS chính | 867 KB không nén | 276 KB nhờ gzip |
+| Tài liệu API | Ai cũng xem được | Tắt, bật bằng `SWAGGER_ENABLED` |
+| index.html | Trình duyệt tự giữ, dễ trỏ file cũ | `no-cache`; thiếu file thì web tự tải lại một lần; có trang lỗi tiếng Việt |
+
+- Cũng sửa: nhãn "Môi trường thử" cho VNPay sandbox và GHN dev; con số chính sách trên web lấy từ cấu hình; giới hạn số mã email mỗi giờ; header bảo vệ; IP khách.
+- Ghi chú trình bày: bẫy khi tắt êm là websocket. Cổng HTTP chờ mọi kết nối đóng mới tắt, kết nối chat không tự đóng nên phải ngắt trước (`test/shutdown.e2e.spec.ts` bắt đúng lỗi này).
+- Chưa làm: chặn theo IP, làm cùng Cloudflare vì ServiceLB của k3s có thể che IP khách.

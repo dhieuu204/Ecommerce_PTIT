@@ -30,6 +30,8 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: { app: marketplace-service }
+      # Chờ job và request đang chạy xong (JobService chờ tối đa 20 giây) rồi mới bị giết
+      terminationGracePeriodSeconds: 45
       containers:
         - name: marketplace-service
           image: ghcr.io/dhieuu204/hkshop-marketplace-service:main
@@ -65,6 +67,10 @@ spec:
             httpGet: { path: /health, port: 3002 }
             periodSeconds: 20
             failureThreshold: 3
+          # Chờ pod rời danh sách nhận request của Service rồi mới tắt
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           resources:
             requests: { cpu: 150m, memory: 256Mi }
             limits: { memory: 768Mi }

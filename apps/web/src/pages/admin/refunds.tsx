@@ -24,6 +24,7 @@ import { API, api, apiBlob } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { AdminRefund, AdminRefundStatus } from '@/lib/order-types';
 import type { Page } from '@/lib/types';
+import { LIMITS } from '@/lib/limits';
 import { cn } from '@/lib/utils';
 
 type Tone = 'pending' | 'danger' | 'success' | 'neutral' | 'info';
@@ -319,7 +320,9 @@ function ManualDialog({ refund, onClose }: { refund: AdminRefund | null; onClose
               ) : (
                 <IconUpload className="size-4" />
               )}
-              {receipt ? receipt.name : 'Chọn ảnh (JPG, PNG, WebP; tối đa 5 MB)'}
+              {receipt
+                ? receipt.name
+                : `Chọn ảnh (JPG, PNG, WebP; tối đa ${LIMITS.receiptMaxMb} MB)`}
             </Button>
           </div>
           <div className="space-y-1.5">

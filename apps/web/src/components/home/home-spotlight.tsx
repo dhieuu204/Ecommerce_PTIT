@@ -4,8 +4,8 @@ import {
   IconCamera,
   IconCheck,
   IconCpu,
-  IconCreditCard,
   IconDeviceMobile,
+  IconPackageExport,
   IconRosetteDiscountCheckFilled,
   IconShieldCheck,
   IconShoppingCartPlus,
@@ -20,6 +20,7 @@ import { useProductSearch } from '@/components/catalog/browse-query';
 import { discountPercent, formatSold } from '@/components/catalog/product-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAddToCart, useBuyNow } from '@/hooks/use-cart';
+import { useMarketConfig } from '@/hooks/use-public-config';
 import { API, api } from '@/lib/api';
 import { useSession } from '@/lib/auth';
 import { toastCartError } from '@/lib/cart-errors';
@@ -145,6 +146,7 @@ export function ProductSpotlight() {
 const NEW_DAYS = 45;
 
 function SpotlightCard({ product, createdAt }: { product: ProductDetail; createdAt: string }) {
+  const returnDays = useMarketConfig()?.settings.complete_days;
   const [sel, setSel] = useState<Selection>(() => initialSelection(product.variants));
   const [imageIndex, setImageIndex] = useState(0);
   const tilt = useTilt();
@@ -442,12 +444,14 @@ function SpotlightCard({ product, createdAt }: { product: ProductDetail; created
           </div>
         </div>
 
-        {/* Cam kết */}
-        <ul className="mt-5 grid grid-cols-3 gap-2 border-t border-ink/[0.07] pt-4 text-[11px] leading-snug text-ink/60 md:text-xs">
+        {/* Điều đúng với sản phẩm này: nhãn của shop và chính sách đang áp dụng */}
+        <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-ink/[0.07] pt-4 text-[11px] leading-snug text-ink/60 md:text-xs">
           {[
-            { icon: IconShieldCheck, text: 'Chính hãng, bảo hành 12 tháng' },
+            ...(product.shop.official ? [{ icon: IconShieldCheck, text: 'Shop chính hãng' }] : []),
+            ...(returnDays
+              ? [{ icon: IconPackageExport, text: `Trả hàng lỗi trong ${returnDays} ngày` }]
+              : []),
             { icon: IconTruckDelivery, text: 'Giao hàng qua GHN' },
-            { icon: IconCreditCard, text: 'VNPay hoặc COD' },
           ].map(({ icon: Icon, text }) => (
             <li key={text} className="flex items-center gap-1.5">
               <Icon className="size-4 shrink-0 text-navy [stroke-width:1.5]" />

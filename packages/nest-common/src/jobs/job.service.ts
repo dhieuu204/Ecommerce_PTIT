@@ -3,9 +3,10 @@ import {
   Injectable,
   Logger,
   type OnApplicationBootstrap,
-  type OnApplicationShutdown,
+  type BeforeApplicationShutdown,
 } from '@nestjs/common';
 import PgBoss from 'pg-boss';
+import { retryOnDeadlock } from '../runtime';
 import { SAN_OPTIONS, type SanCommonOptions } from '../options';
 
 type JobHandler = (data: Record<string, unknown>) => Promise<void>;
@@ -16,6 +17,9 @@ interface JobDefinition {
   cron?: string;
   handler: JobHandler;
 }
+
+/** Tắt service: chờ job đang chạy tối đa bao lâu (phải ngắn hơn terminationGracePeriodSeconds trong k8s) */
+const STOP_TIMEOUT_MS = 20_000;
 
 /** Múi giờ của lịch chạy job */
 export const JOB_TIMEZONE = 'Asia/Ho_Chi_Minh';
@@ -33,7 +37,7 @@ export const JOB_TIMEZONE = 'Asia/Ho_Chi_Minh';
  * hoặc chưa đặt databaseUrl thì không bật pg-boss; test gọi thẳng hàm nghiệp vụ.
  */
 @Injectable()
-export class JobService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class JobService implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private readonly logger = new Logger(JobService.name);
   private readonly jobs = new Map<string, JobDefinition>();
   private boss?: PgBoss;
@@ -75,12 +79,15 @@ export class JobService implements OnApplicationBootstrap, OnApplicationShutdown
       return;
     }
     for (const job of this.jobs.values()) {
-      await boss.createQueue(job.name, {
-        name: job.name,
-        policy: 'singleton',
-        retryLimit: 2,
-        retryDelay: 60,
-      });
+      // pg-boss tạo hàng đợi không giữ khóa: hai bản service khởi động cùng lúc trên database mới có thể deadlock
+      await retryOnDeadlock(() =>
+        boss.createQueue(job.name, {
+          name: job.name,
+          policy: 'singleton',
+          retryLimit: 2,
+          retryDelay: 60,
+        }),
+      );
       if (job.cron) await boss.schedule(job.name, job.cron, {}, { tz: JOB_TIMEZONE });
       await boss.work<Record<string, unknown>>(job.name, async ([item]) => {
         this.logger.log(`Chạy job ${job.name}`);
@@ -92,7 +99,10 @@ export class JobService implements OnApplicationBootstrap, OnApplicationShutdown
     for (const [name, data] of this.pendingRuns.splice(0)) await this.run(name, data);
   }
 
-  async onApplicationShutdown(): Promise<void> {
-    await this.boss?.stop({ graceful: true, wait: true }).catch(() => undefined);
+  /** Trước khi đóng cổng HTTP và database: ngừng nhận job mới, chờ job đang chạy xong */
+  async beforeApplicationShutdown(): Promise<void> {
+    await this.boss
+      ?.stop({ graceful: true, wait: true, timeout: STOP_TIMEOUT_MS })
+      .catch(() => undefined);
   }
 }

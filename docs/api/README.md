@@ -826,3 +826,20 @@ Chủ đồ án duyệt 01/12/2026 (thêm bảng `banners`). Vị trí: `HERO` (
 | POST `/admin/banners` | Admin `SYSTEM` | ADM-03 | `{ slot, imageUrl, alt, link, sort?, hidden? }`. Ảnh không tải từ API trên → 400 `INVALID_BANNER_IMAGE`. `link` chỉ là trang trong sàn (bắt đầu bằng một dấu `/`). Ghi nhật ký `CREATE_BANNER`. |
 | PATCH `/admin/banners/{bannerId}` | Admin `SYSTEM` | ADM-03 | Gửi mục muốn đổi. Ghi nhật ký `UPDATE_BANNER` khi có thay đổi. |
 | DELETE `/admin/banners/{bannerId}` | Admin `SYSTEM` | ADM-03 | Xóa hẳn (file ảnh giữ trong MinIO). Ghi nhật ký `DELETE_BANNER`. |
+
+## 13. Cấu hình công khai
+
+`GET /public-config` ở cả 4 service, không cần đăng nhập, để web hiện đúng con số đang dùng thay vì chép lại trong code. Không trả khóa, địa chỉ đối tác hay ngưỡng kiểm tra đơn.
+
+| Service | Trả về |
+| --- | --- |
+| marketplace | `settings` (con số chính sách có cờ `public` trong `settings.ts`: hạn thanh toán, hạn xác nhận, hạn trả hàng, hạn đánh giá…), `limits` (cỡ và số ảnh, giá, tồn… đọc từ `.env`), `shipping` `{ simulated, sandbox }` |
+| payment | `settings` (phí sàn, mức rút tối thiểu), `limits` (biên lai, file COD), `payment` `{ simulated, sandbox }` |
+| approval | `settings` (hạn kiểm tra đơn, hạn phân xử) |
+| user | `limits` (mã email, sổ địa chỉ) |
+
+`simulated`: đang chạy phần mô phỏng của sàn; `sandbox`: đang nối môi trường thử của đối tác. Web hiện nhãn tương ứng ở chỗ thanh toán và vận đơn.
+
+POST `/auth/register` (user, bổ sung): cả sàn đã gửi đủ `CODES_PER_HOUR_MAX` mã trong một giờ → 429 `TOO_MANY_REQUESTS`. `/auth/resend-verification`, `/auth/forgot-password` vẫn trả 202 nhưng không gửi thêm.
+
+Tài liệu API tự sinh (mục 8) tắt ở production, `SWAGGER_ENABLED=true` để mở.

@@ -1,6 +1,6 @@
 import './env';
 import { NestFactory } from '@nestjs/core';
-import { setupApp } from '@san/nest-common';
+import { setupApp, swaggerEnabled } from '@san/nest-common';
 import { AppModule } from './app.module';
 
 export const API_PREFIX = 'api/approval/v1';
@@ -15,10 +15,13 @@ async function bootstrap() {
       'Duyệt shop, kiểm tra đơn, xử lý tranh chấp, duyệt rút tiền. Quy ước chung: docs/api/README.md',
   });
 
+  // Kubernetes tắt pod bằng SIGTERM: đóng cổng HTTP, chờ request và job đang chạy rồi mới thoát
+  app.enableShutdownHooks();
+
   const port = Number(process.env.PORT ?? 3004);
   await app.listen(port);
   console.log(
-    `approval-service đang chạy ở cổng ${port}, tài liệu API: http://localhost:${port}/${API_PREFIX}/docs`,
+    `approval-service đang chạy ở cổng ${port}${swaggerEnabled() ? `, tài liệu API: http://localhost:${port}/${API_PREFIX}/docs` : ''}`,
   );
 }
 

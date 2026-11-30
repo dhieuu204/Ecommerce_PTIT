@@ -35,12 +35,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { type AdminBanner, BANNERS_KEY, type BannerSlot } from '@/hooks/use-banners';
 import { API, api } from '@/lib/api';
 import { showApiError } from '@/lib/form';
+import { LIMITS } from '@/lib/limits';
 import { cn } from '@/lib/utils';
 
 const ADMIN_BANNERS_KEY = ['admin', 'banners'] as const;
 const PATH = `${API.market}/admin/banners`;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_MB = 3;
 
 /** Các chỗ hiện banner, số banner trang chủ hiện được ở mỗi chỗ (khớp SLOT_LIMIT ở marketplace) */
 const SLOTS: Array<{
@@ -306,8 +306,8 @@ function BannerDialog({
       setImageError('Chỉ nhận ảnh JPG, PNG hoặc WebP.');
       return;
     }
-    if (file.size > MAX_MB * 1024 * 1024) {
-      setImageError(`Ảnh tối đa ${MAX_MB} MB.`);
+    if (file.size > LIMITS.bannerMaxMb * 1024 * 1024) {
+      setImageError(`Ảnh tối đa ${LIMITS.bannerMaxMb} MB.`);
       return;
     }
     setUploading(true);
@@ -362,7 +362,8 @@ function BannerDialog({
               {banner ? 'Sửa banner' : 'Thêm banner'}
             </DialogTitle>
             <DialogDescription>
-              Ảnh JPG, PNG hoặc WebP, tối đa {MAX_MB} MB. Ảnh khác tỉ lệ khung sẽ bị cắt bớt mép.
+              Ảnh JPG, PNG hoặc WebP, tối đa {LIMITS.bannerMaxMb} MB. Ảnh khác tỉ lệ khung sẽ bị cắt
+              bớt mép.
             </DialogDescription>
           </DialogHeader>
 

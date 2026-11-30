@@ -6,6 +6,7 @@ import { CoreModule } from './core.module';
 import { HealthController } from './health/health.controller';
 import { MeModule } from './me/me.module';
 import { NotificationMailModule } from './notification-mail/notification-mail.module';
+import { PublicConfigController } from './public-config/public-config.controller';
 import { PrismaService } from './prisma.service';
 
 /** Khóa ký access token. Máy dev chưa đặt thì dùng khóa tạm (scripts/gen-jwt-key.mjs tạo khóa cố định). */
@@ -35,6 +36,6 @@ function jwtPrivateKey(): string {
     AdminUsersModule,
     NotificationMailModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, PublicConfigController],
 })
 export class AppModule {}

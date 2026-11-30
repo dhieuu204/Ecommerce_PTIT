@@ -36,6 +36,14 @@ export class AuthService {
     const passwordHash = await hashPassword(dto.password);
     const canSend = !existing || (await this.codes.cooldownLeft(existing.id, 'VERIFY_EMAIL')) === 0;
 
+    if (canSend && (await this.codes.hourlyLimitReached())) {
+      throw new AppError(
+        429,
+        'TOO_MANY_REQUESTS',
+        'Hệ thống đang gửi quá nhiều email. Bạn thử lại sau ít phút.',
+      );
+    }
+
     const code = await this.prisma.$transaction(async (tx) => {
       const user = existing
         ? await tx.user.update({
@@ -186,6 +194,10 @@ export class AuthService {
 
   private async issueAndSend(user: User, purpose: CodePurpose): Promise<void> {
     if ((await this.codes.cooldownLeft(user.id, purpose)) > 0) return;
+    if (await this.codes.hourlyLimitReached()) {
+      this.logger.warn('Đã gửi đủ số mã cho phép trong một giờ, không gửi thêm.');
+      return;
+    }
     const code = await this.prisma.$transaction((tx) => this.codes.issue(tx, user.id, purpose));
     await this.sendCode(user.email, purpose, code, false);
   }

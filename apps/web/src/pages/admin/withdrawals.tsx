@@ -23,6 +23,7 @@ import type {
 } from '@/lib/after-sales-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { Page } from '@/lib/types';
+import { LIMITS } from '@/lib/limits';
 import { cn } from '@/lib/utils';
 import { WITHDRAWAL_STATUS } from '@/pages/seller/finance';
 
@@ -573,7 +574,9 @@ function PaidDialog({
             ) : (
               <IconUpload className="size-4" />
             )}
-            {receipt ? receipt.name : 'Chọn ảnh biên lai (JPG, PNG, WebP; tối đa 5 MB)'}
+            {receipt
+              ? receipt.name
+              : `Chọn ảnh biên lai (JPG, PNG, WebP; tối đa ${LIMITS.receiptMaxMb} MB)`}
           </Button>
           <input
             ref={input}

@@ -439,7 +439,7 @@ export class AssistantTools {
           'COD (trả tiền khi nhận hàng, chỉ khi mọi shop trong đơn đều nhận COD)',
         ],
         prepaidDeadlineMinutes: paymentMinutes,
-        note: 'Đơn giá trị lớn có thể được sàn kiểm tra trước khi shop xử lý (tối đa 24 giờ).',
+        note: 'Đơn giá trị lớn có thể được sàn kiểm tra trước khi shop xử lý; quá hạn kiểm tra thì đơn tự hủy và hoàn tiền nếu đã trả.',
       },
       shipping: {
         carrier: 'Giao Hàng Nhanh (GHN), phí tính theo khối lượng và địa chỉ, mỗi shop một kiện',

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { SanCommonModule, SettingsModule } from '@san/nest-common';
 import { HealthController } from './health/health.controller';
 import { OrderChecksModule } from './order-checks/order-checks.module';
+import { PublicConfigController } from './public-config/public-config.controller';
 import { PrismaService } from './prisma.service';
 import { APPROVAL_SETTINGS } from './settings';
 import { AffiliateApprovalsModule } from './affiliate-approvals/affiliate-approvals.module';
@@ -33,6 +34,6 @@ import { ReportsModule } from './reports/reports.module';
     // P7: cộng tác viên (AFF-01)
     AffiliateApprovalsModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, PublicConfigController],
 })
 export class AppModule {}

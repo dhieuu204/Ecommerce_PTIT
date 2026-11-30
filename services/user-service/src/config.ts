@@ -27,6 +27,8 @@ export class AppConfig {
   readonly codeMaxAttempts = num('CODE_MAX_ATTEMPTS', 5);
   /** Gửi lại mã: cách nhau ít nhất (giây) */
   readonly resendCooldownSeconds = num('RESEND_COOLDOWN_SECONDS', 60);
+  /** Cả sàn gửi tối đa bao nhiêu mã qua email mỗi giờ (chống đăng ký hàng loạt để bắn mail) */
+  readonly codesPerHourMax = num('CODES_PER_HOUR_MAX', 200);
   /** Đăng nhập sai liên tiếp bao nhiêu lần thì khóa tạm */
   readonly loginMaxFails = num('LOGIN_MAX_FAILS', 5);
   /** Khóa đăng nhập tạm (phút) */

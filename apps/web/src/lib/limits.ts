@@ -1,21 +1,27 @@
 /**
- * Con số nghiệp vụ P1 mà web cần biết trước để hiển thị (đếm ngược, giới hạn).
- * Phải khớp .env của service (user-service: CODE_TTL_MINUTES, RESEND_COOLDOWN_SECONDS, MAX_ADDRESSES;
- * marketplace-service: SHOP_LOGO_MAX_MB). Đổi ở đó thì đặt biến VITE_ tương ứng cho web.
- * Backend vẫn tự kiểm; ở đây chỉ để giao diện báo trước.
+ * Giới hạn nhập liệu để giao diện báo trước (backend vẫn tự kiểm). Giá trị ở đây chỉ dùng trong lúc chưa tải
+ * xong: mở web là `PublicConfigLoader` (hooks/use-public-config.ts) thay bằng số thật của từng service, nên đổi
+ * `.env` của service thì web tự theo, không phải sửa ở đây.
  */
-const num = (value: string | undefined, fallback: number) => {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
-};
-
 export const LIMITS = {
+  // ----- user-service -----
   /** Gửi lại mã sau bao nhiêu giây */
-  resendCooldownSeconds: num(import.meta.env.VITE_RESEND_COOLDOWN_SECONDS, 60),
-  /** Mã 6 số hết hạn sau bao nhiêu phút */
-  codeTtlMinutes: num(import.meta.env.VITE_CODE_TTL_MINUTES, 10),
+  resendCooldownSeconds: 60,
+  /** Mã 6 số hết hạn sau bao nhiêu phút, sai tối đa bao nhiêu lần */
+  codeTtlMinutes: 10,
+  codeMaxAttempts: 5,
   /** Tối đa bao nhiêu địa chỉ trong sổ */
-  maxAddresses: num(import.meta.env.VITE_MAX_ADDRESSES, 10),
-  /** Logo shop tối đa bao nhiêu MB */
-  shopLogoMaxMb: num(import.meta.env.VITE_SHOP_LOGO_MAX_MB, 2),
+  maxAddresses: 10,
+  // ----- marketplace-service: ảnh (MB) và số ảnh -----
+  shopLogoMaxMb: 2,
+  shopCoverMaxMb: 3,
+  bannerMaxMb: 3,
+  returnMaxImages: 6,
+  returnImageMaxMb: 5,
+  chatImageMaxMb: 5,
+  reportMaxImages: 5,
+  reportImageMaxMb: 5,
+  // ----- payment-service: biên lai, file đối soát COD (MB) -----
+  receiptMaxMb: 5,
+  codFileMaxMb: 5,
 };

@@ -24,6 +24,7 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { ChatModule } from './chat/chat.module';
 import { AffiliatesModule } from './affiliates/affiliates.module';
 import { FlashSalesModule } from './flash-sales/flash-sales.module';
+import { PublicConfigController } from './public-config/public-config.controller';
 import { BannersModule } from './banners/banners.module';
 import { AssistantModule } from './assistant/assistant.module';
 
@@ -70,6 +71,6 @@ import { AssistantModule } from './assistant/assistant.module';
     // P7: cộng tác viên bán hàng (AFF-01..06)
     AffiliatesModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, PublicConfigController],
 })
 export class AppModule {}

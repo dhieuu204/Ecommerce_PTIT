@@ -15,10 +15,8 @@ import type {
   ReportStatus,
   ReportTarget,
 } from '@/lib/moderation-types';
+import { LIMITS } from '@/lib/limits';
 import { cn } from '@/lib/utils';
-
-/** Số ảnh bằng chứng tối đa của một báo cáo (khớp REPORT_MAX_IMAGES của approval/marketplace) */
-export const REPORT_MAX_IMAGES = 5;
 
 /** Lý do báo cáo (quyết định P6 mục 2 số 12) */
 export const REPORT_REASONS: Record<ReportReason, { label: string; hint: string }> = {
@@ -111,9 +109,9 @@ export function ReportImagePicker({
 
   const pick = async (files: FileList | null) => {
     if (!files?.length) return;
-    const room = REPORT_MAX_IMAGES - latest.current.length;
+    const room = LIMITS.reportMaxImages - latest.current.length;
     const list = [...files].slice(0, room);
-    if (files.length > room) toast.warning(`Tối đa ${REPORT_MAX_IMAGES} ảnh.`);
+    if (files.length > room) toast.warning(`Tối đa ${LIMITS.reportMaxImages} ảnh.`);
     setUploading((n) => n + list.length);
     for (const file of list) {
       try {
@@ -168,7 +166,7 @@ export function ReportImagePicker({
           <IconLoader2 className="size-5 animate-spin text-champagne-600" />
         </div>
       ))}
-      {value.length + uploading < REPORT_MAX_IMAGES && (
+      {value.length + uploading < LIMITS.reportMaxImages && (
         <button
           type="button"
           disabled={disabled}

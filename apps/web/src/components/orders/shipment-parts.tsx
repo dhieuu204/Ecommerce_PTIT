@@ -1,6 +1,7 @@
 import { IconCheck, IconCopy, IconFlask, IconTruck } from '@tabler/icons-react';
 import { useState } from 'react';
 import { StatusBadge } from '@/components/status-badge';
+import { useMarketConfig } from '@/hooks/use-public-config';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { PaymentMethod, Shipment, ShipmentStatus } from '@/lib/order-types';
 import { cn } from '@/lib/utils';
@@ -71,6 +72,21 @@ export function SimulatedChip({ className }: { className?: string }) {
   );
 }
 
+/** Nhãn "Môi trường thử": đang nối VNPay sandbox hoặc GHN dev, không có tiền và kiện hàng thật */
+export function SandboxChip({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-violet-200 ring-inset',
+        className,
+      )}
+      title="Môi trường thử của đối tác: không có tiền và kiện hàng thật"
+    >
+      <IconFlask className="size-3" /> Môi trường thử
+    </span>
+  );
+}
+
 export const PAYMENT_METHOD: Record<PaymentMethod, string> = {
   VNPAY: 'VNPay',
   COD: 'Thanh toán khi nhận hàng (COD)',
@@ -115,6 +131,7 @@ export function ShipmentPanel({
   className?: string;
 }) {
   const tracking = shipment.tracking ?? [];
+  const sandbox = useMarketConfig()?.shipping.sandbox;
   return (
     <div className={cn('rounded-xl bg-page px-4 py-3.5', className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -131,7 +148,7 @@ export function ShipmentPanel({
           <span className="text-sm text-ink/50">Chưa có mã vận đơn</span>
         )}
         <ShipmentStatusBadge status={shipment.status} />
-        {shipment.simulated && <SimulatedChip />}
+        {shipment.simulated ? <SimulatedChip /> : sandbox && <SandboxChip />}
       </div>
       {(shipment.failedAttempts > 0 || (forSeller && shipment.fee !== null)) && (
         <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink/60">

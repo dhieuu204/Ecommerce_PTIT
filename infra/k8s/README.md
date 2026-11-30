@@ -79,6 +79,15 @@ kubectl -n san rollout status deployment/marketplace-service
 
 Sửa khóa trong `secrets/*.env`: chạy lại `create-secrets.sh` rồi `kubectl -n san rollout restart deployment <tên>`.
 
+## Trước buổi bảo vệ
+
+- Mở tài liệu API: đổi `SWAGGER_ENABLED` trong `apps/config.yaml` thành `'true'`, `kubectl apply -k infra/k8s` rồi `kubectl -n san rollout restart deployment user-service marketplace-service payment-service approval-service`. Xong đổi lại.
+- Flash Sale demo chỉ có tới hết ngày kế ngày nạp: chạy lại Job nạp dữ liệu sáng hôm bảo vệ (`kubectl -n san delete job seed-demo` rồi làm lại bước 5; không tạo trùng).
+
+## Đổi tên miền
+
+Đường dẫn ảnh lưu kèm tên miền trong database. Đổi tên miền: sửa `apps/config.yaml`, `ingress.yaml`, sao lưu, rồi thay tiền tố `https://hktech.space/san-public/` ở các cột `shops.logo_url`, `shops.cover_url`, `product_images.url`, `reviews.images`, `banners.image_url` (và ảnh chụp trong đơn, chat).
+
 ## Lệnh hay dùng
 
 ```bash

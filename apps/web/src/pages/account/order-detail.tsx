@@ -42,6 +42,7 @@ import { ReturnStatusBadge } from '@/components/returns/return-parts';
 import { ReviewOrderButton } from '@/components/reviews/review-order-button';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useApprovalConfig } from '@/hooks/use-public-config';
 import { API, api } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { Order, ShopOrder } from '@/lib/order-types';
@@ -303,6 +304,7 @@ function StatusPanel({
   onCancel: () => void;
 }) {
   const left = useCountdown(order.canPay ? order.payBefore : null);
+  const checkHours = useApprovalConfig()?.settings.review_timeout_hours;
   if (order.status === 'CANCELLED') {
     return (
       <Panel tone="neutral" icon={IconCircleX} title="Đơn đã hủy">
@@ -374,7 +376,8 @@ function StatusPanel({
             : 'Đã thanh toán, đơn đang được sàn kiểm tra'
         }
       >
-        Đơn cần sàn xem kỹ (ví dụ đơn giá trị lớn) trước khi shop xử lý, tối đa 24 giờ.
+        Đơn cần sàn xem kỹ (ví dụ đơn giá trị lớn) trước khi shop xử lý
+        {checkHours === undefined ? '' : `, tối đa ${checkHours} giờ`}.
         {cod
           ? ' Không qua kiểm tra thì đơn bị hủy.'
           : ' Không qua kiểm tra thì đơn bị hủy và bạn được hoàn tiền.'}

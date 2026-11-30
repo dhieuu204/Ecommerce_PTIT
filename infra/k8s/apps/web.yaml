@@ -40,6 +40,10 @@ spec:
           livenessProbe:
             httpGet: { path: /, port: 80 }
             periodSeconds: 30
+          # Chờ pod rời danh sách nhận request của Service rồi mới tắt
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           resources:
             requests: { cpu: 20m, memory: 32Mi }
             limits: { memory: 128Mi }

@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { correlationMiddleware } from './context/request-context';
+import { swaggerEnabled } from './runtime';
 
 export interface SetupAppOptions {
   /** Tiền tố API của service, ví dụ 'api/user/v1' (Ingress chuyển theo tiền tố) */
@@ -14,12 +15,19 @@ export interface SetupAppOptions {
  * Cấu hình chung cho main.ts của mọi service:
  * - Mọi API nằm dưới `apiPrefix`, riêng /health để ngoài cho Kubernetes kiểm tra.
  * - Mỗi request có mã lần vết X-Correlation-Id (nhận từ header hoặc sinh mới, trả lại trong response).
- * - Tài liệu API tự sinh: /<apiPrefix>/docs (giao diện), /<apiPrefix>/docs-json (file OpenAPI).
+ * - IP người gọi lấy từ X-Forwarded-For, chỉ khi request tới qua mạng nội bộ (NGINX, Traefik trong cụm).
+ * - Tài liệu API tự sinh: /<apiPrefix>/docs (giao diện), /<apiPrefix>/docs-json (file OpenAPI). Production tắt,
+ *   đặt SWAGGER_ENABLED=true để mở.
  * Test e2e cũng gọi hàm này để app giống hệt khi chạy thật.
  */
 export function setupApp(app: INestApplication, options: SetupAppOptions): void {
   app.setGlobalPrefix(options.apiPrefix, { exclude: ['health'] });
   app.use(correlationMiddleware);
+  const server = app.getHttpAdapter().getInstance() as {
+    set?: (name: string, value: string) => void;
+  };
+  server.set?.('trust proxy', 'loopback, linklocal, uniquelocal');
+  if (!swaggerEnabled()) return;
   const config = new DocumentBuilder()
     .setTitle(options.title)
     .setDescription(options.description)

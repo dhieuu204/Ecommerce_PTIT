@@ -59,6 +59,8 @@ services:
   # ---- Profile "app": 4 service + web chạy trong Docker (pnpm app:up). Khi code hằng ngày không cần. ----
   # Biến riêng (khóa JWT, token GHN, Google, Gmail) đọc từ services/<ten>/.env như khi chạy pnpm dev;
   # phần environment bên dưới chỉ đổi địa chỉ localhost thành tên container.
+  # Image chạy chế độ production: ALLOW_SIMULATION cho dùng cổng thanh toán, vận chuyển mô phỏng khi chưa có khóa;
+  # SWAGGER_ENABLED mở tài liệu API (mặc định production tắt).
   user-service:
     profiles: [app]
     build: { context: .., dockerfile: services/Dockerfile, args: { SERVICE: user-service } }
@@ -66,6 +68,7 @@ services:
     env_file: [{ path: ../services/user-service/.env, required: false }]
     environment:
       PORT: 3001
+      SWAGGER_ENABLED: 'true'
       DATABASE_URL: postgresql://user_svc:user_svc@postgres:5432/user_db?schema=public
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-san}:${RABBITMQ_PASSWORD:-san}@rabbitmq:5672
       MARKETPLACE_API_URL: http://marketplace-service:3002/api/market/v1
@@ -84,6 +87,8 @@ services:
     env_file: [{ path: ../services/marketplace-service/.env, required: false }]
     environment:
       PORT: 3002
+      ALLOW_SIMULATION: 'true'
+      SWAGGER_ENABLED: 'true'
       DATABASE_URL: postgresql://marketplace_svc:marketplace_svc@postgres:5432/market_db?schema=public
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-san}:${RABBITMQ_PASSWORD:-san}@rabbitmq:5672
       JWKS_URL: http://user-service:3001/api/user/v1/.well-known/jwks.json
@@ -110,6 +115,8 @@ services:
     env_file: [{ path: ../services/payment-service/.env, required: false }]
     environment:
       PORT: 3003
+      ALLOW_SIMULATION: 'true'
+      SWAGGER_ENABLED: 'true'
       DATABASE_URL: postgresql://payment_svc:payment_svc@postgres:5432/payment_db?schema=public
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-san}:${RABBITMQ_PASSWORD:-san}@rabbitmq:5672
       JWKS_URL: http://user-service:3001/api/user/v1/.well-known/jwks.json
@@ -132,6 +139,7 @@ services:
     env_file: [{ path: ../services/approval-service/.env, required: false }]
     environment:
       PORT: 3004
+      SWAGGER_ENABLED: 'true'
       DATABASE_URL: postgresql://approval_svc:approval_svc@postgres:5432/approval_db?schema=public
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-san}:${RABBITMQ_PASSWORD:-san}@rabbitmq:5672
       JWKS_URL: http://user-service:3001/api/user/v1/.well-known/jwks.json

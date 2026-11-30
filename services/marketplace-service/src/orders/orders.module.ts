@@ -1,4 +1,5 @@
 import { Global, Logger, Module } from '@nestjs/common';
+import { assertRealInProduction } from '@san/nest-common';
 import { CheckoutController } from '../checkout/checkout.controller';
 import { CheckoutService } from '../checkout/checkout.service';
 import { ShippingFeeService } from '../checkout/shipping-fee.service';
@@ -43,6 +44,7 @@ import { OrdersService } from './orders.service';
       inject: [AppConfig],
       useFactory: (config: AppConfig): ShippingCarrier => {
         const logger = new Logger('Vận chuyển');
+        assertRealInProduction('GHN_TOKEN, GHN_SHOP_ID', !!(config.ghnToken && config.ghnShopId));
         if (config.ghnToken) {
           logger.log('Dùng GHN môi trường dev.');
           if (!config.ghnShopId)

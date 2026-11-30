@@ -38,14 +38,11 @@ import { useCurrentUser } from '@/lib/auth';
 import { formatDate, formatDateTime, maskAccount } from '@/lib/format';
 import { showApiError } from '@/lib/form';
 import type { ApplicationView, BankAccount, MyShop, ShopView } from '@/lib/types';
+import { LIMITS } from '@/lib/limits';
 import { cn } from '@/lib/utils';
 import { ChangeRequestDialog, type ChangeField } from './change-request-dialog';
 
-/** Logo: JPG/PNG/WebP, tối đa 2 MB (máy chủ kiểm lại theo cấu hình của nó) */
-const LOGO_MAX_MB = 2;
 const LOGO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-/** Ảnh bìa gian hàng tối đa (MB), máy chủ kiểm lại theo SHOP_COVER_MAX_MB */
-const COVER_MAX_MB = 3;
 /** Báo "đã duyệt" của yêu cầu đổi chỉ hiện trong 7 ngày sau khi duyệt */
 const APPROVED_NOTICE_DAYS = 7;
 
@@ -304,8 +301,8 @@ function CoverCard({ shop, suspended }: { shop: ShopView; suspended: boolean }) 
       toast.error('Chỉ nhận ảnh JPG, PNG hoặc WebP.');
       return;
     }
-    if (file.size > COVER_MAX_MB * 1024 * 1024) {
-      toast.error(`Ảnh tối đa ${COVER_MAX_MB} MB.`);
+    if (file.size > LIMITS.shopCoverMaxMb * 1024 * 1024) {
+      toast.error(`Ảnh tối đa ${LIMITS.shopCoverMaxMb} MB.`);
       return;
     }
     setBusy('upload');
@@ -342,7 +339,7 @@ function CoverCard({ shop, suspended }: { shop: ShopView; suspended: boolean }) 
     <SectionCard
       id="anh-bia"
       title="Ảnh bìa gian hàng"
-      description={`Hiện ở đầu trang shop, phía sau logo. Nên dùng ảnh ngang tỉ lệ 4:1 (ví dụ 1600 × 400 điểm ảnh), JPG, PNG hoặc WebP, tối đa ${COVER_MAX_MB} MB.`}
+      description={`Hiện ở đầu trang shop, phía sau logo. Nên dùng ảnh ngang tỉ lệ 4:1 (ví dụ 1600 × 400 điểm ảnh), JPG, PNG hoặc WebP, tối đa ${LIMITS.shopCoverMaxMb} MB.`}
     >
       <div className="relative overflow-hidden rounded-xl border border-ink/10 bg-page">
         {shop.coverUrl ? (
@@ -493,8 +490,8 @@ function EditNowCard({ shop, suspended }: { shop: ShopView; suspended: boolean }
       toast.error('Chỉ nhận ảnh JPG, PNG hoặc WebP.');
       return;
     }
-    if (file.size > LOGO_MAX_MB * 1024 * 1024) {
-      toast.error(`Ảnh tối đa ${LOGO_MAX_MB} MB.`);
+    if (file.size > LIMITS.shopLogoMaxMb * 1024 * 1024) {
+      toast.error(`Ảnh tối đa ${LIMITS.shopLogoMaxMb} MB.`);
       return;
     }
     setUploading(true);
@@ -599,7 +596,7 @@ function EditNowCard({ shop, suspended }: { shop: ShopView; suspended: boolean }
               <IconCamera /> Đổi logo
             </Button>
             <p className="text-center text-xs text-muted-foreground md:text-left">
-              JPG, PNG hoặc WebP, tối đa {LOGO_MAX_MB} MB.
+              JPG, PNG hoặc WebP, tối đa {LIMITS.shopLogoMaxMb} MB.
               {changed.logoUrl && (
                 <span className="mt-1 block font-medium text-amber-700">Logo mới chưa lưu</span>
               )}

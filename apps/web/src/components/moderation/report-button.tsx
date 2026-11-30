@@ -18,13 +18,9 @@ import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import { newIdempotencyKey } from '@/lib/form';
 import type { Report, ReportReason, ReportTarget } from '@/lib/moderation-types';
+import { LIMITS } from '@/lib/limits';
 import { cn } from '@/lib/utils';
-import {
-  REPORT_MAX_IMAGES,
-  REPORT_REASONS,
-  ReportImagePicker,
-  type PickedReportImage,
-} from './report-parts';
+import { REPORT_REASONS, ReportImagePicker, type PickedReportImage } from './report-parts';
 
 export const MY_REPORTS_KEY = ['my-reports'] as const;
 
@@ -247,7 +243,7 @@ function ReportDialog({
               <div className="mb-2 text-sm font-medium text-ink">
                 Ảnh bằng chứng{' '}
                 <span className="font-normal text-ink/50">
-                  (không bắt buộc, tối đa {REPORT_MAX_IMAGES} ảnh)
+                  (không bắt buộc, tối đa {LIMITS.reportMaxImages} ảnh)
                 </span>
               </div>
               <ReportImagePicker value={images} onChange={setImages} disabled={busy} />

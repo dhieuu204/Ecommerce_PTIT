@@ -2,8 +2,8 @@ import {
   Inject,
   Injectable,
   Logger,
+  BeforeApplicationShutdown,
   OnApplicationBootstrap,
-  OnApplicationShutdown,
 } from '@nestjs/common';
 import {
   EVENTS_EXCHANGE,
@@ -48,7 +48,7 @@ type BusDb = OutboxRelayDb & TransactionRunner<InboxDb>;
  * Mỗi sự kiện được xử lý đúng một lần nhờ bảng inbox_events.
  */
 @Injectable()
-export class EventBus implements OnApplicationBootstrap, OnApplicationShutdown {
+export class EventBus implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private readonly logger = new Logger('Sự kiện');
   private readonly handlers = new Map<string, EventHandler<EventType, unknown>>();
   private connection?: ChannelModel;
@@ -100,7 +100,8 @@ export class EventBus implements OnApplicationBootstrap, OnApplicationShutdown {
     void this.connect();
   }
 
-  async onApplicationShutdown(): Promise<void> {
+  /** Ngừng nhận sự kiện trước khi đóng database; tin chưa xử lý xong RabbitMQ giao lại cho bản khác */
+  async beforeApplicationShutdown(): Promise<void> {
     this.stopped = true;
     clearInterval(this.relayTimer);
     await this.connection?.close().catch(() => undefined);

@@ -33,6 +33,14 @@ export class CodeService {
     return Math.max(0, Math.ceil(this.config.resendCooldownSeconds - waited));
   }
 
+  /** Cả sàn đã gửi đủ số mã cho phép trong một giờ qua chưa (không tính theo người) */
+  async hourlyLimitReached(): Promise<boolean> {
+    const sent = await this.prisma.verificationCode.count({
+      where: { createdAt: { gt: new Date(Date.now() - 3_600_000) } },
+    });
+    return sent >= this.config.codesPerHourMax;
+  }
+
   /** Tạo mã mới (xóa các mã chưa dùng cùng mục đích), trả mã gốc để gửi mail. */
   async issue(db: Prisma.TransactionClient, userId: string, purpose: CodePurpose): Promise<string> {
     const code = randomInt(0, 1_000_000).toString().padStart(6, '0');

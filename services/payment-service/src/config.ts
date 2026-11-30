@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { assertRealInProduction } from '@san/nest-common';
 
 function num(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -12,6 +13,12 @@ function num(name: string, fallback: number): number {
 
 function text(name: string, fallback = ''): string {
   return process.env[name] || fallback;
+}
+
+/** Khóa có giá trị mặc định chỉ để chạy trên máy; production bắt buộc đặt */
+function secret(name: string, devDefault: string): string {
+  assertRealInProduction(name, !!process.env[name]);
+  return text(name, devDefault);
 }
 
 /** Cấu hình payment-service đọc từ .env (danh sách ở .env.example). Khóa bí mật không ghi ra log. */
@@ -40,14 +47,19 @@ export class AppConfig {
   readonly minioEndpoint = text('MINIO_ENDPOINT', 'localhost');
   readonly minioPort = num('MINIO_PORT', 9000);
   readonly minioUseSsl = process.env.MINIO_USE_SSL === 'true';
-  readonly minioAccessKey = text('MINIO_ACCESS_KEY', 'minio');
-  readonly minioSecretKey = text('MINIO_SECRET_KEY', 'minio12345');
+  readonly minioAccessKey = secret('MINIO_ACCESS_KEY', 'minio');
+  readonly minioSecretKey = secret('MINIO_SECRET_KEY', 'minio12345');
   readonly privateBucket = text('MINIO_PRIVATE_BUCKET', 'san-private');
   /** Ảnh biên lai tối đa (MB) */
   readonly receiptMaxMb = num('RECEIPT_MAX_MB', 5);
 
   /** marketplace-service: lấy tài khoản ngân hàng của shop khi seller rút tiền (P5) */
   readonly marketplaceApiUrl = text('MARKETPLACE_API_URL', 'http://localhost:3002/api/market/v1');
+
+  /** Đang dùng VNPay môi trường thử (web hiện nhãn): không có tiền thật */
+  get vnpaySandbox(): boolean {
+    return this.vnpayPayUrl.includes('//sandbox.');
+  }
 
   get vnpayConfigured(): boolean {
     return Boolean(this.vnpayTmnCode && this.vnpayHashSecret);

@@ -21,6 +21,7 @@ import { QuantityStepper } from '@/components/catalog/quantity-stepper';
 import { LoadError } from '@/components/console/empty-state';
 import { ShopLogo } from '@/components/console/shop-logo';
 import { SHIPPING_SOURCE } from '@/components/orders/order-parts';
+import { SandboxChip, SimulatedChip } from '@/components/orders/shipment-parts';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -32,6 +33,7 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CART_KEY } from '@/hooks/use-cart';
+import { usePaymentConfig } from '@/hooks/use-public-config';
 import { API, ApiError, api } from '@/lib/api';
 import { toastCartError } from '@/lib/cart-errors';
 import type { Cart } from '@/lib/catalog-types';
@@ -134,6 +136,7 @@ export function CheckoutPage() {
   const [params, setParams] = useSearchParams();
   const itemIds = (params.get('items') ?? '').split(',').filter(Boolean);
   const [choices, setChoices] = useState<Choices>({});
+  const vnpay = usePaymentConfig()?.payment;
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -500,6 +503,7 @@ export function CheckoutPage() {
                 selected={data.paymentMethod === 'VNPAY'}
                 logo="/partners/vnpay.svg"
                 title="Thanh toán qua VNPay"
+                badge={vnpay?.simulated ? <SimulatedChip /> : vnpay?.sandbox && <SandboxChip />}
                 text="Thẻ ATM, thẻ quốc tế, QR ngân hàng"
                 onSelect={() => setChoices((c) => ({ ...c, paymentMethod: 'VNPAY' }))}
               />
@@ -796,6 +800,7 @@ function MethodOption({
   disabled,
   logo,
   title,
+  badge,
   text,
   onSelect,
 }: {
@@ -803,6 +808,7 @@ function MethodOption({
   disabled?: boolean;
   logo: string;
   title: string;
+  badge?: React.ReactNode;
   text: string;
   onSelect: () => void;
 }) {
@@ -823,7 +829,10 @@ function MethodOption({
         <img src={logo} alt="" className="size-full object-contain" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-charcoal">{title}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-charcoal">
+          {title}
+          {badge}
+        </span>
         <span className="mt-0.5 block text-xs text-ink/55">{text}</span>
       </span>
       {selected && <CornerTick />}

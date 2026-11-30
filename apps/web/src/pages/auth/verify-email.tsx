@@ -87,7 +87,7 @@ function VerifyForm({ email, returnTo }: { email: string; returnTo: string }) {
       }
       footer={
         <>
-          Mã có hiệu lực {LIMITS.codeTtlMinutes} phút, nhập sai tối đa 5 lần.{' '}
+          Mã có hiệu lực {LIMITS.codeTtlMinutes} phút, nhập sai tối đa {LIMITS.codeMaxAttempts} lần.{' '}
           <Link to="/dang-ky" className="font-medium text-navy hover:underline">
             Đăng ký bằng email khác
           </Link>

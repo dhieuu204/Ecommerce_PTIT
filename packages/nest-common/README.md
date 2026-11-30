@@ -202,3 +202,12 @@ await this.jobs.run('sync-locations'); // chạy ngay một lần
 
 - Lỗi trong job: thử lại 2 lần, cách 1 phút. Job nên làm được nhiều lần mà không sai (chạy lại không tạo tác động mới).
 - Khi chạy test (`NODE_ENV=test`) pg-boss không bật; test gọi thẳng hàm nghiệp vụ (`this.sync()`).
+
+## Chạy production
+
+- `assertRealInProduction(tên, đủ khóa)`: production thiếu khóa thì service không khởi động (không âm thầm chạy mô phỏng). Chạy thử image production trên máy: `ALLOW_SIMULATION=true`.
+- `swaggerEnabled()`: tài liệu API mở khi dev, tắt ở production; `SWAGGER_ENABLED=true|false` để đổi.
+- `retryOnDeadlock(fn)`: chạy lại khi PostgreSQL báo deadlock (40P01). `JobService` dùng khi tạo hàng đợi pg-boss, vì hai bản cùng khởi động trên database mới sẽ khóa chéo nhau.
+- Tắt service: `main.ts` gọi `app.enableShutdownHooks()`. Thứ tự: `beforeApplicationShutdown` (ngừng job, sự kiện, ngắt websocket) → đóng cổng HTTP → `onApplicationShutdown` (đóng Prisma). Kết nối giữ lâu như websocket phải ngắt ở bước đầu, nếu không cổng HTTP chờ mãi.
+- IP người gọi: `trust proxy` chỉ tin địa chỉ mạng nội bộ, nên `@Ip()` là IP khách do Traefik/NGINX ghi.
+- `SettingDefinition.public: true`: con số được trả ở `GET /public-config` (`SettingsService.publicValues()`).

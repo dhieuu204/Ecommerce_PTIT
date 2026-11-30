@@ -3,6 +3,7 @@ import { SanCommonModule, SettingsModule } from '@san/nest-common';
 import { AppConfig } from './config';
 import { HealthController } from './health/health.controller';
 import { PaymentsModule } from './payments/payments.module';
+import { PublicConfigController } from './public-config/public-config.controller';
 import { PrismaService } from './prisma.service';
 import { ReportsModule } from './reports/reports.module';
 import { PAYMENT_SETTINGS } from './settings';
@@ -29,6 +30,6 @@ export class CoreModule {}
     PaymentsModule,
     ReportsModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, PublicConfigController],
 })
 export class AppModule {}

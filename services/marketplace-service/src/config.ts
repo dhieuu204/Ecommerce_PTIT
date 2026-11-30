@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { assertRealInProduction } from '@san/nest-common';
 
 function num(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -14,6 +15,12 @@ function text(name: string, fallback = ''): string {
   return process.env[name] || fallback;
 }
 
+/** Khóa có giá trị mặc định chỉ để chạy trên máy; production bắt buộc đặt */
+function secret(name: string, devDefault: string): string {
+  assertRealInProduction(name, !!process.env[name]);
+  return text(name, devDefault);
+}
+
 /** Cấu hình marketplace-service đọc từ .env (danh sách ở .env.example). */
 @Injectable()
 export class AppConfig {
@@ -25,8 +32,8 @@ export class AppConfig {
   readonly minioEndpoint = text('MINIO_ENDPOINT', 'localhost');
   readonly minioPort = num('MINIO_PORT', 9000);
   readonly minioUseSsl = process.env.MINIO_USE_SSL === 'true';
-  readonly minioAccessKey = text('MINIO_ACCESS_KEY', 'minio');
-  readonly minioSecretKey = text('MINIO_SECRET_KEY', 'minio12345');
+  readonly minioAccessKey = secret('MINIO_ACCESS_KEY', 'minio');
+  readonly minioSecretKey = secret('MINIO_SECRET_KEY', 'minio12345');
   /** Bucket ảnh công khai (logo, ảnh sản phẩm); ai có đường dẫn cũng xem được */
   readonly publicBucket = text('MINIO_PUBLIC_BUCKET', 'san-public');
   /** Bucket riêng tư (ảnh bằng chứng trả hàng): chỉ xem qua API có kiểm quyền */
@@ -65,6 +72,10 @@ export class AppConfig {
   readonly stockMax = num('STOCK_MAX', 999999);
 
   // ----- P3: đặt hàng -----
+  /** Đang dùng GHN môi trường thử (web hiện nhãn); địa chỉ GHN thật không có "dev-" */
+  get ghnSandbox(): boolean {
+    return this.ghnApiUrl.includes('//dev-');
+  }
   /** Mã shop trên GHN dev (header ShopId). Bắt buộc khi có GHN_TOKEN: GHN yêu cầu khi tính phí và tạo vận đơn */
   readonly ghnShopId = text('GHN_SHOP_ID');
   /** user-service: lấy sổ địa chỉ của buyer khi checkout */

@@ -13,6 +13,7 @@ export * from './errors/validation';
 export * from './events/event-bus';
 export * from './jobs/job.service';
 export * from './options';
+export * from './runtime';
 export * from './san-common.module';
 export * from './setup-app';
 export * from './settings/settings.controller';

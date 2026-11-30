@@ -35,6 +35,7 @@ export const APPROVAL_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 168,
     defaultValue: 24,
+    public: true,
   },
   {
     key: ApprovalSetting.disputeSlaHours,
@@ -45,5 +46,6 @@ export const APPROVAL_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 336,
     defaultValue: 72,
+    public: true,
   },
 ];

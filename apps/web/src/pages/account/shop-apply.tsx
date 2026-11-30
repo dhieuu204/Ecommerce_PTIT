@@ -23,6 +23,8 @@ import { LocationFields } from '@/components/location-fields';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MY_SHOP_KEY, useMyShop } from '@/hooks/use-my-shop';
+import { usePaymentConfig } from '@/hooks/use-public-config';
+import { ratePercent } from '@/lib/affiliate-types';
 import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import { BANKS } from '@/lib/banks';
@@ -103,6 +105,7 @@ export function ShopApplyPage() {
 }
 
 function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
+  const fee = usePaymentConfig()?.settings.platform_fee_percent_x100;
   const user = useCurrentUser();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -444,7 +447,8 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
                   />
                   <span>
                     Tôi đồng ý <span className="font-medium text-navy">Quy định người bán</span> và
-                    phí sàn 5% trên mỗi đơn giao thành công.
+                    phí sàn{fee === undefined ? '' : ` ${ratePercent(fee)}`} trên mỗi đơn giao thành
+                    công.
                   </span>
                 </label>
                 {fieldState.error && (

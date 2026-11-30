@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { useMarketConfig } from '@/hooks/use-public-config';
 import { API, api, apiBlob } from '@/lib/api';
 import type {
   CodReconciliation,
@@ -32,11 +33,11 @@ import type {
   ReconcileResult,
 } from '@/lib/finance-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
+import { LIMITS } from '@/lib/limits';
 import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
-const MAX_MB = 5;
 const key = ['admin', 'cod-reconciliations'] as const;
 
 type Tone = 'pending' | 'danger' | 'success' | 'neutral' | 'info';
@@ -95,6 +96,9 @@ export function CodReconciliationsPage() {
     onError: (e) => toast.error(e.message),
   });
   const [downloading, setDownloading] = useState<null | 'TEMPLATE' | 'SIM'>(null);
+  // Chỉ cho tải file mô phỏng khi chưa nối GHN thật
+  const shipping = useMarketConfig()?.shipping;
+  const testing = !!shipping && (shipping.simulated || shipping.sandbox);
   const get = async (kind: 'TEMPLATE' | 'SIM') => {
     setDownloading(kind);
     try {
@@ -117,8 +121,8 @@ export function CodReconciliationsPage() {
       toast.error('Chỉ nhận file .xlsx hoặc .csv.');
       return;
     }
-    if (f.size > MAX_MB * 1024 * 1024) {
-      toast.error(`File tối đa ${MAX_MB} MB.`);
+    if (f.size > LIMITS.codFileMaxMb * 1024 * 1024) {
+      toast.error(`File tối đa ${LIMITS.codFileMaxMb} MB.`);
       return;
     }
     upload.mutate(f);
@@ -155,7 +159,7 @@ export function CodReconciliationsPage() {
             {upload.isPending ? 'Đang đối soát…' : 'Chọn hoặc kéo thả file đối soát của GHN'}
           </span>
           <span className="text-xs text-muted-foreground">
-            .xlsx hoặc .csv, tối đa {MAX_MB} MB. Mỗi file chỉ nhập được một lần.
+            .xlsx hoặc .csv, tối đa {LIMITS.codFileMaxMb} MB. Mỗi file chỉ nhập được một lần.
           </span>
         </button>
         <input
@@ -180,23 +184,27 @@ export function CodReconciliationsPage() {
             )}
             Tải file mẫu (các cột đọc được)
           </Button>
-          <Button
-            variant="outline"
-            className="w-full justify-start border-violet-200 text-violet-800 hover:bg-violet-50"
-            onClick={() => get('SIM')}
-            disabled={downloading !== null}
-          >
-            {downloading === 'SIM' ? (
-              <IconLoader2 className="size-4 animate-spin" />
-            ) : (
-              <IconFlask className="size-4" />
-            )}
-            Tải file MÔ PHỎNG “GHN chuyển tiền”
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            File mô phỏng gồm các đơn COD đã giao chưa đối soát, dùng để thử khi chưa có file thật
-            của GHN.
-          </p>
+          {testing && (
+            <>
+              <Button
+                variant="outline"
+                className="w-full justify-start border-violet-200 text-violet-800 hover:bg-violet-50"
+                onClick={() => get('SIM')}
+                disabled={downloading !== null}
+              >
+                {downloading === 'SIM' ? (
+                  <IconLoader2 className="size-4 animate-spin" />
+                ) : (
+                  <IconFlask className="size-4" />
+                )}
+                Tải file MÔ PHỎNG “GHN chuyển tiền”
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                File mô phỏng gồm các đơn COD đã giao chưa đối soát, dùng để thử khi chưa có file
+                thật của GHN.
+              </p>
+            </>
+          )}
         </div>
       </section>
 

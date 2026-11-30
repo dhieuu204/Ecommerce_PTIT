@@ -18,6 +18,7 @@ import type {
   ReturnStatus,
 } from '@/lib/after-sales-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
+import { LIMITS } from '@/lib/limits';
 import { cn } from '@/lib/utils';
 
 type Tone = 'pending' | 'danger' | 'success' | 'neutral' | 'info';
@@ -124,13 +125,13 @@ export interface PickedImage {
 }
 
 /**
- * Chọn và tải ảnh bằng chứng (JPG/PNG/WebP, tối đa 5 MB mỗi ảnh) lên bucket riêng tư; trả danh sách mã ảnh
+ * Chọn và tải ảnh bằng chứng (JPG/PNG/WebP) lên bucket riêng tư; trả danh sách mã ảnh
  * để gửi kèm yêu cầu. Mỗi ảnh tải ngay khi chọn.
  */
 export function ReturnImagePicker({
   value,
   onChange,
-  max = 6,
+  max = LIMITS.returnMaxImages,
   disabled,
 }: {
   value: PickedImage[];

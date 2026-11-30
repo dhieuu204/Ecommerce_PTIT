@@ -150,8 +150,7 @@ export function MockGatewayPage() {
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-ink/50">
-          Điền VNPAY_TMN_CODE và VNPAY_HASH_SECRET vào services/payment-service/.env để dùng VNPay
-          sandbox thật.
+          Cổng mô phỏng của sàn, không có tiền thật.
         </p>
       </div>
     </div>

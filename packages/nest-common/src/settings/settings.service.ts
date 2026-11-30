@@ -18,6 +18,8 @@ export interface SettingDefinition {
   max: number;
   /** Giá trị dùng khi chưa ai sửa (phiên bản 0) */
   defaultValue: number;
+  /** Con số người mua, người bán cần biết (hiện trên web): trả ở API cấu hình công khai */
+  public?: boolean;
   /** Kiểm thêm theo các con số khác (ví dụ giữ tồn ≥ hạn thanh toán); trả câu lỗi hoặc null */
   check?: (value: number, current: Record<string, number>) => string | null;
 }
@@ -107,6 +109,11 @@ export class SettingsService {
     return Object.fromEntries(
       keys.map((key) => [key, rows.get(key)?.value ?? this.def(key).defaultValue]),
     );
+  }
+
+  /** Các con số công khai đang dùng, theo khóa */
+  publicValues(): Promise<Record<string, number>> {
+    return this.values([...this.defs.values()].filter((d) => d.public).map((d) => d.key));
   }
 
   async list(): Promise<SettingView[]> {

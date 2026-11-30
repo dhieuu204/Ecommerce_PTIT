@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import type { SanPrismaDb } from '@san/nest-common';
 import { PrismaClient } from '../generated/prisma';
 
@@ -7,8 +7,9 @@ import { PrismaClient } from '../generated/prisma';
  * Prisma tự kết nối ở truy vấn đầu tiên, nên service vẫn khởi động được khi database chưa bật.
  */
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleDestroy {
-  async onModuleDestroy(): Promise<void> {
+export class PrismaService extends PrismaClient implements OnApplicationShutdown {
+  /** Sau khi cổng HTTP đã đóng: request đang xử lý còn dùng database tới lúc đó */
+  async onApplicationShutdown(): Promise<void> {
     await this.$disconnect();
   }
 }

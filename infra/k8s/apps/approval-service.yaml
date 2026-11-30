@@ -29,6 +29,8 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: { app: approval-service }
+      # Chờ job và request đang chạy xong (JobService chờ tối đa 20 giây) rồi mới bị giết
+      terminationGracePeriodSeconds: 45
       containers:
         - name: approval-service
           image: ghcr.io/dhieuu204/hkshop-approval-service:main
@@ -59,6 +61,10 @@ spec:
             httpGet: { path: /health, port: 3004 }
             periodSeconds: 20
             failureThreshold: 3
+          # Chờ pod rời danh sách nhận request của Service rồi mới tắt
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           resources:
             requests: { cpu: 100m, memory: 160Mi }
             limits: { memory: 512Mi }

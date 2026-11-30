@@ -12,7 +12,9 @@ import { toast } from 'sonner';
 import { useProductSearch } from '@/components/catalog/browse-query';
 import { LoadError } from '@/components/console/empty-state';
 import { ProductRow, SectionTitle } from '@/components/home/home-sections';
+import { SandboxChip } from '@/components/orders/shipment-parts';
 import { checkPollInterval, checkingQuickly, useCountdown } from '@/components/orders/order-parts';
+import { useApprovalConfig, usePaymentConfig } from '@/hooks/use-public-config';
 import { API, api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import type { Order, OrderPayment } from '@/lib/order-types';
@@ -28,6 +30,7 @@ const MAX_THUMBS = 5;
  * payment-service kiểm chữ ký + tra cứu, rồi đọc trạng thái thật của đơn.
  */
 export function PaymentResultPage() {
+  const checkHours = useApprovalConfig()?.settings.review_timeout_hours;
   const [params] = useSearchParams();
   const all = Object.fromEntries(params.entries());
   const ref = params.get('vnp_TxnRef');
@@ -120,7 +123,7 @@ export function PaymentResultPage() {
               quick
                 ? 'Sàn đang kiểm tra đơn tự động, thường xong sau vài giây rồi chuyển cho shop xác nhận.'
                 : checking
-                  ? 'Đơn cần sàn xem kỹ (ví dụ đơn giá trị lớn), tối đa 24 giờ. Sau khi qua kiểm tra, shop sẽ xác nhận đơn.'
+                  ? `Đơn cần sàn xem kỹ (ví dụ đơn giá trị lớn)${checkHours === undefined ? '' : `, tối đa ${checkHours} giờ`}. Sau khi qua kiểm tra, shop sẽ xác nhận đơn.`
                   : 'Shop sẽ xác nhận và chuẩn bị hàng cho bạn.'
             }
           />
@@ -244,6 +247,7 @@ function Hero({ tone, title, text }: { tone: 'success' | 'danger'; title: string
 
 /** Biên nhận: mã đơn, số tiền, phương thức, nơi nhận và ảnh các sản phẩm trong đơn */
 function Receipt({ payment, order }: { payment: OrderPayment; order: Order | undefined }) {
+  const sandbox = usePaymentConfig()?.payment.sandbox;
   const items = order?.shopOrders.flatMap((so) => so.items) ?? [];
   const more = items.length - MAX_THUMBS;
   return (
@@ -259,7 +263,10 @@ function Receipt({ payment, order }: { payment: OrderPayment; order: Order | und
             {payment.gateway === 'MOCK' ? (
               'Cổng mô phỏng'
             ) : (
-              <img src="/partners/vnpay.svg" alt="VNPay" className="h-5 w-auto" />
+              <span className="flex items-center gap-2">
+                <img src="/partners/vnpay.svg" alt="VNPay" className="h-5 w-auto" />
+                {sandbox && <SandboxChip />}
+              </span>
             )}
           </dd>
         </div>

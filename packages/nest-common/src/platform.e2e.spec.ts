@@ -1,4 +1,13 @@
-import { Body, Controller, Get, INestApplication, Injectable, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  INestApplication,
+  Injectable,
+  Ip,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Type } from 'class-transformer';
 import { IsEmail, IsString, MinLength, ValidateNested } from 'class-validator';
@@ -56,6 +65,12 @@ class DemoController {
   @Get('items')
   items(@Query() q: PageQuery) {
     return toPage(['a'], 41, q);
+  }
+
+  @Public()
+  @Get('ip')
+  ip(@Ip() ip: string) {
+    return { ip };
   }
 
   @Public()
@@ -238,6 +253,14 @@ describe('Nền tảng chung trong một app NestJS', () => {
       expect(res.headers['x-correlation-id']).toBe('abc-123');
       const res2 = await http().get('/api/test/v1/demo/public');
       expect(res2.headers['x-correlation-id']).toMatch(/^[0-9a-f-]{36}$/);
+    });
+
+    it('IP người gọi lấy từ X-Forwarded-For do proxy trong mạng nội bộ ghi', async () => {
+      // Khách thật → Traefik (10.42.x) → NGINX → service; địa chỉ khách tự bịa ở đầu chuỗi không được tin
+      const res = await http()
+        .get('/api/test/v1/demo/ip')
+        .set('X-Forwarded-For', '1.1.1.1, 203.0.113.9, 10.42.1.5');
+      expect(res.body.ip).toBe('203.0.113.9');
     });
 
     it('có tài liệu OpenAPI ở /<tiền tố>/docs-json', async () => {

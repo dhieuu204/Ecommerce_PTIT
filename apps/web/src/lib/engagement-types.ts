@@ -123,15 +123,11 @@ export interface LikedProduct extends ProductCardData {
 }
 
 /**
- * Giới hạn ảnh đánh giá để giao diện báo trước (backend vẫn tự kiểm). Phải khớp REVIEW_MAX_IMAGES,
- * REVIEW_IMAGE_MAX_MB của marketplace-service; đổi ở đó thì đặt biến VITE_ tương ứng.
+ * Giới hạn đánh giá để giao diện báo trước (backend vẫn tự kiểm). Số ảnh và cỡ ảnh lấy từ cấu hình của
+ * marketplace-service khi mở web (hooks/use-public-config.ts).
  */
-const num = (value: string | undefined, fallback: number) => {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
-};
 export const REVIEW_LIMITS = {
-  maxImages: num(import.meta.env.VITE_REVIEW_MAX_IMAGES, 5),
-  imageMaxMb: num(import.meta.env.VITE_REVIEW_IMAGE_MAX_MB, 5),
+  maxImages: 5,
+  imageMaxMb: 5,
   contentMax: 1000,
 };

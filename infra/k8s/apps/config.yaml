@@ -6,6 +6,8 @@ metadata:
   name: app-config
 data:
   WEB_URL: https://hktech.space
+  # Tài liệu API (/api/<service>/v1/docs): bật 'true' khi bảo vệ, xong đổi lại 'false' rồi rollout restart 4 service
+  SWAGGER_ENABLED: 'false'
   # Ảnh công khai: https://hktech.space/san-public/... (Ingress chuyển tới MinIO)
   PUBLIC_FILE_URL: https://hktech.space
   GOOGLE_REDIRECT_URL: https://hktech.space/api/user/v1/auth/google/callback

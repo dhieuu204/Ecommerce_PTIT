@@ -18,6 +18,7 @@ export const PAYMENT_SETTINGS: SettingDefinition[] = [
     min: 0,
     max: 5000,
     defaultValue: 500,
+    public: true,
   },
   {
     key: PaymentSetting.maxPaymentAttempts,
@@ -46,5 +47,6 @@ export const PAYMENT_SETTINGS: SettingDefinition[] = [
     min: 10_000,
     max: 10_000_000,
     defaultValue: 50_000,
+    public: true,
   },
 ];

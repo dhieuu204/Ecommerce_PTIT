@@ -12,6 +12,7 @@ import { AdminLayout, firstAdminPage } from '@/components/layout/admin-layout';
 import { SellerLayout } from '@/components/layout/seller-layout';
 import { ShopLayout } from '@/components/layout/shop-layout';
 import { sessionStore } from '@/lib/api';
+import { ErrorPage } from '@/pages/error';
 import { HomePage } from '@/pages/home';
 import { NotFoundPage } from '@/pages/not-found';
 
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([
     element: <ShopLayout />,
     // Mở thẳng một trang tải riêng (ví dụ /dang-nhap): hiện vòng xoay trong lúc tải
     HydrateFallback: FullPageSpinner,
+    errorElement: <ErrorPage />,
     children: [
       { index: true, element: <HomePage /> },
       {
@@ -222,6 +224,7 @@ export const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     HydrateFallback: FullPageSpinner,
+    errorElement: <ErrorPage />,
     children: [
       {
         path: 'kenh-nguoi-ban',

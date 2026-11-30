@@ -1,4 +1,5 @@
 import { Logger, Module } from '@nestjs/common';
+import { assertRealInProduction } from '@san/nest-common';
 import { AdjustmentsService } from '../adjustments/adjustments.service';
 import { MarketplaceClient } from '../clients/marketplace.client';
 import { AppConfig } from '../config';
@@ -54,6 +55,7 @@ import { PaymentsService } from './payments.service';
       inject: [AppConfig],
       useFactory: (config: AppConfig): PaymentGateway => {
         const logger = new Logger('Cổng thanh toán');
+        assertRealInProduction('VNPAY_TMN_CODE, VNPAY_HASH_SECRET', config.vnpayConfigured);
         if (config.vnpayConfigured) {
           logger.log('Dùng VNPay sandbox.');
           return new VnpayGateway(config);

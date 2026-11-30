@@ -17,6 +17,19 @@ import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
+
+/** Luật kiểm tra đang đặt ở Cấu hình chính sách; chưa tải xong thì nói chung */
+function useCheckRule(): string {
+  const settings = useQuery({
+    queryKey: ['admin', 'order-check-rule'],
+    queryFn: () => api<Array<{ key: string; value: number }>>(`${API.approval}/admin/settings`),
+  }).data;
+  const value = (key: string) => settings?.find((s) => s.key === key)?.value;
+  const total = value('review_total_threshold');
+  const cod = value('review_cod_threshold');
+  if (total === undefined || cod === undefined) return 'Đơn chạm luật kiểm tra';
+  return `Đơn từ ${formatMoney(total)} (COD từ ${formatMoney(cod)})`;
+}
 const TABS: Array<{ value: OrderCheckStatus; label: string }> = [
   { value: 'PENDING', label: 'Chờ duyệt' },
   { value: 'PASSED', label: 'Đã qua' },
@@ -51,6 +64,7 @@ const ruleText = (r: OrderCheck['rulesHit'][number]) =>
 
 /** Quản trị › Duyệt đơn lớn (RSK-01, bộ quyền FINANCE) */
 export function OrderChecksPage() {
+  const rule = useCheckRule();
   const [params, setParams] = useSearchParams();
   const status = (params.get('status') ?? 'PENDING') as OrderCheckStatus;
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -69,7 +83,7 @@ export function OrderChecksPage() {
       <PageHeader
         crumbs={[{ label: 'Tài chính' }, { label: 'Duyệt đơn lớn' }]}
         title="Duyệt đơn lớn"
-        description="Đơn chạm luật kiểm tra (mặc định từ 10 triệu) chờ duyệt song song với thanh toán. Không bao giờ tự duyệt: quá hạn thì đơn tự hủy và hoàn tiền."
+        description={`${rule} chờ duyệt song song với thanh toán. Không bao giờ tự duyệt: quá hạn thì đơn tự hủy và hoàn tiền.`}
       />
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]">
         <nav className="-mb-px flex gap-1 overflow-x-auto border-b px-4 pt-2 md:px-5">

@@ -19,6 +19,7 @@ import { API, ApiError, api } from '@/lib/api';
 import type { ReturnReason, ReturnRequest } from '@/lib/after-sales-types';
 import { BANKS } from '@/lib/banks';
 import { formatDateTime, formatMoney } from '@/lib/format';
+import { LIMITS } from '@/lib/limits';
 import type { Order } from '@/lib/order-types';
 import { cn } from '@/lib/utils';
 import { ordersKey } from './orders';
@@ -217,8 +218,8 @@ export function ReturnRequestPage() {
       <section className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)] px-4 py-4 md:px-5">
         <div className="mb-1 font-bold tracking-tight text-charcoal">3. Ảnh bằng chứng</div>
         <p className="mb-3 text-xs text-ink/55">
-          1–6 ảnh JPG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB. Chỉ bạn, shop và quản trị viên hỗ trợ xem
-          được.
+          1–{LIMITS.returnMaxImages} ảnh JPG, PNG hoặc WebP, mỗi ảnh tối đa{' '}
+          {LIMITS.returnImageMaxMb} MB. Chỉ bạn, shop và quản trị viên hỗ trợ xem được.
         </p>
         <ReturnImagePicker value={images} onChange={setImages} disabled={submit.isPending} />
         {errors.images && <p className="mt-1 text-xs text-destructive">{errors.images}</p>}

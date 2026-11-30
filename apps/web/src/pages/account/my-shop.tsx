@@ -20,6 +20,8 @@ import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMyShop } from '@/hooks/use-my-shop';
+import { usePaymentConfig } from '@/hooks/use-public-config';
+import { ratePercent } from '@/lib/affiliate-types';
 import { BRAND } from '@/lib/brand';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { MyShop } from '@/lib/types';
@@ -174,8 +176,13 @@ function StatusPanel({
 const primaryBtn = 'h-10 rounded-lg bg-navy px-5 text-white hover:bg-navy-800';
 
 function InviteCard() {
+  const fee = usePaymentConfig()?.settings.platform_fee_percent_x100;
   const perks = [
-    { icon: IconPercentage, title: 'Phí sàn 5%', text: 'Chỉ tính trên đơn giao thành công.' },
+    {
+      icon: IconPercentage,
+      title: fee === undefined ? 'Phí sàn' : `Phí sàn ${ratePercent(fee)}`,
+      text: 'Chỉ tính trên đơn giao thành công.',
+    },
     { icon: IconTruck, title: 'Giao qua GHN', text: 'Shipper tới lấy hàng tại địa chỉ của bạn.' },
     {
       icon: IconBuildingBank,
@@ -277,7 +284,7 @@ function PendingCard({ data }: { data: MyShop }) {
                 Phiên bản {app.version} · nộp lúc {formatDateTime(app.submittedAt)}
               </p>
             )}
-            <p>Thường được duyệt trong 1 ngày làm việc. Kết quả hiện ngay tại trang này.</p>
+            <p>Kết quả hiện ngay tại trang này.</p>
           </StatusPanel>
         </div>
       </AccountCard>

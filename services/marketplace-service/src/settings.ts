@@ -35,6 +35,7 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 120,
     defaultValue: 15,
+    public: true,
     check: (v, all) =>
       v > all[MarketSetting.stockHoldMinutes]!
         ? 'Hạn thanh toán không được dài hơn thời gian giữ tồn.'
@@ -61,6 +62,7 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 168,
     defaultValue: 24,
+    public: true,
   },
   {
     key: MarketSetting.shippingFixedFee,
@@ -80,6 +82,7 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 336,
     defaultValue: 48,
+    public: true,
   },
   {
     key: MarketSetting.maxDeliveryAttempts,
@@ -99,6 +102,7 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 30,
     defaultValue: 7,
+    public: true,
   },
   {
     key: MarketSetting.returnCloseDays,
@@ -118,6 +122,7 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 168,
     defaultValue: 48,
+    public: true,
   },
   {
     key: MarketSetting.returnShipDays,
@@ -128,6 +133,7 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 30,
     defaultValue: 3,
+    public: true,
   },
   {
     key: MarketSetting.returnInspectHours,
@@ -137,6 +143,7 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 168,
     defaultValue: 48,
+    public: true,
   },
   {
     key: MarketSetting.returnDisputeHours,
@@ -147,6 +154,7 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 168,
     defaultValue: 48,
+    public: true,
   },
   {
     key: MarketSetting.reviewDays,
@@ -157,6 +165,7 @@ export const MARKET_SETTINGS: SettingDefinition[] = [
     min: 1,
     max: 90,
     defaultValue: 30,
+    public: true,
   },
   {
     key: MarketSetting.affiliateClickDays,
