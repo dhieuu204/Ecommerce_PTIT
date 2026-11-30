@@ -1,6 +1,7 @@
 # Nạp dữ liệu demo (14 shop đồ điện tử, buyer, admin, đơn, đánh giá, ảnh) giống `pnpm seed:demo`, theo thứ tự
 # user → approval → marketplace. KHÔNG nằm trong kustomization: chỉ chạy tay một lần sau khi 4 service đã chạy
-# (đã áp migration):
+# (đã áp migration). Mật khẩu tài khoản demo nằm trong Secret "demo-account" (tạo trước, README mục 5); thiếu Secret
+# thì Job không chạy:
 #   kubectl -n san delete job seed-demo --ignore-not-found
 #   kubectl kustomize infra/k8s/jobs | kubectl -n san apply -f -
 #   kubectl -n san logs -f job/seed-demo --all-containers
@@ -29,6 +30,8 @@ spec:
               valueFrom: { secretKeyRef: { name: postgres, key: user-svc-password } }
             - name: DATABASE_URL
               value: postgresql://user_svc:$(DB_PASSWORD)@postgres:5432/user_db?schema=public
+            - name: DEMO_PASSWORD
+              valueFrom: { secretKeyRef: { name: demo-account, key: password } }
         - name: approval
           image: ghcr.io/dhieuu204/hkshop-approval-service:main
           command: ['node', 'dist/scripts/seed-demo.js']

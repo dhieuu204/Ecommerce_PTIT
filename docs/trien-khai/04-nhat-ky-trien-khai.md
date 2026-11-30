@@ -224,3 +224,15 @@ Mẫu một mục:
 - Ghi chú trình bày: RabbitMQ chết mà 4 service vẫn `Running` vì chúng tự nối lại mỗi 5 giây, sự kiện chờ trong bảng outbox. `kubectl kustomize` chỉ kiểm cú pháp, không bắt được loại lỗi này.
 - Warning `missing last-applied-configuration` của `namespace/san`: vô hại, do không gian tên được `create-secrets.sh` tạo bằng `kubectl create` trước đó; `apply` tự bổ sung.
 - Còn phải kiểm: `marketplace-service` có một pod khởi động lại 1 lần lúc đầu (nghi hai bản cùng áp migration, một bản chờ khóa quá lâu); `/data` trên `san-data` đã gắn ổ riêng chưa; chứng chỉ HTTPS.
+
+### 01/12/2026: Mật khẩu tài khoản demo riêng cho bản công khai
+
+- Quyết định (chủ đồ án): đặt mật khẩu riêng, không dùng `demo12345` trên `hktech.space`.
+- Làm: script nạp tài khoản demo đọc biến `DEMO_PASSWORD`; khi `NODE_ENV=production` mà thiếu, hoặc đặt lại đúng `demo12345`, thì dừng trước khi ghi database (không in mật khẩu riêng ra log). Job `seed-demo` lấy mật khẩu từ Secret `demo-account`, tạo tay trên `san-master`, không có Secret thì Job không chạy. Để Secret riêng thay vì `user-service.env` để service đang chạy không giữ mật khẩu này.
+- Kiểm tra: user-service 69 test qua; chạy thử script ở chế độ production không có mật khẩu thì báo lỗi và thoát mã 1. Cần image mới của user-service trước khi nạp dữ liệu.
+
+### 01/12/2026: Giai đoạn 6. RabbitMQ chạy được, đủ 14 pod Ready
+
+- Làm: trên `san-master` `git pull`, `kubectl apply -k infra/k8s`, rồi `kubectl -n san delete pod rabbitmq-0` (StatefulSet không tự thay pod đang lỗi bằng cấu hình mới).
+- Kết quả: `rabbitmq-0` `1/1 Running`, 0 lần khởi động lại sau 60 giây; cả 14 pod Ready. 4 service không phải khởi động lại khi RabbitMQ hồi phục.
+- Còn phải kiểm: service đã nối vào RabbitMQ (danh sách hàng đợi), nguyên nhân pod `marketplace-service` khởi động lại 1 lần, chứng chỉ HTTPS, ổ `/data` trên `san-data`.

@@ -53,9 +53,10 @@ Image do GitHub Actions build khi code vào `main` (job `images` trong `.github/
    kubectl -n san get pods -o wide -w
    ```
 
-5. Nạp dữ liệu demo (một lần):
+5. Nạp dữ liệu demo (một lần). Đặt mật khẩu riêng cho các tài khoản demo trước (gõ không hiện chữ, ít nhất 8 ký tự; `demo12345` ghi công khai trong repo nên Job từ chối):
 
    ```bash
+   read -rsp 'Mat khau demo: ' P && echo && kubectl -n san create secret generic demo-account --from-literal=password="$P"; unset P
    kubectl kustomize infra/k8s/jobs | kubectl -n san apply -f -
    kubectl -n san logs -f job/seed-demo --all-containers
    ```

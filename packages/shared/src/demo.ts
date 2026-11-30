@@ -3,6 +3,7 @@
  * đánh giá (DEMO_REVIEWERS), mật khẩu chung. Mỗi service tự nạp phần của mình vào database của mình, dùng
  * chung các mã cố định dưới đây. Chỉ để chạy thử và trình diễn, không dùng cho môi trường thật.
  */
+/** Mật khẩu demo khi chạy trên máy dev; bản đưa lên Internet phải đặt biến DEMO_PASSWORD riêng */
 export const DEMO_PASSWORD = 'demo12345';
 
 export const DEMO_USERS = {
