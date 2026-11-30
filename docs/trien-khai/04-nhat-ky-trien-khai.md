@@ -236,3 +236,8 @@ Mẫu một mục:
 - Làm: trên `san-master` `git pull`, `kubectl apply -k infra/k8s`, rồi `kubectl -n san delete pod rabbitmq-0` (StatefulSet không tự thay pod đang lỗi bằng cấu hình mới).
 - Kết quả: `rabbitmq-0` `1/1 Running`, 0 lần khởi động lại sau 60 giây; cả 14 pod Ready. 4 service không phải khởi động lại khi RabbitMQ hồi phục.
 - Còn phải kiểm: service đã nối vào RabbitMQ (danh sách hàng đợi), nguyên nhân pod `marketplace-service` khởi động lại 1 lần, chứng chỉ HTTPS, ổ `/data` trên `san-data`.
+
+### 01/12/2026: Image mới cho Job nạp dữ liệu demo
+
+- CI cho commit `40e9fcd` xanh, image đã có trên ghcr. Đổi tag trong `infra/k8s/jobs` sang `40e9fcd`.
+- Ứng dụng đang chạy giữ tag `1f3d636`: từ đó tới `40e9fcd` chỉ đổi script nạp dữ liệu demo, code chạy của service không đổi nên không cần khởi động lại.
