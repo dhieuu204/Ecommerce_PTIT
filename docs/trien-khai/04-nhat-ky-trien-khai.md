@@ -255,3 +255,9 @@ Mẫu một mục:
 - Các cách đã cân nhắc: commit ảnh vào Git (ảnh mượn nằm công khai trong lịch sử); build web từ laptop (tốn 4G, cần token, CI ghi đè); thêm đường Ingress tới MinIO rồi chép ảnh bằng lệnh.
 - Quyết định (chủ đồ án): làm **trang admin quản lý banner** (`/quan-tri/banner`, quyền `SYSTEM`), ảnh tải lên qua marketplace-service vào MinIO. Thêm 1 bảng `banners`. Bỏ việc đọc `banners-temp` trong code web.
 - Cũng dùng làm lần thử đầu tiên việc cập nhật bản mới trên cụm (migration tự chạy khi pod mới khởi động, pod thay dần).
+
+### 01/12/2026: Chuẩn bị cập nhật bản mới lần đầu (tag `26e0edf`)
+
+- CI cho commit `26e0edf` (banner, ADM-03) xanh, đủ 5 image trên ghcr. Đổi `newTag` của 5 image trong `infra/k8s/kustomization.yaml` từ `1f3d636` sang `26e0edf`.
+- Job `seed-demo` giữ tag `40e9fcd` (code nạp dữ liệu demo không đổi; Job đã tạo thì không sửa image được).
+- Dự kiến khi `kubectl apply`: mỗi Deployment 2 bản, Kubernetes dựng thêm 1 pod mới, đợi Ready rồi mới bỏ 1 pod cũ (mặc định với 2 bản), nên web không gián đoạn. Pod marketplace mới tự áp migration `add_banners` trước khi chạy.
