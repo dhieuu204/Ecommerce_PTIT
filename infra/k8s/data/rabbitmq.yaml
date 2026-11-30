@@ -22,8 +22,6 @@ spec:
     metadata:
       labels: { app: rabbitmq }
     spec:
-      # Tên máy cố định để RabbitMQ tìm lại đúng dữ liệu cũ sau khi khởi động lại
-      hostname: rabbitmq
       nodeSelector:
         hkshop/role: data
       tolerations:
@@ -38,7 +36,9 @@ spec:
               valueFrom: { secretKeyRef: { name: rabbitmq, key: username } }
             - name: RABBITMQ_DEFAULT_PASS
               valueFrom: { secretKeyRef: { name: rabbitmq, key: password } }
-            - { name: RABBITMQ_NODENAME, value: rabbit@rabbitmq }
+            # Tên nút phải theo tên pod: StatefulSet luôn đặt hostname là rabbitmq-0 (giữ nguyên khi khởi động lại nên
+            # tìm lại đúng dữ liệu cũ). Đặt rabbit@rabbitmq sẽ trỏ sang IP của Service và RabbitMQ không khởi động được.
+            - { name: RABBITMQ_NODENAME, value: rabbit@rabbitmq-0 }
             - name: RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS
               value: '+sbwt none +sbwtdcpu none +sbwtdio none'
           readinessProbe:

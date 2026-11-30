@@ -213,3 +213,14 @@ Mẫu một mục:
 - Tạm dừng, tắt 4 máy. Secret lưu trong cụm (cơ sở dữ liệu của k3s trên `san-master`) nên tắt máy không mất.
 - Làm tiếp: bật máy (`san-master` trước), `cd ~/hkshop && git pull && kubectl apply -k infra/k8s`, theo dõi `kubectl -n san get pods -o wide -w`; rồi nạp dữ liệu demo, kiểm tra HTTPS `hktech.space`.
 - Chờ chủ đồ án: có đặt mật khẩu tài khoản demo riêng cho bản công khai không (biến `DEMO_PASSWORD`); đổi mật khẩu ứng dụng Gmail đã lộ trong chat.
+
+### 01/12/2026: Giai đoạn 6. Triển khai lần đầu lên cụm (RabbitMQ lỗi lần 1)
+
+- Làm: bật lại 4 máy; trên `san-master` chạy `kubectl apply -k infra/k8s`, theo dõi `kubectl -n san get pods -o wide -w`.
+- Kết quả: đủ 14 pod được xếp đúng máy (dữ liệu ở `san-data`; mỗi service và web có 1 bản trên mỗi worker). PostgreSQL, Redis, MinIO, web, 4 service đều `1/1 Running` trong khoảng 47 giây. Pod tạm `cm-acme-http-solver` (trả lời câu hỏi xác minh tên miền của Let's Encrypt) chạy xong và tự xóa.
+- Lỗi: `rabbitmq-0` không bao giờ Ready, cứ khoảng 70 giây lại `Error` rồi `CrashLoopBackOff`.
+- Nguyên nhân (dựng lại được trên Docker ở máy dev, ra lỗi `epmd_error,"rabbitmq",address`): StatefulSet luôn đặt hostname của pod là tên pod `rabbitmq-0`, dòng `hostname: rabbitmq` trong file bị bỏ qua. `RABBITMQ_NODENAME=rabbit@rabbitmq` nên trỏ sang IP của Service `rabbitmq` (chỉ mở cổng 5672) thay vì chính pod, RabbitMQ không nói chuyện được với epmd (trình quản lý tên nút của Erlang) và thoát.
+- Sửa: bỏ `hostname`, đặt `RABBITMQ_NODENAME=rabbit@rabbitmq-0`. Thử trên Docker với hostname `rabbitmq-0`: khởi động được, khởi động lại vẫn đọc đúng thư mục dữ liệu cũ.
+- Ghi chú trình bày: RabbitMQ chết mà 4 service vẫn `Running` vì chúng tự nối lại mỗi 5 giây, sự kiện chờ trong bảng outbox. `kubectl kustomize` chỉ kiểm cú pháp, không bắt được loại lỗi này.
+- Warning `missing last-applied-configuration` của `namespace/san`: vô hại, do không gian tên được `create-secrets.sh` tạo bằng `kubectl create` trước đó; `apply` tự bổ sung.
+- Còn phải kiểm: `marketplace-service` có một pod khởi động lại 1 lần lúc đầu (nghi hai bản cùng áp migration, một bản chờ khóa quá lâu); `/data` trên `san-data` đã gắn ổ riêng chưa; chứng chỉ HTTPS.
