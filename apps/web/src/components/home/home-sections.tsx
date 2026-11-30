@@ -9,6 +9,7 @@ import {
   type ProductCardVariant,
 } from '@/components/catalog/product-card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useBanners } from '@/hooks/use-banners';
 import type { CategoryNode, ProductCardData } from '@/lib/catalog-types';
 import { cn } from '@/lib/utils';
 
@@ -308,24 +309,19 @@ export function FeaturedLaptops({ category }: { category: CategoryNode }) {
 }
 
 /**
- * Ảnh thật cho ô quảng cáo laptop (ảnh MacBook Air của apple.com, đặt trong public/home/banners-temp, KHÔNG
- * commit, xem .gitignore). Máy không có file thì ô tự dựng nền tối + ảnh MacBook đã cắt nền.
- */
-const LAPTOP_TILE_PHOTO = '/home/banners-temp/laptop-tile.webp';
-
-/**
  * Ô quảng cáo bên trái khu laptop (rộng bằng 2 thẻ), kiểu ô quảng cáo của apple.com / CellphoneS: ảnh phủ kín
- * ô, lớp tối dần từ góc dưới trái để chữ trắng nổi, nhãn kính mờ, tiêu đề lớn, nút trắng "Khám phá ngay". Rê
- * chuột thì ảnh phóng nhẹ.
+ * ô (admin đặt ở /quan-tri/banner, chưa có thì nền tối + ảnh MacBook đã cắt nền), lớp tối dần từ góc dưới trái
+ * để chữ trắng nổi, nhãn kính mờ, tiêu đề lớn, nút trắng "Khám phá ngay". Rê chuột thì ảnh phóng nhẹ.
  */
 function LaptopPromoTile({ to }: { to: string }) {
   const [photoFailed, setPhotoFailed] = useState(false);
+  const banner = useBanners().data?.find((b) => b.slot === 'LAPTOP');
   return (
     <Link
-      to={to}
+      to={banner?.link ?? to}
       className="group relative isolate col-span-2 flex min-h-72 flex-col justify-end overflow-hidden rounded-2xl bg-charcoal p-6 text-white focus-visible:ring-2 focus-visible:ring-champagne focus-visible:outline-none md:col-span-4 md:min-h-80 md:p-7 lg:col-span-2"
     >
-      {photoFailed ? (
+      {!banner || photoFailed ? (
         <>
           {/* Không có ảnh thật: nền than chuyển sắc, quầng sáng xanh, MacBook đã cắt nền */}
           <div
@@ -343,7 +339,7 @@ function LaptopPromoTile({ to }: { to: string }) {
         </>
       ) : (
         <img
-          src={LAPTOP_TILE_PHOTO}
+          src={banner.imageUrl}
           alt=""
           aria-hidden
           loading="lazy"

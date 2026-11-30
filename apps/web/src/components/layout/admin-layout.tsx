@@ -52,6 +52,7 @@ const GROUPS: AdminMenuGroup[] = [
     title: 'Hệ thống',
     items: [
       { to: '/quan-tri/cau-hinh', label: 'Cấu hình chính sách', any: ['SYSTEM', 'FINANCE'] },
+      { to: '/quan-tri/banner', label: 'Banner trang chủ', any: ['SYSTEM'] },
       { to: '/quan-tri/nguoi-dung', label: 'Người dùng và quyền', any: ['SYSTEM'] },
       { to: '/quan-tri/nhat-ky', label: 'Nhật ký thao tác', any: ['SYSTEM'] },
       { to: '/quan-tri/tro-ly-ai', label: 'Trợ lý AI', any: ['SYSTEM'] },

@@ -811,3 +811,18 @@ Quy tắc chung:
 Công cụ trợ lý gọi (không phải API công khai): `search_products`, `get_product`, `compare_products`, `get_offers`, `get_policies`, `get_my_orders` (`src/assistant/assistant.tools.ts`).
 
 Kiểm chất lượng bằng Gemini thật: `pnpm --filter @san/marketplace-service eval:assistant -- --model <tên model>` (48 câu hỏi trên dữ liệu demo, gồm nhóm giọng văn; câu khuôn kiểu "Chắc chắn rồi", "Dưới đây là" bị tính trượt; báo cáo ở `services/marketplace-service/eval-results/`).
+
+## 12. Banner trang chủ (ADM-03)
+
+Chủ đồ án duyệt 01/12/2026 (thêm bảng `banners`). Vị trí: `HERO` (banner trượt, hiện tối đa 8), `SIDE` (2 ô nhỏ), `LAPTOP` (1 ảnh nền ô quảng cáo laptop). Vị trí chưa có banner đang hiện thì web dùng ảnh HK Shop có sẵn.
+
+### marketplace-service (`/api/market/v1`)
+
+| API | Ai gọi | Mã | Quy tắc |
+| --- | --- | --- | --- |
+| GET `/banners` | Mọi người | ADM-03 | Banner không ẩn, theo `sort` rồi thời điểm tạo, đúng số chỗ mỗi vị trí: `{ id, slot, imageUrl, alt, link }`. |
+| GET `/admin/banners` | Admin `SYSTEM` | ADM-03 | Mọi banner, thêm `sort, hidden, createdAt`. |
+| POST `/uploads/banner-image` | Admin `SYSTEM` | ADM-03 | JPG/PNG/WebP, tối đa 3 MB (`BANNER_MAX_MB`). Trả `{ url }`. Lỗi như các API tải ảnh khác. |
+| POST `/admin/banners` | Admin `SYSTEM` | ADM-03 | `{ slot, imageUrl, alt, link, sort?, hidden? }`. Ảnh không tải từ API trên → 400 `INVALID_BANNER_IMAGE`. `link` chỉ là trang trong sàn (bắt đầu bằng một dấu `/`). Ghi nhật ký `CREATE_BANNER`. |
+| PATCH `/admin/banners/{bannerId}` | Admin `SYSTEM` | ADM-03 | Gửi mục muốn đổi. Ghi nhật ký `UPDATE_BANNER` khi có thay đổi. |
+| DELETE `/admin/banners/{bannerId}` | Admin `SYSTEM` | ADM-03 | Xóa hẳn (file ảnh giữ trong MinIO). Ghi nhật ký `DELETE_BANNER`. |

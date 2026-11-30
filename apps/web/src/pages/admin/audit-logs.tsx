@@ -81,6 +81,9 @@ export const AUDIT_ACTIONS: Record<string, { label: string; source: SourceKey }>
   CREATE_CATEGORY: { label: 'Thêm danh mục', source: 'market' },
   UPDATE_CATEGORY: { label: 'Sửa danh mục', source: 'market' },
   DELETE_CATEGORY: { label: 'Xóa danh mục', source: 'market' },
+  CREATE_BANNER: { label: 'Thêm banner', source: 'market' },
+  UPDATE_BANNER: { label: 'Sửa banner', source: 'market' },
+  DELETE_BANNER: { label: 'Xóa banner', source: 'market' },
   CREATE_VOUCHER: { label: 'Tạo voucher sàn', source: 'market' },
   UPDATE_VOUCHER: { label: 'Sửa voucher sàn', source: 'market' },
   END_VOUCHER: { label: 'Kết thúc voucher sàn', source: 'market' },
@@ -106,6 +109,7 @@ const TARGET_TYPES: Record<string, string> = {
   RETURN: 'Yêu cầu trả hàng',
   CATEGORY: 'Danh mục',
   VOUCHER: 'Voucher',
+  BANNER: 'Banner trang chủ',
 };
 
 /** Trang xem đối tượng (có trang riêng thì mở được từ nhật ký) */

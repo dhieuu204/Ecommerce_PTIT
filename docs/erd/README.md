@@ -152,6 +152,12 @@ Bảng cũ đổi: `order_items` thêm `flash_sale_item_id` → flash_sale_items
 | --- | --- | --- | --- |
 | `assistant_chats` | Sau P7 | id, user_id<br>messages (JSON: các lượt hỏi đáp, mã ngắn đã nhắc, câu gợi ý, đánh giá hữu ích, model, công cụ, thời gian)<br>refs (JSON: mã ngắn P1/D1 → mã sản phẩm/đơn)<br>message_count, token_count<br>busy_until (khóa khi đang trả lời)<br>created_at, updated_at | Cuộc trò chuyện với trợ lý AI tư vấn mua hàng (AI-01..05). Tin nhắn gộp vào cột JSON thay vì bảng con. |
 
+### Banner trang chủ (sau P7)
+
+| Bảng | Phase | Cột chính | Ghi chú |
+| --- | --- | --- | --- |
+| `banners` | Sau P7 | id<br>slot (HERO, SIDE, LAPTOP)<br>image_url, alt, link<br>sort, hidden<br>created_at | Banner trang chủ do admin đổi (ADM-03). Vị trí chưa có banner thì web dùng ảnh HK Shop có sẵn. |
+
 Voucher Free Ship (VCH-04): `vouchers.discount_type` thêm `SHIPPING` (chỉ voucher sàn, `value` = giảm phí ship tối đa); `orders` thêm `shipping_voucher_id`, `shipping_voucher_code`, `shipping_discount`; `shop_orders` thêm `shipping_discount`.
 
 Bảng cũ đổi ở P7: `products` thêm `commission_rate` (phần vạn, trống = không bật); `order_items` thêm `commission_rate`, `commission` (chụp lúc đặt); `shop_orders` thêm `affiliate_id` → affiliates, `affiliate_click_id`, `commission`.

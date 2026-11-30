@@ -190,6 +190,7 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | MSG-02 | Thông báo theo sự kiện | Buyer/Seller/Admin | M | P6 | Đơn/tiền/chat tạo thông báo đúng người, không lộ dữ liệu; event trùng không spam. |
 | ADM-01 | Cấu hình chính sách | Admin đúng quyền | U/M/P/A | P1–P5 | Mỗi cấu hình có chủ sở hữu rõ ở service tương ứng; phiên bản mới không sửa ngược đơn đã chốt. |
 | ADM-02 | Nhật ký thao tác | Admin đúng quyền | U/M/P/A | P1–P6 | Mỗi service ghi ai/làm gì/đối tượng/lý do/thời điểm và mã liên kết; admin xem được theo quyền. |
+| ADM-03 | Banner trang chủ | Admin `SYSTEM` | M, web | Sau P7 | Thêm, sửa, ẩn, xóa, xếp thứ tự banner theo vị trí; ảnh tải lên MinIO; đường dẫn chỉ trong sàn; có nhật ký; chưa có banner thì dùng ảnh HK Shop. |
 | RPT-01 | Báo cáo vận hành shop/sàn | Seller/Admin | M | P6 | Thống kê đơn, bán hàng, tỷ lệ hủy/hoàn và hiệu quả voucher có định nghĩa thống nhất. |
 | RPT-02 | Báo cáo tài chính | Seller/Admin tài chính | P | P6 | Phân biệt giá trị đơn, tiền thực thu, khoản hoàn, trợ giá, phí và khoản phải trả seller. |
 

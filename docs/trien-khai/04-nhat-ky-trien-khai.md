@@ -241,3 +241,17 @@ Mẫu một mục:
 
 - CI cho commit `40e9fcd` xanh, image đã có trên ghcr. Đổi tag trong `infra/k8s/jobs` sang `40e9fcd`.
 - Ứng dụng đang chạy giữ tag `1f3d636`: từ đó tới `40e9fcd` chỉ đổi script nạp dữ liệu demo, code chạy của service không đổi nên không cần khởi động lại.
+
+### 01/12/2026: Giai đoạn 6. HTTPS chạy; nguyên nhân pod marketplace khởi động lại
+
+- Kết quả: chứng chỉ `hktech-space-tls` READY True; `curl -sI https://hktech.space` trả `HTTP/2 200`.
+- Pod `marketplace-service` khởi động lại 1 lần: log lần chạy trước báo PostgreSQL phát hiện deadlock (`deadlock.c`, `DeadLockReport`), không phải do chờ khóa migration như nghi ban đầu.
+- Suy luận từ code (chưa có dòng log chỉ thẳng hàm gây lỗi): hai bản cùng khởi động trên database trống, cùng tạo hàng đợi pg-boss lần đầu. `boss.createQueue` (pg-boss 10.4.2) tạo bảng con và khóa ngoại nhưng không giữ khóa tư vấn như lúc tạo schema, trong khi bản kia đã bắt đầu đọc hàng đợi; `JobService.onApplicationBootstrap` không bắt lỗi này nên tiến trình thoát. Kubernetes khởi động lại pod và lần sau chạy được.
+- Mức độ: pod tự phục hồi sau một lần khởi động lại. Hàng đợi đã có thì `createQueue` không làm gì, nên chỉ có thể gặp lại khi thêm job mới hoặc dựng database mới. Đề xuất thử lại vài lần khi gặp mã lỗi 40P01 ở `packages/nest-common` (gói dùng chung 4 service, chờ chủ đồ án duyệt).
+
+### 01/12/2026: Banner trang chủ trên bản công khai (ADM-03)
+
+- Bối cảnh: `hktech.space` không có banner mượn vì thư mục `banners-temp` không nằm trong Git, image web do CI build không có.
+- Các cách đã cân nhắc: commit ảnh vào Git (ảnh mượn nằm công khai trong lịch sử); build web từ laptop (tốn 4G, cần token, CI ghi đè); thêm đường Ingress tới MinIO rồi chép ảnh bằng lệnh.
+- Quyết định (chủ đồ án): làm **trang admin quản lý banner** (`/quan-tri/banner`, quyền `SYSTEM`), ảnh tải lên qua marketplace-service vào MinIO. Thêm 1 bảng `banners`. Bỏ việc đọc `banners-temp` trong code web.
+- Cũng dùng làm lần thử đầu tiên việc cập nhật bản mới trên cụm (migration tự chạy khi pod mới khởi động, pod thay dần).

@@ -24,6 +24,7 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { ChatModule } from './chat/chat.module';
 import { AffiliatesModule } from './affiliates/affiliates.module';
 import { FlashSalesModule } from './flash-sales/flash-sales.module';
+import { BannersModule } from './banners/banners.module';
 import { AssistantModule } from './assistant/assistant.module';
 
 // Mỗi nhóm nghiệp vụ là một module riêng trong src/<ten-module>/ (xem CLAUDE.md, mục Quy ước code).
@@ -57,6 +58,8 @@ import { AssistantModule } from './assistant/assistant.module';
     // Trợ lý AI tư vấn mua hàng (AI-01..05)
     AssistantModule,
     CategoriesModule,
+    // Banner trang chủ (ADM-03)
+    BannersModule,
     ProductsModule,
     ReportsModule,
     // Sau ShopsModule: GET /shops/{shopId} (công khai) không được che GET /shops/me

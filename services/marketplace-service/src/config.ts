@@ -38,6 +38,8 @@ export class AppConfig {
   readonly logoMaxMb = num('SHOP_LOGO_MAX_MB', 2);
   /** Ảnh bìa gian hàng (SHP-07) */
   readonly coverMaxMb = num('SHOP_COVER_MAX_MB', 3);
+  /** Ảnh banner trang chủ tối đa (MB) (ADM-03) */
+  readonly bannerMaxMb = num('BANNER_MAX_MB', 3);
 
   /** Giỏ hàng tối đa bao nhiêu dòng (CRT-01) */
   readonly cartMaxItems = num('CART_MAX_ITEMS', 100);

@@ -1187,6 +1187,33 @@ model AssistantChat {
   @@map("assistant_chats")
 }
 
+/// Chỗ hiện banner trên trang chủ
+enum BannerSlot {
+  /// Banner trượt lớn
+  HERO
+  /// 2 ô nhỏ cạnh banner trượt
+  SIDE
+  /// Ảnh ô quảng cáo khu laptop
+  LAPTOP
+}
+
+/// Banner trang chủ do admin đổi (ADM-03). Chỗ nào chưa có banner thì web dùng ảnh HK Shop có sẵn
+model Banner {
+  id        String     @id @default(uuid()) @db.Uuid
+  slot      BannerSlot
+  imageUrl  String     @map("image_url") @db.VarChar(500)
+  /// Mô tả ảnh cho trình đọc màn hình
+  alt       String     @db.VarChar(150)
+  /// Trang mở khi bấm, luôn là đường dẫn trong sàn, ví dụ /danh-muc/laptop
+  link      String     @db.VarChar(300)
+  /// Số nhỏ đứng trước
+  sort      Int        @default(0)
+  hidden    Boolean    @default(false)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("banners")
+}
+
 /// Sự kiện chờ gửi lên RabbitMQ. Ghi cùng lúc (cùng giao dịch) với dữ liệu nghiệp vụ, tiến trình riêng gửi đi.
 model OutboxEvent {
   /// = eventId của sự kiện

@@ -609,6 +609,11 @@ export const router = createBrowserRouter([
                 element: <RequirePermission any={['SYSTEM']} />,
                 children: [
                   {
+                    path: 'banner',
+                    lazy: () =>
+                      import('@/pages/admin/banners').then((m) => ({ Component: m.BannersPage })),
+                  },
+                  {
                     path: 'nguoi-dung',
                     lazy: () =>
                       import('@/pages/admin/users').then((m) => ({ Component: m.UsersPage })),

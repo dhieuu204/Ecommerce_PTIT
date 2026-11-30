@@ -1,7 +1,7 @@
 import { Controller, HttpCode, Logger, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { AppError, CurrentUser, type AuthUser } from '@san/nest-common';
+import { AppError, CurrentUser, RequirePermissions, type AuthUser } from '@san/nest-common';
 import { randomUUID } from 'node:crypto';
 import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
@@ -23,6 +23,9 @@ export const returnImagePrefix = (userId: string) => `return-images/${userId}/`;
 
 /** Thư mục ảnh đánh giá của một người, bucket công khai; khi gửi đánh giá kiểm ảnh nằm trong đây (P6: ENG-01). */
 export const reviewImagePrefix = (userId: string) => `review-images/${userId}/`;
+
+/** Thư mục ảnh banner trang chủ; khi lưu banner kiểm ảnh nằm trong đây (ADM-03) */
+export const BANNER_IMAGE_PREFIX = 'banners/';
 
 /** Giới hạn cứng khi nhận file, lớn hơn mức cho phép để còn trả câu báo lỗi tiếng Việt */
 const HARD_LIMIT_BYTES = 10 * 1024 * 1024;
@@ -165,6 +168,28 @@ export class UploadsController {
       reviewImagePrefix(user.id),
       this.config.reviewImageMaxMb,
       'Vui lòng chọn ảnh.',
+    );
+  }
+
+  /** Tải ảnh banner trang chủ: JPG/PNG/WebP, tối đa 3 MB. Trả đường dẫn để lưu banner (ADM-03) */
+  @Post('banner-image')
+  @RequirePermissions('SYSTEM')
+  @HttpCode(201)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+  })
+  @ApiResponse({ status: 400, description: 'FILE_REQUIRED, INVALID_IMAGE hoặc FILE_TOO_LARGE' })
+  @ApiResponse({ status: 503, description: 'STORAGE_UNAVAILABLE: chưa lưu được ảnh' })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: HARD_LIMIT_BYTES, files: 1 } }))
+  async bannerImage(
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<{ url: string }> {
+    return this.save(
+      file,
+      BANNER_IMAGE_PREFIX,
+      this.config.bannerMaxMb,
+      'Vui lòng chọn ảnh banner.',
     );
   }
 

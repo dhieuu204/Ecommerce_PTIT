@@ -22,7 +22,7 @@ services/*/generated/
 # Báo cáo đánh giá trợ lý AI (pnpm eval:assistant), chứa câu trả lời thật của Gemini
 services/*/eval-results/
 
-# Ảnh banner mượn tạm (trang hãng) chỉ để trên máy chủ đồ án, không commit; thiếu thì web dùng banner HK Shop
+# Ảnh banner mượn tạm (trang hãng) chỉ để trên máy chủ đồ án, không commit; đưa lên web qua trang /quan-tri/banner
 apps/web/public/home/banners-temp/
 
 # Khóa thật để tạo Secret k8s (infra/k8s/secrets/create-secrets.sh), không commit

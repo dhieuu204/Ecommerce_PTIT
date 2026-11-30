@@ -1,6 +1,8 @@
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { Skeleton } from '@/components/ui/skeleton';
+import { type BannerSlot, useBanners } from '@/hooks/use-banners';
 import { cn } from '@/lib/utils';
 
 /** Một banner chỉ là ảnh (chữ nằm sẵn trong ảnh), bấm vào thì sang trang tương ứng */
@@ -12,61 +14,38 @@ interface BannerImage {
 }
 
 interface Banner extends BannerImage {
-  /**
-   * Ảnh mượn tạm trên máy chủ đồ án (public/home/banners-temp, KHÔNG commit, xem .gitignore). Có file thì
-   * hiện ảnh này; máy khác không có file thì tự dùng banner HK Shop ở trên.
-   */
-  temp?: BannerImage;
+  /** Ảnh HK Shop thế vào khi ảnh admin tải lên không mở được */
+  fallback?: BannerImage;
 }
 
 /** Mỗi banner hiện bao lâu trước khi tự chuyển */
 const SLIDE_MS = 6000;
 
 /**
- * Ảnh banner đặt ở public/home/banners (chưa có bảng banner do admin đổi). Ảnh hiện tại là ảnh tạm của HK
- * Shop, dựng bằng scripts/render-home-banners.mjs từ ảnh sản phẩm demo; có ảnh thiết kế thật thì chỉ cần
- * thay file cùng tên. Khung banner tỉ lệ 23:10 (như banner các trang bán lẻ); ảnh khác tỉ lệ bị cắt bớt mép.
+ * Banner HK Shop có sẵn (public/home/banners, dựng bằng scripts/render-home-banners.mjs từ ảnh sản phẩm demo),
+ * dùng khi admin chưa đặt banner cho vị trí đó (trang /quan-tri/banner, ADM-03). Khung banner tỉ lệ 23:10;
+ * ảnh khác tỉ lệ bị cắt bớt mép.
  */
 const SLIDES: Banner[] = [
   {
     src: '/home/banners/hero-dien-thoai.webp',
     alt: 'iPhone, Galaxy chính hãng: giá tốt mỗi ngày từ các shop đã được sàn kiểm duyệt',
     to: '/danh-muc/dien-thoai',
-    temp: {
-      src: '/home/banners-temp/hero-1.webp',
-      alt: 'Sony Xperia 1 VII',
-      to: '/danh-muc/dien-thoai',
-    },
   },
   {
     src: '/home/banners/hero-laptop.webp',
     alt: 'Mỏng nhẹ, mạnh mẽ: MacBook, iPad và laptop Windows, giao tận nơi qua GHN',
     to: '/danh-muc/laptop',
-    temp: {
-      src: '/home/banners-temp/hero-2.webp',
-      alt: 'OPPO Find X10 Series',
-      to: '/danh-muc/dien-thoai',
-    },
   },
   {
     src: '/home/banners/hero-am-thanh.webp',
     alt: 'Nghe thật hay, đeo thật chất: tai nghe, đồng hồ thông minh từ các shop uy tín',
     to: '/danh-muc/am-thanh',
-    temp: {
-      src: '/home/banners-temp/hero-3.webp',
-      alt: 'Sennheiser Momentum True Wireless 5',
-      to: '/danh-muc/am-thanh',
-    },
   },
   {
     src: '/home/banners/hero-phu-kien.webp',
     alt: 'Phụ kiện chính hãng: sạc nhanh, ốp lưng, pin dự phòng từ nhiều shop',
     to: '/danh-muc/phu-kien',
-    temp: {
-      src: '/home/banners-temp/hero-4.webp',
-      alt: 'Samsung Galaxy Z Fold8, Flip8',
-      to: '/danh-muc/dien-thoai',
-    },
   },
 ];
 
@@ -75,28 +54,32 @@ const SIDE_BANNERS: Banner[] = [
     src: '/home/banners/side-cod.webp',
     alt: 'Nhận hàng rồi mới trả tiền: thanh toán khi nhận hàng (COD)',
     to: '/tim-kiem?sort=best_selling',
-    temp: {
-      src: '/home/banners-temp/side-1.webp',
-      alt: 'iPhone 18 Pro',
-      to: '/danh-muc/dien-thoai',
-    },
   },
   {
     src: '/home/banners/side-nhieu-shop.webp',
     alt: 'Một giỏ hàng, nhiều shop: thanh toán một lần qua VNPay',
     to: '/tim-kiem?sort=newest',
-    temp: {
-      src: '/home/banners-temp/side-2.webp',
-      alt: 'Samsung Galaxy A57, A37 5G',
-      to: '/danh-muc/dien-thoai',
-    },
   },
 ];
 
-/** Ảnh tạm nếu có file, không thì banner HK Shop; trả thêm hàm báo lỗi tải để lùi về ảnh HK Shop */
+/** Ảnh của banner; tải lỗi thì lùi về ảnh HK Shop */
 function useBannerImage(b: Banner): [BannerImage, () => void] {
   const [failed, setFailed] = useState(false);
-  return [b.temp && !failed ? b.temp : b, () => setFailed(true)];
+  return [failed && b.fallback ? b.fallback : b, () => setFailed(true)];
+}
+
+/** Banner admin đặt cho một vị trí; chưa có thì banner HK Shop. null = đang tải */
+function useSlotBanners(slot: BannerSlot, defaults: Banner[]): Banner[] | null {
+  const q = useBanners();
+  if (q.isPending) return null;
+  const own = (q.data ?? []).filter((b) => b.slot === slot);
+  if (own.length === 0) return defaults;
+  return own.map((b, i) => ({
+    src: b.imageUrl,
+    alt: b.alt,
+    to: b.link,
+    fallback: defaults[i % defaults.length],
+  }));
 }
 
 /** Một slide của banner trượt: ảnh phủ kín khung, mờ dần khi chuyển */
@@ -167,10 +150,10 @@ function Arrow({ dir, onClick }: { dir: 'prev' | 'next'; onClick: () => void }) 
 }
 
 /** Banner trượt bên trái: ảnh mờ dần sang ảnh sau, mũi tên hiện khi rê chuột, chấm chọn banner ở dưới */
-function HeroCarousel() {
+function HeroCarousel({ slides }: { slides: Banner[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const count = SLIDES.length;
+  const count = slides.length;
   const go = (i: number) => setIndex((i + count) % count);
 
   // Tự chuyển sau 6 giây; dừng khi rê chuột/focus; người dùng chọn giảm chuyển động thì không tự chuyển
@@ -204,16 +187,20 @@ function HeroCarousel() {
       }}
       onTouchEnd={onTouchEnd}
     >
-      {SLIDES.map((s, i) => (
+      {slides.map((s, i) => (
         <HeroSlide key={s.src} banner={s} active={i === index} first={i === 0} />
       ))}
 
-      <Arrow dir="prev" onClick={() => go(index - 1)} />
-      <Arrow dir="next" onClick={() => go(index + 1)} />
+      {count > 1 && (
+        <>
+          <Arrow dir="prev" onClick={() => go(index - 1)} />
+          <Arrow dir="next" onClick={() => go(index + 1)} />
+        </>
+      )}
 
       {/* Chấm chọn banner: chấm đang xem dài ra thành vạch cam */}
       <div className="absolute inset-x-0 bottom-3 z-20 flex items-center justify-center gap-1 md:bottom-4">
-        {SLIDES.map((s, i) => (
+        {slides.map((s, i) => (
           <button
             key={s.src}
             type="button"
@@ -241,14 +228,28 @@ function HeroCarousel() {
  * không tự chuyển.
  */
 export function HomeHero() {
+  const slides = useSlotBanners('HERO', SLIDES);
+  const own = useSlotBanners('SIDE', SIDE_BANNERS);
+  // Khung có 2 ô: admin mới đặt một banner thì ô còn lại dùng banner HK Shop
+  const side = own && [...own, ...SIDE_BANNERS.slice(own.length)];
   return (
     <section className="mx-auto max-w-7xl px-4 pt-4 md:pt-5">
       <div className="grid gap-3 lg:grid-cols-[2fr_1fr] lg:gap-4">
-        <HeroCarousel />
+        {slides ? (
+          // Danh sách đổi thì dựng lại từ banner đầu
+          <HeroCarousel key={slides.map((s) => s.src).join()} slides={slides} />
+        ) : (
+          <Skeleton className="aspect-[23/10] rounded-3xl" />
+        )}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:grid-rows-2 lg:gap-4">
-          {SIDE_BANNERS.map((b) => (
-            <SideBanner key={b.src} banner={b} />
-          ))}
+          {side
+            ? side.map((b) => <SideBanner key={b.src} banner={b} />)
+            : SIDE_BANNERS.map((b) => (
+                <Skeleton
+                  key={b.src}
+                  className="aspect-[23/10] size-full rounded-3xl lg:aspect-auto"
+                />
+              ))}
         </div>
       </div>
     </section>
