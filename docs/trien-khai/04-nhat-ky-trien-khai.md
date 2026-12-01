@@ -309,3 +309,11 @@ Mẫu một mục:
 - Migration mới tự áp khi pod khởi động, chỉ thêm bảng, cột và giá trị mới: user `add_avatar_email_change`, marketplace `add_buyer_tools` (bảng `saved_vouchers`, `buyer_profiles`, cột `shop_orders.buyer_note`). Đã thử trên bản sao dữ liệu dev: chạy liền các migration đợt 2 đến 5 không lỗi.
 - Checkout giờ chỉ tự áp voucher đã lưu trong kho. Sau khi cập nhật, chạy lại seed demo để kết thúc 10 mã cũ, tạo bộ mã mới và lưu sẵn 4 mã cho người mua demo.
 - user-service kiểm ảnh đại diện theo `PUBLIC_FILE_URL` (đã có trong ConfigMap `app-config`), không cần thêm khóa Secret.
+
+### 01/12/2026: Đổi tag sang `7a22b48` (đợt 6: công cụ quản trị)
+
+- CI cho `7a22b48` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `75f60cb` sang `7a22b48`. Cụm vẫn chưa chạy bản nào sau `1f3d636`, nên lần cập nhật tới gồm banner và cả 6 đợt.
+- Migration mới tự áp khi pod khởi động: marketplace `add_admin_tools`, approval `add_review_moderation`. Đã thử cả hai trên bản sao dữ liệu dev, chạy 4 service với sự kiện thật qua RabbitMQ.
+- Khác các đợt trước: `add_admin_tools` đổi kiểu cột `returns.reason` và thêm cột bắt buộc `reason_label`. Trong lúc thay pod, pod marketplace bản cũ không tạo được yêu cầu trả hàng (vài chục giây). Quay lại image cũ thì chức năng này cũng hỏng, phải khôi phục database từ bản sao lưu.
+- approval-service bản mới gọi `GET /reasons` và `/admin/products` của marketplace, nên để marketplace cập nhật xong trước hoặc cùng lúc.
+- Không có khóa Secret mới. `MARKETPLACE_API_URL` và `USER_API_URL` đã có trong ConfigMap `app-config`.
