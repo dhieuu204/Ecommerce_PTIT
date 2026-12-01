@@ -59,6 +59,10 @@ export function RealtimeConnector() {
         qc.setQueryData(NOTIFICATIONS_UNREAD_KEY, p.unreadCount);
         void qc.invalidateQueries({ queryKey: [...NOTIFICATIONS_KEY, 'list'] });
       });
+      // Thông báo gửi nhóm hoặc thu hồi (MSG-03): tải lại hộp thông báo
+      socket.on('notification:refresh', () => {
+        void qc.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
+      });
       socket.on('chat:message', (p: { conversationId: string; message: ChatMessage }) => {
         appendMessage(qc, p.message);
         void qc.invalidateQueries({ queryKey: conversationKey(p.conversationId) });

@@ -17,6 +17,7 @@ import { ProductsModule } from './products/products.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { ReturnsModule } from './returns/returns.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { ReasonsModule } from './reasons/reasons.module';
 import { ReportsModule } from './reports/reports.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { ReviewsModule } from './reviews/reviews.module';
@@ -31,6 +32,7 @@ import { SectionsModule } from './sections/sections.module';
 import { SiteModule } from './site/site.module';
 import { BannersModule } from './banners/banners.module';
 import { BrandsModule } from './brands/brands.module';
+import { AnnouncementsModule } from './announcements/announcements.module';
 import { AssistantModule } from './assistant/assistant.module';
 import { BuyerProfilesModule } from './buyer-profiles/buyer-profiles.module';
 
@@ -49,7 +51,9 @@ import { BuyerProfilesModule } from './buyer-profiles/buyer-profiles.module';
     SettingsModule.forRoot(MARKET_SETTINGS),
     CoreModule,
     NotificationsModule,
+    AnnouncementsModule,
     BuyerProfilesModule,
+    ReasonsModule,
     RealtimeModule,
     ChatModule,
     LocationsModule,

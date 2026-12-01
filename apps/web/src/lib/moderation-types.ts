@@ -1,8 +1,6 @@
 // Kiểu dữ liệu báo cáo vi phạm và kiểm duyệt (P6, MOD-01): API của approval-service
 
 export type ReportTarget = 'PRODUCT' | 'SHOP';
-export type ReportReason =
-  'COUNTERFEIT' | 'PROHIBITED' | 'SCAM' | 'WRONG_INFO' | 'OFFENSIVE' | 'OTHER';
 export type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
 export type ReportDecision = 'REMOVE_PRODUCT' | 'SUSPEND_SHOP' | 'DISMISS';
 
@@ -16,7 +14,9 @@ export interface Report {
   /** Ảnh sản phẩm (hoặc logo shop) lúc báo cáo */
   targetImage: string | null;
   shopId: string;
-  reason: ReportReason;
+  /** Mã lý do và chữ của lý do lúc báo cáo (ADM-07) */
+  reason: string;
+  reasonLabel: string;
   note: string;
   /** Khóa ảnh bằng chứng (report-images/<userId>/<file>): xem qua marketplace, cần đăng nhập */
   images: string[];

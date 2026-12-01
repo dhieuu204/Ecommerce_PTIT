@@ -1,10 +1,26 @@
-import { Body, Controller, Delete, Get, Param, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { AppError, CurrentUser, ParseIdPipe, Public, type AuthUser } from '@san/nest-common';
+import {
+  AppError,
+  CurrentUser,
+  ParseIdPipe,
+  Public,
+  RequirePermissions,
+  type AuthUser,
+} from '@san/nest-common';
 import type { Page } from '@san/shared';
-import { FlashSaleListQuery, FlashSlotQuery, RegisterFlashSaleDto } from './dto/flash-sale.dto';
+import {
+  CancelFlashHoursQuery,
+  FlashSaleListQuery,
+  FlashSlotQuery,
+  ModerateFlashItemDto,
+  RegisterFlashSaleDto,
+  SetFlashHoursDto,
+} from './dto/flash-sale.dto';
+import { FlashHoursService, type FlashHoursView } from './flash-hours.service';
 import {
   FlashSalesService,
+  type AdminFlashProduct,
   type FlashSaleCard,
   type FlashSlotView,
   type SellerFlashOverview,
@@ -88,5 +104,77 @@ export class SellerFlashSalesController {
     @Query() q: FlashSlotQuery,
   ): Promise<SellerFlashProduct[]> {
     return this.flash.remove(user, productId, slotRequired(q));
+  }
+}
+
+/** Admin: khung giờ Flash Sale (FLS-04, SYSTEM) và gỡ hàng khỏi khung (FLS-05, MODERATION) */
+@ApiTags('Admin: Flash Sale')
+@ApiBearerAuth()
+@RequirePermissions('SYSTEM', 'MODERATION')
+@Controller('admin/flash-sales')
+export class AdminFlashSalesController {
+  constructor(
+    private readonly flash: FlashSalesService,
+    private readonly hours: FlashHoursService,
+  ) {}
+
+  /** Giờ đang dùng, lần đổi đang chờ, giờ mặc định */
+  @Get('hours')
+  view(): Promise<FlashHoursView> {
+    return this.hours.view();
+  }
+
+  /** Đặt khung giờ mới từ một ngày. Có hàng ở khung bị bỏ mà chưa `force` → 409 kèm số sản phẩm, số shop */
+  @Put('hours')
+  @RequirePermissions('SYSTEM')
+  @ApiResponse({
+    status: 409,
+    description: 'FLASH_SLOTS_IN_USE (details: slots, products, shops): gửi lại với force = true',
+  })
+  set(@CurrentUser() admin: AuthUser, @Body() dto: SetFlashHoursDto): Promise<FlashHoursView> {
+    return this.hours.set(admin, dto);
+  }
+
+  /** Bỏ lần đổi khung giờ đang chờ */
+  @Delete('hours/next')
+  @RequirePermissions('SYSTEM')
+  @ApiResponse({ status: 409, description: 'FLASH_SLOTS_IN_USE' })
+  cancel(
+    @CurrentUser() admin: AuthUser,
+    @Query() q: CancelFlashHoursQuery,
+  ): Promise<FlashHoursView> {
+    return this.hours.cancelNext(admin, q.force ?? false);
+  }
+
+  /** Sản phẩm đăng ký trong một khung, kể cả sản phẩm đã gỡ */
+  @Get()
+  list(@Query() q: FlashSlotQuery): Promise<AdminFlashProduct[]> {
+    return this.flash.adminList(slotRequired(q));
+  }
+
+  /** Gỡ một sản phẩm khỏi khung đang chạy hoặc sắp tới. Báo shop, ghi nhật ký */
+  @Post('remove')
+  @HttpCode(200)
+  @RequirePermissions('MODERATION')
+  @ApiResponse({ status: 403, description: 'SELF_MODERATION_FORBIDDEN' })
+  @ApiResponse({ status: 404, description: 'NOT_FOUND: sản phẩm không có trong khung' })
+  @ApiResponse({ status: 409, description: 'ALREADY_REMOVED, FLASH_SALE_ENDED' })
+  remove(
+    @CurrentUser() admin: AuthUser,
+    @Body() dto: ModerateFlashItemDto,
+  ): Promise<AdminFlashProduct[]> {
+    return this.flash.moderate(admin, 'REMOVE', dto);
+  }
+
+  /** Trả sản phẩm đã gỡ về khung chưa kết thúc */
+  @Post('restore')
+  @HttpCode(200)
+  @RequirePermissions('MODERATION')
+  @ApiResponse({ status: 409, description: 'NOT_REMOVED, FLASH_SALE_ENDED' })
+  restore(
+    @CurrentUser() admin: AuthUser,
+    @Body() dto: ModerateFlashItemDto,
+  ): Promise<AdminFlashProduct[]> {
+    return this.flash.moderate(admin, 'RESTORE', dto);
   }
 }

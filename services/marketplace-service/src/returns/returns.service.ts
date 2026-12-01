@@ -12,14 +12,10 @@ import { AppConfig } from '../config';
 import { OrderLifecycle, type Actor } from '../orders/order-lifecycle.service';
 import { PrismaService } from '../prisma.service';
 import { requireSellerShop } from '../products/seller-shop';
+import { ReasonsService } from '../reasons/reasons.service';
 import { MarketSetting } from '../settings';
 import { ShipmentsService } from '../shipping/shipments.service';
-import {
-  Prisma,
-  type ReturnReason,
-  type ReturnStatus,
-  type ShipmentStatus,
-} from '../../generated/prisma';
+import { Prisma, type ReturnStatus, type ShipmentStatus } from '../../generated/prisma';
 import type {
   AcceptReturnDto,
   CreateReturnDto,
@@ -73,7 +69,9 @@ export interface ReturnView {
   /** Mã đơn con + "-TH" */
   code: string;
   status: ReturnStatus;
-  reason: ReturnReason;
+  reason: string;
+  /** Chữ của lý do lúc người mua gửi */
+  reasonLabel: string;
   description: string;
   /** Khóa ảnh bằng chứng; xem qua GET /return-images/{khóa} */
   images: string[];
@@ -195,6 +193,7 @@ export class ReturnsService {
     private readonly shipments: ShipmentsService,
     private readonly settings: SettingsService,
     private readonly config: AppConfig,
+    private readonly reasons: ReasonsService,
   ) {}
 
   // ===== Người mua =====
@@ -222,6 +221,8 @@ export class ReturnsService {
     }
     const replay = await this.findReplay(user.id, requestKey);
     if (replay) return this.buyerDetail(user.id, replay);
+    const reason = await this.reasons.find('RETURN', dto.reason);
+    if (!reason) throw invalid('reason', 'Lý do này không còn dùng, bạn chọn lại lý do trả hàng.');
     const images = this.checkImages(user, dto.images, 1);
     const picks = dto.items;
     if (new Set(picks.map((p) => p.orderItemId)).size !== picks.length) {
@@ -288,7 +289,8 @@ export class ReturnsService {
             orderId: so.orderId,
             shopId: so.shopId,
             buyerId: user.id,
-            reason: dto.reason,
+            reason: reason.code,
+            reasonLabel: reason.label,
             description: dto.description,
             images,
             refundAmount: amounts.refundAmount,
@@ -719,6 +721,7 @@ function view(r: Row, viewer: Viewer, detail = false): ReturnView {
     code: r.code,
     status: r.status,
     reason: r.reason,
+    reasonLabel: r.reasonLabel,
     description: r.description,
     images: r.images,
     orderId: so.order.id,

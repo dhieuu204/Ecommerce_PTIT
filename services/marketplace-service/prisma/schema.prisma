@@ -321,20 +321,23 @@ model ProductVariant {
 /// Một phân loại shop đăng ký bán giá Flash Sale trong một khung giờ (FLS-01). Khung giờ cố định mỗi ngày
 /// (FLASH_SALE_HOURS), nhận diện bằng giờ bắt đầu. Số suất là trần bán giá Flash, không giữ riêng tồn kho
 model FlashSaleItem {
-  id         String   @id @default(uuid()) @db.Uuid
-  shopId     String   @map("shop_id") @db.Uuid
-  productId  String   @map("product_id") @db.Uuid
-  variantId  String   @map("variant_id") @db.Uuid
+  id            String    @id @default(uuid()) @db.Uuid
+  shopId        String    @map("shop_id") @db.Uuid
+  productId     String    @map("product_id") @db.Uuid
+  variantId     String    @map("variant_id") @db.Uuid
   /// Khung giờ [start_at, end_at)
-  startAt    DateTime @map("start_at") @db.Timestamptz(3)
-  endAt      DateTime @map("end_at") @db.Timestamptz(3)
+  startAt       DateTime  @map("start_at") @db.Timestamptz(3)
+  endAt         DateTime  @map("end_at") @db.Timestamptz(3)
   /// Giá Flash (đồng), thấp hơn giá đang bán ít nhất flash_sale_min_discount_percent %
-  flashPrice Int      @map("flash_price")
+  flashPrice    Int       @map("flash_price")
   /// Số suất bán giá Flash và số đã bán (trừ lại khi đơn con bị hủy)
-  quantity   Int
-  sold       Int      @default(0)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  quantity      Int
+  sold          Int       @default(0)
+  /// Lúc admin gỡ khỏi khung và lý do (FLS-05); có giá trị = không bán giá Flash nữa
+  removedAt     DateTime? @map("removed_at") @db.Timestamptz(3)
+  removedReason String?   @map("removed_reason") @db.VarChar(500)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   product    Product        @relation(fields: [productId], references: [id])
   variant    ProductVariant @relation(fields: [variantId], references: [id])
@@ -895,21 +898,6 @@ enum ReturnStatus {
 }
 
 /// Lý do trả hàng: chỉ lỗi hàng hoặc lỗi shop
-enum ReturnReason {
-  /// Hàng lỗi, không hoạt động
-  DEFECTIVE
-  /// Hàng bị hư hỏng, bể vỡ
-  DAMAGED
-  /// Giao sai mẫu, màu, size
-  WRONG_ITEM
-  /// Thiếu hàng, thiếu phụ kiện
-  MISSING
-  /// Không đúng mô tả
-  NOT_AS_DESCRIBED
-  /// Hàng giả, hàng nhái
-  COUNTERFEIT
-}
-
 enum DisputeStage {
   /// Shop từ chối yêu cầu, người mua khiếu nại
   REQUEST_REJECTED
@@ -928,7 +916,9 @@ model ReturnRequest {
   /// Người mua (userId)
   buyerId             String        @map("buyer_id") @db.Uuid
   status              ReturnStatus  @default(REQUESTED)
-  reason              ReturnReason
+  /// Mã lý do trong danh sách RETURN (ADM-07) và chữ của lý do lúc gửi (admin sửa danh sách không đổi phiếu cũ)
+  reason              String        @db.VarChar(30)
+  reasonLabel         String        @map("reason_label") @db.VarChar(100)
   description         String        @db.VarChar(1000)
   /// Ảnh bằng chứng của người mua (khóa file trong bucket riêng tư)
   images              String[]
@@ -1021,6 +1011,11 @@ model Review {
   images          String[]  @default([])
   /// Đã dùng lượt sửa (mỗi đánh giá sửa được 1 lần)
   edited          Boolean   @default(false)
+  /// Admin gỡ đánh giá (MOD-03): không hiện công khai, không tính sao
+  removed         Boolean   @default(false)
+  removedReason   String?   @map("removed_reason") @db.VarChar(500)
+  /// Thời điểm của quyết định gỡ/khôi phục đã áp (bỏ sự kiện cũ tới sau)
+  moderatedAt     DateTime? @map("moderated_at") @db.Timestamptz(3)
   /// Shop trả lời (ENG-02); không sửa được nội dung của người mua
   sellerReply     String?   @map("seller_reply") @db.VarChar(1000)
   sellerRepliedAt DateTime? @map("seller_replied_at") @db.Timestamptz(3)
@@ -1129,21 +1124,61 @@ model Message {
 
 /// Thông báo trong app (MSG-02). Việc quan trọng còn gửi email (qua user-service)
 model Notification {
-  id        String    @id @default(uuid()) @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
   /// Người nhận (userId bên user-service)
-  userId    String    @map("user_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
   /// Loại, ví dụ ORDER_DELIVERED (danh sách ở docs/phan-tich/13-quyet-dinh-p6.md)
-  type      String    @db.VarChar(40)
-  title     String    @db.VarChar(150)
-  content   String    @db.VarChar(500)
+  type           String    @db.VarChar(40)
+  title          String    @db.VarChar(150)
+  content        String    @db.VarChar(500)
   /// Đường dẫn trên web khi bấm vào thông báo
-  link      String?   @db.VarChar(255)
-  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  link           String?   @db.VarChar(255)
+  /// Thông báo gửi nhóm (MSG-03); trống = thông báo tự động theo việc
+  announcementId String?   @map("announcement_id") @db.Uuid
+  readAt         DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  announcement Announcement? @relation(fields: [announcementId], references: [id])
+
+  @@unique([announcementId, userId])
   @@index([userId, createdAt])
   @@index([userId, readAt])
   @@map("notifications")
+}
+
+/// Nhóm nhận thông báo (MSG-03)
+enum AnnouncementAudience {
+  /// Mọi tài khoản đang hoạt động
+  ALL
+  /// Đã từng đặt ít nhất một đơn
+  BUYERS
+  /// Chủ shop đã được duyệt
+  SELLERS
+  /// Cộng tác viên đang hoạt động
+  AFFILIATES
+}
+
+/// Thông báo admin gửi cho một nhóm (MSG-03). Mỗi người nhận có một dòng ở notifications
+model Announcement {
+  id             String               @id @default(uuid()) @db.Uuid
+  audience       AnnouncementAudience
+  title          String               @db.VarChar(150)
+  content        String               @db.VarChar(500)
+  link           String?              @db.VarChar(255)
+  /// Số người nhận lúc gửi
+  recipientCount Int                  @default(0) @map("recipient_count")
+  /// Lúc thu hồi (xóa khỏi hộp thông báo của mọi người); trống = đang hiện
+  recalledAt     DateTime?            @map("recalled_at") @db.Timestamptz(3)
+  createdBy      String               @map("created_by") @db.Uuid
+  createdByName  String               @map("created_by_name") @db.VarChar(100)
+  /// Idempotency-Key: bấm gửi hai lần không gửi hai lần
+  requestKey     String               @unique @map("request_key") @db.VarChar(64)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  notifications Notification[]
+
+  @@index([createdAt])
+  @@map("announcements")
 }
 
 // ===== Cộng tác viên (P7: AFF-01..06) =====

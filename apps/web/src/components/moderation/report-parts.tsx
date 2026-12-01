@@ -9,24 +9,9 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { StatusBadge } from '@/components/status-badge';
 import { API, api } from '@/lib/api';
-import type {
-  ModerationDecision,
-  ReportReason,
-  ReportStatus,
-  ReportTarget,
-} from '@/lib/moderation-types';
+import type { ModerationDecision, ReportStatus, ReportTarget } from '@/lib/moderation-types';
 import { LIMITS } from '@/lib/limits';
 import { cn } from '@/lib/utils';
-
-/** Lý do báo cáo (quyết định P6 mục 2 số 12) */
-export const REPORT_REASONS: Record<ReportReason, { label: string; hint: string }> = {
-  COUNTERFEIT: { label: 'Hàng giả, hàng nhái', hint: 'Giả nhãn hiệu, nhái thương hiệu' },
-  PROHIBITED: { label: 'Hàng cấm', hint: 'Hàng pháp luật cấm hoặc sàn không cho bán' },
-  SCAM: { label: 'Lừa đảo', hint: 'Lấy tiền không giao, dụ chuyển khoản ngoài sàn' },
-  WRONG_INFO: { label: 'Thông tin sai sự thật', hint: 'Mô tả, xuất xứ, công dụng không đúng' },
-  OFFENSIVE: { label: 'Nội dung phản cảm', hint: 'Hình ảnh, lời lẽ khiếm nhã, xúc phạm' },
-  OTHER: { label: 'Lý do khác', hint: 'Vi phạm khác, bạn mô tả rõ bên dưới' },
-};
 
 export const REPORT_TARGET_LABEL: Record<ReportTarget, string> = {
   PRODUCT: 'Sản phẩm',

@@ -18,17 +18,6 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 export const REPORT_TARGETS = ['PRODUCT', 'SHOP'] as const;
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 
-/** Lý do báo cáo (quyết định P6 mục 2 số 12) */
-export const REPORT_REASONS = [
-  'COUNTERFEIT',
-  'PROHIBITED',
-  'SCAM',
-  'WRONG_INFO',
-  'OFFENSIVE',
-  'OTHER',
-] as const;
-export type ReportReason = (typeof REPORT_REASONS)[number];
-
 export const REPORT_STATUSES = ['PENDING', 'RESOLVED', 'DISMISSED'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 
@@ -45,8 +34,10 @@ export class CreateReportDto {
   @IsUUID('all', { message: 'Mã đối tượng không hợp lệ.' })
   targetId!: string;
 
-  @IsIn(REPORT_REASONS, { message: 'Vui lòng chọn lý do báo cáo.' })
-  reason!: ReportReason;
+  /** Mã lý do trong nhóm REPORT của GET /reasons bên marketplace (ADM-07) */
+  @IsString({ message: 'Vui lòng chọn lý do báo cáo.' })
+  @Length(1, 30, { message: 'Vui lòng chọn lý do báo cáo.' })
+  reason!: string;
 
   /** Mô tả vi phạm, 10–1000 ký tự */
   @Transform(trim)

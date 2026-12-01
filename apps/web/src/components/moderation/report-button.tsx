@@ -13,14 +13,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useMyShop } from '@/hooks/use-my-shop';
+import { useReasons } from '@/hooks/use-reasons';
 import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import { newIdempotencyKey } from '@/lib/form';
-import type { Report, ReportReason, ReportTarget } from '@/lib/moderation-types';
+import type { Report, ReportTarget } from '@/lib/moderation-types';
 import { LIMITS } from '@/lib/limits';
 import { cn } from '@/lib/utils';
-import { REPORT_REASONS, ReportImagePicker, type PickedReportImage } from './report-parts';
+import { ReportImagePicker, type PickedReportImage } from './report-parts';
 
 export const MY_REPORTS_KEY = ['my-reports'] as const;
 
@@ -98,7 +100,8 @@ function ReportDialog({
   targetId: string;
 }) {
   const queryClient = useQueryClient();
-  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [reason, setReason] = useState<string | null>(null);
+  const reasons = useReasons('REPORT');
   const [note, setNote] = useState('');
   const [images, setImages] = useState<PickedReportImage[]>([]);
   const [busy, setBusy] = useState(false);
@@ -200,24 +203,37 @@ function ReportDialog({
                 Lý do<span className="text-destructive">*</span>
               </div>
               <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Lý do">
-                {(Object.keys(REPORT_REASONS) as ReportReason[]).map((r) => (
+                {reasons.items.map((r) => (
                   <button
-                    key={r}
+                    key={r.code}
                     type="button"
                     role="radio"
-                    aria-checked={reason === r}
-                    onClick={() => setReason(r)}
+                    aria-checked={reason === r.code}
+                    onClick={() => setReason(r.code)}
                     className={cn(
                       'rounded-xl border px-3 py-2.5 text-left text-sm transition',
-                      reason === r
+                      reason === r.code
                         ? 'border-navy bg-navy/[0.04]'
                         : 'border-ink/[0.06] hover:border-champagne',
                     )}
                   >
-                    <div className="font-medium text-navy">{REPORT_REASONS[r].label}</div>
-                    <div className="text-xs text-ink/55">{REPORT_REASONS[r].hint}</div>
+                    <div className="font-medium text-navy">{r.label}</div>
+                    {r.hint && <div className="text-xs text-ink/55">{r.hint}</div>}
                   </button>
                 ))}
+                {reasons.isPending &&
+                  Array.from({ length: 4 }, (_, i) => (
+                    <Skeleton key={i} className="h-14 rounded-xl" />
+                  ))}
+                {reasons.isError && (
+                  <button
+                    type="button"
+                    onClick={() => void reasons.refetch()}
+                    className="text-left text-sm text-navy underline sm:col-span-2"
+                  >
+                    Chưa tải được danh sách lý do, bấm để thử lại.
+                  </button>
+                )}
               </div>
             </div>
 

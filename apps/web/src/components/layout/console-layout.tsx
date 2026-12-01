@@ -51,9 +51,11 @@ function MenuList({
     <nav className="space-y-5 p-4">
       {menu.map((group) => (
         <div key={group.title}>
-          <div className="mb-1.5 px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            {group.title}
-          </div>
+          {group.title && (
+            <div className="mb-1.5 px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              {group.title}
+            </div>
+          )}
           {group.items.map((item) => (
             <NavLink
               key={item.to}

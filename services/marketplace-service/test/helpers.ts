@@ -135,7 +135,7 @@ export interface TestApp {
     fee: jest.Mock;
   };
   /** Sổ địa chỉ giả của user-service (mặc định 1 địa chỉ Hà Nội) */
-  users: { addresses: jest.Mock };
+  users: { addresses: jest.Mock; activeUserIds: jest.Mock };
   /** payment-service giả */
   payments: { createPayment: jest.Mock };
   /** GHN giả */
@@ -154,7 +154,10 @@ export async function createTestApp(): Promise<TestApp> {
     wards: jest.fn(),
     fee: jest.fn(),
   };
-  const users = { addresses: jest.fn(async () => [BUYER_ADDRESS]) };
+  const users = {
+    addresses: jest.fn(async () => [BUYER_ADDRESS]),
+    activeUserIds: jest.fn(async (): Promise<string[]> => []),
+  };
   const payments = { createPayment: jest.fn() };
   const carrier = new FakeCarrier();
   const llm = new FakeLlmProvider();
@@ -192,7 +195,7 @@ export async function createTestApp(): Promise<TestApp> {
 
 export async function resetDb(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE shop_applications, shops, audit_logs, outbox_events, inbox_events, cart_items, vouchers, stock_history, product_images, product_variants, products, categories, voucher_usages, checkouts, orders, shop_orders, order_items, order_history, shipments, shipment_history, returns, return_items, settings, affiliates, affiliate_clicks, flash_sale_items, assistant_chats, banners, page_sections, pages, site_contents, brands, buyer_profiles CASCADE',
+    'TRUNCATE shop_applications, shops, audit_logs, outbox_events, inbox_events, cart_items, vouchers, stock_history, product_images, product_variants, products, categories, voucher_usages, checkouts, orders, shop_orders, order_items, order_history, shipments, shipment_history, returns, return_items, settings, affiliates, affiliate_clicks, flash_sale_items, assistant_chats, banners, page_sections, pages, site_contents, brands, buyer_profiles, announcements CASCADE',
   );
 }
 

@@ -24,6 +24,8 @@ export type SocketAuthErrorCode = 'UNAUTHENTICATED' | 'TOKEN_EXPIRED';
 /** Các sự kiện server gửi tới trình duyệt (docs/api/README.md mục 7, "Realtime") */
 export interface ServerEvents {
   'notification:new': { notification: unknown; unreadCount: number };
+  /** Hộp thông báo vừa đổi (thông báo gửi nhóm, thu hồi): web tự tải lại */
+  'notification:refresh': Record<string, never>;
   'chat:message': { conversationId: string; message: unknown };
   'chat:read': { conversationId: string; role: 'BUYER' | 'SHOP' };
 }
@@ -47,7 +49,7 @@ type RedisClient = { destroy(): void };
  * Realtime (P6, MSG-01, MSG-02): trình duyệt kết nối Socket.IO ở `SOCKET_PATH` (cùng cổng HTTP của service),
  * gửi access token trong `auth.token`. Vé sai hoặc hết hạn thì bị từ chối (`connect_error` có `data.code`),
  * web lấy vé mới rồi nối lại. Mỗi người vào phòng `user:<userId>`. Web không gửi gì qua socket: mọi thao tác
- * đi bằng REST, server chỉ đẩy `notification:new`, `chat:message`, `chat:read` sau khi dữ liệu đã lưu.
+ * đi bằng REST, server chỉ đẩy `notification:new`, `notification:refresh`, `chat:message`, `chat:read` sau khi dữ liệu đã lưu.
  *
  * Có `REDIS_URL` (và không phải lúc chạy test) thì dùng Redis adapter: chạy nhiều bản service, tin đẩy ở bản
  * này tới được người đang nối vào bản khác. Redis lỗi lúc khởi động thì ghi log và chạy như một bản.
@@ -117,6 +119,17 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   /** Đẩy một sự kiện tới mọi kết nối của một người (qua Redis adapter nếu chạy nhiều bản) */
   emitToUser<E extends keyof ServerEvents>(userId: string, event: E, data: ServerEvents[E]): void {
     this.io?.to(userRoom(userId)).emit(event, data);
+  }
+
+  /** Đẩy cùng một sự kiện tới nhiều người, theo từng nhóm 500 phòng */
+  emitToUsers<E extends keyof ServerEvents>(
+    userIds: string[],
+    event: E,
+    data: ServerEvents[E],
+  ): void {
+    for (let i = 0; i < userIds.length; i += 500) {
+      this.io?.to(userIds.slice(i, i + 500).map(userRoom)).emit(event, data);
+    }
   }
 
   /** Nối Redis; không được (đã ghi log) thì trả undefined, service vẫn chạy */

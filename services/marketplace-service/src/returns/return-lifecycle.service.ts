@@ -19,13 +19,7 @@ import { returnedCommission } from '../affiliates/commission';
 import { Notifier } from '../notifications/notifier.service';
 import { MarketSetting } from '../settings';
 import { ShipmentsService, type ReturnShipmentEvent } from '../shipping/shipments.service';
-import type {
-  Prisma,
-  ReturnReason,
-  ReturnRequest,
-  ReturnStatus,
-  Shipment,
-} from '../../generated/prisma';
+import type { Prisma, ReturnRequest, ReturnStatus, Shipment } from '../../generated/prisma';
 import { withHistory } from './return-state';
 
 type Tx = Prisma.TransactionClient;
@@ -40,7 +34,8 @@ export interface NewReturn {
   orderId: string;
   shopId: string;
   buyerId: string;
-  reason: ReturnReason;
+  reason: string;
+  reasonLabel: string;
   description: string;
   images: string[];
   refundAmount: number;
@@ -568,6 +563,7 @@ export class ReturnLifecycle implements OnModuleInit {
       buyer: { userId: so.order.buyerId, name: so.order.buyerName },
       paymentMethod: so.order.paymentMethod,
       reason: ret.reason,
+      reasonLabel: ret.reasonLabel,
       description: ret.description,
       images: ret.images,
       items: ret.items.map((ri) => {

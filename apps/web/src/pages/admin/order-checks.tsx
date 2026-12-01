@@ -10,6 +10,7 @@ import { MoneyRow, ReasonDialog, useCountdown } from '@/components/orders/order-
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { API, api } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { OrderCheck, OrderCheckStatus } from '@/lib/order-types';
@@ -48,12 +49,6 @@ const STATUS: Record<
   TIMEOUT: { label: 'Quá hạn, đã hủy', tone: 'danger' },
   CANCELLED: { label: 'Đơn đã hủy', tone: 'neutral' },
 };
-
-const REJECT_REASONS = [
-  'Thông tin người nhận bất thường',
-  'Nghi ngờ gian lận thanh toán',
-  'Số lượng mua bất thường',
-];
 
 const checksKey = ['admin', 'order-checks'] as const;
 
@@ -174,6 +169,7 @@ function CheckRow({ check: c }: { check: OrderCheck }) {
 
 /** Chi tiết một đơn cần duyệt: đơn, luật đã chạm, lịch sử mua của buyer, nút duyệt/từ chối */
 export function OrderCheckDetailPage() {
+  const rejectReasons = useReasonLabels('ORDER_REJECT');
   const { checkId = '' } = useParams();
   const qc = useQueryClient();
   const detail = useQuery({
@@ -315,7 +311,7 @@ export function OrderCheckDetailPage() {
         onOpenChange={setRejecting}
         title="Từ chối đơn này?"
         description="Mọi đơn con bị hủy; nếu người mua đã trả, sàn hoàn đủ tiền."
-        reasons={REJECT_REASONS}
+        reasons={rejectReasons}
         confirmLabel="Từ chối đơn"
         onSubmit={(reason) => decide.mutateAsync({ decision: 'REJECT', reason })}
       />

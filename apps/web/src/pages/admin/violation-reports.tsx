@@ -22,7 +22,6 @@ import { Pager } from '@/components/console/pager';
 import { PageHeader } from '@/components/layout/page-header';
 import {
   decisionLabel,
-  REPORT_REASONS,
   REPORT_TARGET_LABEL,
   ReportStatusBadge,
   TargetThumb,
@@ -185,7 +184,7 @@ export function ViolationReportsPage() {
                         {r.status !== 'PENDING' && <ReportStatusBadge status={r.status} />}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {REPORT_REASONS[r.reason].label} · {r.reporter.name}
+                        {r.reasonLabel} · {r.reporter.name}
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {r.status === 'PENDING'
@@ -245,7 +244,7 @@ export function ViolationReportDetailPage() {
           { label: REPORT_TARGET_LABEL[r.targetType] },
         ]}
         title={r.targetName}
-        description={`${REPORT_TARGET_LABEL[r.targetType]} · ${REPORT_REASONS[r.reason].label} · gửi ${formatDateTime(r.createdAt)}`}
+        description={`${REPORT_TARGET_LABEL[r.targetType]} · ${r.reasonLabel} · gửi ${formatDateTime(r.createdAt)}`}
         actions={
           <Button asChild variant="outline" size="sm" className="rounded-lg">
             <Link to={`/quan-tri/shop/${r.shopId}`}>
@@ -304,7 +303,7 @@ export function ViolationReportDetailPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
           <Card title={`Người báo cáo: ${r.reporter.name}`} icon={IconUser}>
-            <div className="text-sm font-medium text-ink">{REPORT_REASONS[r.reason].label}</div>
+            <div className="text-sm font-medium text-ink">{r.reasonLabel}</div>
             <p className="mt-1 text-sm break-words whitespace-pre-line text-ink/75">{r.note}</p>
             <div className="mt-2">
               <EvidenceGallery keys={r.images} empty="Không gửi kèm ảnh." />
@@ -335,7 +334,7 @@ export function ViolationReportDetailPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium text-ink">{o.reporter.name}</span>
                           <span className="text-xs text-ink/50">
-                            {REPORT_REASONS[o.reason].label} · {formatDateTime(o.createdAt)}
+                            {o.reasonLabel} · {formatDateTime(o.createdAt)}
                           </span>
                         </div>
                         <p className="line-clamp-2 text-ink/65">{o.note}</p>

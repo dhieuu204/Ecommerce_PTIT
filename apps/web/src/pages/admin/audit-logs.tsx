@@ -74,6 +74,15 @@ export const AUDIT_ACTIONS: Record<string, { label: string; source: SourceKey }>
   RESOLVE_REPORT: { label: 'Xử lý báo cáo vi phạm', source: 'approval' },
   REMOVE_PRODUCT: { label: 'Gỡ sản phẩm', source: 'approval' },
   RESTORE_PRODUCT: { label: 'Khôi phục sản phẩm', source: 'approval' },
+  REMOVE_REVIEW: { label: 'Gỡ đánh giá', source: 'approval' },
+  RESTORE_REVIEW: { label: 'Khôi phục đánh giá', source: 'approval' },
+  REMOVE_FLASH_ITEM: { label: 'Gỡ hàng khỏi Flash Sale', source: 'market' },
+  RESTORE_FLASH_ITEM: { label: 'Trả hàng về Flash Sale', source: 'market' },
+  UPDATE_FLASH_HOURS: { label: 'Đổi khung giờ Flash Sale', source: 'market' },
+  UPDATE_REASONS: { label: 'Sửa danh sách lý do', source: 'market' },
+  RESET_REASONS: { label: 'Đưa danh sách lý do về mặc định', source: 'market' },
+  SEND_ANNOUNCEMENT: { label: 'Gửi thông báo nhóm', source: 'market' },
+  RECALL_ANNOUNCEMENT: { label: 'Thu hồi thông báo nhóm', source: 'market' },
   DECIDE_DISPUTE: { label: 'Phân xử tranh chấp', source: 'approval' },
   CREATE_ADJUSTMENT: { label: 'Lập điều chỉnh ví', source: 'approval' },
   APPROVE_ADJUSTMENT: { label: 'Duyệt điều chỉnh ví', source: 'approval' },
@@ -130,6 +139,10 @@ const TARGET_TYPES: Record<string, string> = {
   PAGE_SECTION: 'Khối trang chủ',
   PAGE: 'Trang nội dung',
   SITE: 'Thông tin sàn',
+  REVIEW: 'Đánh giá',
+  FLASH_SALE: 'Flash Sale',
+  REASONS: 'Danh sách lý do',
+  ANNOUNCEMENT: 'Thông báo gửi nhóm',
 };
 
 /** Trang xem đối tượng (có trang riêng thì mở được từ nhật ký) */

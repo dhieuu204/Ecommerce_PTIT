@@ -2,8 +2,18 @@ import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestj
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, ParseIdPipe, RequirePermissions, type AuthUser } from '@san/nest-common';
 import type { Page } from '@san/shared';
-import { AdminUsersService, type UserDetail, type UserRow } from './admin-users.service';
-import { ListUsersQuery, LockUserDto, SetPermissionsDto } from './dto/admin-users.dto';
+import {
+  AdminUsersService,
+  type UserDetail,
+  type UserRow,
+  type UsersOverview,
+} from './admin-users.service';
+import {
+  ListUsersQuery,
+  LockUserDto,
+  SetPermissionsDto,
+  UserIdsQuery,
+} from './dto/admin-users.dto';
 
 /** Người dùng và bộ quyền (ACC-05). Chỉ admin có bộ quyền SYSTEM. */
 @ApiTags('Admin: người dùng và quyền')
@@ -17,6 +27,18 @@ export class AdminUsersController {
   @Get()
   list(@Query() q: ListUsersQuery): Promise<Page<UserRow>> {
     return this.users.list(q);
+  }
+
+  /** Số người dùng cho trang tổng quan (RPT-03) */
+  @Get('overview')
+  overview(): Promise<UsersOverview> {
+    return this.users.overview();
+  }
+
+  /** Mã các tài khoản đang hoạt động, theo từng đợt (marketplace gọi khi gửi thông báo cho mọi người, MSG-03) */
+  @Get('ids')
+  ids(@Query() q: UserIdsQuery): Promise<{ ids: string[] }> {
+    return this.users.activeIds(q);
   }
 
   @Get(':userId')

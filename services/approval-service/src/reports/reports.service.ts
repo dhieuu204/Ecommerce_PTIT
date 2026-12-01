@@ -9,7 +9,6 @@ import type {
   AdminReportsQuery,
   CreateReportDto,
   MyReportsQuery,
-  ReportReason,
   ResolveReportDto,
   ReportStatus,
   ReportTarget,
@@ -28,7 +27,9 @@ export interface ReportView {
   targetImage: string | null;
   /** Shop của đối tượng (= targetId khi báo cáo shop) */
   shopId: string;
-  reason: ReportReason;
+  /** Mã lý do và chữ của lý do lúc báo cáo */
+  reason: string;
+  reasonLabel: string;
   note: string;
   /** Khóa ảnh bằng chứng: xem qua GET /api/market/v1/report-images/{ownerId}/{file} */
   images: string[];
@@ -171,6 +172,12 @@ export class ReportsService {
       );
     }
 
+    const reasonLabel = await this.marketplace.reportReason(dto.reason);
+    if (!reasonLabel) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Dữ liệu chưa hợp lệ.', {
+        fields: { reason: 'Lý do này không còn dùng, bạn chọn lại lý do báo cáo.' },
+      });
+    }
     const target = await this.resolveTarget(dto.targetType, dto.targetId);
     if (target.ownerId === user.id) {
       throw new AppError(
@@ -202,6 +209,7 @@ export class ReportsService {
             reporterId: user.id,
             reporterName: user.name.slice(0, 100),
             reportReason: dto.reason,
+            reportReasonLabel: reasonLabel,
             reportNote: dto.note,
             images,
             requestKey,
@@ -371,6 +379,61 @@ export class ReportsService {
       orderBy: NEWEST,
     });
     return { removed: rows[0]?.action === 'REMOVE', items: rows.map(decisionRow) };
+  }
+
+  /**
+   * Gỡ sản phẩm không cần có báo cáo (MOD-02), kể cả sản phẩm đang ẩn. Thông tin sản phẩm lấy từ API quản trị
+   * của marketplace bằng vé của chính admin. Báo cáo đang chờ về sản phẩm này được đánh dấu đã xử lý.
+   */
+  async removeProductDirect(
+    admin: AuthUser,
+    authorization: string,
+    productId: string,
+    reason: string,
+  ): Promise<ProductViolations> {
+    const product = await this.marketplace.adminProduct(authorization, productId);
+    if (product.ownerId === admin.id) {
+      throw new AppError(
+        403,
+        'SELF_MODERATION_FORBIDDEN',
+        'Bạn không thể tự xử lý sản phẩm của shop mình.',
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${productId}))`;
+      const last = await tx.violation.findFirst({
+        where: productDecision(productId),
+        orderBy: NEWEST,
+      });
+      if (last?.action === 'REMOVE') {
+        throw new AppError(409, 'ALREADY_REMOVED', 'Sản phẩm này đã bị gỡ.');
+      }
+      await this.decideProduct(
+        tx,
+        admin,
+        {
+          targetId: productId,
+          targetName: product.name.slice(0, 150),
+          targetImage: product.image && product.image.length <= 255 ? product.image : null,
+          shopId: product.shopId,
+          ownerId: product.ownerId,
+        },
+        'REMOVE',
+        reason,
+        last?.createdAt ?? null,
+      );
+      await tx.violation.updateMany({
+        where: { ...REPORT_ROW, targetId: productId, status: 'PENDING' },
+        data: {
+          status: 'RESOLVED',
+          reason,
+          decidedBy: admin.id,
+          decidedByName: admin.name,
+          decidedAt: new Date(),
+        },
+      });
+    });
+    return this.productViolations(productId);
   }
 
   /** Khôi phục sản phẩm đã gỡ: marketplace đưa về ẩn, seller tự bật bán lại */
@@ -552,12 +615,13 @@ function view(r: Violation): ReportView {
   const handled = r.status !== 'PENDING';
   return {
     id: r.id,
-    targetType: r.targetType,
+    targetType: r.targetType as ReportTarget,
     targetId: r.targetId,
     targetName: r.targetName,
     targetImage: r.targetImage,
     shopId: r.shopId ?? r.targetId,
-    reason: (r.reportReason ?? 'OTHER') as ReportReason,
+    reason: r.reportReason ?? 'OTHER',
+    reasonLabel: r.reportReasonLabel ?? 'Lý do khác',
     note: r.reportNote ?? '',
     images: r.images,
     status: r.status,
@@ -570,7 +634,7 @@ function view(r: Violation): ReportView {
 function decisionRow(v: Violation): DecisionRow {
   return {
     id: v.id,
-    targetType: v.targetType,
+    targetType: v.targetType as ReportTarget,
     targetId: v.targetId,
     targetName: v.targetName,
     action: v.action as DecisionRow['action'],

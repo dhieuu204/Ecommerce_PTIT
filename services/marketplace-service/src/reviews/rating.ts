@@ -17,6 +17,27 @@ export function ratingAvg(total: number, count: number): number | null {
 export const ratingTenthsSql = Prisma.sql`(CASE WHEN p.rating_count > 0 THEN round(p.rating_total * 10.0 / p.rating_count) END)`;
 
 /**
+ * Cộng số đánh giá và tổng số sao vào sản phẩm và shop bằng câu lệnh tăng/giảm (không đọc rồi ghi), trong
+ * giao dịch của đánh giá. Không đụng cột updated_at để sản phẩm không nhảy lên đầu danh sách của seller.
+ */
+export async function addRating(
+  tx: Prisma.TransactionClient,
+  productId: string,
+  shopId: string,
+  countDelta: number,
+  totalDelta: number,
+): Promise<void> {
+  await tx.$executeRaw`
+    UPDATE products SET rating_count = rating_count + ${countDelta}::int,
+      rating_total = rating_total + ${totalDelta}::int
+    WHERE id = ${productId}::uuid`;
+  await tx.$executeRaw`
+    UPDATE shops SET rating_count = rating_count + ${countDelta}::int,
+      rating_total = rating_total + ${totalDelta}::int
+    WHERE id = ${shopId}::uuid`;
+}
+
+/**
  * Che bớt tên người đánh giá khi hiện công khai: giữ chữ đầu và chữ cuối, ví dụ "Nguyễn Văn An" → "N***n".
  * Tên một chữ: "A***".
  */

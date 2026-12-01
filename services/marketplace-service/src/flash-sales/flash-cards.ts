@@ -25,6 +25,7 @@ export async function withFlash<T extends { id: string }>(
       productId: { in: cards.map((c) => c.id) },
       startAt: { lte: now },
       endAt: { gt: now },
+      removedAt: null,
       variant: { active: true },
     },
     include: { variant: { select: { price: true } } },
@@ -57,7 +58,7 @@ export async function productFlashSale(
   now = new Date(),
 ): Promise<ProductFlashSale | null> {
   const rows = await db.flashSaleItem.findMany({
-    where: { productId, endAt: { gt: now }, variant: { active: true } },
+    where: { productId, endAt: { gt: now }, removedAt: null, variant: { active: true } },
     include: { variant: { select: { price: true } } },
     orderBy: { startAt: 'asc' },
   });

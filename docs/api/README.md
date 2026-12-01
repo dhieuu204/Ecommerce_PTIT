@@ -456,7 +456,7 @@ P5 (hậu mãi và rút tiền): RET-01..04, DIS-01, DIS-02, REF-02, VCH-03 (ph�
 
 ### Quy tắc chung của P5
 
-- **Yêu cầu trả hàng** (`returns`, mã = mã đơn con + `-TH`): mỗi đơn con tối đa một yêu cầu, gồm một hay nhiều món với số lượng trả từng món. Gửi được khi đơn con "Đã giao" và chưa tới `completeBefore`. Lý do: `DEFECTIVE` (hàng lỗi, không hoạt động), `DAMAGED` (hư hỏng, bể vỡ), `WRONG_ITEM` (giao sai mẫu, màu, size), `MISSING` (thiếu hàng, phụ kiện), `NOT_AS_DESCRIBED` (không đúng mô tả), `COUNTERFEIT` (hàng giả). Bắt buộc mô tả (20–1000 ký tự) và 1–6 ảnh.
+- **Yêu cầu trả hàng** (`returns`, mã = mã đơn con + `-TH`): mỗi đơn con tối đa một yêu cầu, gồm một hay nhiều món với số lượng trả từng món. Gửi được khi đơn con "Đã giao" và chưa tới `completeBefore`. Lý do: mã trong danh sách `RETURN` admin đặt (ADM-07, mục 18); mặc định `DEFECTIVE` (hàng lỗi, không hoạt động), `DAMAGED` (hư hỏng, bể vỡ), `WRONG_ITEM` (giao sai mẫu, màu, size), `MISSING` (thiếu hàng, phụ kiện), `NOT_AS_DESCRIBED` (không đúng mô tả), `COUNTERFEIT` (hàng giả). Bắt buộc mô tả (20–1000 ký tự) và 1–6 ảnh.
 - **Trạng thái** (STATE-03, bảng đầy đủ ở `docs/phan-tich/12-quyet-dinh-p5.md` mục 3): `REQUESTED` → `SHIPPING_BACK` → `RECEIVED` → `REFUNDING` → `REFUNDED`; nhánh `REJECTED` → `DISPUTED`; kết thúc không hoàn `CLOSED`, hủy `CANCELLED`.
 - **Hạn** (bảng `settings` của marketplace): shop trả lời `return_response_hours` (48), quá hạn tự chấp nhận (lý do `MISSING` thì hoàn ngay không cần gửi trả); người mua giao hàng cho GHN `return_ship_days` (3), quá hạn mà GHN chưa lấy hàng thì hủy yêu cầu; shop kiểm hàng `return_inspect_hours` (48), quá hạn tự hoàn tiền, không cộng kho; người mua khiếu nại `return_dispute_hours` (48), quá hạn thì đóng. Job mỗi phút quét các hạn này, khóa theo đơn và kiểm lại trạng thái nên chạy lại không có tác động mới.
 - **Đơn con trong lúc trả hàng**: giữ "Đã giao", không tự hoàn tất, người mua không bấm "Đã nhận" được (409 `RETURN_IN_PROGRESS`). Yêu cầu kết thúc (quyết hoàn tiền, đóng, hủy) thì đơn con hoàn tất ngay và `shop_order.completed` mang mã yêu cầu.
@@ -649,7 +649,7 @@ Rút tiền (P5) phát thêm `withdrawal.updated` mỗi khi yêu cầu được 
 
 | Phương thức, đường dẫn | Ai gọi | Mã | Quy tắc chính |
 | --- | --- | --- | --- |
-| POST `/reports` | Đã đăng nhập | MOD-01 | Header `Idempotency-Key`. `{ targetType: PRODUCT \| SHOP, targetId, reason: COUNTERFEIT \| PROHIBITED \| SCAM \| WRONG_INFO \| OFFENSIVE \| OTHER, note (10–1000), images (0–5 khóa ảnh của chính mình, sai → 400 `INVALID_IMAGE_KEY`) }`. Sản phẩm: approval gọi `GET /products/{id}` công khai của marketplace lấy tên, ảnh, shop (không đang bán → 404); shop: lấy từ hồ sơ shop đã duyệt (chưa duyệt → 404). Đối tượng của chính mình → 409 `OWN_TARGET`; đang có báo cáo chờ cho cùng đối tượng → 409 `ALREADY_REPORTED`. Tạo báo cáo `PENDING`. |
+| POST `/reports` | Đã đăng nhập | MOD-01 | Header `Idempotency-Key`. `{ targetType: PRODUCT \| SHOP, targetId, reason: mã trong danh sách `REPORT` admin đặt (ADM-07, mục 18), note (10–1000), images (0–5 khóa ảnh của chính mình, sai → 400 `INVALID_IMAGE_KEY`) }`. Sản phẩm: approval gọi `GET /products/{id}` công khai của marketplace lấy tên, ảnh, shop (không đang bán → 404); shop: lấy từ hồ sơ shop đã duyệt (chưa duyệt → 404). Đối tượng của chính mình → 409 `OWN_TARGET`; đang có báo cáo chờ cho cùng đối tượng → 409 `ALREADY_REPORTED`. Tạo báo cáo `PENDING`. |
 | GET `/me/reports` | Đã đăng nhập | MOD-01 | Báo cáo của mình: đối tượng, lý do, trạng thái (`PENDING`, `RESOLVED`, `DISMISSED`), ghi chú của admin khi đã xử lý, phân trang, mới nhất trước. |
 | GET `/admin/reports` | `MODERATION` | MOD-01 | Lọc `status` (mặc định `PENDING`), `targetType`, phân trang; chờ lâu nhất lên đầu với `PENDING`, mới xử lý lên đầu với trạng thái khác. Mỗi dòng có số báo cáo đang chờ của cùng đối tượng. |
 | GET `/admin/reports/{reportId}` | `MODERATION` | MOD-01 | Báo cáo (lý do, mô tả, ảnh: xem qua marketplace), các báo cáo khác của cùng đối tượng, lịch sử xử lý của đối tượng (gỡ/khôi phục sản phẩm, đình chỉ/khôi phục shop), trạng thái hiện tại (`removed` / `suspended`). |
@@ -933,3 +933,37 @@ API cũ bổ sung:
 - GET `/orders`: thêm `q` (mã đơn bắt đầu bằng, tên shop hoặc tên sản phẩm chứa, không phân biệt dấu), dùng chung với `tab`.
 - GET `/products/{id}/reviews`, `/shops/{id}/reviews`, `/shops/me/reviews`: thêm `buyerAvatar` (ảnh hiện tại; tên che bớt giữ như lúc đánh giá).
 - `/conversations`: `buyer` thêm `avatarUrl`; `buyer.name` là tên hiện tại khi người mua đã đổi tên.
+
+## 18. Công cụ quản trị (MOD-02, MOD-03, ADM-07, FLS-04, FLS-05, MSG-03, RPT-03)
+
+Quyết định ở `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md` mục 4 và 10.
+
+| API | Service | Ai gọi | Mã | Quy tắc |
+| --- | --- | --- | --- | --- |
+| GET `/admin/products`, `/admin/products/{id}` | M | `MODERATION` | MOD-02 | Mọi sản phẩm; `q` tìm tên sản phẩm hoặc tên shop không phân biệt dấu, lọc `status`, `shopId`, `categoryId`; kèm `counts` theo trạng thái. Chi tiết xem được cả hàng ẩn, hàng đã gỡ. |
+| POST `/admin/products/{id}/remove` | A | `MODERATION` | MOD-02 | `{ reason (5–500) }`. approval hỏi marketplace `GET /admin/products/{id}` bằng vé của chính admin. 403 `SELF_MODERATION_FORBIDDEN`; 409 `ALREADY_REMOVED`. Báo cáo đang chờ về sản phẩm này thành đã xử lý. Phát `product_moderation.decided`. Khôi phục dùng API MOD-01 có sẵn. |
+| GET `/admin/reviews`, `/admin/reviews/{id}` | M | `MODERATION` | MOD-03 | Mọi đánh giá, tên người viết đầy đủ; lọc `q`, `rating`, `removed`, `withImages`, `productId`, `shopId`. |
+| POST `/admin/reviews/{id}/remove`, `/restore`; GET `/admin/reviews/{id}/decisions` | A | `MODERATION` | MOD-03 | `{ reason }`. Chủ shop được đánh giá và người viết không tự xử lý. 409 `ALREADY_REMOVED`, `NOT_REMOVED`. Phát `review_moderation.decided`. |
+| GET `/reasons` | M | Mọi người | ADM-07 | Lý do của nhóm người mua và người bán. |
+| GET `/admin/reasons`; PUT, DELETE `/admin/reasons/{nhóm}` | M | Xem: mọi admin; sửa: `SYSTEM` | ADM-07 | PUT thay cả nhóm `{ items: [{ code?, label (5–100), hint?, kind? }] }`, 1–20 lý do, không trùng chữ, không đặt "Khác"; nhóm `RETURN` phải có `kind` (`ITEM` lỗi hàng, `SHOP` lỗi shop). DELETE về mặc định. |
+| GET `/admin/flash-sales/hours` | M | `SYSTEM`, `MODERATION` | FLS-04 | Giờ đang dùng, lần đổi đang chờ, giờ mặc định (`FLASH_SALE_HOURS`). |
+| PUT `/admin/flash-sales/hours`, DELETE `/admin/flash-sales/hours/next` | M | `SYSTEM` | FLS-04 | `{ hours, from, force? }`, `from` từ ngày mai tới 60 ngày. Khung bị bỏ đang có hàng → 409 `FLASH_SLOTS_IN_USE` (`details`: slots, products, shops); gửi lại `force` thì gỡ hàng và báo từng shop. |
+| GET `/admin/flash-sales?startAt` | M | `SYSTEM`, `MODERATION` | FLS-05 | Sản phẩm của một khung, kể cả đã gỡ. |
+| POST `/admin/flash-sales/remove`, `/restore` | M | `MODERATION` | FLS-05 | `{ startAt, productId, reason }`, khung chưa kết thúc (409 `FLASH_SALE_ENDED`). Báo shop, ghi nhật ký. |
+| GET `/admin/announcements`, `/admin/announcements/audience?audience` | M | `SYSTEM` | MSG-03 | Lịch sử gửi kèm số người nhận, đã đọc; số người sẽ nhận. |
+| POST `/admin/announcements` | M | `SYSTEM` | MSG-03 | Header `Idempotency-Key`. `{ audience: ALL\|BUYERS\|SELLERS\|AFFILIATES, title (5–150), content (10–500), link? }`, `link` chỉ trang trong sàn. 409 `NO_RECIPIENTS`, `IDEMPOTENCY_KEY_REUSED`. Người nhận chốt lúc gửi. |
+| POST `/admin/announcements/{id}/recall` | M | `SYSTEM` | MSG-03 | Xóa khỏi hộp thông báo của mọi người. 409 `ALREADY_RECALLED`. |
+| GET `/admin/users/ids?after&limit` | U | `SYSTEM` | MSG-03 | Mã tài khoản đang hoạt động, mỗi đợt tối đa 1.000; marketplace gọi bằng vé của admin. |
+| GET `/shops/me/reports/overview` | M | Seller | RPT-03 | Việc đang chờ, đơn hôm nay/hôm qua/7 ngày/7 ngày trước, từng ngày, 5 sản phẩm bán chạy. |
+| GET `/admin/reports/overview` | M | Mọi admin | RPT-03 | Chỉ trả phần của bộ quyền: `sales` (SYSTEM, FINANCE), `platform` (SYSTEM), `moderation`, `support`. |
+| GET `/admin/overview` | A | Mọi admin | RPT-03 | Số hồ sơ, báo cáo, tranh chấp, đơn lớn, rút tiền, điều chỉnh đang chờ theo bộ quyền. |
+| GET `/admin/reports/overview` | P | `FINANCE` | RPT-03 | Khoản hoàn cần hoàn tay, yêu cầu rút chờ chuyển khoản. |
+| GET `/admin/users/overview` | U | `SYSTEM` | RPT-03 | Người dùng đang hoạt động, bị khóa, mới trong 7 ngày. |
+
+API cũ bổ sung:
+
+- POST `/orders/{id}/shop-orders/{id}/returns`: `reason` là mã trong nhóm `RETURN` của GET `/reasons` (không còn trong danh sách → 400). Yêu cầu trả hàng thêm `reasonLabel` (chữ lúc gửi); hồ sơ tranh chấp thêm `returnData.reasonLabel`.
+- POST `/reports` (approval): `reason` là mã trong nhóm `REPORT`, approval hỏi marketplace GET `/reasons`; báo cáo thêm `reasonLabel`.
+- GET `/me/reviews`: thêm `removedReason`; sửa đánh giá đã gỡ → 409 `REVIEW_REMOVED`. Danh sách công khai và của shop không có đánh giá đã gỡ.
+- GET `/shops/me/flash-sales`: thêm `removedReason`; đăng ký lại sản phẩm đã gỡ vào khung đó → 409 `FLASH_SALE_REMOVED`.
+- Realtime: thêm `notification:refresh` (thông báo gửi nhóm hoặc thu hồi), web tải lại hộp thông báo.

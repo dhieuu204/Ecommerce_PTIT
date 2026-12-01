@@ -11,6 +11,8 @@ import { ShopModerationModule } from './shop-moderation/shop-moderation.module';
 import { DisputesModule } from './disputes/disputes.module';
 import { WithdrawalApprovalsModule } from './withdrawal-approvals/withdrawal-approvals.module';
 import { ReportsModule } from './reports/reports.module';
+import { OverviewModule } from './overview/overview.module';
+import { ReviewModerationModule } from './review-moderation/review-moderation.module';
 
 // Mỗi nhóm nghiệp vụ là một module riêng trong src/<ten-module>/ (xem CLAUDE.md, mục Quy ước code).
 @Module({
@@ -31,6 +33,8 @@ import { ReportsModule } from './reports/reports.module';
     DisputesModule,
     WithdrawalApprovalsModule,
     ReportsModule,
+    ReviewModerationModule,
+    OverviewModule,
     // P7: cộng tác viên (AFF-01)
     AffiliateApprovalsModule,
   ],

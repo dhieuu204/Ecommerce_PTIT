@@ -11,20 +11,15 @@ import { toast } from 'sonner';
 import { CANCEL_ACTOR } from '@/components/orders/order-parts';
 import { StatusBadge } from '@/components/status-badge';
 import { API, api, apiBlob } from '@/lib/api';
-import type {
-  ReturnHistoryEntry,
-  ReturnItem,
-  ReturnReason,
-  ReturnStatus,
-} from '@/lib/after-sales-types';
+import type { ReturnHistoryEntry, ReturnItem, ReturnStatus } from '@/lib/after-sales-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { LIMITS } from '@/lib/limits';
 import { cn } from '@/lib/utils';
 
 type Tone = 'pending' | 'danger' | 'success' | 'neutral' | 'info';
 
-/** Lý do trả hàng: chỉ lỗi hàng hoặc lỗi shop (quyết định P5 số 1) */
-export const RETURN_REASONS: Record<ReturnReason, string> = {
+/** Chữ của lý do ở hồ sơ tranh chấp cũ (trước khi phiếu lưu kèm chữ, ADM-07) */
+const OLD_RETURN_REASONS: Record<string, string> = {
   DEFECTIVE: 'Hàng lỗi, không hoạt động',
   DAMAGED: 'Hàng bị hư hỏng, bể vỡ',
   WRONG_ITEM: 'Giao sai mẫu, màu, size',
@@ -32,6 +27,9 @@ export const RETURN_REASONS: Record<ReturnReason, string> = {
   NOT_AS_DESCRIBED: 'Không đúng mô tả',
   COUNTERFEIT: 'Hàng giả, hàng nhái',
 };
+
+export const disputeReasonLabel = (r: { reason: string; reasonLabel?: string }) =>
+  r.reasonLabel ?? OLD_RETURN_REASONS[r.reason] ?? r.reason;
 
 export const RETURN_STATUS: Record<ReturnStatus, { label: string; tone: Tone }> = {
   REQUESTED: { label: 'Chờ shop trả lời', tone: 'pending' },

@@ -8,10 +8,9 @@ import {
 } from '@/components/guards';
 import { AffiliateLayout } from '@/components/layout/affiliate-layout';
 import { AccountLayout } from '@/components/layout/account-layout';
-import { AdminLayout, firstAdminPage } from '@/components/layout/admin-layout';
+import { AdminLayout } from '@/components/layout/admin-layout';
 import { SellerLayout } from '@/components/layout/seller-layout';
 import { ShopLayout } from '@/components/layout/shop-layout';
-import { sessionStore } from '@/lib/api';
 import { ErrorPage } from '@/pages/error';
 import { HomePage } from '@/pages/home';
 import { NotFoundPage } from '@/pages/not-found';
@@ -24,11 +23,6 @@ import { NotFoundPage } from '@/pages/not-found';
  * - Quản trị: /quan-tri/... (có bộ quyền admin)
  * Trang chủ tải ngay; các trang khác tải khi mở lần đầu (`lazy`) để lần vào web đầu tiên nhẹ hơn.
  */
-function AdminIndex() {
-  const s = sessionStore.get();
-  return <Navigate to={firstAdminPage(s.status === 'user' ? s.user.permissions : [])} replace />;
-}
-
 export const router = createBrowserRouter([
   {
     element: <ShopLayout />,
@@ -242,7 +236,13 @@ export const router = createBrowserRouter([
           {
             element: <SellerLayout />,
             children: [
-              { index: true, element: <Navigate to="don-hang" replace /> },
+              {
+                index: true,
+                lazy: () =>
+                  import('@/pages/seller/overview').then((m) => ({
+                    Component: m.SellerOverviewPage,
+                  })),
+              },
               {
                 path: 'san-pham',
                 lazy: () =>
@@ -422,7 +422,44 @@ export const router = createBrowserRouter([
           {
             element: <AdminLayout />,
             children: [
-              { index: true, element: <AdminIndex /> },
+              {
+                index: true,
+                lazy: () =>
+                  import('@/pages/admin/overview').then((m) => ({
+                    Component: m.AdminOverviewPage,
+                  })),
+              },
+              {
+                element: <RequirePermission any={['SYSTEM', 'MODERATION']} />,
+                children: [
+                  {
+                    path: 'flash-sale',
+                    lazy: () =>
+                      import('@/pages/admin/flash-sales').then((m) => ({
+                        Component: m.AdminFlashSalesPage,
+                      })),
+                  },
+                ],
+              },
+              {
+                element: <RequirePermission any={['SYSTEM']} />,
+                children: [
+                  {
+                    path: 'ly-do',
+                    lazy: () =>
+                      import('@/pages/admin/reasons').then((m) => ({
+                        Component: m.AdminReasonsPage,
+                      })),
+                  },
+                  {
+                    path: 'thong-bao',
+                    lazy: () =>
+                      import('@/pages/admin/announcements').then((m) => ({
+                        Component: m.AnnouncementsPage,
+                      })),
+                  },
+                ],
+              },
               {
                 element: <RequirePermission any={['MODERATION']} />,
                 children: [
@@ -490,6 +527,20 @@ export const router = createBrowserRouter([
                     lazy: () =>
                       import('@/pages/admin/violation-reports').then((m) => ({
                         Component: m.ViolationReportsPage,
+                      })),
+                  },
+                  {
+                    path: 'san-pham',
+                    lazy: () =>
+                      import('@/pages/admin/products').then((m) => ({
+                        Component: m.AdminProductsPage,
+                      })),
+                  },
+                  {
+                    path: 'danh-gia',
+                    lazy: () =>
+                      import('@/pages/admin/reviews').then((m) => ({
+                        Component: m.AdminReviewsPage,
                       })),
                   },
                   {

@@ -4,7 +4,12 @@ import type { Page, Permission } from '@san/shared';
 import { PrismaService } from '../prisma.service';
 import { SessionService } from '../sessions/session.service';
 import type { Prisma, User } from '../../generated/prisma';
-import type { ListUsersQuery, LockUserDto, SetPermissionsDto } from './dto/admin-users.dto';
+import type {
+  ListUsersQuery,
+  LockUserDto,
+  SetPermissionsDto,
+  UserIdsQuery,
+} from './dto/admin-users.dto';
 
 /** Một dòng trong danh sách người dùng */
 export interface UserRow {
@@ -16,6 +21,14 @@ export interface UserRow {
   hasGoogle: boolean;
   lastLoginAt: Date | null;
   createdAt: Date;
+}
+
+/** Số người dùng cho trang tổng quan (RPT-03) */
+export interface UsersOverview {
+  active: number;
+  locked: number;
+  /** Đăng ký trong 7 ngày gần nhất */
+  newThisWeek: number;
 }
 
 /** Chi tiết một người dùng cho admin */
@@ -65,6 +78,31 @@ export class AdminUsersService {
       this.prisma.user.count({ where }),
     ]);
     return toPage(items.map(row), total, q);
+  }
+
+  async overview(now = new Date()): Promise<UsersOverview> {
+    const [active, locked, newThisWeek] = await Promise.all([
+      this.prisma.user.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.user.count({ where: { status: 'LOCKED' } }),
+      this.prisma.user.count({
+        where: {
+          status: 'ACTIVE',
+          createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) },
+        },
+      }),
+    ]);
+    return { active, locked, newThisWeek };
+  }
+
+  /** Mã tài khoản đang hoạt động, xếp theo mã để lấy tiếp được */
+  async activeIds(q: UserIdsQuery): Promise<{ ids: string[] }> {
+    const rows = await this.prisma.user.findMany({
+      where: { status: 'ACTIVE', ...(q.after ? { id: { gt: q.after } } : {}) },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take: q.limit ?? 1000,
+    });
+    return { ids: rows.map((u) => u.id) };
   }
 
   async detail(userId: string): Promise<UserDetail> {

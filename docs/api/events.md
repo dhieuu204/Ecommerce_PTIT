@@ -451,3 +451,13 @@ Kiểu: `packages/shared/src/events/user.ts`.
 | Sự kiện | Chiều | Nội dung |
 | --- | --- | --- |
 | `user.profile_updated` (mới, v1) | U → M | `userId`, `fullName`, `avatarUrl` (null = đã gỡ), `version` (lúc sửa hồ sơ, ms). Phát khi đổi họ tên hoặc ảnh. marketplace ghi vào `buyer_profiles` chỉ khi `version` lớn hơn bản đang giữ, nên bản cũ tới sau bị bỏ. |
+
+## 11. Sự kiện công cụ quản trị (MOD-03, ADM-07)
+
+Kiểu: `packages/shared/src/events/shop.ts`, `return.ts`.
+
+| Sự kiện | Chiều | Nội dung |
+| --- | --- | --- |
+| `review_moderation.decided` (mới, v1) | A → M | `reviewId`, `productId`, `shopId`, `action` (`REMOVE`, `RESTORE`), `reason`, `decidedBy`, `decidedAt`. marketplace chỉ áp khi `decidedAt` mới hơn `reviews.moderated_at`; trạng thái thật sự đổi mới cộng/trừ sao và báo người viết. |
+| `dispute.opened` (bổ sung, giữ v1) | M → A | `reason` là mã do admin đặt (chuỗi); thêm `reasonLabel` (chữ lúc gửi), sự kiện cũ không có. |
+| `product_moderation.decided` (giữ v1) | A → M | Phát cả khi admin gỡ trực tiếp không qua báo cáo (MOD-02). |

@@ -137,6 +137,7 @@ describeDb('Báo cáo vận hành (P6: RPT-01)', () => {
           buyerId: buyer.id,
           status: s.ret.status,
           reason: 'DEFECTIVE',
+          reasonLabel: 'Hàng lỗi, không hoạt động',
           description: 'Hàng lỗi không dùng được',
           refundAmount: s.ret.refundAmount,
           sellerBase: s.ret.sellerBase,

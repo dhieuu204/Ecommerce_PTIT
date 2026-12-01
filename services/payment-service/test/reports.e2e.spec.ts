@@ -387,6 +387,29 @@ describeDb('Báo cáo tài chính (P6: RPT-02)', () => {
       .expect(400);
   });
 
+  it('tổng quan (RPT-03): khoản hoàn cần hoàn tay, yêu cầu rút chờ chuyển khoản; chỉ bộ Tài chính', async () => {
+    for (const status of ['NEEDS_MANUAL', 'PENDING', 'NEEDS_MANUAL'] as const) {
+      await t.prisma.refund.create({
+        data: {
+          orderId: randomUUID(),
+          amount: 10_000,
+          reason: 'RETURN',
+          method: 'BANK_TRANSFER',
+          bankName: 'Vietcombank',
+          bankAccountNumber: '0123456789',
+          bankAccountName: 'NGUYEN VAN AN',
+          status,
+        },
+      });
+    }
+    const get = (u: User) => t.http().get(`${API}/admin/reports/overview`).set(auth(u));
+    expect((await get(finance).expect(200)).body).toEqual({
+      manualRefunds: 2,
+      withdrawalsToPay: 0,
+    });
+    await get(sellerA).expect(403);
+  });
+
   it('quyền: admin không có bộ Tài chính → 403; chưa đăng nhập → 401', async () => {
     for (const perms of [[], ['SYSTEM'], ['MODERATION'], ['SUPPORT']] as const) {
       const u = makeUser('Admin Khác', [...perms]);

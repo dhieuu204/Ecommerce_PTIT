@@ -6,6 +6,10 @@ import { ConsoleLayout, type ConsoleMenuGroup } from './console-layout';
 /** Menu Kênh người bán */
 const MENU: ConsoleMenuGroup[] = [
   {
+    title: '',
+    items: [{ to: '/kenh-nguoi-ban', label: 'Tổng quan', end: true }],
+  },
+  {
     title: 'Đơn hàng',
     items: [
       { to: '/kenh-nguoi-ban/don-hang', label: 'Tất cả đơn' },

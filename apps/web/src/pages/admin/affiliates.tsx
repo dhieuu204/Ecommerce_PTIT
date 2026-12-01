@@ -25,6 +25,7 @@ import type {
   AffiliateApprovalStatus,
   AffiliateStatus,
 } from '@/lib/affiliate-types';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { API, api } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import { formatDateTime, formatMoney } from '@/lib/format';
@@ -176,6 +177,7 @@ export function AffiliateApprovalsPage() {
 
 /** Quản trị › Duyệt cộng tác viên › Chi tiết: hồ sơ, lịch sử duyệt/khóa/mở, duyệt hoặc từ chối */
 export function AffiliateApprovalDetailPage() {
+  const rejectReasons = useReasonLabels('AFFILIATE_REJECT');
   const { approvalId = '' } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -324,11 +326,7 @@ export function AffiliateApprovalDetailPage() {
         onOpenChange={setRejecting}
         title="Từ chối hồ sơ cộng tác viên?"
         description="Người nộp đọc lý do này và sửa hồ sơ để nộp lại."
-        reasons={[
-          'Kênh bán hàng không mở được hoặc không có nội dung',
-          'Tên hiển thị không phù hợp',
-          'Thông tin liên hệ chưa đúng',
-        ]}
+        reasons={rejectReasons}
         confirmLabel="Từ chối"
         onSubmit={(reason) => decide.mutateAsync({ decision: 'REJECT', reason })}
       />
@@ -355,6 +353,7 @@ function Info({
 
 /** Quản trị › Cộng tác viên (P7, AFF-01): danh sách, số đơn, hoa hồng; khóa hoặc mở */
 export function AdminAffiliatesPage() {
+  const suspendReasons = useReasonLabels('AFFILIATE_SUSPEND');
   const qc = useQueryClient();
   const me = useCurrentUser();
   const [params, setParams] = useSearchParams();
@@ -536,11 +535,7 @@ export function AdminAffiliatesPage() {
         }
         reasons={
           target?.action === 'SUSPEND'
-            ? [
-                'Spam link ở nơi không được phép',
-                'Quảng cáo sai sự thật về sản phẩm',
-                'Có dấu hiệu tự đặt đơn ảo',
-              ]
+            ? suspendReasons
             : ['Đã xác minh, cộng tác viên đã gỡ nội dung vi phạm']
         }
         confirmLabel={target?.action === 'SUSPEND' ? 'Khóa' : 'Mở khóa'}

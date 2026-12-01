@@ -13,11 +13,7 @@ import { Pager } from '@/components/console/pager';
 import { inputClass } from '@/components/form-bits';
 import { PageHeader } from '@/components/layout/page-header';
 import { ReasonDialog } from '@/components/orders/order-parts';
-import {
-  RETURN_REASONS,
-  RETURN_STATUS,
-  ReturnStatusBadge,
-} from '@/components/returns/return-parts';
+import { RETURN_STATUS, ReturnStatusBadge } from '@/components/returns/return-parts';
 import { ActionBar, ReturnBody } from '@/components/returns/return-view';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -144,7 +140,7 @@ export function AdminReturnsPage() {
                         )}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {r.shop.name} · {r.buyer?.name} · {RETURN_REASONS[r.reason]} ·{' '}
+                        {r.shop.name} · {r.buyer?.name} · {r.reasonLabel} ·{' '}
                         {formatDateTime(r.createdAt)}
                       </div>
                     </div>

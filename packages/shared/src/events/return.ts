@@ -3,10 +3,6 @@
 import type { PaymentMethod } from './order';
 import type { BankAccount } from './shop';
 
-/** Lý do trả hàng: chỉ lỗi hàng hoặc lỗi shop, không nhận "đổi ý" (quyết định P5 số 1) */
-export type ReturnReason =
-  'DEFECTIVE' | 'DAMAGED' | 'WRONG_ITEM' | 'MISSING' | 'NOT_AS_DESCRIBED' | 'COUNTERFEIT';
-
 /** REQUEST_REJECTED: shop từ chối, người mua khiếu nại. GOODS_PROBLEM: shop báo hàng trả về không đúng */
 export type DisputeStage = 'REQUEST_REJECTED' | 'GOODS_PROBLEM';
 
@@ -71,7 +67,10 @@ export interface DisputeOpenedPayload {
   shop: { shopId: string; name: string; ownerId: string };
   buyer: { userId: string; name: string };
   paymentMethod: PaymentMethod;
-  reason: ReturnReason;
+  /** Mã lý do trong danh sách RETURN (ADM-07): chỉ lỗi hàng hoặc lỗi shop (quyết định P5 số 1) */
+  reason: string;
+  /** Chữ của lý do lúc người mua gửi; thiếu ở sự kiện cũ (trước ADM-07) */
+  reasonLabel?: string;
   description: string;
   images: string[];
   items: Array<{

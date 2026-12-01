@@ -21,14 +21,12 @@ import { PageHeader } from '@/components/layout/page-header';
 import {
   CANCEL_ACTOR,
   ConfirmDialog,
-  DECLINE_CANCEL_REASONS,
   MoneyRow,
   OrderItemRow,
   OrderProgress,
   OrderTimeline,
   ReasonDialog,
   RefundBadge,
-  SELLER_CANCEL_REASONS,
   SHIPPING_SOURCE,
   ShopOrderStatusBadge,
 } from '@/components/orders/order-parts';
@@ -37,6 +35,7 @@ import { ReturnStatusBadge } from '@/components/returns/return-parts';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { API, api } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { SellerOrder } from '@/lib/order-types';
@@ -59,6 +58,8 @@ type Dialog = null | 'CANCEL' | 'DECLINE' | 'CONFIRM' | 'RETURN';
  * vận đơn, hủy, trả lời yêu cầu hủy, nhận kiện hoàn (chọn dòng nhập lại kho), theo dõi vận chuyển
  */
 export function SellerOrderDetailPage() {
+  const cancelReasons = useReasonLabels('SELLER_CANCEL');
+  const declineReasons = useReasonLabels('DECLINE_CANCEL');
   const { shopOrderId = '' } = useParams();
   const qc = useQueryClient();
   const key = [...sellerOrdersKey, 'detail', shopOrderId];
@@ -342,7 +343,7 @@ export function SellerOrderDetailPage() {
           'Hàng được cộng lại vào tồn kho' +
           (o.shipment?.ghnCode ? ', vận đơn GHN được hủy.' : '.')
         }
-        reasons={SELLER_CANCEL_REASONS}
+        reasons={cancelReasons}
         confirmLabel="Hủy đơn"
         onSubmit={(reason) => action.mutateAsync({ path: 'cancel', body: { reason } })}
       />
@@ -351,7 +352,7 @@ export function SellerOrderDetailPage() {
         onOpenChange={(open) => !open && setDialog(null)}
         title="Từ chối yêu cầu hủy?"
         description="Đơn quay lại Chờ lấy hàng. Người mua không gửi yêu cầu hủy lần nữa được."
-        reasons={DECLINE_CANCEL_REASONS}
+        reasons={declineReasons}
         confirmLabel="Từ chối yêu cầu"
         destructive={false}
         onSubmit={(reason) =>

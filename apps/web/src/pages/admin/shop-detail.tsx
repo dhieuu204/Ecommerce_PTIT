@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import type { AdminShopDetail, AdminShopStatus, ShopViolations } from '@/lib/catalog-types';
@@ -51,14 +52,8 @@ const REASON_MIN = 5;
 const REASON_MAX = 500;
 /** Chờ marketplace áp quyết định (nhận sự kiện) tối đa bao lâu trước khi báo "chưa thấy áp dụng" */
 const APPLY_TIMEOUT_MS = 30_000;
-const QUICK_REASONS = {
-  SUSPEND: [
-    'Bán hàng giả, hàng nhái',
-    'Thông tin sản phẩm sai sự thật',
-    'Nhiều khiếu nại của người mua chưa xử lý',
-  ],
-  RESTORE: ['Shop đã khắc phục vi phạm', 'Đã xác minh lại thông tin shop'],
-};
+/** Lý do gợi sẵn khi khôi phục; lý do đình chỉ lấy từ danh sách admin đặt (ADM-07) */
+const RESTORE_REASONS = ['Shop đã khắc phục vi phạm', 'Đã xác minh lại thông tin shop'];
 /** Lý do gợi sẵn khi gắn / gỡ nhãn "Chính hãng" (SHP-05) */
 const OFFICIAL_REASONS = {
   grant: ['Đại lý ủy quyền chính thức của hãng', 'Đã xác minh hóa đơn, giấy tờ nhập hàng'],
@@ -297,6 +292,12 @@ export function ShopDetailPage() {
             />
             <Stat icon={IconPackage} label="Tổng sản phẩm" value={s.productCount} tone="navy" />
           </div>
+          <Link
+            to={`/quan-tri/san-pham?shop=${s.id}`}
+            className="-mt-3 inline-block text-sm font-medium text-navy hover:underline"
+          >
+            Xem sản phẩm của shop
+          </Link>
           {suspended && s.productCounts.ACTIVE > 0 && (
             <p className="-mt-3 text-xs text-muted-foreground">
               Sản phẩm "Đang bán" của shop bị đình chỉ vẫn tạm ẩn với người mua.
@@ -699,6 +700,7 @@ function DecisionDialog({
   /** Trạng thái đã đổi ở nơi khác (ALREADY_SUSPENDED / NOT_SUSPENDED) */
   onStale: () => void;
 }) {
+  const suspendReasons = useReasonLabels('SHOP_SUSPEND');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -775,7 +777,7 @@ function DecisionDialog({
           <div className="flex items-start justify-between gap-3">
             <div className="flex flex-wrap gap-1.5">
               {action &&
-                QUICK_REASONS[action].map((r) => (
+                (suspend ? suspendReasons : RESTORE_REASONS).map((r) => (
                   <button
                     key={r}
                     type="button"

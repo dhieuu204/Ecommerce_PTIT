@@ -81,6 +81,20 @@ export interface ShopSuspensionDecidedPayload {
  * marketplace chỉ áp nếu mới hơn quyết định đã áp trước đó (cột products.moderated_at).
  */
 export const PRODUCT_MODERATION_DECIDED = 'product_moderation.decided';
+/** approval-service → marketplace-service: admin gỡ hoặc khôi phục một đánh giá (MOD-03). */
+export const REVIEW_MODERATION_DECIDED = 'review_moderation.decided';
+export interface ReviewModerationDecidedPayload {
+  reviewId: string;
+  productId: string;
+  shopId: string;
+  /** REMOVE: không hiện, không tính sao; RESTORE: hiện lại và tính sao */
+  action: 'REMOVE' | 'RESTORE';
+  reason: string;
+  decidedBy: { userId: string; name: string };
+  /** Chỉ áp khi mới hơn quyết định đã áp */
+  decidedAt: string;
+}
+
 export interface ProductModerationDecidedPayload {
   productId: string;
   shopId: string;

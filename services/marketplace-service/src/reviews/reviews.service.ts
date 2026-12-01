@@ -17,9 +17,7 @@ import type {
   ReviewContentDto,
   SellerReviewsQuery,
 } from './dto/reviews.dto';
-import { maskName, ratingAvg } from './rating';
-
-type Tx = Prisma.TransactionClient;
+import { addRating, maskName, ratingAvg } from './rating';
 
 const DAY_MS = 86_400_000;
 /** Tên file ảnh do POST /uploads/review-image sinh: <uuid>.<đuôi> */
@@ -97,6 +95,8 @@ export interface MyReview {
   canEdit: boolean;
   /** Hạn sửa (cũng là hạn đánh giá) */
   editBefore: Date;
+  /** Lý do admin gỡ (MOD-03); null = đang hiện. Đánh giá bị gỡ thì không sửa được */
+  removedReason: string | null;
   sellerReply: string | null;
   sellerRepliedAt: Date | null;
   createdAt: Date;
@@ -314,6 +314,7 @@ export class ReviewsService {
       include: MY_REVIEW_INCLUDE,
     });
     if (!review) throw notFound();
+    if (review.removed) throw reviewRemoved();
     if (review.edited) throw editUsed();
     const days = await this.reviewDays();
     const completedAt = review.orderItem.shopOrder.completedAt;
@@ -324,7 +325,7 @@ export class ReviewsService {
     await this.prisma.$transaction(async (tx) => {
       // Điều kiện edited = false: hai lần sửa cùng lúc thì chỉ một lần được
       const { count } = await tx.review.updateMany({
-        where: { id: review.id, edited: false },
+        where: { id: review.id, edited: false, removed: false },
         data: { ...content, edited: true },
       });
       if (count === 0) throw editUsed();
@@ -343,7 +344,7 @@ export class ReviewsService {
       select: { ratingCount: true, ratingTotal: true },
     });
     if (!product) throw notFound('sản phẩm');
-    const base: Prisma.ReviewWhereInput = { productId };
+    const base: Prisma.ReviewWhereInput = { productId, removed: false };
     const [page, summary] = await Promise.all([
       this.publicPage(base, q, false),
       this.summary(base, product),
@@ -358,7 +359,7 @@ export class ReviewsService {
       select: { status: true, ratingCount: true, ratingTotal: true },
     });
     if (!shop || (shop.status !== 'ACTIVE' && shop.status !== 'SUSPENDED')) throw notFound('shop');
-    const base: Prisma.ReviewWhereInput = { shopId };
+    const base: Prisma.ReviewWhereInput = { shopId, removed: false };
     const [page, summary] = await Promise.all([
       this.publicPage(base, q, true),
       this.summary(base, shop),
@@ -403,7 +404,7 @@ export class ReviewsService {
 
   async forSeller(user: AuthUser, q: SellerReviewsQuery): Promise<SellerReviewPage> {
     const shop = await requireSellerShop(this.prisma, user.id);
-    const base: Prisma.ReviewWhereInput = { shopId: shop.id };
+    const base: Prisma.ReviewWhereInput = { shopId: shop.id, removed: false };
     const where: Prisma.ReviewWhereInput = {
       ...base,
       ...(q.rating ? { rating: q.rating } : {}),
@@ -439,7 +440,7 @@ export class ReviewsService {
   async reply(user: AuthUser, reviewId: string, content: string): Promise<SellerReview> {
     const shop = await requireSellerShop(this.prisma, user.id);
     const { count } = await this.prisma.review.updateMany({
-      where: { id: reviewId, shopId: shop.id },
+      where: { id: reviewId, shopId: shop.id, removed: false },
       data: { sellerReply: content, sellerRepliedAt: new Date() },
     });
     if (count === 0) throw notFound();
@@ -523,8 +524,9 @@ export class ReviewsService {
       content: r.content,
       images: r.images,
       edited: r.edited,
-      canEdit: !r.edited && now <= editBefore.getTime(),
+      canEdit: !r.edited && !r.removed && now <= editBefore.getTime(),
       editBefore,
+      removedReason: r.removed ? (r.removedReason ?? '') : null,
       sellerReply: r.sellerReply,
       sellerRepliedAt: r.sellerRepliedAt,
       createdAt: r.createdAt,
@@ -567,29 +569,12 @@ function sellerView(
   };
 }
 
-/**
- * Cộng số đánh giá và tổng số sao vào sản phẩm và shop bằng câu lệnh tăng/giảm (không đọc rồi ghi), trong
- * giao dịch của đánh giá. Không đụng cột updated_at để sản phẩm không nhảy lên đầu danh sách của seller.
- */
-async function addRating(
-  tx: Tx,
-  productId: string,
-  shopId: string,
-  countDelta: number,
-  totalDelta: number,
-): Promise<void> {
-  await tx.$executeRaw`
-    UPDATE products SET rating_count = rating_count + ${countDelta}::int,
-      rating_total = rating_total + ${totalDelta}::int
-    WHERE id = ${productId}::uuid`;
-  await tx.$executeRaw`
-    UPDATE shops SET rating_count = rating_count + ${countDelta}::int,
-      rating_total = rating_total + ${totalDelta}::int
-    WHERE id = ${shopId}::uuid`;
-}
-
 function alreadyReviewed(): AppError {
   return new AppError(409, 'ALREADY_REVIEWED', 'Bạn đã đánh giá sản phẩm này rồi.');
+}
+
+function reviewRemoved(): AppError {
+  return new AppError(409, 'REVIEW_REMOVED', 'Đánh giá này đã bị gỡ nên không sửa được.');
 }
 
 function editUsed(): AppError {

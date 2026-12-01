@@ -61,7 +61,9 @@ import {
   SHOP_APPLICATION_SUBMITTED,
   SHOP_SUSPENSION_DECIDED,
   PRODUCT_MODERATION_DECIDED,
+  REVIEW_MODERATION_DECIDED,
   type ProductModerationDecidedPayload,
+  type ReviewModerationDecidedPayload,
   type ShopApplicationDecidedPayload,
   type ShopApplicationSubmittedPayload,
   type ShopSuspensionDecidedPayload,
@@ -107,6 +109,7 @@ export interface EventPayloads {
   [ADJUSTMENT_APPROVED]: AdjustmentApprovedPayload;
   [ADJUSTMENT_EXECUTED]: AdjustmentExecutedPayload;
   [PRODUCT_MODERATION_DECIDED]: ProductModerationDecidedPayload;
+  [REVIEW_MODERATION_DECIDED]: ReviewModerationDecidedPayload;
   [WITHDRAWAL_UPDATED]: WithdrawalUpdatedPayload;
   [NOTIFICATION_CREATED]: NotificationCreatedPayload;
   [AFFILIATE_APPLICATION_SUBMITTED]: AffiliateApplicationSubmittedPayload;

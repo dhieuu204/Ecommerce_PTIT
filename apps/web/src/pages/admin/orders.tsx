@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDebounced } from '@/hooks/use-debounced';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { API, api } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { AdminOrderPayments, AdminTab, Order, ShopOrder } from '@/lib/order-types';
@@ -191,6 +192,7 @@ const PAYMENT_STATUS = {
 
 /** Chi tiết đơn cho admin: đơn con, lịch sử, thanh toán và hoàn tiền (payment-service) */
 export function AdminOrderDetailPage() {
+  const cancelReasons = useReasonLabels('ADMIN_CANCEL');
   const { orderId = '' } = useParams();
   const qc = useQueryClient();
   const detail = useQuery({
@@ -436,11 +438,7 @@ export function AdminOrderDetailPage() {
               ? 'Người mua được hoàn tiền của đơn con này. Thao tác được ghi nhật ký.'
               : 'Đơn chưa thanh toán nên hủy cả đơn tổng. Thao tác được ghi nhật ký.'
         }
-        reasons={[
-          'Người mua nhờ hủy qua tổng đài',
-          'Shop báo không giao được',
-          'Đơn có dấu hiệu bất thường',
-        ]}
+        reasons={cancelReasons}
         confirmLabel="Hủy đơn"
         onSubmit={(reason) => cancel.mutateAsync({ so: target!, reason })}
       />

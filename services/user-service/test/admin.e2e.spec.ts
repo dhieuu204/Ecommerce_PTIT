@@ -39,6 +39,24 @@ describeDb('Admin: người dùng, bộ quyền, khóa tài khoản, nhật ký 
       .expect(403);
   });
 
+  it('mã tài khoản đang hoạt động theo từng đợt (MSG-03), số người dùng (RPT-03)', async () => {
+    const locked = await signUp(t, 'khoa@gmail.com', 'matkhau123', 'Bị Khóa');
+    await t.prisma.user.update({ where: { id: locked.userId }, data: { status: 'LOCKED' } });
+    const ids = (q: string) => t.http().get(`${API}/admin/users/ids${q}`).set(asAdmin());
+    const first = (await ids('?limit=1').expect(200)).body.ids as string[];
+    expect(first).toHaveLength(1);
+    const rest = (await ids(`?limit=10&after=${first[0]}`).expect(200)).body.ids as string[];
+    expect([...first, ...rest].sort()).toEqual([admin.userId, user.userId].sort());
+    await ids('?limit=5000').expect(400);
+    await t
+      .http()
+      .get(`${API}/admin/users/ids`)
+      .set('Authorization', `Bearer ${user.accessToken}`)
+      .expect(403);
+    const overview = await t.http().get(`${API}/admin/users/overview`).set(asAdmin()).expect(200);
+    expect(overview.body).toEqual({ active: 2, locked: 1, newThisWeek: 2 });
+  });
+
   it('danh sách lọc theo tên/email, trạng thái, bộ quyền', async () => {
     const all = await t.http().get(`${API}/admin/users`).set(asAdmin()).expect(200);
     expect(all.body).toMatchObject({ total: 2, page: 1, pageSize: 20 });

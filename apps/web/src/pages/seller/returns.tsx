@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { Pager } from '@/components/console/pager';
 import { PageHeader } from '@/components/layout/page-header';
-import { RETURN_REASONS, ReturnStatusBadge } from '@/components/returns/return-parts';
+import { ReturnStatusBadge } from '@/components/returns/return-parts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { API, api } from '@/lib/api';
 import type { ReturnStatus, SellerReturnPage } from '@/lib/after-sales-types';
@@ -114,7 +114,7 @@ export function SellerReturnsPage() {
                         {r.items.map((i) => `${i.productName} ×${i.quantity}`).join(', ')}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {RETURN_REASONS[r.reason]} · {r.buyer?.name} · {formatDateTime(r.createdAt)}
+                        {r.reasonLabel} · {r.buyer?.name} · {formatDateTime(r.createdAt)}
                         {r.deadline && (r.status === 'REQUESTED' || r.status === 'RECEIVED') && (
                           <span className="text-amber-700">
                             {' '}

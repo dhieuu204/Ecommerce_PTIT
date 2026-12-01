@@ -31,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { API, ApiError, api } from '@/lib/api';
 import type { SellerProduct, SellerProductRow } from '@/lib/catalog-types';
+import { flashDayLabel as dayLabel, flashRange as range } from '@/lib/flash-slots';
 import { formatMoney } from '@/lib/format';
 import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -56,6 +57,8 @@ interface FlashProduct {
   name: string;
   image: string | null;
   status: string;
+  /** Lý do sàn gỡ khỏi khung (FLS-05); null = đang tham gia */
+  removedReason: string | null;
   variants: Array<{
     variantId: string;
     variantName: string;
@@ -68,31 +71,6 @@ interface FlashProduct {
 }
 
 const KEY = ['seller', 'flash-sales'] as const;
-const VN = 'Asia/Ho_Chi_Minh';
-const hhmm = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: VN,
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-const weekday = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: VN,
-  weekday: 'long',
-  day: '2-digit',
-  month: '2-digit',
-});
-const dayOf = (t: number) => Math.floor((t + 7 * 3_600_000) / 86_400_000);
-
-/** "Hôm nay", "Ngày mai" hoặc "Thứ bảy, 28/11" */
-function dayLabel(iso: string) {
-  const d = dayOf(Date.parse(iso)) - dayOf(Date.now());
-  if (d === 0) return 'Hôm nay';
-  if (d === 1) return 'Ngày mai';
-  const s = weekday.format(new Date(iso));
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-const range = (s: { startAt: string; endAt: string }) =>
-  `${hhmm.format(new Date(s.startAt))} – ${hhmm.format(new Date(s.endAt))}`;
 const variantLabel = (v: { option1Value: string | null; option2Value: string | null }) =>
   [v.option1Value, v.option2Value].filter(Boolean).join(', ') || 'Mặc định';
 const percentOff = (flash: number, price: number) => Math.round((1 - flash / price) * 100);
@@ -269,13 +247,18 @@ function SlotPanel({ slot, rules }: { slot: SellerSlot; rules: Overview['rules']
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="line-clamp-2 text-sm font-semibold text-charcoal">{p.name}</div>
+                  {p.removedReason !== null && (
+                    <p className="mt-0.5 text-xs text-red-700">
+                      Sàn đã gỡ khỏi khung này. Lý do: {p.removedReason}
+                    </p>
+                  )}
                   {p.status !== 'ACTIVE' && (
                     <p className="mt-0.5 text-xs text-amber-700">
                       Sản phẩm đang ẩn hoặc bị gỡ nên không bán giá Flash.
                     </p>
                   )}
                 </div>
-                {!slot.locked && (
+                {!slot.locked && p.removedReason === null && (
                   <div className="flex shrink-0 gap-1">
                     <Button
                       variant="ghost"

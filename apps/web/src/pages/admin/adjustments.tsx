@@ -13,6 +13,7 @@ import { StatementBox } from '@/components/returns/return-parts';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { API, ApiError, api } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import type { Adjustment, AdjustmentStatus, ShopOrderMoney } from '@/lib/after-sales-types';
@@ -40,6 +41,7 @@ const STATUS: Record<
  * Một admin lập đề nghị cho một đơn con, một admin KHÁC duyệt; payment-service thực thi tất cả hoặc không.
  */
 export function AdjustmentsPage() {
+  const rejectReasons = useReasonLabels('ADJUSTMENT_REJECT');
   const [params, setParams] = useSearchParams();
   const status = (params.get('status') ?? 'ALL') as AdjustmentStatus | 'ALL';
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -216,7 +218,7 @@ export function AdjustmentsPage() {
         open={rejecting !== null}
         onOpenChange={(o) => !o && setRejecting(null)}
         title="Không duyệt đề nghị?"
-        reasons={['Chưa đủ căn cứ', 'Số tiền chưa đúng']}
+        reasons={rejectReasons}
         confirmLabel="Không duyệt"
         onSubmit={(reason) => decide.mutateAsync({ a: rejecting!, decision: 'REJECT', reason })}
       />

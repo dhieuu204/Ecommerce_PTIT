@@ -38,7 +38,13 @@ export async function activeOffers(
 ): Promise<Map<string, FlashOffer>> {
   if (!variantIds.length) return new Map();
   const rows = await db.flashSaleItem.findMany({
-    where: { variantId: { in: variantIds }, startAt: { lte: now }, endAt: { gt: now } },
+    where: {
+      variantId: { in: variantIds },
+      startAt: { lte: now },
+      endAt: { gt: now },
+      // Admin đã gỡ khỏi khung (FLS-05): bán giá thường
+      removedAt: null,
+    },
   });
   return new Map(
     rows.map((r) => [

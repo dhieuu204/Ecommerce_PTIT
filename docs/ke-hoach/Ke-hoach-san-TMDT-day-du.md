@@ -117,6 +117,8 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | SRC-01 | Tìm kiếm/lọc/sắp xếp | Guest/Buyer | M | P2, P6 | P2 có từ khóa/danh mục/giá; P6 bổ sung các tiêu chí đã thống nhất, phân trang ổn định. |
 | SRC-02 | Bộ tìm kiếm riêng | Guest/Buyer | M | Sau P7 | Hiểu viết liền, viết tắt, đồng nghĩa, dung lượng, màu, giá, mới/cũ; sửa lỗi chính tả; nới điều kiện khi không có kết quả; chấm điểm nhiều yếu tố; bộ lọc có số đếm; gợi ý khi gõ (`docs/phan-tich/15-quyet-dinh-tim-kiem.md`). |
 | MOD-01 | Báo cáo vi phạm, kiểm duyệt | Buyer/Admin | A | P6 | Hồ sơ có bằng chứng/quyền xem; M thực thi gỡ/khôi phục đúng đối tượng. |
+| MOD-02 | Quản lý sản phẩm | Admin `MODERATION` | A, M, web | Sau P7 | Thấy mọi sản phẩm kể cả hàng ẩn, hàng đã gỡ; gỡ/khôi phục kèm lý do không cần báo cáo; admin là chủ shop thì không tự xử lý; có lịch sử và nhật ký. |
+| MOD-03 | Quản lý đánh giá | Admin `MODERATION` | A, M, web | Sau P7 | Gỡ/khôi phục kèm lý do; đánh giá bị gỡ không hiện, không tính sao; người viết nhận lý do và không sửa được; sự kiện tới sai thứ tự không làm sai sao. |
 
 ### 5.3. Giỏ, voucher và đơn hàng
 
@@ -131,6 +133,8 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | FLS-01 | Shop đăng ký Flash Sale | Seller | M | Sau P7 | Khung giờ cố định mỗi ngày; giá Flash thấp hơn giá bán ít nhất 10% (cấu hình), số suất không vượt tồn; sửa/bỏ được trước giờ bắt đầu (`docs/phan-tich/16`). |
 | FLS-02 | Mua giá Flash Sale | Buyer | M | Sau P7 | Giỏ và đơn tính đúng giá Flash; không bán quá số suất khi đặt đồng thời; mỗi người tối đa N món (cấu hình); vượt thì cả dòng giá thường; hủy đơn trả suất. |
 | FLS-03 | Khu Flash Sale | Guest/Buyer | M, web | Sau P7 | Trang chủ có khung đang chạy và sắp tới, đồng hồ, giá Flash, suất đã bán từ dữ liệu thật; trang sản phẩm và thẻ sản phẩm hiện giá Flash. |
+| FLS-04 | Khung giờ Flash Sale | Admin `SYSTEM` | M, web | Sau P7 | Đặt giờ các khung từ một ngày (sớm nhất ngày mai); hàng đã đăng ký ở khung bị bỏ thì cảnh báo, xác nhận mới gỡ và báo từng shop. |
+| FLS-05 | Gỡ hàng Flash Sale | Admin `MODERATION` | M, web | Sau P7 | Gỡ cả ở khung đang chạy: về giá thường ngay, đơn đã đặt giữ giá; shop nhận lý do, không đăng ký lại được ở khung đó; trả lại được. |
 | AI-01 | Trợ lý AI tư vấn mua hàng | Buyer | M, web | Sau P7 | Đăng nhập mới dùng; hiểu ngân sách, nhu cầu, tiếng Việt không dấu; chỉ gợi ý hàng đang bán, giá và thẻ sản phẩm lấy từ database (không bịa); hỏi lại khi quá chung; nhớ ngữ cảnh trong cuộc; trả chữ dần; dùng được trên điện thoại (`docs/phan-tich/17`). |
 | AI-02 | Trợ lý so sánh và so giá | Buyer | M | Sau P7 | So sánh 2–4 sản phẩm theo thông số; chỉ các shop cùng bán một mẫu, shop Chính hãng, giá tốt nhất. |
 | AI-03 | Trợ lý hỏi chính sách và tra đơn | Buyer | M | Sau P7 | Trả lời chính sách theo con số đang cấu hình; tra đơn của chính mình, chỉ gửi mã đơn, món, trạng thái cho Gemini; không hủy hay sửa đơn thay người dùng. |
@@ -201,14 +205,17 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | ENG-03 | Yêu thích/theo dõi shop | Buyer/Seller | M | P6 | Lưu/bỏ theo dõi không trùng; seller chỉ thấy thông tin follower được phép. |
 | MSG-01 | Chat buyer–seller | Buyer/Seller | M | P6 | Hội thoại đúng người tham gia, lịch sử và chưa đọc; realtime hoạt động khi chạy nhiều replica. |
 | MSG-02 | Thông báo theo sự kiện | Buyer/Seller/Admin | M | P6 | Đơn/tiền/chat tạo thông báo đúng người, không lộ dữ liệu; event trùng không spam. |
+| MSG-03 | Thông báo gửi nhóm | Admin `SYSTEM` | M, U, web | Sau P7 | Gửi cho tất cả, người đã mua, người bán hoặc cộng tác viên; chỉ trong app; bấm hai lần không gửi hai lần; đếm người đã đọc; thu hồi được. |
 | ADM-01 | Cấu hình chính sách | Admin đúng quyền | U/M/P/A | P1–P5 | Mỗi cấu hình có chủ sở hữu rõ ở service tương ứng; phiên bản mới không sửa ngược đơn đã chốt. |
 | ADM-02 | Nhật ký thao tác | Admin đúng quyền | U/M/P/A | P1–P6 | Mỗi service ghi ai/làm gì/đối tượng/lý do/thời điểm và mã liên kết; admin xem được theo quyền. |
 | ADM-03 | Banner trang chủ | Admin `SYSTEM` | M, web | Sau P7 | Thêm, sửa, ẩn, xóa, xếp thứ tự banner theo vị trí; ảnh tải lên MinIO; đường dẫn chỉ trong sàn; có nhật ký; chưa có banner thì dùng ảnh HK Shop. |
 | ADM-04 | Trang chủ dạng khối | Admin `SYSTEM` | M, web | Sau P7 | Thêm, sửa, xếp, ẩn, xóa khối; tự chọn sản phẩm, shop, ảnh; chưa tùy chỉnh thì theo thứ tự danh mục; hàng ngừng bán tự ẩn; về mặc định được. |
 | ADM-05 | Trang nội dung | Admin `SYSTEM` | M, web | Sau P7 | Tạo trang tùy ý, định dạng đơn giản có xem trước; con số chính sách tự theo cấu hình; trang mà form bắt đồng ý không mất được. |
 | ADM-06 | Thông tin sàn | Admin `SYSTEM` | M, U, web | Sau P7 | Đổi tên, logo, màu, liên hệ, chân trang; cả web và email theo; màu khó đọc và link nguy hiểm bị chặn. |
+| ADM-07 | Danh sách lý do | Admin `SYSTEM` | M, A, web | Sau P7 | Admin thêm, bớt, sửa, xếp lý do hủy, trả hàng, báo cáo, từ chối, gỡ; phiếu đã gửi giữ chữ cũ; lý do trả hàng luôn thuộc lỗi hàng hoặc lỗi shop. |
 | RPT-01 | Báo cáo vận hành shop/sàn | Seller/Admin | M | P6 | Thống kê đơn, bán hàng, tỷ lệ hủy/hoàn và hiệu quả voucher có định nghĩa thống nhất. |
 | RPT-02 | Báo cáo tài chính | Seller/Admin tài chính | P | P6 | Phân biệt giá trị đơn, tiền thực thu, khoản hoàn, trợ giá, phí và khoản phải trả seller. |
+| RPT-03 | Trang tổng quan | Seller/Admin | M, A, P, U, web | Sau P7 | Việc đang chờ, đơn hôm nay và 7 ngày, sản phẩm bán chạy; admin chỉ thấy phần của bộ quyền mình. |
 
 ADM-01/02 là nhóm đầu việc xuyên service, không phải dữ liệu chung cho ai cũng sửa. Khi chia task phải tách theo chủ sở hữu cụ thể.
 

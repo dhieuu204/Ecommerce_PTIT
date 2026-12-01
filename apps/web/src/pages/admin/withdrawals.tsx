@@ -11,6 +11,7 @@ import { ConfirmDialog, MoneyRow, ReasonDialog } from '@/components/orders/order
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { API, api, apiBlob } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import type {
@@ -177,6 +178,7 @@ function ApprovalList({
   page: number;
   onPage: (p: number) => void;
 }) {
+  const rejectReasons = useReasonLabels('WITHDRAWAL_REJECT');
   const qc = useQueryClient();
   const me = useCurrentUser();
   const [open, setOpen] = useState<WithdrawalApproval | null>(null);
@@ -292,7 +294,7 @@ function ApprovalList({
         onOpenChange={(o) => !o && setRejecting(null)}
         title="Từ chối yêu cầu rút?"
         description="Tiền được mở khóa, trở lại ngăn khả dụng của ví."
-        reasons={['Cần đối soát thêm các đơn gần đây', 'Tài khoản nhận chưa khớp tên người nhận']}
+        reasons={rejectReasons}
         confirmLabel="Từ chối"
         onSubmit={(reason) => decide.mutateAsync({ a: rejecting!, decision: 'REJECT', reason })}
       />

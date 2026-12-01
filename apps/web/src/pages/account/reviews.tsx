@@ -259,6 +259,11 @@ function DoneRow({ review: r, onEdit }: { review: MyReview; onEdit: () => void }
             </p>
           )}
           <ReviewImages images={r.images} className="mt-2.5" />
+          {r.removedReason !== null && (
+            <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-red-800">
+              Sàn đã gỡ đánh giá này. Lý do: {r.removedReason}
+            </p>
+          )}
           {r.sellerReply && (
             <div className="mt-3 rounded-xl border-l-[3px] border-champagne bg-ivory px-4 py-3">
               <div className="text-xs font-semibold text-navy">Phản hồi của shop</div>
@@ -281,7 +286,11 @@ function DoneRow({ review: r, onEdit }: { review: MyReview; onEdit: () => void }
           </>
         ) : (
           <span className="text-xs text-ink/50">
-            {r.edited ? 'Bạn đã dùng lượt sửa của đánh giá này.' : 'Đã hết hạn sửa đánh giá.'}
+            {r.removedReason !== null
+              ? 'Đánh giá đã bị gỡ nên không sửa được.'
+              : r.edited
+                ? 'Bạn đã dùng lượt sửa của đánh giá này.'
+                : 'Đã hết hạn sửa đánh giá.'}
           </span>
         )}
       </div>

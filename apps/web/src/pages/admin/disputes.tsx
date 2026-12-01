@@ -14,7 +14,11 @@ import { NumberInput } from '@/components/console/money-input';
 import { Pager } from '@/components/console/pager';
 import { PageHeader } from '@/components/layout/page-header';
 import { MoneyRow } from '@/components/orders/order-parts';
-import { EvidenceGallery, RETURN_REASONS, StatementBox } from '@/components/returns/return-parts';
+import {
+  disputeReasonLabel,
+  EvidenceGallery,
+  StatementBox,
+} from '@/components/returns/return-parts';
 import { Card } from '@/components/returns/return-view';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
@@ -253,7 +257,7 @@ export function DisputeDetailPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={`Người mua: ${d.buyer.name}`} icon={IconUser}>
-          <div className="text-sm font-semibold text-charcoal">{RETURN_REASONS[r.reason]}</div>
+          <div className="text-sm font-semibold text-charcoal">{disputeReasonLabel(r)}</div>
           <p className="mt-1 text-sm whitespace-pre-line text-ink/70">{r.description}</p>
           <div className="mt-2">
             <EvidenceGallery keys={r.images} />

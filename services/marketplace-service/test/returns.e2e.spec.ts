@@ -252,6 +252,30 @@ describeDb('Trả hàng (P5: RET-01..04, DIS-01)', () => {
   // ----- gửi yêu cầu -----
 
   describe('gửi yêu cầu (RET-01)', () => {
+    it('lý do theo danh sách admin đặt; admin sửa sau thì phiếu cũ giữ chữ lúc gửi (ADM-07)', async () => {
+      const system = makeUser('Hệ Thống', ['SYSTEM']);
+      const set = (items: object[]) =>
+        t.http().put(`${API}/admin/reasons/RETURN`).set(auth(system)).send({ items }).expect(200);
+      const list = await set([
+        { code: 'DEFECTIVE', label: 'Máy không lên nguồn', kind: 'ITEM' },
+        { label: 'Seal bị bóc', kind: 'SHOP' },
+      ]);
+      const added = list.body.lists.RETURN[1].code as string;
+      const d = await delivered('VNPAY');
+      const gone = await request(d, { reason: 'DAMAGED' }).expect(400);
+      expect(gone.body.details.fields).toHaveProperty('reason');
+      const res = await request(d, { reason: added }).expect(201);
+      expect(res.body).toMatchObject({ reason: added, reasonLabel: 'Seal bị bóc' });
+      await set([{ code: 'DEFECTIVE', label: 'Máy lỗi', kind: 'ITEM' }]);
+      const detail = await t
+        .http()
+        .get(`${API}/returns/${res.body.id}`)
+        .set(auth(buyer))
+        .expect(200);
+      expect(detail.body.reasonLabel).toBe('Seal bị bóc');
+      expect((await returnRow(res.body.id)).reasonLabel).toBe('Seal bị bóc');
+    });
+
     it('tính tiền hoàn từng món, giữ đơn ở "Đã giao", báo payment-service giữ tiền', async () => {
       const d = await delivered('VNPAY', true);
       const res = await request(d).expect(201);

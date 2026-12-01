@@ -11,7 +11,7 @@ import { ShipmentPanel } from '@/components/orders/shipment-parts';
 import type { ReturnRequest } from '@/lib/after-sales-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { EvidenceGallery, RETURN_REASONS, ReturnItemsList, ReturnTimeline } from './return-parts';
+import { EvidenceGallery, ReturnItemsList, ReturnTimeline } from './return-parts';
 
 type Viewer = 'BUYER' | 'SELLER' | 'ADMIN';
 
@@ -98,7 +98,7 @@ export function ReturnBody({ ret: r, viewer }: { ret: ReturnRequest; viewer: Vie
         </Card>
 
         <Card title="Lý do và bằng chứng của người mua" icon={IconUser}>
-          <div className="text-sm font-semibold text-charcoal">{RETURN_REASONS[r.reason]}</div>
+          <div className="text-sm font-semibold text-charcoal">{r.reasonLabel}</div>
           <p className="mt-1 text-sm break-words whitespace-pre-line text-ink/70">
             {r.description}
           </p>

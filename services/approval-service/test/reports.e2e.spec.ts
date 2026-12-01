@@ -21,6 +21,11 @@ describeDb('Báo cáo vi phạm và kiểm duyệt (MOD-01)', () => {
   beforeAll(async () => {
     t = await createTestApp();
     market = jest.spyOn(t.app.get(MarketplaceClient), 'product');
+    jest
+      .spyOn(t.app.get(MarketplaceClient), 'reportReason')
+      .mockImplementation(async (code) =>
+        code === 'COUNTERFEIT' ? 'Hàng giả, hàng nhái' : code === 'SCAM' ? 'Lừa đảo' : null,
+      );
   });
   afterAll(() => t.app.close());
   beforeEach(async () => {
@@ -76,6 +81,14 @@ describeDb('Báo cáo vi phạm và kiểm duyệt (MOD-01)', () => {
     );
 
   describe('gửi báo cáo', () => {
+    it('lý do không còn trong danh sách của sàn → 400, không lưu (ADM-07)', async () => {
+      const res = await report({ reason: 'DA_BO' }).expect(400);
+      expect(res.body.details.fields).toHaveProperty('reason');
+      expect(await t.prisma.violation.count()).toBe(0);
+      const ok = await report({ reason: 'SCAM' }).expect(201);
+      expect(ok.body).toMatchObject({ reason: 'SCAM', reasonLabel: 'Lừa đảo' });
+    });
+
     it('báo cáo sản phẩm: tên, ảnh, shop từ marketplace; chủ shop từ hồ sơ đã duyệt', async () => {
       const images = [imageKey(buyer), imageKey(buyer, 'webp')];
       const res = await report({ images, note: '  Hàng nhái, logo in lệch  ' }).expect(201);
@@ -87,6 +100,7 @@ describeDb('Báo cáo vi phạm và kiểm duyệt (MOD-01)', () => {
         targetImage: 'http://img/x.png',
         shopId,
         reason: 'COUNTERFEIT',
+        reasonLabel: 'Hàng giả, hàng nhái',
         note: 'Hàng nhái, logo in lệch',
         images,
         status: 'PENDING',

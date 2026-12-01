@@ -7,6 +7,7 @@
 import { DEMO_SHOPS } from '@san/shared';
 import type { AppConfig } from '../config';
 import { sameProductKey } from '../catalog/same-product';
+import { loadHours } from '../flash-sales/flash-hours.service';
 import { parseHours, slotsBetween } from '../flash-sales/slots';
 import type { PrismaService } from '../prisma.service';
 import { randInt, seededRandom } from './demo-listings';
@@ -29,7 +30,7 @@ function flashPrice(price: number, off: number): number {
 }
 
 export async function seedDemoFlashSales(prisma: PrismaService, config: AppConfig): Promise<void> {
-  const hours = parseHours(config.flashSaleHours);
+  const hours = await loadHours(prisma, parseHours(config.flashSaleHours));
   const now = new Date();
   // Hết ngày mai theo giờ Việt Nam
   const tomorrowEnd = new Date(

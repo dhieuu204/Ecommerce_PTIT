@@ -7,7 +7,6 @@ import { QuantityStepper } from '@/components/catalog/quantity-stepper';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { DigitsInput, Field, inputClass } from '@/components/form-bits';
 import {
-  RETURN_REASONS,
   ReturnImagePicker,
   StatementBox,
   type PickedImage,
@@ -15,8 +14,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useReasons } from '@/hooks/use-reasons';
 import { API, ApiError, api } from '@/lib/api';
-import type { ReturnReason, ReturnRequest } from '@/lib/after-sales-types';
+import type { ReturnRequest } from '@/lib/after-sales-types';
 import { BANKS } from '@/lib/banks';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { LIMITS } from '@/lib/limits';
@@ -24,6 +24,12 @@ import type { Order } from '@/lib/order-types';
 import { cn } from '@/lib/utils';
 import { ordersKey } from './orders';
 import { returnsKey } from './returns';
+
+/** Lý do chia theo lỗi của hàng hay lỗi của shop (quyết định P5 số 1) */
+const RETURN_KINDS = [
+  { kind: 'ITEM', label: 'Hàng có vấn đề' },
+  { kind: 'SHOP', label: 'Shop giao chưa đúng' },
+] as const;
 
 /**
  * Tài khoản › Đơn mua › Trả hàng/Hoàn tiền (RET-01): chọn món và số lượng, lý do (chỉ lỗi hàng/shop), mô tả,
@@ -40,7 +46,8 @@ export function ReturnRequestPage() {
   // Mỗi lần mở trang một mã chống gửi lặp: bấm hai lần không tạo hai yêu cầu
   const [requestKey] = useState(() => crypto.randomUUID());
   const [qty, setQty] = useState<Record<string, number>>({});
-  const [reason, setReason] = useState<ReturnReason | null>(null);
+  const [reason, setReason] = useState<string | null>(null);
+  const reasons = useReasons('RETURN');
   const [description, setDescription] = useState('');
   const [images, setImages] = useState<PickedImage[]>([]);
   const [bank, setBank] = useState({ bankName: '', accountNumber: '', accountName: '' });
@@ -183,25 +190,49 @@ export function ReturnRequestPage() {
 
       <section className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)] px-4 py-4 md:px-5">
         <div className="mb-2 font-bold tracking-tight text-charcoal">2. Lý do trả hàng</div>
-        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Lý do">
-          {(Object.keys(RETURN_REASONS) as ReturnReason[]).map((r) => (
-            <button
-              key={r}
-              type="button"
-              role="radio"
-              aria-checked={reason === r}
-              onClick={() => setReason(r)}
-              className={cn(
-                'rounded-xl border px-3 py-2.5 text-left text-sm transition',
-                reason === r
-                  ? 'border-navy bg-champagne-50 font-semibold text-navy'
-                  : 'border-ink/[0.06] bg-card text-ink hover:border-champagne',
-              )}
-            >
-              {RETURN_REASONS[r]}
-            </button>
-          ))}
-        </div>
+        {reasons.isPending ? (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-11 rounded-xl" />
+            ))}
+          </div>
+        ) : reasons.isError ? (
+          <LoadError
+            message="Chưa tải được danh sách lý do."
+            onRetry={() => void reasons.refetch()}
+          />
+        ) : (
+          <div className="space-y-3" role="radiogroup" aria-label="Lý do">
+            {RETURN_KINDS.map(({ kind, label }) => {
+              const list = reasons.items.filter((r) => r.kind === kind);
+              if (list.length === 0) return null;
+              return (
+                <div key={kind}>
+                  <div className="mb-1.5 text-xs font-medium text-ink/55">{label}</div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {list.map((r) => (
+                      <button
+                        key={r.code}
+                        type="button"
+                        role="radio"
+                        aria-checked={reason === r.code}
+                        onClick={() => setReason(r.code)}
+                        className={cn(
+                          'rounded-xl border px-3 py-2.5 text-left text-sm transition',
+                          reason === r.code
+                            ? 'border-navy bg-champagne-50 font-semibold text-navy'
+                            : 'border-ink/[0.06] bg-card text-ink hover:border-champagne',
+                        )}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         <p className="mt-2 text-xs text-ink/50">
           Sàn chỉ nhận trả hàng vì lỗi của hàng hoặc của shop, không nhận đổi ý.
         </p>

@@ -75,6 +75,8 @@ export interface MyReview {
   edited: boolean;
   canEdit: boolean;
   editBefore: string;
+  /** Lý do sàn gỡ (MOD-03); null = đang hiện */
+  removedReason: string | null;
   sellerReply: string | null;
   sellerRepliedAt: string | null;
   createdAt: string;

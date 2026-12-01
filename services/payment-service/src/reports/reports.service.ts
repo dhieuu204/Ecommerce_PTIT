@@ -106,6 +106,14 @@ type DayRow = { day: string } & Record<string, bigint | number | string | null>;
 const vnDay = (col: Prisma.Sql) =>
   Prisma.sql`to_char((${col} AT TIME ZONE 'Asia/Ho_Chi_Minh')::date, 'YYYY-MM-DD')`;
 
+/** Việc tiền đang chờ admin tài chính (RPT-03) */
+export interface FinanceOverview {
+  /** Khoản hoàn cần hoàn tay */
+  manualRefunds: number;
+  /** Yêu cầu rút đã duyệt, chờ chuyển khoản */
+  withdrawalsToPay: number;
+}
+
 /**
  * Báo cáo tài chính (RPT-02) theo sổ tiền của payment-service, định nghĩa ở
  * docs/phan-tich/13-quyet-dinh-p6.md mục 4. Gom bằng SQL theo ngày giờ Việt Nam; số tổng của khoảng = tổng
@@ -114,6 +122,14 @@ const vnDay = (col: Prisma.Sql) =>
 @Injectable()
 export class FinanceReportsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async overview(): Promise<FinanceOverview> {
+    const [manualRefunds, withdrawalsToPay] = await Promise.all([
+      this.prisma.refund.count({ where: { status: 'NEEDS_MANUAL' } }),
+      this.prisma.withdrawal.count({ where: { status: 'APPROVED' } }),
+    ]);
+    return { manualRefunds, withdrawalsToPay };
+  }
 
   /** Shop của chủ shop nhận ra qua ví (chủ shop lưu từ order.placed); chưa có ví → mọi số bằng 0 */
   async seller(user: AuthUser, q: ReportRangeQuery): Promise<SellerFinanceReport> {

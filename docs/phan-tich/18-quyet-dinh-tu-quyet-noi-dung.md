@@ -101,3 +101,18 @@ Kiểm thử: mỗi đợt có test tự động riêng. **Sheet test cho ngư�
 8. Tìm đơn: mã đơn tìm theo phần đầu, tên shop và tên sản phẩm tìm theo chữ có trong tên, không phân biệt dấu; kết hợp được với tab trạng thái.
 9. Dữ liệu demo: chạy `seed:demo` thì kết thúc 10 mã cũ (giữ lại để đơn cũ vẫn xem được mã đã dùng) và tạo bộ mã mới: 5 voucher shop (TX300K, GH8, SV150K, PK20, MC250K), 4 voucher sàn đang chạy (HK80K, HK6, HKSHIP25, HKSHIP40), 1 voucher sàn sắp diễn ra (HKCUOITUAN, mở sau 2 ngày). Người mua demo có sẵn HK80K, HKSHIP25, TX300K, GH8 trong kho.
 10. Mã chức năng mới: ACC-06 (ảnh đại diện), ACC-07 (đổi email), VCH-05 (kho voucher), ORD-06 (mua lại), ORD-07 (lời nhắn), ORD-08 (tìm đơn).
+
+## 10. Đợt 6: chủ đồ án chốt thêm và điểm Claude tự quyết (chủ đồ án có thể đổi)
+
+Chủ đồ án chốt 01/12/2026: duyệt thay đổi database (1 bảng mới `announcements`, còn lại là cột); đổi khung giờ Flash Sale thì cảnh báo rồi cho đổi; thông báo gửi nhóm chỉ trong app; cả 4 nhóm nhận (tất cả, người đã từng mua, người bán, cộng tác viên).
+
+1. Gỡ sản phẩm và đánh giá đi qua approval-service như luật kiến trúc số 2: approval lưu quyết định, marketplace nhận sự kiện rồi áp. Admin là chủ shop, hoặc là người viết đánh giá, thì không tự xử lý.
+2. Gỡ sản phẩm trực tiếp thì báo cáo đang chờ về sản phẩm đó coi như đã xử lý, cùng lý do.
+3. Đánh giá bị gỡ: không hiện công khai và ở Kênh người bán, không tính sao; người viết vẫn thấy kèm lý do, không sửa được. Khôi phục thì cộng lại sao.
+4. Danh sách lý do có 16 nhóm (hủy, trả hàng, báo cáo, từ chối, gỡ). Lý do khôi phục, ghi chú đối soát, điều chỉnh kho vẫn là gợi ý trong code vì không thuộc phạm vi đã chốt. Hộp chọn luôn có "Khác" để tự ghi.
+5. Phiếu trả hàng và báo cáo lưu luôn chữ của lý do lúc gửi. Lý do đơn hủy vốn đã lưu bằng chữ.
+6. Khung giờ Flash Sale mới áp từ ngày admin chọn, sớm nhất ngày mai, nên khung đang chạy không bao giờ bị bỏ. Mỗi lúc chỉ có một lần đổi đang chờ, đặt lần mới thì thay lần cũ. Số ngày shop đăng ký trước vẫn là cấu hình `FLASH_SALE_DAYS_AHEAD`.
+7. Gỡ hàng Flash Sale theo cả sản phẩm trong một khung; đơn đã đặt giữ giá Flash; trả lại được khi khung chưa kết thúc.
+8. Người nhận thông báo nhóm chốt lúc gửi; người đăng ký sau không nhận tin cũ. Thu hồi thì xóa cả ở người đã đọc. Gửi cả nhóm trong một giao dịch: lỗi thì không ai nhận.
+9. Trang tổng quan thành trang đầu của Quản trị và Kênh người bán (trước đây nhảy thẳng vào trang đầu tiên của menu). Đơn tính theo ngày đặt, giờ Việt Nam, cùng cách tính với báo cáo vận hành.
+10. Mã chức năng mới: MOD-02, MOD-03, ADM-07, FLS-04, FLS-05, MSG-03, RPT-03.

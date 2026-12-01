@@ -1,17 +1,22 @@
 import { PageQuery } from '@san/nest-common';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsISO8601,
   IsOptional,
+  IsString,
   IsUUID,
+  Length,
+  Matches,
   Max,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { trim } from '../../common/content-rules';
 
 /** Chọn một khung Flash Sale theo giờ bắt đầu (ISO 8601) */
 export class FlashSlotQuery {
@@ -66,4 +71,48 @@ export class RegisterFlashSaleDto {
   @ValidateNested({ each: true })
   @Type(() => FlashSaleVariantDto)
   variants!: FlashSaleVariantDto[];
+}
+
+/** Admin đặt khung giờ (FLS-04) */
+export class SetFlashHoursDto {
+  /** Giờ bắt đầu các khung trong ngày (0–23, giờ Việt Nam) */
+  @IsArray({ message: 'Danh sách giờ không hợp lệ.' })
+  @ArrayMinSize(1, { message: 'Cần ít nhất 1 khung giờ.' })
+  @ArrayMaxSize(24)
+  @IsInt({ each: true, message: 'Giờ phải là số nguyên từ 0 đến 23.' })
+  @Min(0, { each: true, message: 'Giờ phải từ 0 đến 23.' })
+  @Max(23, { each: true, message: 'Giờ phải từ 0 đến 23.' })
+  hours!: number[];
+
+  /** Áp dụng từ ngày này, YYYY-MM-DD (giờ Việt Nam), sớm nhất ngày mai */
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Ngày phải có dạng YYYY-MM-DD.' })
+  from!: string;
+
+  /** true: đã biết sẽ gỡ hàng shop đăng ký ở khung bị bỏ */
+  @IsOptional()
+  @IsBoolean()
+  force?: boolean;
+}
+
+/** Bỏ lần đổi khung giờ đang chờ */
+export class CancelFlashHoursQuery {
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => value === 'true' || value === true)
+  @IsBoolean()
+  force?: boolean;
+}
+
+/** Admin gỡ hoặc trả lại một sản phẩm trong khung (FLS-05) */
+export class ModerateFlashItemDto {
+  @IsISO8601({}, { message: 'Vui lòng chọn khung giờ.' })
+  startAt!: string;
+
+  @IsUUID('all', { message: 'Sản phẩm không hợp lệ.' })
+  productId!: string;
+
+  /** Lý do (shop đọc), 5–500 ký tự */
+  @Transform(trim)
+  @IsString({ message: 'Lý do phải là chữ.' })
+  @Length(5, 500, { message: 'Lý do dài từ 5 đến 500 ký tự.' })
+  reason!: string;
 }

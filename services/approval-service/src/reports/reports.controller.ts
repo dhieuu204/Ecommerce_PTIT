@@ -96,6 +96,22 @@ export class AdminReportsController {
     return this.reports.productViolations(productId);
   }
 
+  /** Gỡ sản phẩm không cần báo cáo (MOD-02). Phát product_moderation.decided, ghi nhật ký */
+  @Post('products/:productId/remove')
+  @HttpCode(200)
+  @ApiResponse({ status: 403, description: 'SELF_MODERATION_FORBIDDEN: admin là chủ shop' })
+  @ApiResponse({ status: 404, description: 'NOT_FOUND: không có sản phẩm này' })
+  @ApiResponse({ status: 409, description: 'ALREADY_REMOVED: sản phẩm đã bị gỡ' })
+  @ApiResponse({ status: 503, description: 'MARKETPLACE_SERVICE_UNAVAILABLE' })
+  remove(
+    @CurrentUser() admin: AuthUser,
+    @Headers('authorization') authorization: string,
+    @Param('productId', ParseIdPipe) productId: string,
+    @Body() dto: ModerationDto,
+  ): Promise<ProductViolations> {
+    return this.reports.removeProductDirect(admin, authorization, productId, dto.reason);
+  }
+
   /** Khôi phục sản phẩm đã gỡ (marketplace đưa về ẩn). Phát product_moderation.decided, ghi nhật ký */
   @Post('products/:productId/restore')
   @HttpCode(200)

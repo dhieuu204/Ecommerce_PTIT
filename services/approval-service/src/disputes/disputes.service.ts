@@ -13,7 +13,6 @@ import {
   type DisputeOpenedPayload,
   type Page,
   type PaymentMethod,
-  type ReturnReason,
 } from '@san/shared';
 import { PrismaService } from '../prisma.service';
 import { ApprovalSetting } from '../settings';
@@ -25,7 +24,9 @@ type Tx = Prisma.TransactionClient;
 /** Hồ sơ trả hàng nhận qua dispute.opened (cột data) */
 export interface ReturnData {
   paymentMethod: PaymentMethod;
-  reason: ReturnReason;
+  reason: string;
+  /** Chữ của lý do; thiếu ở hồ sơ mở trước ADM-07 */
+  reasonLabel?: string;
   description: string;
   images: string[];
   items: DisputeOpenedPayload['items'];
@@ -81,6 +82,7 @@ export class DisputesService {
     const data: ReturnData = {
       paymentMethod: p.paymentMethod,
       reason: p.reason,
+      ...(p.reasonLabel ? { reasonLabel: p.reasonLabel } : {}),
       description: p.description,
       images: p.images,
       items: p.items,

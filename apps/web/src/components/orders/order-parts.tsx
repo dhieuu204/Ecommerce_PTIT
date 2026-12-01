@@ -391,6 +391,7 @@ export function ReasonDialog({
   reasons,
   confirmLabel,
   destructive = true,
+  minLength = 3,
   onSubmit,
 }: {
   open: boolean;
@@ -400,6 +401,8 @@ export function ReasonDialog({
   reasons: string[];
   confirmLabel: string;
   destructive?: boolean;
+  /** Số ký tự ít nhất của lý do (theo API nhận lý do) */
+  minLength?: number;
   onSubmit: (reason: string) => Promise<unknown>;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
@@ -413,7 +416,7 @@ export function ReasonDialog({
   }, [open]);
   const isOther = picked === 'Khác';
   const reason = isOther ? other.trim() : (picked ?? '');
-  const valid = reason.length >= 3;
+  const valid = reason.length >= minLength;
 
   const submit = async () => {
     if (!valid) return;
@@ -460,7 +463,7 @@ export function ReasonDialog({
             value={other}
             onChange={(e) => setOther(e.target.value)}
             maxLength={500}
-            placeholder="Nhập lý do (ít nhất 3 ký tự)"
+            placeholder={`Nhập lý do (ít nhất ${minLength} ký tự)`}
             className="min-h-24"
           />
         )}
@@ -481,24 +484,6 @@ export function ReasonDialog({
     </Dialog>
   );
 }
-
-export const BUYER_CANCEL_REASONS = [
-  'Muốn đổi địa chỉ nhận hàng',
-  'Muốn đổi sản phẩm hoặc phân loại',
-  'Tìm thấy chỗ khác giá tốt hơn',
-  'Đổi ý, không muốn mua nữa',
-];
-
-export const SELLER_CANCEL_REASONS = [
-  'Hết hàng',
-  'Sai giá sản phẩm',
-  'Không liên lạc được người mua',
-];
-
-export const DECLINE_CANCEL_REASONS = [
-  'Đơn đã đóng gói, chuẩn bị giao',
-  'Đã liên hệ, người mua đồng ý nhận',
-];
 
 /** Hộp xác nhận một bước (Đã nhận hàng, Xác nhận đơn...). `onConfirm` xong thì hộp tự đóng */
 export function ConfirmDialog({

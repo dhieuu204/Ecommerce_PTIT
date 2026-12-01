@@ -42,6 +42,11 @@ export const NOTIFICATION_TYPES = {
   AFFILIATE_SUSPENDED: { email: true },
   AFFILIATE_RESTORED: { email: true },
   AFFILIATE_ORDER: { email: false },
+  // ----- Đánh giá bị gỡ, hàng Flash Sale bị gỡ, thông báo gửi nhóm (đợt 6) -----
+  REVIEW_REMOVED: { email: false },
+  REVIEW_RESTORED: { email: false },
+  SHOP_FLASH_REMOVED: { email: false },
+  ANNOUNCEMENT: { email: false },
   // ----- Cả hai bên: chat (một thông báo khi cuộc trò chuyện có tin chưa đọc đầu tiên) -----
   CHAT_MESSAGE: { email: false },
 } as const satisfies Record<string, { email: boolean }>;

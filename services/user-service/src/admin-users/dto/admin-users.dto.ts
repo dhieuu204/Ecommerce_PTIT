@@ -1,15 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PageQuery } from '@san/nest-common';
 import { PERMISSIONS, type Permission } from '@san/shared';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayUnique,
   IsArray,
   IsIn,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -33,6 +37,21 @@ export class ListUsersQuery extends PageQuery {
   @IsOptional()
   @IsIn(PERMISSIONS, { message: 'Bộ quyền không hợp lệ.' })
   permission?: Permission;
+}
+
+/** Lấy mã tài khoản theo từng đợt (marketplace gửi thông báo cho mọi người dùng, MSG-03) */
+export class UserIdsQuery {
+  /** Mã cuối của đợt trước; bỏ trống = đợt đầu */
+  @IsOptional()
+  @IsUUID('all', { message: 'Mã không hợp lệ.' })
+  after?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  limit?: number;
 }
 
 class ReasonDto {

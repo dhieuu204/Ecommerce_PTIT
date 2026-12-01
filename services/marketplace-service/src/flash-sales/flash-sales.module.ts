@@ -1,11 +1,16 @@
 import { Module } from '@nestjs/common';
-import { FlashSalesController, SellerFlashSalesController } from './flash-sales.controller';
+import { FlashHoursService } from './flash-hours.service';
+import {
+  AdminFlashSalesController,
+  FlashSalesController,
+  SellerFlashSalesController,
+} from './flash-sales.controller';
 import { FlashSalesService } from './flash-sales.service';
 
-/** Flash Sale theo khung giờ cố định (FLS-01..03, docs/phan-tich/16) */
+/** Flash Sale theo khung giờ do admin đặt (FLS-01..05, docs/phan-tich/16) */
 @Module({
-  controllers: [FlashSalesController, SellerFlashSalesController],
-  providers: [FlashSalesService],
+  controllers: [FlashSalesController, SellerFlashSalesController, AdminFlashSalesController],
+  providers: [FlashSalesService, FlashHoursService],
   exports: [FlashSalesService],
 })
 export class FlashSalesModule {}

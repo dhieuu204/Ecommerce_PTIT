@@ -5,6 +5,7 @@ import { ReportRangeQuery } from './dto/report-range.query';
 import {
   FinanceReportsService,
   type AdminFinanceReport,
+  type FinanceOverview,
   type SellerFinanceReport,
 } from './reports.service';
 
@@ -41,6 +42,12 @@ export class SellerFinanceReportsController {
 @Controller('admin/reports')
 export class AdminFinanceReportsController {
   constructor(private readonly reports: FinanceReportsService) {}
+
+  /** Việc tiền đang chờ (RPT-03): khoản hoàn cần hoàn tay, yêu cầu rút đã duyệt chờ chuyển khoản */
+  @Get('overview')
+  overview(): Promise<FinanceOverview> {
+    return this.reports.overview();
+  }
 
   /**
    * Giá trị đơn, tiền thực thu (VNPay + COD đã đối soát), khoản hoàn, trợ giá voucher sàn, phí sàn, phải

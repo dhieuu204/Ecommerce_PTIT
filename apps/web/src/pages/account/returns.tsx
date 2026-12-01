@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { Pager } from '@/components/console/pager';
 import { ShopLogo } from '@/components/console/shop-logo';
-import { RETURN_REASONS, ReturnStatusBadge } from '@/components/returns/return-parts';
+import { ReturnStatusBadge } from '@/components/returns/return-parts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { API, api } from '@/lib/api';
 import type { ReturnRequest, ReturnStatus } from '@/lib/after-sales-types';
@@ -111,7 +111,7 @@ export function ReturnsPage() {
                     {r.items.map((i) => `${i.productName} ×${i.quantity}`).join(', ')}
                   </div>
                   <div className="text-xs text-ink/55">
-                    {r.code} · {RETURN_REASONS[r.reason]} · {formatDateTime(r.createdAt)}
+                    {r.code} · {r.reasonLabel} · {formatDateTime(r.createdAt)}
                   </div>
                 </div>
                 <div className="shrink-0 text-right">

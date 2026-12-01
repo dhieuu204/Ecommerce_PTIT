@@ -6,6 +6,7 @@ import {
   PublicShopReviewsController,
   SellerReviewsController,
 } from './reviews.controller';
+import { ReviewModerationEvents } from './review-moderation.events';
 import { ReviewsService } from './reviews.service';
 
 /** Đánh giá sản phẩm/shop (ENG-01) và shop trả lời (ENG-02) */
@@ -18,7 +19,7 @@ import { ReviewsService } from './reviews.service';
     ProductReviewsController,
     PublicShopReviewsController,
   ],
-  providers: [ReviewsService],
+  providers: [ReviewsService, ReviewModerationEvents],
   exports: [ReviewsService],
 })
 export class ReviewsModule {}

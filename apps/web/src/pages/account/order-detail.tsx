@@ -20,10 +20,10 @@ import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatWithShopButton } from '@/components/chat/chat-with-shop-button';
 import { REORDERABLE, ReorderButton } from '@/components/orders/reorder-button';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { LoadError } from '@/components/console/empty-state';
 import { ShopLogo } from '@/components/console/shop-logo';
 import {
-  BUYER_CANCEL_REASONS,
   CANCEL_ACTOR,
   ConfirmDialog,
   MoneyRow,
@@ -62,6 +62,7 @@ const OUTLINE =
  * từng shop có thanh tiến trình, cột phải địa chỉ và chi tiết tiền.
  */
 export function OrderDetailPage() {
+  const cancelReasons = useReasonLabels('BUYER_CANCEL');
   const { orderId = '' } = useParams();
   const qc = useQueryClient();
   const detail = useQuery({
@@ -267,7 +268,7 @@ export function OrderDetailPage() {
                 ? 'Đơn của các shop khác không bị ảnh hưởng.'
                 : `Sàn sẽ hoàn ${formatMoney(cancelTarget?.total ?? 0)} về tài khoản thanh toán của bạn. Đơn của các shop khác không bị ảnh hưởng.`
         }
-        reasons={BUYER_CANCEL_REASONS}
+        reasons={cancelReasons}
         confirmLabel={
           cancelTarget !== 'ORDER' && cancelTarget?.cancelAction === 'REQUEST'
             ? 'Gửi yêu cầu'

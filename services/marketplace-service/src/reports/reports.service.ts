@@ -3,7 +3,7 @@ import { AppError } from '@san/nest-common';
 import { PrismaService } from '../prisma.service';
 import { Prisma } from '../../generated/prisma';
 import type { ReportRangeQuery } from './dto/report-range.query';
-import { num, perMille, resolveRange, type ReportRange } from './report-range';
+import { num, perMille, resolveRange, vnToday, type ReportRange } from './report-range';
 
 /** Khoảng ngày đã dùng để tính (giờ Việt Nam) */
 export interface ReportRangeView {
@@ -91,6 +91,8 @@ export interface AdminOperationsReport extends ShopOperationsReport {
   topShops: TopShop[];
 }
 
+const DAY_MS = 86_400_000;
+
 /** Số dòng tối đa của bảng sản phẩm bán chạy và 10 shop hàng đầu */
 const TOP_LIMIT = 10;
 /** Số mã tối đa trong bảng hiệu quả voucher (nhiều đơn nhất trước) */
@@ -152,6 +154,25 @@ export class ReportsService {
       vouchers,
       topShops,
     };
+  }
+
+  /**
+   * Số liệu 14 ngày gần nhất cho trang tổng quan (RPT-03): từng ngày, và sản phẩm bán chạy 7 ngày. `shopId` null =
+   * cả sàn.
+   */
+  async recent(
+    shopId: string | null,
+    now = new Date(),
+  ): Promise<{ daily: DailyOperations[]; topProducts: TopProduct[] }> {
+    const today = vnToday(now);
+    const days = (n: number) =>
+      resolveRange({ from: vnToday(new Date(now.getTime() - (n - 1) * DAY_MS)), to: today }, now);
+    const twoWeeks = days(14);
+    const [daily, topProducts] = await Promise.all([
+      this.daily(baseSql(twoWeeks, shopId), twoWeeks),
+      this.topProducts(baseSql(days(7), shopId)),
+    ]);
+    return { daily, topProducts: topProducts.slice(0, 5) };
   }
 
   private async summary(

@@ -7,6 +7,8 @@ import {
   IconMessageCircle,
   IconPackage,
   IconScale,
+  IconSpeakerphone,
+  IconStar,
   IconWallet,
 } from '@tabler/icons-react';
 import { formatDateTime } from '@/lib/format';
@@ -16,6 +18,8 @@ import { cn } from '@/lib/utils';
 /** Icon theo nhóm loại thông báo (docs/api: NotificationType) */
 function iconFor(type: string): React.ComponentType<{ className?: string }> {
   if (type === 'CHAT_MESSAGE') return IconMessageCircle;
+  if (type === 'ANNOUNCEMENT') return IconSpeakerphone;
+  if (type.startsWith('REVIEW')) return IconStar;
   if (type === 'REFUND_DONE') return IconWallet;
   if (type.startsWith('WITHDRAWAL')) return IconCash;
   if (type.startsWith('AFFILIATE')) return IconAffiliate;

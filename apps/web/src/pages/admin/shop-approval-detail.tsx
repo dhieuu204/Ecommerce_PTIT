@@ -35,6 +35,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import type { ShopApprovalDetail, ShopApprovalVersion } from '@/lib/admin-types';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import { formatDateTime, maskAccount } from '@/lib/format';
@@ -45,14 +46,6 @@ import { CARD, CardTitle, PRIMARY_BUTTON } from '@/pages/checkout/checkout-parts
 import { APPROVAL_STATUS, ApprovalStatusBadge, ApprovalTypeBadge, waited } from './labels';
 import { approvalsKey } from './shop-approvals';
 
-/** Lý do thường gặp: bấm để điền sẵn vào ô lý do, admin sửa tiếp được */
-const QUICK_REASONS = [
-  'Logo không rõ hoặc không phù hợp',
-  'Sai tên chủ tài khoản',
-  'Thiếu thông tin mô tả shop',
-  'Địa chỉ lấy hàng chưa rõ ràng',
-  'Tên shop không phù hợp',
-];
 const REASON_MAX = 500;
 
 const detailKey = (id: string) => [...approvalsKey, 'detail', id] as const;
@@ -420,6 +413,8 @@ function DecisionBar({
   isOwner: boolean;
   onSelfBlocked: () => void;
 }) {
+  // Lý do thường gặp: bấm để điền sẵn vào ô lý do, admin sửa tiếp được
+  const quickReasons = useReasonLabels('SHOP_REJECT');
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<'APPROVE' | 'REJECT' | null>(null);
   const [reason, setReason] = useState('');
@@ -558,7 +553,7 @@ function DecisionBar({
               <div>
                 <div className="mb-1.5 text-xs text-muted-foreground">Lý do thường gặp:</div>
                 <div className="flex flex-wrap gap-1.5">
-                  {QUICK_REASONS.map((r) => (
+                  {quickReasons.map((r) => (
                     <button
                       key={r}
                       type="button"

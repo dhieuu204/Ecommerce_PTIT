@@ -416,7 +416,7 @@ export class CheckoutService {
       const ok = await tx.$executeRaw`
         UPDATE flash_sale_items SET sold = sold + ${line.quantity}, updated_at = now()
         WHERE id = ${line.flash.itemId}::uuid AND sold + ${line.quantity} <= quantity
-          AND start_at <= now() AND end_at > now()`;
+          AND start_at <= now() AND end_at > now() AND removed_at IS NULL`;
       if (ok === 0) {
         throw new AppError(
           409,

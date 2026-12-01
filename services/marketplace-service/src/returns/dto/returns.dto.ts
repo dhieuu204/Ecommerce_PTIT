@@ -21,15 +21,6 @@ import { BankAccountDto } from '../../shops/dto/shop.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-export const RETURN_REASONS = [
-  'DEFECTIVE',
-  'DAMAGED',
-  'WRONG_ITEM',
-  'MISSING',
-  'NOT_AS_DESCRIBED',
-  'COUNTERFEIT',
-] as const;
-
 export const RETURN_STATUSES = [
   'REQUESTED',
   'REJECTED',
@@ -76,9 +67,10 @@ export class CreateReturnDto {
   @Type(() => ReturnItemDto)
   items!: ReturnItemDto[];
 
-  /** DEFECTIVE, DAMAGED, WRONG_ITEM, MISSING, NOT_AS_DESCRIBED, COUNTERFEIT */
-  @IsIn(RETURN_REASONS, { message: 'Vui lòng chọn lý do trả hàng.' })
-  reason!: (typeof RETURN_REASONS)[number];
+  /** Mã lý do trong nhóm RETURN của GET /reasons (ADM-07) */
+  @IsString({ message: 'Vui lòng chọn lý do trả hàng.' })
+  @Length(1, 30, { message: 'Vui lòng chọn lý do trả hàng.' })
+  reason!: string;
 
   /** Mô tả vấn đề, 20–1000 ký tự */
   @Transform(trim)

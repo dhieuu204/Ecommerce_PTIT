@@ -17,9 +17,6 @@ export type ReturnStatus =
   | 'CLOSED'
   | 'CANCELLED';
 
-export type ReturnReason =
-  'DEFECTIVE' | 'DAMAGED' | 'WRONG_ITEM' | 'MISSING' | 'NOT_AS_DESCRIBED' | 'COUNTERFEIT';
-
 export type DisputeStage = 'REQUEST_REJECTED' | 'GOODS_PROBLEM';
 
 export interface BankAccount {
@@ -61,7 +58,9 @@ export interface ReturnRequest {
   id: string;
   code: string;
   status: ReturnStatus;
-  reason: ReturnReason;
+  /** Mã lý do và chữ của lý do lúc người mua gửi (ADM-07) */
+  reason: string;
+  reasonLabel: string;
   description: string;
   /** Khóa ảnh; xem qua GET /return-images/{khóa} (cần đăng nhập) */
   images: string[];
@@ -218,7 +217,9 @@ export interface Dispute {
   createdAt: string;
   returnData?: {
     paymentMethod: PaymentMethod;
-    reason: ReturnReason;
+    reason: string;
+    /** Thiếu ở hồ sơ mở trước khi admin đặt được danh sách lý do */
+    reasonLabel?: string;
     description: string;
     images: string[];
     items: Array<{

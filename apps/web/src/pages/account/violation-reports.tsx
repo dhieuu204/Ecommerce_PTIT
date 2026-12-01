@@ -5,7 +5,6 @@ import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { Pager } from '@/components/console/pager';
 import { MY_REPORTS_KEY } from '@/components/moderation/report-button';
 import {
-  REPORT_REASONS,
   REPORT_TARGET_LABEL,
   ReportStatusBadge,
   TargetThumb,
@@ -98,7 +97,7 @@ function ReportCard({ report: r }: { report: Report }) {
             <ReportStatusBadge status={r.status} />
           </div>
           <div className="mt-1 text-xs text-ink/55">
-            {REPORT_REASONS[r.reason].label} · gửi {formatDateTime(r.createdAt)}
+            {r.reasonLabel} · gửi {formatDateTime(r.createdAt)}
           </div>
         </div>
       </div>

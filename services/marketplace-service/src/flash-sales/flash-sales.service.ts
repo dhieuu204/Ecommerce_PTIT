@@ -1,13 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { AppError, SettingsService, type AuthUser } from '@san/nest-common';
+import { AppError, SettingsService, writeAudit, type AuthUser } from '@san/nest-common';
 import type { Page } from '@san/shared';
 import { PRODUCT_CARD_INCLUDE, toProductCard, type ProductCard } from '../catalog/catalog.service';
 import { AppConfig } from '../config';
+import { NotificationsService } from '../notifications/notifications.service';
+import { vnTime } from '../notifications/notifier.service';
 import { PrismaService } from '../prisma.service';
 import { requireSellerShop } from '../products/seller-shop';
 import { MarketSetting } from '../settings';
-import type { FlashSaleListQuery, RegisterFlashSaleDto } from './dto/flash-sale.dto';
-import { parseHours, slotAt, slotStarting, upcomingSlots, type Slot } from './slots';
+import type {
+  FlashSaleListQuery,
+  ModerateFlashItemDto,
+  RegisterFlashSaleDto,
+} from './dto/flash-sale.dto';
+import { FlashHoursService } from './flash-hours.service';
+import { slotAt, slotStarting, upcomingSlots, type HoursOf, type Slot } from './slots';
 
 /** Một khung Flash Sale */
 export interface FlashSlotView {
@@ -55,6 +62,8 @@ export interface SellerFlashProduct {
   image: string | null;
   /** ACTIVE: đang bán; khác = đã ẩn/bị gỡ, không bán giá Flash */
   status: string;
+  /** Lý do sàn gỡ khỏi khung này (FLS-05); null = đang tham gia */
+  removedReason: string | null;
   variants: Array<{
     variantId: string;
     variantName: string;
@@ -67,17 +76,31 @@ export interface SellerFlashProduct {
   }>;
 }
 
+/** Sản phẩm trong một khung ở trang quản trị (FLS-05) */
+export interface AdminFlashProduct extends SellerFlashProduct {
+  shop: { id: string; name: string; ownerId: string };
+  removedAt: Date | null;
+}
+
 const variantName = (v: { option1Value: string; option2Value: string }) =>
   [v.option1Value, v.option2Value].filter(Boolean).join(', ');
 
 const invalid = (fields: Record<string, string>) =>
   new AppError(400, 'VALIDATION_ERROR', 'Dữ liệu chưa hợp lệ.', { fields });
 
-/** Dòng đăng ký còn bán được: sản phẩm, shop đang bán và phân loại chưa bị bỏ */
+/** Dòng đăng ký còn bán được: sàn chưa gỡ, sản phẩm, shop đang bán và phân loại chưa bị bỏ */
 const SELLABLE = {
+  removedAt: null,
   variant: { active: true },
   product: { status: 'ACTIVE', shop: { status: 'ACTIVE' } },
 } as const;
+
+/** Giờ bắt đầu phải đúng một khung */
+function slotOrFail(startAt: string, hours: HoursOf): Slot {
+  const slot = slotStarting(new Date(startAt), hours);
+  if (!slot) throw invalid({ startAt: 'Không có khung Flash Sale bắt đầu lúc này.' });
+  return slot;
+}
 
 /**
  * Flash Sale (FLS-01, FLS-03): khung giờ cố định mỗi ngày, shop tự đăng ký phân loại kèm giá Flash và số suất,
@@ -85,19 +108,17 @@ const SELLABLE = {
  */
 @Injectable()
 export class FlashSalesService {
-  private readonly hours: number[];
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: AppConfig,
     private readonly settings: SettingsService,
-  ) {
-    this.hours = parseHours(config.flashSaleHours);
-  }
+    private readonly hours: FlashHoursService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   /** Khung đang chạy và các khung sắp tới, kèm số sản phẩm mỗi khung */
   async slots(now = new Date()): Promise<FlashSlotView[]> {
-    const list = upcomingSlots(now, this.hours, this.config.flashSaleDaysAhead);
+    const list = upcomingSlots(now, await this.hours.hours(), this.config.flashSaleDaysAhead);
     const counts = await this.productCounts(list, {});
     return list.map((s) => this.slotView(s, now, counts));
   }
@@ -105,7 +126,7 @@ export class FlashSalesService {
   /** Các khung cho trang Flash Sale của shop: đang chạy (đã khóa) và sắp tới */
   async sellerSlots(user: AuthUser, now = new Date()): Promise<SellerFlashOverview> {
     const shop = await requireSellerShop(this.prisma, user.id);
-    const list = upcomingSlots(now, this.hours, this.config.flashSaleDaysAhead);
+    const list = upcomingSlots(now, await this.hours.hours(), this.config.flashSaleDaysAhead);
     const [all, mine, minDiscountPercent, perUserLimit] = await Promise.all([
       this.productCounts(list, {}),
       this.productCounts(list, { shopId: shop.id }),
@@ -124,7 +145,8 @@ export class FlashSalesService {
 
   /** Sản phẩm của một khung (mặc định khung đang chạy): giảm nhiều trước, hết suất xếp cuối */
   async list(q: FlashSaleListQuery, now = new Date()): Promise<Page<FlashSaleCard>> {
-    const slot = q.startAt ? this.slotOrFail(q.startAt) : slotAt(now, this.hours);
+    const hours = await this.hours.hours();
+    const slot = q.startAt ? slotOrFail(q.startAt, hours) : slotAt(now, hours);
     const rows = await this.prisma.flashSaleItem.findMany({
       where: { startAt: slot.startAt, ...SELLABLE },
       include: { variant: { select: { price: true, originalPrice: true } } },
@@ -180,9 +202,16 @@ export class FlashSalesService {
   /** Sản phẩm shop đã đăng ký trong một khung */
   async sellerList(user: AuthUser, startAt: string): Promise<SellerFlashProduct[]> {
     const shop = await requireSellerShop(this.prisma, user.id);
-    const slot = this.slotOrFail(startAt);
+    const slot = slotOrFail(startAt, await this.hours.hours());
+    return this.productsOf({ shopId: shop.id, startAt: slot.startAt });
+  }
+
+  private async productsOf(where: {
+    shopId?: string;
+    startAt: Date;
+  }): Promise<AdminFlashProduct[]> {
     const rows = await this.prisma.flashSaleItem.findMany({
-      where: { shopId: shop.id, startAt: slot.startAt },
+      where,
       include: {
         variant: true,
         product: {
@@ -191,12 +220,13 @@ export class FlashSalesService {
             name: true,
             status: true,
             images: { select: { url: true, option1Value: true }, orderBy: { sort: 'asc' } },
+            shop: { select: { id: true, name: true, ownerId: true } },
           },
         },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
-    const out = new Map<string, SellerFlashProduct>();
+    const out = new Map<string, AdminFlashProduct>();
     for (const r of rows) {
       let p = out.get(r.productId);
       if (!p) {
@@ -206,6 +236,9 @@ export class FlashSalesService {
           name: r.product.name,
           image: img?.url ?? null,
           status: r.product.status,
+          removedReason: r.removedAt ? (r.removedReason ?? '') : null,
+          removedAt: r.removedAt,
+          shop: { ...r.product.shop, name: r.product.shop.name ?? '' },
           variants: [],
         };
         out.set(r.productId, p);
@@ -241,7 +274,7 @@ export class FlashSalesService {
         'Shop đang bị đình chỉ nên chưa đăng ký Flash Sale được.',
       );
     }
-    const slot = this.openSlotOrFail(dto.startAt, now);
+    this.openSlotOrFail(dto.startAt, await this.hours.hours(), now);
     const product = await this.prisma.product.findFirst({
       where: { id: dto.productId, shopId: shop.id },
       include: { variants: true },
@@ -282,6 +315,19 @@ export class FlashSalesService {
     if (Object.keys(errors).length) throw invalid(errors);
 
     await this.prisma.$transaction(async (tx) => {
+      // Admin đang đổi khung giờ thì chờ; đổi xong mà khung này bị bỏ thì báo lỗi
+      const slot = this.openSlotOrFail(dto.startAt, await this.hours.lockForRegister(tx), now);
+      const removed = await tx.flashSaleItem.findFirst({
+        where: { productId: product.id, startAt: slot.startAt, removedAt: { not: null } },
+        select: { removedReason: true },
+      });
+      if (removed) {
+        throw new AppError(
+          409,
+          'FLASH_SALE_REMOVED',
+          `Sàn đã gỡ sản phẩm này khỏi khung. Lý do: ${removed.removedReason ?? ''}`,
+        );
+      }
       await tx.flashSaleItem.deleteMany({
         where: {
           productId: product.id,
@@ -316,11 +362,85 @@ export class FlashSalesService {
     now = new Date(),
   ): Promise<SellerFlashProduct[]> {
     const shop = await requireSellerShop(this.prisma, user.id);
-    const slot = this.openSlotOrFail(startAt, now);
+    const slot = this.openSlotOrFail(startAt, await this.hours.hours(), now);
     await this.prisma.flashSaleItem.deleteMany({
-      where: { shopId: shop.id, productId, startAt: slot.startAt },
+      where: { shopId: shop.id, productId, startAt: slot.startAt, removedAt: null },
     });
     return this.sellerList(user, startAt);
+  }
+
+  // ----- Quản trị (FLS-05) -----
+
+  /** Mọi sản phẩm đăng ký trong một khung, kể cả sản phẩm đã gỡ */
+  async adminList(startAt: string): Promise<AdminFlashProduct[]> {
+    return this.productsOf({ startAt: slotOrFail(startAt, await this.hours.hours()).startAt });
+  }
+
+  /**
+   * Gỡ một sản phẩm khỏi khung đang chạy hoặc sắp tới: hết bán giá Flash ngay, giá thường vẫn bán. Đơn đã đặt
+   * giữ nguyên giá. Shop không đăng ký lại sản phẩm đó vào khung này được. Báo chủ shop, ghi nhật ký.
+   */
+  async moderate(
+    admin: AuthUser,
+    action: 'REMOVE' | 'RESTORE',
+    dto: ModerateFlashItemDto,
+    now = new Date(),
+  ): Promise<AdminFlashProduct[]> {
+    const slot = slotOrFail(dto.startAt, await this.hours.hours());
+    if (slot.endAt <= now) {
+      throw new AppError(409, 'FLASH_SALE_ENDED', 'Khung Flash Sale này đã kết thúc.');
+    }
+    const remove = action === 'REMOVE';
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.flashSaleItem.findFirst({
+        where: { productId: dto.productId, startAt: slot.startAt },
+        include: {
+          product: { select: { name: true, shop: { select: { ownerId: true } } } },
+        },
+      });
+      if (!row) throw new AppError(404, 'NOT_FOUND', 'Sản phẩm không có trong khung này.');
+      if (row.product.shop.ownerId === admin.id) {
+        throw new AppError(
+          403,
+          'SELF_MODERATION_FORBIDDEN',
+          'Bạn không thể tự xử lý sản phẩm của shop mình.',
+        );
+      }
+      const { count } = await tx.flashSaleItem.updateMany({
+        where: {
+          productId: dto.productId,
+          startAt: slot.startAt,
+          removedAt: remove ? null : { not: null },
+        },
+        data: remove
+          ? { removedAt: now, removedReason: dto.reason }
+          : { removedAt: null, removedReason: null },
+      });
+      if (count === 0) {
+        throw remove
+          ? new AppError(409, 'ALREADY_REMOVED', 'Sản phẩm này đã bị gỡ khỏi khung.')
+          : new AppError(409, 'NOT_REMOVED', 'Sản phẩm này không bị gỡ.');
+      }
+      await writeAudit(tx, {
+        actor: admin,
+        action: remove ? 'REMOVE_FLASH_ITEM' : 'RESTORE_FLASH_ITEM',
+        targetType: 'PRODUCT',
+        targetId: dto.productId,
+        reason: dto.reason,
+        before: { slot: slot.startAt, removed: !remove },
+        after: { slot: slot.startAt, removed: remove },
+      });
+      await this.notifications.notify(tx, {
+        userId: row.product.shop.ownerId,
+        type: 'SHOP_FLASH_REMOVED',
+        title: remove ? 'Sản phẩm bị gỡ khỏi Flash Sale' : 'Sản phẩm được trả lại Flash Sale',
+        content: remove
+          ? `"${row.product.name}" bị gỡ khỏi khung ${vnTime(slot.startAt)}. Lý do: ${dto.reason}`
+          : `"${row.product.name}" được trả lại khung ${vnTime(slot.startAt)}.`,
+        link: '/kenh-nguoi-ban/flash-sale',
+      });
+    });
+    return this.adminList(dto.startAt);
   }
 
   // ----- nội bộ -----
@@ -350,16 +470,9 @@ export class FlashSalesService {
     return out;
   }
 
-  /** Giờ bắt đầu phải đúng một khung */
-  private slotOrFail(startAt: string): Slot {
-    const slot = slotStarting(new Date(startAt), this.hours);
-    if (!slot) throw invalid({ startAt: 'Không có khung Flash Sale bắt đầu lúc này.' });
-    return slot;
-  }
-
   /** Khung còn sửa được: chưa bắt đầu và trong số ngày được đăng ký trước */
-  private openSlotOrFail(startAt: string, now: Date): Slot {
-    const slot = this.slotOrFail(startAt);
+  private openSlotOrFail(startAt: string, hours: HoursOf, now: Date): Slot {
+    const slot = slotOrFail(startAt, hours);
     if (slot.startAt <= now) {
       throw new AppError(
         409,
