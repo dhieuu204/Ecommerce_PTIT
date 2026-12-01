@@ -302,3 +302,10 @@ Mẫu một mục:
 - CI cho `1a2edc4` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `55444d6` sang `1a2edc4`. Cụm vẫn chưa chạy bản nào sau `1f3d636`, nên lần cập nhật tới gồm banner và đợt 1 đến 4.
 - Migration mới tự áp khi pod khởi động, chỉ thêm bảng và cột: marketplace `add_seller_tools`, payment `add_shop_shipping_discount`.
 - Phần phí ship shop chịu (SHP-10) tính ở marketplace, trừ tiền ở payment. Nên để `payment-service` cập nhật xong rồi mới cho shop bật miễn phí ship, vì payment bản cũ không biết trường này.
+
+### 01/12/2026: Đổi tag sang `75f60cb` (đợt 5: công cụ người mua)
+
+- CI cho `75f60cb` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `1a2edc4` sang `75f60cb`. Cụm vẫn chưa chạy bản nào sau `1f3d636`, nên lần cập nhật tới gồm banner và đợt 1 đến 5.
+- Migration mới tự áp khi pod khởi động, chỉ thêm bảng, cột và giá trị mới: user `add_avatar_email_change`, marketplace `add_buyer_tools` (bảng `saved_vouchers`, `buyer_profiles`, cột `shop_orders.buyer_note`). Đã thử trên bản sao dữ liệu dev: chạy liền các migration đợt 2 đến 5 không lỗi.
+- Checkout giờ chỉ tự áp voucher đã lưu trong kho. Sau khi cập nhật, chạy lại seed demo để kết thúc 10 mã cũ, tạo bộ mã mới và lưu sẵn 4 mã cho người mua demo.
+- user-service kiểm ảnh đại diện theo `PUBLIC_FILE_URL` (đã có trong ConfigMap `app-config`), không cần thêm khóa Secret.
