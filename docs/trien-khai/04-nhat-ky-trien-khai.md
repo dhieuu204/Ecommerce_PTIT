@@ -290,3 +290,9 @@ Mẫu một mục:
 - CI cho `f6d2b76` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `6e50f2f` sang `f6d2b76`.
 - Lần cập nhật tới gồm cả banner, đợt 1 và đợt 2; pod marketplace mới tự áp 2 migration (`add_banners`, `add_site_content`, chỉ thêm bảng) và tự tạo nội dung trang chủ mặc định một lần.
 - Vẫn phải kiểm Secret và sao lưu database trước khi `kubectl apply` (mục 6e50f2f ở trên).
+
+### 01/12/2026: Đổi tag sang `55444d6` (đợt 3: thương hiệu, thông số, bộ lọc)
+
+- CI cho `55444d6` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `f6d2b76` sang `55444d6`. Cụm chưa chạy bản nào sau `1f3d636`, nên lần cập nhật tới gồm banner và đợt 1, 2, 3.
+- Pod marketplace mới tự áp thêm migration `add_brands_specs` (chỉ thêm bảng và cột) rồi chuyển dữ liệu một lần: tạo thương hiệu, chép thông số từ mô tả sang cột riêng, gắn thương hiệu. Log có dòng "Chuyển dữ liệu danh mục". Thử trên bản sao dữ liệu dev: 204 sản phẩm hết 0,5 giây, mô tả giữ nguyên.
+- Máy Google Cloud đang tắt để tiết kiệm (chủ đồ án báo); bật lại thì sao lưu database trước khi `kubectl apply`.
