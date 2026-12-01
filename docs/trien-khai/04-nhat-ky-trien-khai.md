@@ -296,3 +296,9 @@ Mẫu một mục:
 - CI cho `55444d6` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `f6d2b76` sang `55444d6`. Cụm chưa chạy bản nào sau `1f3d636`, nên lần cập nhật tới gồm banner và đợt 1, 2, 3.
 - Pod marketplace mới tự áp thêm migration `add_brands_specs` (chỉ thêm bảng và cột) rồi chuyển dữ liệu một lần: tạo thương hiệu, chép thông số từ mô tả sang cột riêng, gắn thương hiệu. Log có dòng "Chuyển dữ liệu danh mục". Thử trên bản sao dữ liệu dev: 204 sản phẩm hết 0,5 giây, mô tả giữ nguyên.
 - Máy Google Cloud đang tắt để tiết kiệm (chủ đồ án báo); bật lại thì sao lưu database trước khi `kubectl apply`.
+
+### 01/12/2026: Đổi tag sang `1a2edc4` (đợt 4: công cụ người bán)
+
+- CI cho `1a2edc4` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `55444d6` sang `1a2edc4`. Cụm vẫn chưa chạy bản nào sau `1f3d636`, nên lần cập nhật tới gồm banner và đợt 1 đến 4.
+- Migration mới tự áp khi pod khởi động, chỉ thêm bảng và cột: marketplace `add_seller_tools`, payment `add_shop_shipping_discount`.
+- Phần phí ship shop chịu (SHP-10) tính ở marketplace, trừ tiền ở payment. Nên để `payment-service` cập nhật xong rồi mới cho shop bật miễn phí ship, vì payment bản cũ không biết trường này.
