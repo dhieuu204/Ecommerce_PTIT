@@ -1,6 +1,6 @@
 import { IconInfoCircle, IconSparkles } from '@tabler/icons-react';
 import type { FacetValue, SearchMeta } from '@/lib/catalog-types';
-import { FacetRow, chipClass } from './browse-parts';
+import { FacetChips, FacetRow, chipClass } from './browse-parts';
 
 /**
  * Dòng giải thích của bộ tìm kiếm: đã sửa chính tả (kèm nút tìm đúng chữ đã gõ), đã nới điều kiện,
@@ -56,29 +56,6 @@ export function SearchNotice({
   );
 }
 
-function Chips({
-  values,
-  active,
-  onPick,
-}: {
-  values: FacetValue[];
-  active?: string;
-  onPick: (value?: string) => void;
-}) {
-  return values.map((v) => (
-    <button
-      key={v.value}
-      type="button"
-      aria-pressed={v.value === active}
-      className={chipClass(v.value === active, 'sm')}
-      onClick={() => onPick(v.value === active ? undefined : v.value)}
-    >
-      {v.label}
-      <span className="text-xs font-normal text-ink/45">{v.count}</span>
-    </button>
-  ));
-}
-
 export interface FacetSelection {
   brand?: string;
   location?: string;
@@ -105,24 +82,32 @@ export function SearchFacetRows({
     <div className="grid divide-y divide-ink/[0.06] lg:grid-cols-2 lg:gap-x-6 lg:divide-y-0">
       {shows(brands, value.brand) && (
         <FacetRow label="Hãng">
-          <Chips values={brands} active={value.brand} onPick={(brand) => onChange({ brand })} />
+          <FacetChips
+            values={brands}
+            active={value.brand ? [value.brand] : []}
+            onPick={(brand) => onChange({ brand: brand === value.brand ? undefined : brand })}
+          />
         </FacetRow>
       )}
       {shows(locations, value.location) && (
         <FacetRow label="Nơi bán">
-          <Chips
+          <FacetChips
             values={locations}
-            active={value.location}
-            onPick={(location) => onChange({ location })}
+            active={value.location ? [value.location] : []}
+            onPick={(location) =>
+              onChange({ location: location === value.location ? undefined : location })
+            }
           />
         </FacetRow>
       )}
       {(shows(conditions, value.condition) || inStock > 0 || official > 0) && (
         <FacetRow label="Tình trạng">
-          <Chips
+          <FacetChips
             values={conditions}
-            active={value.condition}
-            onPick={(condition) => onChange({ condition })}
+            active={value.condition ? [value.condition] : []}
+            onPick={(condition) =>
+              onChange({ condition: condition === value.condition ? undefined : condition })
+            }
           />
           <button
             type="button"

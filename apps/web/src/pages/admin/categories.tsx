@@ -1,4 +1,5 @@
 import {
+  IconAdjustments,
   IconChevronDown,
   IconDots,
   IconEye,
@@ -19,6 +20,7 @@ import { toast } from 'sonner';
 import { CATEGORY_ICONS, CategoryIcon } from '@/components/catalog/category-icon';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { FormField, inputClass, nativeSelectClass } from '@/components/console/form-field';
+import { ImageUpload } from '@/components/console/image-upload';
 import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
@@ -44,8 +46,10 @@ import { CATEGORIES_KEY } from '@/hooks/use-catalog';
 import { API, api, ApiError } from '@/lib/api';
 import type { AdminCategory } from '@/lib/catalog-types';
 import { showApiError } from '@/lib/form';
+import { LIMITS } from '@/lib/limits';
 import { slugify } from '@/lib/slug';
 import { cn } from '@/lib/utils';
+import { CategorySetupDialog } from './category-setup';
 
 const ADMIN_CATEGORIES_KEY = ['admin', 'categories'] as const;
 const PATH = `${API.market}/admin/categories`;
@@ -67,6 +71,7 @@ export function CategoriesPage() {
   const [expanded, setExpanded] = useState<Set<string> | 'all'>('all');
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<AdminCategory | null>(null);
+  const [setup, setSetup] = useState<AdminCategory | null>(null);
 
   const roots = useMemo(() => tree.data ?? [], [tree.data]);
   const isOpen = (id: string) => expanded === 'all' || expanded.has(id);
@@ -201,6 +206,7 @@ export function CategoriesPage() {
                     open={open}
                     onToggle={() => toggle(root.id)}
                     onEdit={() => setEditing({ mode: 'edit', category: root })}
+                    onSetup={() => setSetup(root)}
                     onAddChild={() => setEditing({ mode: 'create', parentId: root.id })}
                     onToggleHidden={() => void toggleHidden(root)}
                     onDelete={() => setDeleting(root)}
@@ -214,6 +220,7 @@ export function CategoriesPage() {
                             level={2}
                             parentHidden={root.hidden}
                             onEdit={() => setEditing({ mode: 'edit', category: child })}
+                            onSetup={() => setSetup(child)}
                             onToggleHidden={() => void toggleHidden(child)}
                             onDelete={() => setDeleting(child)}
                           />
@@ -247,6 +254,12 @@ export function CategoriesPage() {
         onClose={() => setEditing(null)}
         onSaved={refresh}
       />
+      <CategorySetupDialog
+        category={setup}
+        parent={roots.find((r) => r.id === setup?.parentId) ?? null}
+        onClose={() => setSetup(null)}
+        onSaved={refresh}
+      />
       <DeleteDialog category={deleting} onClose={() => setDeleting(null)} onDeleted={refresh} />
     </div>
   );
@@ -261,6 +274,7 @@ function CategoryRow({
   parentHidden,
   onToggle,
   onEdit,
+  onSetup,
   onAddChild,
   onToggleHidden,
   onDelete,
@@ -272,6 +286,7 @@ function CategoryRow({
   parentHidden?: boolean;
   onToggle?: () => void;
   onEdit: () => void;
+  onSetup: () => void;
   onAddChild?: () => void;
   onToggleHidden: () => void;
   onDelete: () => void;
@@ -307,7 +322,11 @@ function CategoryRow({
                 : 'bg-champagne-50 text-champagne-600 ring-champagne/40',
             )}
           >
-            <CategoryIcon icon={c.icon} className="size-[18px]" />
+            {c.imageUrl ? (
+              <img src={c.imageUrl} alt="" className="size-full rounded-xl object-contain p-0.5" />
+            ) : (
+              <CategoryIcon icon={c.icon} className="size-[18px]" />
+            )}
           </span>
         )}
         <div className="min-w-0">
@@ -323,6 +342,11 @@ function CategoryRow({
             </span>
             {level === 1 && (
               <span className="text-xs text-muted-foreground">{childCount} mục con</span>
+            )}
+            {c.specTemplate.length > 0 && (
+              <span className="text-xs text-muted-foreground">
+                {c.specTemplate.length} ô thông số
+              </span>
             )}
           </div>
           <div className="truncate font-mono text-xs text-muted-foreground">/{c.slug}</div>
@@ -367,6 +391,9 @@ function CategoryRow({
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuItem onSelect={onEdit}>
               <IconPencil /> Sửa
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onSetup}>
+              <IconAdjustments /> Thông số và mức giá lọc
             </DropdownMenuItem>
             {level === 1 && (
               <DropdownMenuItem onSelect={onAddChild}>
@@ -421,6 +448,8 @@ interface FormValues {
   /** '' = danh mục cấp 1 */
   parentId: string;
   icon: string | null;
+  /** '' = không có ảnh, hiện icon */
+  imageUrl: string;
   sort: string;
   hidden: boolean;
 }
@@ -453,8 +482,17 @@ function CategoryDialog({
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     mode: 'onTouched',
-    defaultValues: { name: '', slug: '', parentId: '', icon: null, sort: '10', hidden: false },
+    defaultValues: {
+      name: '',
+      slug: '',
+      parentId: '',
+      icon: null,
+      imageUrl: '',
+      sort: '10',
+      hidden: false,
+    },
   });
+  const [uploading, setUploading] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
 
   useEffect(() => {
@@ -472,6 +510,7 @@ function CategoryDialog({
       slug: cat?.slug ?? '',
       parentId: initialParent,
       icon: cat?.icon ?? null,
+      imageUrl: cat?.imageUrl ?? '',
       sort: String(cat?.sort ?? Math.min(nextSort, 9999)),
       hidden: cat?.hidden ?? false,
     });
@@ -489,7 +528,7 @@ function CategoryDialog({
       name: f.name.trim(),
       slug: f.slug.trim(),
       sort: Number(f.sort),
-      ...(isRoot ? { icon: f.icon } : {}),
+      ...(isRoot ? { icon: f.icon, imageUrl: f.imageUrl || null } : {}),
     };
     try {
       if (!cat) {
@@ -691,6 +730,32 @@ function CategoryDialog({
             />
           )}
 
+          {isRoot && (
+            <Controller
+              control={control}
+              name="imageUrl"
+              render={({ field }) => (
+                <FormField
+                  label="Ảnh ở trang chủ"
+                  hint="Ô “Mua theo danh mục”. Không có ảnh thì hiện icon."
+                >
+                  <div className="max-w-64">
+                    <ImageUpload
+                      value={field.value}
+                      onChange={field.onChange}
+                      endpoint="catalog-image"
+                      maxMb={LIMITS.shopLogoMaxMb}
+                      aspect="aspect-[4/3]"
+                      fit="contain"
+                      removable
+                      onBusy={setUploading}
+                    />
+                  </div>
+                </FormField>
+              )}
+            />
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               label="Thứ tự"
@@ -735,7 +800,7 @@ function CategoryDialog({
             <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
               Hủy
             </Button>
-            <Button type="submit" className="min-w-28" disabled={isSubmitting}>
+            <Button type="submit" className="min-w-28" disabled={isSubmitting || uploading}>
               {isSubmitting && <IconLoader2 className="animate-spin" />}
               {cat ? 'Lưu' : 'Thêm danh mục'}
             </Button>

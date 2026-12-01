@@ -23,8 +23,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { ProductCardData, ProductSort } from '@/lib/catalog-types';
+import type {
+  CategoryFilters,
+  FacetValue,
+  PriceRange,
+  ProductCardData,
+  ProductSort,
+} from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
+import { DEFAULT_PRICE_RANGES, priceRangeLabel } from '@/lib/price-range';
+import { toggleSpec, type SpecSelection } from '@/lib/specs';
 import { cn } from '@/lib/utils';
 import { SORT_LABELS } from './browse-query';
 import { ProductCard, ProductCardSkeleton, ProductGrid } from './product-card';
@@ -99,13 +107,6 @@ export function ChipRow({
 }
 
 // ----- Bộ lọc giá -----
-
-export const PRICE_PRESETS: Array<{ label: string; min?: number; max?: number }> = [
-  { label: 'Dưới 1 triệu', max: 1_000_000 },
-  { label: '1–5 triệu', min: 1_000_000, max: 5_000_000 },
-  { label: '5–15 triệu', min: 5_000_000, max: 15_000_000 },
-  { label: 'Trên 15 triệu', min: 15_000_000 },
-];
 
 /** Ô nhập tiền: chỉ nhận chữ số, hiện dấu chấm ngăn nghìn (1.000.000) */
 function MoneyInput({
@@ -246,7 +247,7 @@ function CustomPrice({
 
 // ----- Thanh công cụ: sắp xếp + mức giá -----
 
-const FILTER_LABEL = 'hidden w-16 shrink-0 text-[13px] text-ink/55 md:block';
+const FILTER_LABEL = 'hidden w-24 shrink-0 text-[13px] leading-snug text-ink/55 md:block';
 const FILTER_ROW =
   '-mx-4 flex flex-1 items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden';
 
@@ -257,6 +258,7 @@ export function CatalogToolbar({
   minPrice,
   maxPrice,
   onPrice,
+  priceRanges,
   minRating,
   onRating,
   total,
@@ -272,6 +274,8 @@ export function CatalogToolbar({
   minPrice?: number;
   maxPrice?: number;
   onPrice: (min?: number, max?: number) => void;
+  /** Mức giá lọc nhanh admin đặt cho danh mục (CAT-06); trống thì dùng mức chung */
+  priceRanges?: PriceRange[];
   /** P6: lọc theo sao (có onRating mới hiện hàng "Đánh giá") */
   minRating?: number;
   onRating?: (min?: number) => void;
@@ -280,7 +284,10 @@ export function CatalogToolbar({
   className?: string;
 }) {
   const hasPrice = minPrice !== undefined || maxPrice !== undefined;
-  const presetIndex = PRICE_PRESETS.findIndex((p) => p.min === minPrice && p.max === maxPrice);
+  const ranges = priceRanges?.length ? priceRanges : DEFAULT_PRICE_RANGES;
+  const presetIndex = hasPrice
+    ? ranges.findIndex((p) => p.min === minPrice && p.max === maxPrice)
+    : -1;
   const customActive = hasPrice && presetIndex < 0;
 
   return (
@@ -337,15 +344,15 @@ export function CatalogToolbar({
           <button type="button" className={chipClass(!hasPrice, 'sm')} onClick={() => onPrice()}>
             Tất cả
           </button>
-          {PRICE_PRESETS.map((p, i) => (
+          {ranges.map((p, i) => (
             <button
-              key={p.label}
+              key={`${p.min ?? ''}-${p.max ?? ''}`}
               type="button"
               aria-pressed={i === presetIndex}
               className={chipClass(i === presetIndex, 'sm')}
               onClick={() => onPrice(p.min, p.max)}
             >
-              {p.label}
+              {priceRangeLabel(p)}
             </button>
           ))}
           <CustomPrice
@@ -378,8 +385,100 @@ export function FacetRow({ label, children }: { label: string; children: React.R
   return (
     <div className="flex items-center gap-3 py-3" role="group" aria-label={label}>
       <span className={FILTER_LABEL}>{label}</span>
-      <div className={FILTER_ROW}>{children}</div>
+      <div className={FILTER_ROW}>
+        {/* Điện thoại không có cột nhãn: tên bộ lọc đứng đầu hàng chip */}
+        <span className="shrink-0 text-[13px] text-ink/55 md:hidden">{label}</span>
+        {children}
+      </div>
     </div>
+  );
+}
+
+/** Các chip của một hàng lọc, kèm số sản phẩm; `active` là các giá trị đang chọn */
+export function FacetChips({
+  values,
+  active,
+  onPick,
+}: {
+  values: FacetValue[];
+  active: string[];
+  onPick: (value: string) => void;
+}) {
+  return values.map((v) => {
+    const on = active.includes(v.value);
+    return (
+      <button
+        key={v.value}
+        type="button"
+        aria-pressed={on}
+        className={chipClass(on, 'sm')}
+        onClick={() => onPick(v.value)}
+      >
+        {v.label}
+        <span className="text-xs font-normal text-ink/45">{v.count}</span>
+      </button>
+    );
+  });
+}
+
+/** Số hàng lọc thông số hiện sẵn; nhiều hơn thì bấm "Thêm bộ lọc" */
+const SPEC_ROWS_SHOWN = 3;
+
+/** Hàng lọc hãng và thông số ở trang danh mục (CAT-05, CAT-06) */
+export function CategoryFilterRows({
+  filters,
+  brand,
+  specs,
+  onBrand,
+  onSpecs,
+}: {
+  filters: CategoryFilters | undefined;
+  brand?: string;
+  specs: SpecSelection;
+  onBrand: (slug?: string) => void;
+  onSpecs: (next: SpecSelection) => void;
+}) {
+  const [all, setAll] = useState(false);
+  if (!filters) return null;
+  // Hàng đang lọc luôn hiện
+  const shown = filters.specs.filter((s, i) => all || i < SPEC_ROWS_SHOWN || specs[s.key]?.length);
+  const more = filters.specs.length - shown.length;
+  return (
+    <>
+      {(filters.brands.length > 1 || !!brand) && (
+        <FacetRow label="Hãng">
+          <FacetChips
+            values={filters.brands}
+            active={brand ? [brand] : []}
+            onPick={(slug) => onBrand(slug === brand ? undefined : slug)}
+          />
+        </FacetRow>
+      )}
+      {shown.map((s) => (
+        <FacetRow key={s.key} label={s.label}>
+          <FacetChips
+            values={s.values}
+            active={specs[s.key] ?? []}
+            onPick={(value) => onSpecs(toggleSpec(specs, s.key, value))}
+          />
+        </FacetRow>
+      ))}
+      {(more > 0 || all) && filters.specs.length > SPEC_ROWS_SHOWN && (
+        <div className="py-2">
+          <button
+            type="button"
+            onClick={() => setAll(!all)}
+            aria-expanded={all}
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-medium text-navy transition hover:text-navy-900"
+          >
+            {all ? 'Thu gọn bộ lọc' : `Thêm ${more} bộ lọc`}
+            <IconChevronDown
+              className={cn('size-3.5 transition-transform [stroke-width:2]', all && 'rotate-180')}
+            />
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

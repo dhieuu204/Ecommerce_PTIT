@@ -30,6 +30,8 @@ export const NOTIFICATION_TYPES = {
   SHOP_RESTORED: { email: true },
   PRODUCT_REMOVED: { email: true },
   PRODUCT_RESTORED: { email: false },
+  BRAND_APPROVED: { email: false },
+  BRAND_REJECTED: { email: false },
   WITHDRAWAL_APPROVED: { email: false },
   WITHDRAWAL_REJECTED: { email: true },
   WITHDRAWAL_PAID: { email: true },

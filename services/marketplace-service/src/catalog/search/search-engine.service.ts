@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { skipTake } from '@san/nest-common';
 import { Prisma } from '../../../generated/prisma';
+import { BrandsService } from '../../brands/brands.service';
 import { PrismaService } from '../../prisma.service';
 import { ratingTenthsSql } from '../../reviews/rating';
 import type { ProductSearchQuery } from '../dto/catalog.dto';
+import { specConditions } from '../spec-sql';
 import {
   applyFixes,
   brandOf,
@@ -81,7 +83,10 @@ const CONDITION_LABEL: Record<Condition, string> = { new: 'Hàng mới', used: '
  */
 @Injectable()
 export class SearchEngine {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly brands: BrandsService,
+  ) {}
 
   /** Một trang kết quả */
   async find(
@@ -133,7 +138,10 @@ export class SearchEngine {
 
     const rows = ids.length ? await this.loadRows(ids) : [];
     // Tính sau khi sửa chính tả để "ipone" vẫn nhận ra Apple
-    const brand = brandOf(groups.flatMap((g) => g.alternatives[0] ?? []));
+    const brand = brandOf(
+      groups.flatMap((g) => g.alternatives[0] ?? []),
+      await this.brands.entries(),
+    );
     const understood: UnderstoodTerm[] = brand ? [{ kind: 'brand', label: brand.label }] : [];
 
     // Dung lượng, màu, giá: không sản phẩm nào đúng thì nới và báo cho khách
@@ -179,12 +187,12 @@ export class SearchEngine {
     return { sorted, meta: { corrected, understood, relaxed, facets } };
   }
 
-  /** Lấy mã các sản phẩm đang bán khớp từ khóa (tên hoặc danh mục) và các bộ lọc ở thanh công cụ */
+  /** Lấy mã các sản phẩm đang bán khớp từ khóa (tên, thương hiệu, danh mục) và các bộ lọc ở thanh công cụ */
   private async retrieve(q: ProductSearchQuery, tsq: string | null): Promise<string[]> {
     const conditions: Prisma.Sql[] = [Prisma.sql`p.status = 'ACTIVE' AND s.status = 'ACTIVE'`];
     if (tsq) {
       conditions.push(
-        Prisma.sql`(p.search_vector || to_tsvector('simple', f_unaccent(lower(c.name || ' ' || coalesce(pc.name, ''))))) @@ to_tsquery('simple', ${tsq})`,
+        Prisma.sql`(p.search_vector || to_tsvector('simple', f_unaccent(lower(c.name || ' ' || coalesce(pc.name, '') || ' ' || coalesce(b.name, ''))))) @@ to_tsquery('simple', ${tsq})`,
       );
     }
     if (q.categoryId) {
@@ -198,20 +206,22 @@ export class SearchEngine {
     if (q.minRating !== undefined) {
       conditions.push(Prisma.sql`${ratingTenthsSql} >= ${q.minRating * 10}::int`);
     }
+    conditions.push(...specConditions(q.specs));
     const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
       SELECT p.id
       FROM products p
       JOIN shops s ON s.id = p.shop_id
       JOIN categories c ON c.id = p.category_id
       LEFT JOIN categories pc ON pc.id = c.parent_id
+      LEFT JOIN brands b ON b.id = p.brand_id AND b.status = 'ACTIVE'
       WHERE ${Prisma.join(conditions, ' AND ')}
       ORDER BY p.sold_count DESC, p.id
       LIMIT ${MAX_CANDIDATES}`;
     return rows.map((r) => r.id);
   }
 
-  private loadRows(ids: string[]): Promise<SearchRow[]> {
-    return this.prisma.product.findMany({
+  private async loadRows(ids: string[]): Promise<SearchRow[]> {
+    const rows = await this.prisma.product.findMany({
       where: { id: { in: ids } },
       select: {
         id: true,
@@ -222,6 +232,7 @@ export class SearchEngine {
         ratingCount: true,
         ratingTotal: true,
         createdAt: true,
+        brand: { select: { slug: true, name: true, status: true } },
         category: { select: { slug: true, parent: { select: { slug: true } } } },
         shop: {
           select: { pickupAddress: true, ratingCount: true, ratingTotal: true, official: true },
@@ -238,6 +249,7 @@ export class SearchEngine {
         },
       },
     });
+    return rows.map((r) => ({ ...r, brand: r.brand?.status === 'ACTIVE' ? r.brand : null }));
   }
 
   /**

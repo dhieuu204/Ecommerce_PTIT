@@ -1,5 +1,7 @@
+import { DEFAULT_BRANDS } from '../../brands/default-brands';
 import {
   applyFixes,
+  brandOf,
   correctableWords,
   correctedText,
   foldText,
@@ -112,8 +114,16 @@ describe('parseQuery: nhận ý định', () => {
   });
 
   it('hãng và phụ kiện', () => {
-    expect(parseQuery('ss s25').brand?.key).toBe('samsung');
-    expect(parseQuery('ipad').brand?.key).toBe('apple');
+    const brand = (q: string) =>
+      brandOf(
+        parseQuery(q).groups.flatMap((g) => g.alternatives[0] ?? []),
+        DEFAULT_BRANDS,
+      )?.key;
+    expect(brand('ss s25')).toBe('samsung');
+    expect(brand('ipad')).toBe('apple');
+    // Hãng đứng trước trong danh sách được ưu tiên
+    expect(brand('op nomad cho iphone 17')).toBe('nomad');
+    expect(brand('tu lanh')).toBeUndefined();
     expect(parseQuery('iphone 17').wantsAccessory).toBe(false);
     expect(parseQuery('op iphone 17').wantsAccessory).toBe(true);
     expect(parseQuery('sac samsung').wantsAccessory).toBe(true);
@@ -124,7 +134,6 @@ describe('parseQuery: nhận ý định', () => {
     expect(toTsQuery(p.groups)).toBe('iphone:* & 17:* & pro:* & max:*');
     expect(p).toMatchObject({ storage: ['256gb'], maxPrice: 35_000_000 });
     expect(p.color?.key).toBe('cam');
-    expect(p.brand?.key).toBe('apple');
   });
 
   it('truy vấn chỉ gồm chữ thường và số, an toàn cho to_tsquery', () => {

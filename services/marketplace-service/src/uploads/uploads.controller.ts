@@ -27,6 +27,9 @@ export const reviewImagePrefix = (userId: string) => `review-images/${userId}/`;
 /** Thư mục ảnh banner trang chủ; khi lưu banner kiểm ảnh nằm trong đây (ADM-03) */
 export const BANNER_IMAGE_PREFIX = 'banners/';
 
+/** Thư mục ảnh danh mục và logo thương hiệu; khi lưu kiểm ảnh nằm trong đây (CAT-05, CAT-06) */
+export const CATALOG_IMAGE_PREFIX = 'catalog/';
+
 /** Giới hạn cứng khi nhận file, lớn hơn mức cho phép để còn trả câu báo lỗi tiếng Việt */
 const HARD_LIMIT_BYTES = 10 * 1024 * 1024;
 
@@ -191,6 +194,23 @@ export class UploadsController {
       this.config.bannerMaxMb,
       'Vui lòng chọn ảnh banner.',
     );
+  }
+
+  /** Tải ảnh danh mục hoặc logo thương hiệu: JPG/PNG/WebP, tối đa 2 MB (CAT-05, CAT-06) */
+  @Post('catalog-image')
+  @RequirePermissions('MODERATION')
+  @HttpCode(201)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+  })
+  @ApiResponse({ status: 400, description: 'FILE_REQUIRED, INVALID_IMAGE hoặc FILE_TOO_LARGE' })
+  @ApiResponse({ status: 503, description: 'STORAGE_UNAVAILABLE: chưa lưu được ảnh' })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: HARD_LIMIT_BYTES, files: 1 } }))
+  async catalogImage(
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<{ url: string }> {
+    return this.save(file, CATALOG_IMAGE_PREFIX, this.config.logoMaxMb, 'Vui lòng chọn ảnh.');
   }
 
   /** Kiểm loại và cỡ ảnh rồi lưu vào thư mục `prefix` trong bucket công khai */

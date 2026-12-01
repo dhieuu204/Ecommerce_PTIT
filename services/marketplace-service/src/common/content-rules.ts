@@ -18,9 +18,13 @@ export const trim = ({ value }: { value: unknown }) =>
 export const trimOrNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || null : value;
 
-/** Chỉ nhận ảnh đã tải qua POST /uploads/banner-image, không nhận ảnh trang khác */
-export function assertUploadedImage(storage: StorageService, url: string): void {
-  const prefix = storage.publicUrl(BANNER_IMAGE_PREFIX);
+/** Chỉ nhận ảnh đã tải qua API tải ảnh của trang admin (thư mục `folder`), không nhận ảnh trang khác */
+export function assertUploadedImage(
+  storage: StorageService,
+  url: string,
+  folder = BANNER_IMAGE_PREFIX,
+): void {
+  const prefix = storage.publicUrl(folder);
   if (!url.startsWith(prefix) || !/^[\w-]+\.\w+$/.test(url.slice(prefix.length))) {
     throw new AppError(400, 'INVALID_BANNER_IMAGE', 'Ảnh phải được tải lên từ trang này.');
   }

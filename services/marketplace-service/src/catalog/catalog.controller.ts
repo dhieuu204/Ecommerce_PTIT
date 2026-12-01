@@ -9,8 +9,9 @@ import {
   type PublicShop,
   type ShopListPage,
 } from './catalog.service';
-import { ProductSearchQuery, ShopListQuery } from './dto/catalog.dto';
+import { ProductFiltersQuery, ProductSearchQuery, ShopListQuery } from './dto/catalog.dto';
 import type { ComparedListing } from './same-product';
+import type { CategoryFilters } from './specs';
 
 /** Xem hàng công khai: tìm, lọc, trang sản phẩm (SRC-01, CAT-04). Không cần đăng nhập. */
 @ApiTags('Xem hàng')
@@ -23,6 +24,12 @@ export class CatalogController {
   @Get()
   search(@Query() q: ProductSearchQuery): Promise<ProductSearchPage> {
     return this.catalog.search(q);
+  }
+
+  /** Thương hiệu và thông số lọc được của một danh mục, kèm số sản phẩm (CAT-05, CAT-06) */
+  @Get('filters')
+  filters(@Query() q: ProductFiltersQuery): Promise<CategoryFilters> {
+    return this.catalog.filters(q);
   }
 
   /** Chi tiết hàng đang bán: ảnh, danh mục, biến thể với giá và số còn bán được, thông tin shop */

@@ -14,6 +14,10 @@ import '../env';
 import { DEMO_SHOPS, type ShopApplicationData } from '@san/shared';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Prisma } from '../../generated/prisma';
+import { ensureDefaultBrands } from '../brands/default-brands';
+import { brandOf, foldText, words } from '../catalog/search/parse-query';
+import { specsFromDescription, templateOf } from '../catalog/specs';
 import { seedCategories } from '../categories/seed-categories';
 import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
@@ -44,12 +48,20 @@ async function main() {
     const created = await seedCategories(prisma);
     console.log(`Danh mục: thêm ${created} mục mới.`);
 
-    const categories = new Map(
-      (await prisma.category.findMany({ where: { parentId: { not: null } } })).map((c) => [
-        c.name,
-        c.id,
-      ]),
-    );
+    const leaves = await prisma.category.findMany({
+      where: { parentId: { not: null } },
+      include: { parent: true },
+    });
+    const categories = new Map(leaves.map((c) => [c.name, c.id]));
+    const templates = new Map(leaves.map((c) => [c.name, templateOf(c)]));
+    // Thương hiệu (CAT-05): tạo hãng mặc định còn thiếu, gắn cho sản phẩm demo theo tên
+    await ensureDefaultBrands(prisma);
+    const brands = await prisma.brand.findMany({
+      where: { status: 'ACTIVE' },
+      orderBy: [{ sort: 'asc' }, { name: 'asc' }],
+    });
+    const brandEntries = brands.map((b) => ({ key: b.slug, label: b.name, words: b.keywords }));
+    const brandIds = new Map(brands.map((b) => [b.slug, b.id]));
     const base = (
       JSON.parse(readFileSync(join(SEED_DIR, 'demo-products.json'), 'utf8')) as {
         products: DemoProduct[];
@@ -69,13 +81,17 @@ async function main() {
         images.push({ url, sort, option1Value: img.option1Value });
       }
       const prices = p.variants.map((v) => v.price);
+      const brand = brandOf(words(foldText(p.name)), brandEntries);
+      const specs = specsFromDescription(p.description, templates.get(p.category) ?? []);
       await prisma.$transaction(async (tx) => {
         const product = await tx.product.create({
           data: {
             shopId: shop.id,
             categoryId,
+            brandId: brand && brandIds.get(brand.key),
             name: p.name,
             description: p.description,
+            specs: specs as unknown as Prisma.InputJsonArray,
             weight: p.weight,
             option1Name: p.option1Name,
             option2Name: p.option2Name,

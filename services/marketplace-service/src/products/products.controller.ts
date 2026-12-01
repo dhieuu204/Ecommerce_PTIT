@@ -24,7 +24,7 @@ const shopNotActive = ApiResponse({
 const productRules = ApiResponse({
   status: 400,
   description:
-    'VALIDATION_ERROR (details.fields); INVALID_CATEGORY: danh mục không phải cấp 2 hoặc đang ẩn; INVALID_IMAGE_URL: ảnh không nằm trong thư mục của bạn',
+    'VALIDATION_ERROR (details.fields); INVALID_CATEGORY: danh mục không phải cấp 2 hoặc đang ẩn; INVALID_BRAND: thương hiệu không dùng được; INVALID_IMAGE_URL: ảnh không nằm trong thư mục của bạn',
 });
 
 /**

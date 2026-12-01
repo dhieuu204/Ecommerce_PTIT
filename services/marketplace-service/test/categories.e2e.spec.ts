@@ -45,15 +45,26 @@ describeDb('Danh mục (CAT-01)', () => {
       'dong-ho-thong-minh',
       'am-thanh',
     ]);
+    // Danh mục con chưa đặt mức giá riêng thì theo danh mục cha
+    const priceRanges = [
+      { max: 5_000_000 },
+      { min: 5_000_000, max: 10_000_000 },
+      { min: 10_000_000, max: 20_000_000 },
+      { min: 20_000_000, max: 30_000_000 },
+      { min: 30_000_000 },
+    ];
+    const child = { id: expect.any(String), icon: null, imageUrl: null, priceRanges };
     expect(res.body[0]).toEqual({
       id: expect.any(String),
       name: 'Điện thoại',
       slug: 'dien-thoai',
       icon: 'smartphone',
+      imageUrl: '/home/iphone-17-pro-max.webp',
+      priceRanges,
       children: [
-        { id: expect.any(String), name: 'iPhone', slug: 'iphone', icon: null },
-        { id: expect.any(String), name: 'Samsung', slug: 'samsung', icon: null },
-        { id: expect.any(String), name: 'Xiaomi', slug: 'xiaomi', icon: null },
+        { ...child, name: 'iPhone', slug: 'iphone' },
+        { ...child, name: 'Samsung', slug: 'samsung' },
+        { ...child, name: 'Xiaomi', slug: 'xiaomi' },
       ],
     });
   });
@@ -113,6 +124,9 @@ describeDb('Danh mục (CAT-01)', () => {
       name: 'Sách',
       slug: 'sach',
       icon: 'book-open',
+      imageUrl: null,
+      specTemplate: [],
+      priceRanges: [],
       sort: 5,
       hidden: false,
       productCount: 0,

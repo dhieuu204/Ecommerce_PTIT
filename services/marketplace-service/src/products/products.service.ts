@@ -2,11 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { AppError, skipTake, toPage, type AuthUser } from '@san/nest-common';
 import type { Page } from '@san/shared';
 import { toPrefixQuery } from '../catalog/search';
+import {
+  displaySpecs,
+  normalizeSpecs,
+  specsOf,
+  templateOf,
+  type ProductSpec,
+} from '../catalog/specs';
 import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
 import { StorageService } from '../uploads/storage.service';
 import { productImagePrefix } from '../uploads/uploads.controller';
-import { Prisma, type Product, type ProductVariant } from '../../generated/prisma';
+import { Prisma, type Brand, type Product, type ProductVariant } from '../../generated/prisma';
 import type {
   ProductInputDto,
   ProductStatusDto,
@@ -75,6 +82,10 @@ export interface SellerProduct {
   removedReason: string | null;
   categoryId: string;
   category: CategoryRef & { parent: CategoryRef | null };
+  /** Thương hiệu đang gắn, kể cả hãng shop đề xuất còn chờ duyệt (CAT-05) */
+  brand: { id: string; name: string; status: Brand['status'] } | null;
+  /** Thông số (CAT-06); có `key` là ô của mẫu danh mục */
+  specs: ProductSpec[];
   weight: number;
   option1Name: string | null;
   option2Name: string | null;
@@ -231,6 +242,7 @@ export class ProductsService {
 
     const productId = await this.prisma.$transaction(async (tx) => {
       await this.checkCategory(tx, input.categoryId, null);
+      const extra = await this.brandAndSpecs(tx, shop.id, dto, null);
       const prices = input.variants.map((v) => v.price);
       const product = await tx.product.create({
         data: {
@@ -238,6 +250,7 @@ export class ProductsService {
           categoryId: input.categoryId,
           name: input.name,
           description: input.description,
+          ...extra,
           weight: input.weight,
           option1Name: input.option1Name,
           option2Name: input.option2Name,
@@ -276,6 +289,7 @@ export class ProductsService {
       // Khóa sản phẩm và các biến thể: hai lần sửa cùng lúc chạy lần lượt
       const product = await this.lockOwnProduct(tx, shop.id, productId);
       await this.checkCategory(tx, input.categoryId, product.categoryId);
+      const extra = await this.brandAndSpecs(tx, shop.id, dto, product);
       await tx.$queryRaw`SELECT id FROM product_variants WHERE product_id = ${productId}::uuid FOR UPDATE`;
       const existing = await tx.productVariant.findMany({ where: { productId } });
       const byId = new Map(existing.map((v) => [v.id, v]));
@@ -402,6 +416,7 @@ export class ProductsService {
           name: input.name,
           description: input.description,
           categoryId: input.categoryId,
+          ...extra,
           weight: input.weight,
           option1Name: input.option1Name,
           option2Name: input.option2Name,
@@ -547,6 +562,7 @@ export class ProductsService {
       where: { id: productId, shopId },
       include: {
         category: { include: { parent: true } },
+        brand: true,
         variants: { where: { active: true }, orderBy: { sort: 'asc' } },
         images: { orderBy: { sort: 'asc' } },
       },
@@ -565,6 +581,8 @@ export class ProductsService {
       removedReason: p.status === 'REMOVED' ? p.removedReason : null,
       categoryId: p.categoryId,
       category: { ...ref(p.category), parent: p.category.parent && ref(p.category.parent) },
+      brand: p.brand && { id: p.brand.id, name: p.brand.name, status: p.brand.status },
+      specs: displaySpecs(specsOf(p.specs), templateOf(p.category)),
       weight: p.weight,
       option1Name: p.option1Name,
       option2Name: p.option2Name,
@@ -615,6 +633,45 @@ export class ProductsService {
     if (!c || !c.parent || c.hidden || c.parent.hidden) {
       throw new AppError(400, 'INVALID_CATEGORY', 'Vui lòng chọn một danh mục con đang hiển thị.');
     }
+  }
+
+  /**
+   * Thương hiệu và thông số (CAT-05, CAT-06). Hãng phải đang dùng, hoặc do chính shop đề xuất và đang chờ duyệt,
+   * hoặc đúng hãng sản phẩm đang gắn. Không gửi thì giữ nguyên.
+   */
+  private async brandAndSpecs(
+    tx: Prisma.TransactionClient,
+    shopId: string,
+    dto: ProductInputDto,
+    current: Product | null,
+  ): Promise<{ brandId?: string | null; specs?: Prisma.InputJsonArray }> {
+    const out: { brandId?: string | null; specs?: Prisma.InputJsonArray } = {};
+    if (dto.brandId !== undefined && dto.brandId !== current?.brandId) {
+      if (dto.brandId) {
+        const brand = await tx.brand.findUnique({ where: { id: dto.brandId } });
+        const usable =
+          brand?.status === 'ACTIVE' ||
+          (brand?.status === 'PENDING' && brand.proposedByShopId === shopId);
+        if (!usable) {
+          throw new AppError(
+            400,
+            'INVALID_BRAND',
+            'Thương hiệu không còn dùng được, hãy chọn lại.',
+          );
+        }
+      }
+      out.brandId = dto.brandId;
+    }
+    if (dto.specs !== undefined) {
+      const category = await tx.category.findUniqueOrThrow({
+        where: { id: dto.categoryId },
+        include: { parent: true },
+      });
+      const { specs, errors } = normalizeSpecs(dto.specs, templateOf(category));
+      if (Object.keys(errors).length) throw invalid(errors);
+      out.specs = specs as unknown as Prisma.InputJsonArray;
+    }
+    return out;
   }
 
   private async logInitialStock(

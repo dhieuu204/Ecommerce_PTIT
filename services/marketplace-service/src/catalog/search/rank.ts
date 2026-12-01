@@ -1,14 +1,6 @@
 import { isUsedListing, sameProductKey } from '../same-product';
 import { shopLocation } from '../shop-location';
-import { BRANDS } from './dictionary';
-import {
-  brandOf,
-  foldText,
-  words,
-  type Condition,
-  type ParsedQuery,
-  type TermGroup,
-} from './parse-query';
+import { foldText, words, type Condition, type ParsedQuery, type TermGroup } from './parse-query';
 
 /** Dữ liệu một sản phẩm để lọc và chấm điểm */
 export interface SearchRow {
@@ -20,6 +12,8 @@ export interface SearchRow {
   ratingCount: number;
   ratingTotal: number;
   createdAt: Date;
+  /** Thương hiệu đang dùng của sản phẩm (CAT-05) */
+  brand: { slug: string; name: string } | null;
   category: { slug: string; parent: { slug: string } | null };
   shop: {
     pickupAddress: string | null;
@@ -171,7 +165,7 @@ export interface FacetFilters {
   official?: boolean;
 }
 
-const brandKey = (r: SearchRow) => brandOf(words(foldText(r.name)))?.key ?? null;
+const brandKey = (r: SearchRow) => r.brand?.slug ?? null;
 const conditionOf = (r: SearchRow): Condition => (isUsedListing(r.name) ? 'used' : 'new');
 
 function passes(r: SearchRow, f: FacetFilters, skip?: keyof FacetFilters): boolean {
@@ -199,9 +193,12 @@ const CONDITION_LABELS: Record<Condition, string> = { new: 'Hàng mới', used: 
 
 /** Đếm cho từng bộ lọc: mỗi bộ lọc đếm trên kết quả đã áp các bộ lọc còn lại, để đổi lựa chọn vẫn thấy số */
 export function buildFacets(rows: SearchRow[], f: FacetFilters): SearchFacets {
-  const brandLabel = (key: string) => BRANDS.find((b) => b.key === key)?.label ?? key;
+  const names = new Map(rows.flatMap((r) => (r.brand ? [[r.brand.slug, r.brand.name]] : [])));
   return {
-    brands: tally(rows.filter((r) => passes(r, f, 'brand')).map(brandKey), brandLabel),
+    brands: tally(
+      rows.filter((r) => passes(r, f, 'brand')).map(brandKey),
+      (slug) => names.get(slug) ?? slug,
+    ),
     locations: tally(
       rows.filter((r) => passes(r, f, 'location')).map((r) => shopLocation(r.shop.pickupAddress)),
       (v) => v,

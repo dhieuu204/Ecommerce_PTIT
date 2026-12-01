@@ -127,29 +127,3 @@ export const ACCESSORY_WORDS = new Set([
   'gamepad',
   'controller',
 ]);
-
-export interface BrandEntry {
-  key: string;
-  label: string;
-  words: string[];
-}
-
-/** Xét theo thứ tự: hãng phụ kiện đứng trước để "Ốp NOMAD cho iPhone" tính là NOMAD */
-export const BRANDS: BrandEntry[] = [
-  { key: 'nomad', label: 'NOMAD', words: ['nomad'] },
-  { key: 'anker', label: 'Anker', words: ['anker'] },
-  { key: 'logitech', label: 'Logitech', words: ['logitech'] },
-  { key: 'jbl', label: 'JBL', words: ['jbl'] },
-  {
-    key: 'apple',
-    label: 'Apple',
-    words: ['apple', 'iphone', 'ipad', 'macbook', 'airpods', 'imac', 'mac'],
-  },
-  { key: 'samsung', label: 'Samsung', words: ['samsung', 'galaxy'] },
-  { key: 'xiaomi', label: 'Xiaomi', words: ['xiaomi', 'redmi', 'poco'] },
-  { key: 'oppo', label: 'OPPO', words: ['oppo'] },
-  { key: 'asus', label: 'Asus', words: ['asus', 'vivobook', 'zenbook'] },
-  { key: 'lg', label: 'LG', words: ['lg', 'ultragear'] },
-  { key: 'sony', label: 'Sony', words: ['sony', 'playstation', 'dualsense', 'xperia'] },
-  { key: 'nintendo', label: 'Nintendo', words: ['nintendo'] },
-];

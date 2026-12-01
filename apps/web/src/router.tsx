@@ -450,6 +450,11 @@ export const router = createBrowserRouter([
                       })),
                   },
                   {
+                    path: 'thuong-hieu',
+                    lazy: () =>
+                      import('@/pages/admin/brands').then((m) => ({ Component: m.BrandsPage })),
+                  },
+                  {
                     path: 'shop',
                     lazy: () =>
                       import('@/pages/admin/shops').then((m) => ({ Component: m.ShopsPage })),

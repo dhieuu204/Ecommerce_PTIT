@@ -26,6 +26,7 @@ const GROUPS: AdminMenuGroup[] = [
       { to: '/quan-tri/cong-tac-vien', label: 'Cộng tác viên', any: ['MODERATION'] },
       { to: '/quan-tri/bao-cao-vi-pham', label: 'Báo cáo vi phạm', any: ['MODERATION'] },
       { to: '/quan-tri/danh-muc', label: 'Danh mục', any: ['MODERATION'] },
+      { to: '/quan-tri/thuong-hieu', label: 'Thương hiệu', any: ['MODERATION'] },
     ],
   },
   {

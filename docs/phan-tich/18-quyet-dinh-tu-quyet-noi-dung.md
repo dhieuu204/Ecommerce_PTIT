@@ -62,3 +62,16 @@ Kiểm thử: mỗi đợt có test tự động riêng. **Sheet test cho ngư�
 5. Nhãn "Mới ra mắt" ở sản phẩm tiêu điểm đổi thành "Mới đăng bán", vì sàn chỉ biết ngày đăng.
 6. Vị trí banner `LAPTOP` thành ảnh mặc định cho khối Ô quảng cáo kèm sản phẩm khi khối chưa có ảnh riêng.
 7. Test web chạy bằng bộ test có sẵn của Node (`pnpm --filter @san/web test`), không thêm thư viện.
+
+## 7. Điểm Claude tự quyết khi code đợt 3 (chủ đồ án có thể đổi)
+
+1. Chuyển dữ liệu cũ chạy **một lần** khi marketplace-service bản mới khởi động, trong một giao dịch: tạo 12 thương hiệu mặc định, đặt mẫu cho danh mục mẫu, chép khúc "Thông số nổi bật" sang cột `specs`, gắn thương hiệu theo tên. Chỉ điền chỗ trống; mô tả và ngày sửa của sản phẩm giữ nguyên. Thử trên bản sao dữ liệu dev (204 sản phẩm, trong đó 7 sản phẩm không phải đồ điện tử còn sót): 195 sản phẩm có thông số, 197 có thương hiệu, 0,5 giây.
+2. Danh mục con chưa đặt mẫu hay mức giá thì theo danh mục cha; đặt riêng thì không gộp với cha.
+3. Đổi tên một ô trong mẫu thì hàng cũ hiện tên mới ngay; bỏ ô khỏi mẫu thì thông số thành dòng riêng, không mất. Đổi danh sách giá trị không sửa hàng đã đăng, shop chỉ phải chọn lại khi sửa sản phẩm.
+4. Mẫu mặc định chỉ cho lọc theo các ô có giá trị viết thống nhất trong dữ liệu (RAM, dung lượng, độ phân giải, tần số quét, CPU laptop, hệ điều hành đồng hồ, ổ cứng PC); kích thước màn hình viết nhiều kiểu nên chưa bật. Admin bật thêm được.
+5. Trang danh mục cấp 1 chưa có mẫu riêng (Màn hình & PC) chỉ lọc theo hãng; vào danh mục con mới có lọc thông số.
+6. Thương hiệu shop đề xuất dùng được ngay cho hàng của shop nhưng chưa hiện ra người mua cho tới khi duyệt. Từ chối thì gỡ khỏi sản phẩm; hàng vẫn bán.
+7. Ẩn thương hiệu: hàng vẫn bán, sản phẩm đang gắn vẫn sửa được mà không phải đổi hãng.
+8. Từ khóa tìm kiếm khớp cả tên thương hiệu của sản phẩm (tìm "sony" ra máy PlayStation không có chữ Sony trong tên).
+9. Tên danh mục ở ô "Mua theo danh mục" hiện đủ tối đa 2 dòng, bỏ tên ngắn viết cứng "Đồng hồ".
+10. Thương hiệu và thông số thuộc bộ quyền `MODERATION` như danh mục.

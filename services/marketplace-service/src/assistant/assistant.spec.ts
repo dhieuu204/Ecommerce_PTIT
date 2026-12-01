@@ -3,7 +3,6 @@ import {
   asksAboutOrders,
   finalizeAnswer,
   looksUngrounded,
-  parseSpecs,
   refsIn,
   vnDayStart,
 } from './assistant.text';
@@ -30,13 +29,9 @@ describe('Trợ lý AI: xử lý câu trả lời (AI-01)', () => {
     expect(refsIn('[[D1]] rồi [[P2]] và [[D1]] [[X9]]')).toEqual(['D1', 'P2']);
   });
 
-  it('đọc thông số "Thông số nổi bật" và rút gọn mô tả bỏ phần thông số', () => {
+  it('rút gọn mô tả bỏ phần thông số', () => {
     const d =
       'Máy mỏng nhẹ, pin tốt cho cả ngày dùng.\n\nThông số nổi bật:\n- Chip: Snapdragon 8 Gen 3\n- Pin: 5.000 mAh\n- Ghi chú không có dấu hai chấm\n';
-    expect(parseSpecs(d)).toEqual([
-      { label: 'Chip', value: 'Snapdragon 8 Gen 3' },
-      { label: 'Pin', value: '5.000 mAh' },
-    ]);
     expect(descriptionExcerpt(d)).toBe('Máy mỏng nhẹ, pin tốt cho cả ngày dùng.');
     expect(descriptionExcerpt('a b c d e f', 7)).toBe('a b c…');
   });

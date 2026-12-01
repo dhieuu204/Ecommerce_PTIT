@@ -47,6 +47,7 @@ import { useSession } from '@/lib/auth';
 import { toastCartError } from '@/lib/cart-errors';
 import type { ProductCardData, ProductDetail, PublicShop, Voucher } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
+import { descriptionSpecs, withoutSpecs } from '@/lib/specs';
 import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
@@ -716,36 +717,6 @@ function ShopCard({
   );
 }
 
-/**
- * Mô tả bỏ khúc "Thông số nổi bật" (dòng tiêu đề và các dòng "- Nhãn: giá trị" ngay sau) vì đã hiện trong bảng
- * thông số kỹ thuật bên phải.
- */
-function withoutSpecs(description: string): string {
-  const lines = description.replace(/\r\n/g, '\n').split('\n');
-  const at = lines.findIndex((l) => l.trim() === 'Thông số nổi bật');
-  if (at < 0) return description;
-  let end = at + 1;
-  while (end < lines.length && /^[-•*]\s/.test(lines[end]!.trim())) end++;
-  return [...lines.slice(0, at), ...lines.slice(end)]
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-/** "Thông số nổi bật" trong mô tả (các dòng "- Nhãn: giá trị") */
-function parseSpecs(description: string): Array<[string, string]> {
-  const at = description.indexOf('Thông số nổi bật');
-  if (at < 0) return [];
-  return description
-    .slice(at)
-    .split('\n')
-    .filter((l) => l.startsWith('- ') && l.includes(':'))
-    .map((l) => {
-      const [label, ...rest] = l.slice(2).split(':');
-      return [label!.trim(), rest.join(':').trim()] as [string, string];
-    });
-}
-
 function formatWeight(g: number): string {
   return g >= 1000
     ? `${(g / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} kg`
@@ -753,8 +724,8 @@ function formatWeight(g: number): string {
 }
 
 /**
- * Bảng thông số kỹ thuật (cột phải, bám theo khi cuộn): các dòng "Thông số nổi bật" trong mô tả, rồi phân
- * loại, khối lượng đóng gói, danh mục. Dòng chẵn lẻ xen màu nền như bảng thông số các trang bán lẻ.
+ * Bảng thông số kỹ thuật (cột phải, bám theo khi cuộn): thương hiệu, thông số shop nhập (hàng cũ lấy từ mô tả),
+ * phân loại, khối lượng đóng gói, danh mục. Dòng chẵn lẻ xen màu nền như bảng thông số các trang bán lẻ.
  */
 function SpecTable({ product }: { product: ProductDetail }) {
   const values = (group: 1 | 2) => [
@@ -764,7 +735,24 @@ function SpecTable({ product }: { product: ProductDetail }) {
         .filter((x): x is string => !!x),
     ),
   ];
-  const rows: Array<[string, React.ReactNode]> = [...parseSpecs(product.description)];
+  const { brand, category } = product;
+  const specs = product.specs.length ? product.specs : descriptionSpecs(product.description);
+  const rows: Array<[string, React.ReactNode]> = specs.map((s) => [s.label, s.value]);
+  if (brand) {
+    rows.unshift([
+      'Thương hiệu',
+      <Link
+        key="b"
+        to={`/danh-muc/${category.parent?.slug ?? category.slug}?brand=${brand.slug}`}
+        className="inline-flex items-center gap-2 text-navy underline-offset-2 hover:underline"
+      >
+        {brand.logoUrl && (
+          <img src={brand.logoUrl} alt="" className="h-5 w-auto max-w-16 object-contain" />
+        )}
+        {brand.name}
+      </Link>,
+    ]);
+  }
   if (product.option1Name && values(1).length)
     rows.push([product.option1Name, values(1).join(', ')]);
   if (product.option2Name && values(2).length)
@@ -788,7 +776,8 @@ function SpecTable({ product }: { product: ProductDetail }) {
       <dl className="mt-4 overflow-hidden rounded-xl ring-1 ring-ink/[0.07]">
         {rows.map(([k, v], i) => (
           <div
-            key={k}
+            // Tên phân loại có khi trùng tên một thông số
+            key={`${i}-${k}`}
             className={cn(
               'grid grid-cols-[8.5rem_1fr] gap-3 px-3.5 py-2.5 text-[13px]',
               i % 2 === 0 && 'bg-page',

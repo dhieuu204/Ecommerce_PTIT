@@ -1,14 +1,13 @@
+import type { BrandEntry } from '../../brands/default-brands';
 import {
   ACCESSORY_WORDS,
   ALIASES,
   BARE_STORAGE,
-  BRANDS,
   COLORS,
   CONDITION_PHRASES,
   MAX_ALIAS_WORDS,
   STOP_WORDS,
   type Alternatives,
-  type BrandEntry,
   type ColorEntry,
 } from './dictionary';
 
@@ -28,7 +27,6 @@ export interface ParsedQuery {
   minPrice?: number;
   maxPrice?: number;
   condition: Condition | null;
-  brand: BrandEntry | null;
   /** Khách đang tìm phụ kiện */
   wantsAccessory: boolean;
 }
@@ -125,10 +123,12 @@ export function splitGlued(token: string): string[] {
   return [token];
 }
 
-/** Hãng theo các từ của tên sản phẩm hoặc từ khóa */
-export function brandOf(tokens: Iterable<string>): BrandEntry | null {
+/** Hãng theo các từ của câu tìm (hoặc của tên sản phẩm cũ chưa gắn hãng); `brands` xếp theo thứ tự ưu tiên */
+export function brandOf(tokens: Iterable<string>, brands: BrandEntry[]): BrandEntry | null {
   const set = new Set(tokens);
-  return BRANDS.find((b) => b.words.some((w) => set.has(w))) ?? null;
+  return (
+    brands.find((b) => b.words.some((phrase) => phrase.split(' ').every((w) => set.has(w)))) ?? null
+  );
 }
 
 /** Đọc câu tìm kiếm của khách: tách giá, dung lượng, màu, tình trạng, còn lại là các nhóm từ khóa */
@@ -138,7 +138,6 @@ export function parseQuery(raw: string | undefined): ParsedQuery {
     storage: [],
     color: null,
     condition: null,
-    brand: null,
     wantsAccessory: false,
   };
   if (!raw) return parsed;
@@ -205,7 +204,6 @@ export function parseQuery(raw: string | undefined): ParsedQuery {
     parsed.groups = skipped.map((t) => ({ text: t, alternatives: [[t]] }));
   }
   parsed.groups = parsed.groups.slice(0, MAX_GROUPS);
-  parsed.brand = brandOf(parsed.groups.flatMap((g) => g.alternatives[0] ?? []));
   return parsed;
 }
 

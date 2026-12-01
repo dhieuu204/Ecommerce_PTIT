@@ -11,11 +11,21 @@ import { PrismaService } from '../prisma.service';
 import { MarketSetting } from '../settings';
 import { sortImages, type CategoryRef, type ProductImageView } from '../products/products.service';
 import { Prisma, type Shop } from '../../generated/prisma';
-import type { ProductSearchQuery, ShopListQuery } from './dto/catalog.dto';
+import type { BrandRef } from '../brands/brands.service';
+import type { ProductFiltersQuery, ProductSearchQuery, ShopListQuery } from './dto/catalog.dto';
 import { compareListings, sameProductKey, type ComparedListing } from './same-product';
 import { toPrefixQuery } from './search';
 import { hasSearchIntent, parseQuery } from './search/parse-query';
 import { SearchEngine, type SearchMeta } from './search/search-engine.service';
+import { specConditions } from './spec-sql';
+import {
+  buildCategoryFilters,
+  displaySpecs,
+  parseSpecSelection,
+  specsOf,
+  templateOf,
+  type CategoryFilters,
+} from './specs';
 import { locationLabel, provinceOfLabel, shopLocation } from './shop-location';
 import { ratingAvg, ratingTenthsSql } from '../reviews/rating';
 
@@ -120,6 +130,10 @@ export interface ProductDetail {
   option1Name: string | null;
   option2Name: string | null;
   category: CategoryRef & { parent: CategoryRef | null };
+  /** Thương hiệu (CAT-05); null = không có, hoặc hãng chưa được duyệt / đã ẩn */
+  brand: BrandRef | null;
+  /** Thông số theo thứ tự hiển thị (CAT-06) */
+  specs: Array<{ label: string; value: string }>;
   images: ProductImageView[];
   variants: PublicVariant[];
   shop: {
@@ -217,6 +231,28 @@ const MAX_SELLER_CANDIDATES = 500;
 
 const notFound = (what = 'sản phẩm') => new AppError(404, 'NOT_FOUND', `Không tìm thấy ${what}.`);
 
+/** Điều kiện chung của trang danh mục: đang bán, danh mục (gồm danh mục con), khoảng giá, sao (bảng p, s) */
+function listConditions(q: {
+  categoryId?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
+}): Prisma.Sql[] {
+  const conditions: Prisma.Sql[] = [Prisma.sql`p.status = 'ACTIVE' AND s.status = 'ACTIVE'`];
+  if (q.categoryId) {
+    conditions.push(
+      Prisma.sql`p.category_id IN (SELECT id FROM categories WHERE id = ${q.categoryId}::uuid OR parent_id = ${q.categoryId}::uuid)`,
+    );
+  }
+  if (q.minPrice !== undefined) conditions.push(Prisma.sql`p.min_price >= ${q.minPrice}::int`);
+  if (q.maxPrice !== undefined) conditions.push(Prisma.sql`p.min_price <= ${q.maxPrice}::int`);
+  // Sao trung bình (đã làm tròn 1 chữ số, như số hiển thị) ≥ minRating; chưa có đánh giá thì không ra
+  if (q.minRating !== undefined) {
+    conditions.push(Prisma.sql`${ratingTenthsSql} >= ${q.minRating * 10}::int`);
+  }
+  return conditions;
+}
+
 /**
  * Xem hàng công khai (CAT-04, SRC-01). Chỉ "hàng đang bán" = sản phẩm ACTIVE của shop ACTIVE;
  * chỉ trả số còn bán được, không trả tồn và lượng đang giữ.
@@ -264,19 +300,14 @@ export class CatalogService {
       return { ...toPage(await this.cards(found.ids), found.total, q), search: found.meta };
     }
 
-    const conditions: Prisma.Sql[] = [Prisma.sql`p.status = 'ACTIVE' AND s.status = 'ACTIVE'`];
-    if (q.categoryId) {
+    const conditions = listConditions(q);
+    if (q.shopId) conditions.push(Prisma.sql`p.shop_id = ${q.shopId}::uuid`);
+    if (q.brand) {
       conditions.push(
-        Prisma.sql`p.category_id IN (SELECT id FROM categories WHERE id = ${q.categoryId}::uuid OR parent_id = ${q.categoryId}::uuid)`,
+        Prisma.sql`p.brand_id = (SELECT id FROM brands WHERE slug = ${q.brand} AND status = 'ACTIVE')`,
       );
     }
-    if (q.minPrice !== undefined) conditions.push(Prisma.sql`p.min_price >= ${q.minPrice}::int`);
-    if (q.maxPrice !== undefined) conditions.push(Prisma.sql`p.min_price <= ${q.maxPrice}::int`);
-    if (q.shopId) conditions.push(Prisma.sql`p.shop_id = ${q.shopId}::uuid`);
-    // Sao trung bình (đã làm tròn 1 chữ số, như số hiển thị) ≥ minRating; chưa có đánh giá thì không ra
-    if (q.minRating !== undefined) {
-      conditions.push(Prisma.sql`${ratingTenthsSql} >= ${q.minRating * 10}::int`);
-    }
+    conditions.push(...specConditions(q.specs));
     const where = Prisma.join(conditions, ' AND ');
 
     const sort = !q.sort || q.sort === 'relevance' ? 'newest' : q.sort;
@@ -300,12 +331,38 @@ export class CatalogService {
     return toPage(items, Number(countRows[0]?.total ?? 0), q);
   }
 
+  /** Thương hiệu và thông số lọc được của hàng đang bán trong danh mục, đếm theo bộ lọc đang chọn */
+  async filters(q: ProductFiltersQuery): Promise<CategoryFilters> {
+    const category = await this.prisma.category.findUnique({
+      where: { id: q.categoryId },
+      include: { parent: true },
+    });
+    if (!category) throw notFound('danh mục');
+    const rows = await this.prisma.$queryRaw<
+      Array<{ specs: unknown; slug: string | null; name: string | null }>
+    >`
+      SELECT p.specs, b.slug, b.name
+      FROM products p
+      JOIN shops s ON s.id = p.shop_id
+      LEFT JOIN brands b ON b.id = p.brand_id AND b.status = 'ACTIVE'
+      WHERE ${Prisma.join(listConditions(q), ' AND ')}`;
+    return buildCategoryFilters(
+      rows.map((r) => ({
+        brand: r.slug ? { slug: r.slug, name: r.name ?? r.slug } : null,
+        specs: specsOf(r.specs),
+      })),
+      templateOf(category),
+      { brand: q.brand, specs: (q.specs && parseSpecSelection(q.specs)) || {} },
+    );
+  }
+
   /** Chi tiết hàng đang bán; sản phẩm ẩn hoặc shop không hoạt động → 404. `viewerId`: để biết đã thả tim chưa */
   async product(productId: string, viewerId?: string): Promise<ProductDetail> {
     const p = await this.prisma.product.findFirst({
       where: { id: productId, status: 'ACTIVE', shop: { status: 'ACTIVE' } },
       include: {
         category: { include: { parent: true } },
+        brand: true,
         variants: { where: { active: true }, orderBy: { sort: 'asc' } },
         images: { orderBy: { sort: 'asc' } },
         shop: true,
@@ -341,6 +398,14 @@ export class CatalogService {
       option1Name: p.option1Name,
       option2Name: p.option2Name,
       category: { ...ref(p.category), parent: p.category.parent && ref(p.category.parent) },
+      brand:
+        p.brand?.status === 'ACTIVE'
+          ? { name: p.brand.name, slug: p.brand.slug, logoUrl: p.brand.logoUrl }
+          : null,
+      specs: displaySpecs(specsOf(p.specs), templateOf(p.category)).map(({ label, value }) => ({
+        label,
+        value,
+      })),
       images: sortImages(p.images),
       variants: p.variants.map((v) => ({
         id: v.id,

@@ -8,7 +8,7 @@ Chủ đồ án chốt **mức Đầy đủ** ngày 21/11/2026. Trước đó, t
 | --- | --- |
 | Chuẩn hóa từ khóa, từ đồng nghĩa, viết tắt | Học từ hành vi (ghi lượt tìm, lượt bấm) |
 | Sửa lỗi chính tả, cho phép tìm đúng chữ đã gõ | Elasticsearch hay công cụ tìm kiếm riêng |
-| Nhận ý định: hãng, dung lượng, màu, giá, mới/cũ | Hiểu câu tự nhiên bằng AI |
+| Nhận ý định: hãng (bảng thương hiệu CAT-05 từ 01/12/2026), dung lượng, màu, giá, mới/cũ | Hiểu câu tự nhiên bằng AI |
 | Phân biệt máy và phụ kiện | Thêm bảng dữ liệu mới |
 | Chấm điểm nhiều yếu tố | |
 | Bộ lọc có số đếm: hãng, nơi bán, tình trạng, còn hàng, shop chính hãng | |

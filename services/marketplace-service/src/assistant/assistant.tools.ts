@@ -9,7 +9,8 @@ import { PrismaService } from '../prisma.service';
 import { ReviewsService } from '../reviews/reviews.service';
 import { MarketSetting } from '../settings';
 import { VouchersService } from '../vouchers/vouchers.service';
-import { clip, descriptionExcerpt, parseSpecs, vnDateTime } from './assistant.text';
+import { parseDescriptionSpecs } from '../catalog/specs';
+import { clip, descriptionExcerpt, vnDateTime } from './assistant.text';
 import type { LlmToolCall, LlmToolDeclaration } from './llm/llm.types';
 
 // ----- mã ngắn -----
@@ -331,6 +332,7 @@ export class AssistantTools {
       category: p.category.parent
         ? `${p.category.parent.name} › ${p.category.name}`
         : p.category.name,
+      ...(p.brand && { brand: p.brand.name }),
       shop: p.shop.name,
       officialShop: p.shop.official,
       priceFrom: p.minPrice,
@@ -341,8 +343,9 @@ export class AssistantTools {
       variants,
       ...flash,
       sellerText: {
+        // Seller chỉ viết thông số trong mô tả thì đọc từ đó
         specs: Object.fromEntries(
-          parseSpecs(p.description)
+          (p.specs.length > 0 ? p.specs : parseDescriptionSpecs(p.description))
             .slice(0, 30)
             .map((s) => [s.label, s.value]),
         ),

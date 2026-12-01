@@ -216,6 +216,7 @@ export function SearchPage() {
           minPrice={browse.state.minPrice}
           maxPrice={browse.state.maxPrice}
           onPrice={browse.setPrice}
+          priceRanges={selected?.priceRanges}
           minRating={browse.state.minRating}
           onRating={browse.setRating}
           total={total}

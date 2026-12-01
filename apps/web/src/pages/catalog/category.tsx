@@ -1,10 +1,15 @@
 import { IconFolderSearch, IconLayoutGrid } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
 import { useTitle } from '@/hooks/use-site';
-import { useBrowseState, useProductSearch } from '@/components/catalog/browse-query';
+import {
+  useBrowseState,
+  useCategoryFilters,
+  useProductSearch,
+} from '@/components/catalog/browse-query';
 import {
   Breadcrumb,
   CatalogToolbar,
+  CategoryFilterRows,
   ChipRow,
   NoProducts,
   NotFoundBlock,
@@ -14,6 +19,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { findCategory, useCategories } from '@/hooks/use-catalog';
 import type { ProductSort } from '@/lib/catalog-types';
+import { readSpecSelection, writeSpecSelection } from '@/lib/specs';
 
 const SORTS: ProductSort[] = ['newest', 'best_selling', 'rating', 'price_asc', 'price_desc'];
 
@@ -38,17 +44,24 @@ export function CategoryPage() {
   const current = found ? (found.child ?? found.parent) : null;
   useTitle(current?.name);
 
+  // Hãng và thông số (CAT-05, CAT-06) nằm trên đường dẫn như các bộ lọc khác
+  const brand = browse.params.get('brand') ?? undefined;
+  const selection = readSpecSelection(browse.params.get('specs'));
+  const specs = writeSpecSelection(selection);
+  const filterParams = {
+    categoryId: current?.id,
+    brand,
+    specs,
+    minPrice: state.minPrice,
+    maxPrice: state.maxPrice,
+    minRating: state.minRating,
+  };
   const products = useProductSearch(
-    {
-      categoryId: current?.id,
-      sort: state.sort,
-      minPrice: state.minPrice,
-      maxPrice: state.maxPrice,
-      minRating: state.minRating,
-      page: state.page,
-    },
+    { ...filterParams, sort: state.sort, page: state.page },
     !!current,
   );
+  const filters = useCategoryFilters(filterParams);
+  const filtered = browse.hasPriceFilter || browse.hasRatingFilter || !!brand || !!specs;
 
   if (categories.isPending) return <CategorySkeleton />;
   if (!found || !current) {
@@ -63,9 +76,9 @@ export function CategoryPage() {
 
   const { parent, child } = found;
   const chips = parent.children ?? [];
-  // Giữ sắp xếp và lọc giá khi chuyển qua lại giữa các danh mục con
+  // Giữ sắp xếp và lọc giá khi chuyển qua lại giữa các danh mục con; hãng và thông số mỗi danh mục một khác
   const keep = new URLSearchParams(browse.params);
-  keep.delete('page');
+  for (const k of ['page', 'brand', 'specs']) keep.delete(k);
   const suffix = keep.size ? `?${keep}` : '';
 
   return (
@@ -111,23 +124,39 @@ export function CategoryPage() {
         minPrice={state.minPrice}
         maxPrice={state.maxPrice}
         onPrice={browse.setPrice}
+        priceRanges={current.priceRanges}
         minRating={state.minRating}
         onRating={browse.setRating}
         total={products.data?.total}
-      />
+      >
+        <CategoryFilterRows
+          key={current.id}
+          filters={filters.data}
+          brand={brand}
+          specs={selection}
+          onBrand={(slug) => browse.update({ brand: slug })}
+          onSpecs={(next) => browse.update({ specs: writeSpecSelection(next) })}
+        />
+      </CatalogToolbar>
       <div className="mt-4">
         <ProductResults
           query={products}
           onPage={browse.setPage}
           empty={
             <NoProducts
-              filtered={browse.hasPriceFilter || browse.hasRatingFilter}
+              filtered={filtered}
               onClear={() =>
-                browse.update({ minPrice: undefined, maxPrice: undefined, minRating: undefined })
+                browse.update({
+                  minPrice: undefined,
+                  maxPrice: undefined,
+                  minRating: undefined,
+                  brand: undefined,
+                  specs: undefined,
+                })
               }
               text={
-                browse.hasPriceFilter || browse.hasRatingFilter
-                  ? 'Không có sản phẩm nào hợp bộ lọc giá và đánh giá này. Bạn thử bỏ bớt bộ lọc nhé.'
+                filtered
+                  ? 'Không có sản phẩm nào hợp bộ lọc này. Bạn thử bỏ bớt bộ lọc nhé.'
                   : `Chưa có sản phẩm nào trong danh mục ${current.name}. Bạn quay lại sau nhé.`
               }
             />

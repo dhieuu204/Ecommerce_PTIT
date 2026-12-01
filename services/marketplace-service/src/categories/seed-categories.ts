@@ -1,4 +1,6 @@
+import type { Prisma } from '../../generated/prisma';
 import type { PrismaService } from '../prisma.service';
+import { CATEGORY_DEFAULTS } from './default-specs';
 
 interface SeedCategory {
   name: string;
@@ -107,7 +109,17 @@ export async function seedCategories(prisma: PrismaService): Promise<number> {
     const existing = await prisma.category.findUnique({ where: { slug: data.slug } });
     if (existing) return existing;
     created++;
-    return prisma.category.upsert({ where: { slug: data.slug }, update: {}, create: data });
+    const d = CATEGORY_DEFAULTS[data.slug] ?? {};
+    return prisma.category.upsert({
+      where: { slug: data.slug },
+      update: {},
+      create: {
+        ...data,
+        imageUrl: d.imageUrl,
+        specTemplate: d.specTemplate as unknown as Prisma.InputJsonArray,
+        priceRanges: d.priceRanges as unknown as Prisma.InputJsonArray,
+      },
+    });
   };
   for (const [i, root] of SEED_CATEGORIES.entries()) {
     const parent = await upsert({

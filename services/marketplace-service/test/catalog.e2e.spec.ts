@@ -1,3 +1,4 @@
+import { CatalogSetup } from '../src/catalog/catalog-setup.service';
 import {
   createProduct,
   createShop,
@@ -261,6 +262,8 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
       expect(res.body).toEqual({
         commissionRate: null,
         flashSale: null,
+        brand: null,
+        specs: [],
         id: p.iphone!.id,
         name: 'Điện thoại iPhone 16 Pro Max',
         description: 'Hàng chính hãng VN/A, nguyên seal, bảo hành 12 tháng.',
@@ -434,6 +437,8 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
           variants: [{ price: 20000000, stock: 0 }],
         }),
       );
+      // Tạo hãng mặc định và gắn hãng theo tên, như lần khởi động đầu tiên
+      await t.app.get(CatalogSetup).run();
     });
 
     it('liệt kê shop cùng bán: hàng mới trước, nhãn giá tốt nhất, bỏ shop hết hàng', async () => {

@@ -105,6 +105,8 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | INV-01 | Nhập/điều chỉnh tồn | Seller | M | P2 | Có lịch sử điều chỉnh; lượng đang giữ cho đơn được bảo vệ. |
 | INV-02 | Giữ, chốt và hoàn tồn | Hệ thống | M | P3 | Tranh mua SKU cuối không bán vượt tồn; retry không trừ/hoàn hai lần. |
 | CAT-04 | Trang sản phẩm/shop | Guest/Buyer | M | P2 | Hiện sản phẩm được bán; phân biệt tồn theo biến thể và trạng thái shop. |
+| CAT-05 | Thương hiệu | Admin, Seller | M, web | Sau P7 | Admin thêm, sửa, ngừng dùng thương hiệu; shop chọn hoặc đề xuất, duyệt xong mới hiện ra sàn; tìm và lọc theo thương hiệu, không đoán từ tên. |
+| CAT-06 | Thông số và bộ lọc theo danh mục | Admin, Seller, Buyer | M, web | Sau P7 | Admin đặt ảnh, mẫu thông số, mức giá lọc cho từng danh mục; seller nhập theo mẫu và thêm dòng riêng; người mua lọc theo thông số; hàng cũ được chuyển từ mô tả sang, mô tả giữ nguyên. |
 | SRC-01 | Tìm kiếm/lọc/sắp xếp | Guest/Buyer | M | P2, P6 | P2 có từ khóa/danh mục/giá; P6 bổ sung các tiêu chí đã thống nhất, phân trang ổn định. |
 | SRC-02 | Bộ tìm kiếm riêng | Guest/Buyer | M | Sau P7 | Hiểu viết liền, viết tắt, đồng nghĩa, dung lượng, màu, giá, mới/cũ; sửa lỗi chính tả; nới điều kiện khi không có kết quả; chấm điểm nhiều yếu tố; bộ lọc có số đếm; gợi ý khi gõ (`docs/phan-tich/15-quyet-dinh-tim-kiem.md`). |
 | MOD-01 | Báo cáo vi phạm, kiểm duyệt | Buyer/Admin | A | P6 | Hồ sơ có bằng chứng/quyền xem; M thực thi gỡ/khôi phục đúng đối tượng. |

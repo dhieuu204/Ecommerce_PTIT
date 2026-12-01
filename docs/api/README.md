@@ -862,3 +862,24 @@ Quyết định ở `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md`. Tất c
 | PUT `/admin/site/{brand\|contact\|footer\|theme}`, DELETE `/admin/site/{key}` | Admin `SYSTEM` | ADM-06 | Đặt / về mặc định. Link chân trang chỉ nhận trang trong sàn hoặc `https://`; màu có độ tương phản với chữ trắng dưới 3 → 400. |
 
 GET `/products/{id}` (bổ sung): thêm `createdAt`. user-service lấy tên sàn từ GET `/site` (nhớ 10 phút) làm tên người gửi email; không lấy được thì dùng `MAIL_FROM`.
+
+## 15. Thương hiệu, thông số, bộ lọc danh mục (CAT-05, CAT-06)
+
+Quyết định ở `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md` mục 1, 2, 7. Tất cả ở marketplace-service. Ảnh danh mục và logo hãng tải bằng POST `/uploads/catalog-image` (`MODERATION`, tối đa 2 MB); ảnh không tải từ đó → 400 `INVALID_BANNER_IMAGE`.
+
+| API | Ai gọi | Mã | Quy tắc |
+| --- | --- | --- | --- |
+| GET `/brands` | Mọi người | CAT-05 | Hãng đang dùng: `{ name, slug, logoUrl }`. |
+| GET/POST `/shops/me/brands` | Seller | CAT-05 | Hãng đang dùng và đề xuất của shop đang chờ. Đề xuất (`{ name }`) gắn được ngay cho hàng của shop, chưa hiện ra sàn; gửi lại cùng tên trả đề xuất cũ. 409: `BRAND_EXISTS`, `BRAND_PENDING` (shop khác đang đề xuất), `BRAND_HIDDEN` (đã từ chối hoặc ngừng dùng). |
+| GET/POST/PATCH/DELETE `/admin/brands[/{id}]` | Admin `MODERATION` | CAT-05 | Lọc `status` (ACTIVE, PENDING, HIDDEN), `q`. Mã `slug` sinh từ tên bỏ dấu, trùng → 409 `BRAND_EXISTS`. Từ khóa tự bỏ dấu, luôn có tên hãng. Ẩn: hàng vẫn bán, không hiện hãng. Xóa khi chưa có sản phẩm (409 `BRAND_IN_USE`). |
+| POST `/admin/brands/{id}/decision` | Admin `MODERATION` | CAT-05 | `{ decision: APPROVE\|REJECT, reason? }`, từ chối phải có lý do; từ chối thì gỡ hãng khỏi sản phẩm đang gắn. Báo cho shop. Đã quyết định → 409 `BRAND_DECIDED`. |
+| GET `/categories/{id}/specs` | Mọi người | CAT-06 | Mẫu thông số đang dùng: của danh mục, chưa đặt thì của danh mục cha. `[{ key, label, options?, filterable }]`. |
+| GET `/products/filters?categoryId=` | Mọi người | CAT-05, 06 | `{ brands, specs: [{ key, label, values }] }` kèm số sản phẩm. Gửi kèm `brand`, `specs`, giá, sao đang chọn: mỗi bộ lọc đếm trên các bộ lọc còn lại. |
+
+API cũ bổ sung:
+
+- GET `/categories`: mỗi danh mục thêm `imageUrl`, `priceRanges` (`[{ min?, max? }]`, đã tính theo danh mục cha).
+- POST/PATCH `/admin/categories`: thêm `imageUrl`, `specTemplate` (tối đa 30 ô, ô đang có gửi lại đúng `key` để giữ dữ liệu sản phẩm, ô mới hệ thống đặt mã theo tên), `priceRanges` (tối đa 6). Mảng rỗng = theo danh mục cha. Lỗi báo theo ô `specTemplate.2.label`, `priceRanges.0`.
+- GET `/products`: `brand` dùng được cả khi không có `q`; thêm `specs` là JSON mã ô → các giá trị, ví dụ `{"ram":["8 GB","12 GB"]}` (tối đa 10 ô, mỗi ô 10 giá trị). Từ khóa khớp cả tên thương hiệu. `search.facets.brands` và `understood` lấy từ bảng thương hiệu, không đoán từ tên.
+- GET `/products/{id}`: thêm `brand` (chỉ hãng đang dùng), `specs` (`[{ label, value }]`, nhãn theo mẫu hiện tại).
+- POST/PUT `/shops/me/products`: thêm `brandId` (null = không có; không gửi = giữ nguyên khi sửa; không dùng được → 400 `INVALID_BRAND`) và `specs` (tối đa 40 dòng; ô có danh sách chỉ nhận giá trị trong danh sách; trùng tên, thiếu tên, thiếu giá trị → 400 theo ô `specs.2.value`; không gửi = giữ nguyên).

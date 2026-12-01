@@ -32,8 +32,10 @@ import { API, api, ApiError } from '@/lib/api';
 import type { CategoryNode, ProductInput, SellerProduct, SellerVariant } from '@/lib/catalog-types';
 import { showApiError } from '@/lib/form';
 import { PRODUCT_LIMITS } from '@/lib/product-limits';
+import { specsToSend, type SpecRow } from '@/lib/specs';
 import { cn } from '@/lib/utils';
 import { ImageGallery } from './product-images';
+import { BrandField, SpecEditor, useSpecTemplate, type SpecErrors } from './product-specs';
 import {
   productPath,
   ProductStatusBadge,
@@ -74,6 +76,8 @@ interface Initial {
   removed: string[];
   /** rowKey → id biến thể đã có */
   existing: Record<string, string>;
+  brandId: string | null;
+  specs: SpecRow[];
 }
 
 function initialFrom(p?: SellerProduct): Initial {
@@ -91,6 +95,8 @@ function initialFrom(p?: SellerProduct): Initial {
       images: [],
       removed: [],
       existing: {},
+      brandId: null,
+      specs: [],
     };
   }
   const rows: Record<string, RowValues> = {};
@@ -153,6 +159,8 @@ function initialFrom(p?: SellerProduct): Initial {
     images: p.images.filter((i) => i.option1Value === null).map((i) => i.url),
     removed,
     existing,
+    brandId: p.brand?.id ?? null,
+    specs: p.specs.map((s) => ({ ...s, id: newKey() })),
   };
 }
 
@@ -237,18 +245,24 @@ function ProductEditor({
   const [images, setImages] = useState(init.images);
   const [removed, setRemoved] = useState(init.removed);
   const [existing, setExisting] = useState(init.existing);
+  const [brandId, setBrandId] = useState(init.brandId);
+  const [brandError, setBrandError] = useState('');
+  const [specs, setSpecs] = useState(init.specs);
+  const [specErrors, setSpecErrors] = useState<SpecErrors>({});
   const [structErrors, setStructErrors] = useState<StructErrors>({});
   const [highlight, setHighlight] = useState<string | null>(null);
   const [structDirty, setStructDirty] = useState(false);
   const [stockVariant, setStockVariant] = useState<string | null>(null);
   const variantsRef = useRef<HTMLDivElement>(null);
   const imagesRef = useRef<HTMLDivElement>(null);
+  const specsRef = useRef<HTMLDivElement>(null);
 
   const rows = hasVariants ? buildRows(groups, removed) : [];
   const liveVariants = useMemo(() => new Map((live?.variants ?? []).map((v) => [v.id, v])), [live]);
   const name = watch('name');
   const description = watch('description');
   const categoryId = watch('categoryId');
+  const template = useSpecTemplate(categoryId);
 
   const touch = () => setStructDirty(true);
   const clearStruct = (...keys: string[]) =>
@@ -386,6 +400,9 @@ function ProductEditor({
   async function onValid(values: FormValues) {
     if (showStruct(validateStruct())) return;
     setHighlight(null);
+    setSpecErrors({});
+    setBrandError('');
+    const sentSpecs = specsToSend(specs, template.data ?? []);
 
     // Gửi: thứ tự biến thể/ảnh để đổi lỗi `variants.2.price` về đúng ô
     const sentRows = hasVariants ? rows.map((r) => r.key) : [SINGLE];
@@ -413,6 +430,8 @@ function ProductEditor({
       name: values.name.trim(),
       description: values.description.trim(),
       categoryId: values.categoryId,
+      brandId,
+      specs: sentSpecs.specs,
       weight: values.weight!,
       option1Name: g1?.name.trim() ?? null,
       option2Name: g2?.name.trim() ?? null,
@@ -442,7 +461,7 @@ function ProductEditor({
         navigate('/kenh-nguoi-ban/san-pham');
       }
     } catch (e) {
-      handleSaveError(e, sentRows, sentImages);
+      handleSaveError(e, sentRows, sentImages, sentSpecs.ids);
     }
   }
 
@@ -450,6 +469,7 @@ function ProductEditor({
     e: unknown,
     sentRows: string[],
     sentImages: Array<{ kind: 'general'; i: number } | { kind: 'value'; key: string }>,
+    sentSpecs: string[],
   ) {
     if (!(e instanceof ApiError)) {
       showApiError(e);
@@ -460,7 +480,15 @@ function ProductEditor({
     switch (e.code) {
       case 'VALIDATION_ERROR': {
         let mapped = 0;
+        const bySpec: SpecErrors = {};
         for (const [field, message] of Object.entries(e.fields)) {
+          const sm = /^specs\.(\d+)\.(label|value)$/.exec(field);
+          const row = sm && sentSpecs[Number(sm[1])];
+          if (row) {
+            bySpec[row] = { ...bySpec[row], [sm[2]!]: message };
+            mapped++;
+            continue;
+          }
           const m = /^variants\.(\d+)\.(\w+)$/.exec(field);
           const im = /^images\.(\d+)\.(\w+)$/.exec(field);
           if (m) {
@@ -492,6 +520,10 @@ function ProductEditor({
             mapped++;
           }
         }
+        if (Object.keys(bySpec).length) {
+          setSpecErrors(bySpec);
+          specsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
         if (!mapped) toast.error(e.message);
         else toast.error('Có ô chưa hợp lệ, bạn xem các chỗ tô đỏ.');
         break;
@@ -509,6 +541,10 @@ function ProductEditor({
         else struct.images = e.message;
         break;
       }
+      case 'INVALID_BRAND':
+        setBrandError(e.message);
+        document.getElementById('brand')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        break;
       case 'INVALID_CATEGORY':
         setError('categoryId', { type: 'server', message: e.message });
         document
@@ -524,12 +560,16 @@ function ProductEditor({
 
   const dirty = isDirty || structDirty;
   const errorCount =
-    Object.keys(errors).length + Object.values(structErrors).filter(Boolean).length;
+    Object.keys(errors).length +
+    Object.values(structErrors).filter(Boolean).length +
+    Object.keys(specErrors).length +
+    (brandError ? 1 : 0);
   const status = live?.status ?? initialProduct?.status;
   const tips = [
     { ok: images.length >= 3, text: 'Thêm ít nhất 3 ảnh' },
     { ok: name.trim().length >= 25, text: 'Tên sản phẩm có 25–120 ký tự' },
     { ok: !!categoryId, text: 'Chọn danh mục' },
+    { ok: specs.filter((s) => s.value.trim()).length >= 3, text: 'Điền ít nhất 3 thông số' },
     { ok: description.trim().length >= 100, text: 'Mô tả có ít nhất 100 ký tự' },
     ...(hasVariants
       ? [{ ok: groups.some((g) => g.values.some((v) => v.image)), text: 'Ảnh cho từng phân loại' }]
@@ -633,6 +673,18 @@ function ProductEditor({
                 />
               </div>
 
+              <BrandField
+                value={brandId}
+                onChange={(id) => {
+                  setBrandId(id);
+                  setBrandError('');
+                  touch();
+                }}
+                productName={name}
+                current={initialProduct?.brand}
+                error={brandError}
+              />
+
               <FormField
                 label="Mô tả sản phẩm"
                 htmlFor="description"
@@ -668,6 +720,21 @@ function ProductEditor({
               </FormField>
             </div>
           </SectionCard>
+
+          <div ref={specsRef} className="scroll-mt-20">
+            <SectionCard title="Thông số" description="Người mua xem và lọc theo các thông số này.">
+              <SpecEditor
+                categoryId={categoryId}
+                rows={specs}
+                errors={specErrors}
+                onChange={(next) => {
+                  setSpecs(next);
+                  setSpecErrors({});
+                  touch();
+                }}
+              />
+            </SectionCard>
+          </div>
 
           <div ref={variantsRef} className="scroll-mt-20">
             <SectionCard

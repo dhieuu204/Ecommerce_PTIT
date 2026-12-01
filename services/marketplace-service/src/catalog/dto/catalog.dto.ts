@@ -11,7 +11,19 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateBy,
 } from 'class-validator';
+import { parseSpecSelection } from '../specs';
+
+/** Tham số `specs`: JSON {"ram":["8 GB"]}, tối đa 10 thông số, mỗi thông số 10 giá trị */
+const IsSpecSelection = () =>
+  ValidateBy({
+    name: 'isSpecSelection',
+    validator: {
+      validate: (v: unknown) => typeof v === 'string' && parseSpecSelection(v) !== null,
+      defaultMessage: () => 'Bộ lọc thông số không hợp lệ.',
+    },
+  });
 
 /** Tham số đường dẫn "true"/"false" thành boolean; giá trị khác giữ nguyên để báo lỗi */
 const toBool = (value: unknown) => (value === 'true' ? true : value === 'false' ? false : value);
@@ -107,11 +119,18 @@ export class ProductSearchQuery extends PageQuery {
   @Max(5, { message: 'Số sao phải là số nguyên từ 1 đến 5.' })
   minRating?: number;
 
-  /** Lọc theo hãng (mã trong `search.facets.brands`), chỉ có tác dụng khi có q */
+  /** Lọc theo hãng (mã trong `search.facets.brands` hoặc GET /products/filters) */
   @IsOptional()
   @IsString()
-  @MaxLength(30)
+  @MaxLength(60)
   brand?: string;
+
+  /** Lọc theo thông số (CAT-06): JSON mã ô → các giá trị, ví dụ {"ram":["8 GB","12 GB"]} */
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  @IsSpecSelection()
+  specs?: string;
 
   /** Lọc theo nơi gửi hàng (giá trị trong `search.facets.locations`), chỉ có tác dụng khi có q */
   @IsOptional()
@@ -148,4 +167,41 @@ export class ProductSearchQuery extends PageQuery {
   @IsOptional()
   @IsIn(PRODUCT_SORTS, { message: 'Cách sắp xếp không hợp lệ.' })
   sort?: ProductSort;
+}
+
+/** Các giá trị lọc được của một danh mục (CAT-05, CAT-06); gửi kèm bộ lọc đang chọn để đếm theo */
+export class ProductFiltersQuery {
+  @IsUUID('all', { message: 'Danh mục không hợp lệ.' })
+  categoryId!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  brand?: string;
+
+  /** Như tham số `specs` của GET /products */
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  @IsSpecSelection()
+  specs?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Giá phải là số nguyên.' })
+  @Min(0, { message: 'Giá không được âm.' })
+  minPrice?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Giá phải là số nguyên.' })
+  @Min(0, { message: 'Giá không được âm.' })
+  maxPrice?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Số sao phải là số nguyên từ 1 đến 5.' })
+  @Min(1, { message: 'Số sao phải là số nguyên từ 1 đến 5.' })
+  @Max(5, { message: 'Số sao phải là số nguyên từ 1 đến 5.' })
+  minRating?: number;
 }

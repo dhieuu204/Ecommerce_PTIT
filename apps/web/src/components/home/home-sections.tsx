@@ -143,23 +143,6 @@ export function SectionTitle({
 
 // ----- Mua theo danh mục -----
 
-/** Ảnh sản phẩm đại diện cho từng danh mục cấp 1 (public/home); danh mục khác hiện icon */
-const CATEGORY_ART: Record<string, string> = {
-  'dien-thoai': '/home/iphone-17-pro-max.webp',
-  laptop: '/home/macbook-air-m5.webp',
-  'may-tinh-bang': '/home/ipad-air-m4.webp',
-  'dong-ho-thong-minh': '/home/apple-watch-s11.webp',
-  'am-thanh': '/home/airpods-pro-3.webp',
-  'man-hinh-pc': '/home/imac-24-m4.webp',
-  gaming: '/home/ps5-pro.webp',
-  'phu-kien': '/home/sac-du-phong-anker.webp',
-};
-
-/** Tên ngắn cho ô danh mục hẹp (tên đầy đủ bị cắt dở trông cẩu thả); thanh danh mục vẫn ghi tên đầy đủ */
-const CATEGORY_SHORT_NAME: Record<string, string> = {
-  'dong-ho-thong-minh': 'Đồng hồ',
-};
-
 /** Tối đa bao nhiêu danh mục trên một hàng, và lớp cột tương ứng (Tailwind cần tên lớp viết sẵn) */
 const SHOWCASE_MAX = 8;
 const SHOWCASE_COLS: Record<number, string> = {
@@ -208,7 +191,7 @@ export function CategoryShowcase({
 }
 
 function CategoryTile({ category: c, index }: { category: CategoryNode; index: number }) {
-  const art = CATEGORY_ART[c.slug];
+  const art = c.imageUrl;
   const s = useStagger()(index);
   return (
     <Link
@@ -233,8 +216,8 @@ function CategoryTile({ category: c, index }: { category: CategoryNode; index: n
             <CategoryIcon icon={c.icon} aria-hidden className="size-10 text-ink/30" />
           )}
         </span>
-        <span className="mt-2.5 block truncate text-center text-[13px] font-semibold text-charcoal transition-colors group-hover:text-navy md:text-sm">
-          {CATEGORY_SHORT_NAME[c.slug] ?? c.name}
+        <span className="mt-2 flex min-h-[2.4em] items-center justify-center text-center text-[13px] leading-[1.2] font-semibold text-balance text-charcoal transition-colors group-hover:text-navy md:text-sm md:leading-[1.2]">
+          <span className="line-clamp-2">{c.name}</span>
         </span>
       </span>
     </Link>

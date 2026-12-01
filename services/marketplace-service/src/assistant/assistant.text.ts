@@ -75,22 +75,6 @@ export function asksAboutOrders(question: string): boolean {
   return ORDER_WORDS.test(question);
 }
 
-/** Các dòng "- Tên: giá trị" sau dòng "Thông số nổi bật" trong mô tả sản phẩm (như trang sản phẩm) */
-export function parseSpecs(description: string): Array<{ label: string; value: string }> {
-  const at = description.indexOf('Thông số nổi bật');
-  if (at < 0) return [];
-  return description
-    .slice(at)
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.startsWith('- ') && l.includes(':'))
-    .map((l) => {
-      const [label, ...rest] = l.slice(2).split(':');
-      return { label: label!.trim(), value: rest.join(':').trim() };
-    })
-    .filter((s) => s.label && s.value);
-}
-
 /** Mô tả bỏ phần thông số (đã gửi riêng), rút gọn để tiết kiệm token */
 export function descriptionExcerpt(description: string, max = 700): string {
   const at = description.indexOf('Thông số nổi bật');

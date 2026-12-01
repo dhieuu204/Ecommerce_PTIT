@@ -3,7 +3,12 @@ import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import type { Page } from '@san/shared';
 import { API, api } from '@/lib/api';
-import type { ProductCardData, ProductSort, SearchMeta } from '@/lib/catalog-types';
+import type {
+  CategoryFilters,
+  ProductCardData,
+  ProductSort,
+  SearchMeta,
+} from '@/lib/catalog-types';
 
 /** Số thẻ mỗi trang ở trang danh mục, tìm kiếm, trang shop (4 hàng × 5 cột trên màn lớn) */
 export const BROWSE_PAGE_SIZE = 20;
@@ -16,7 +21,9 @@ export interface ProductSearchParams {
   maxPrice?: number;
   /** P6: sao trung bình từ số này trở lên (1–5) */
   minRating?: number;
-  /** SRC-02, chỉ có tác dụng khi có q: hãng, nơi bán, hàng mới/cũ, còn hàng, tìm đúng chữ đã gõ */
+  /** Thông số (CAT-06): JSON {"ram":["8 GB"]} */
+  specs?: string;
+  /** Hãng (CAT-05); nơi bán, hàng mới/cũ, còn hàng, tìm đúng chữ đã gõ chỉ có tác dụng khi có q (SRC-02) */
   brand?: string;
   location?: string;
   condition?: string;
@@ -45,6 +52,21 @@ export function useProductSearch(params: ProductSearchParams, enabled = true) {
     ...productSearchOptions(params),
     placeholderData: keepPreviousData,
     enabled,
+  });
+}
+
+/** Thương hiệu và thông số lọc được của danh mục, đếm theo bộ lọc đang chọn (GET /products/filters) */
+export function useCategoryFilters(
+  params: Pick<
+    ProductSearchParams,
+    'categoryId' | 'brand' | 'specs' | 'minPrice' | 'maxPrice' | 'minRating'
+  >,
+) {
+  return useQuery({
+    queryKey: ['products', 'filters', params],
+    queryFn: () => api<CategoryFilters>(`${API.market}/products/filters`, { query: params }),
+    placeholderData: keepPreviousData,
+    enabled: !!params.categoryId,
   });
 }
 

@@ -29,6 +29,7 @@ import { PagesModule } from './pages/pages.module';
 import { SectionsModule } from './sections/sections.module';
 import { SiteModule } from './site/site.module';
 import { BannersModule } from './banners/banners.module';
+import { BrandsModule } from './brands/brands.module';
 import { AssistantModule } from './assistant/assistant.module';
 
 // Mỗi nhóm nghiệp vụ là một module riêng trong src/<ten-module>/ (xem CLAUDE.md, mục Quy ước code).
@@ -62,6 +63,8 @@ import { AssistantModule } from './assistant/assistant.module';
     // Trợ lý AI tư vấn mua hàng (AI-01..05)
     AssistantModule,
     CategoriesModule,
+    // Thương hiệu (CAT-05)
+    BrandsModule,
     // Banner trang chủ (ADM-03)
     BannersModule,
     // Trang chủ dạng khối, trang nội dung, thông tin sàn (ADM-04..06)

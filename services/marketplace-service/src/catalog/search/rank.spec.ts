@@ -22,6 +22,7 @@ function row(name: string, over: Partial<SearchRow> = {}): SearchRow {
     ratingCount: 2,
     ratingTotal: 10,
     createdAt: new Date(Date.UTC(2026, 0, 1)),
+    brand: null,
     category: { slug: 'iphone', parent: { slug: 'dien-thoai' } },
     shop: {
       pickupAddress: '1 Kim Mã, Ba Đình, Hà Nội',
@@ -160,8 +161,10 @@ describe('matchesVariantIntent', () => {
 });
 
 describe('bộ lọc có số đếm', () => {
-  const hn = row('iPhone 17');
+  const apple = { slug: 'apple', name: 'Apple' };
+  const hn = row('iPhone 17', { brand: apple });
   const hcm = row('Samsung Galaxy S25', {
+    brand: { slug: 'samsung', name: 'Samsung' },
     shop: {
       pickupAddress: '1 Lê Lợi, Quận 1, Hồ Chí Minh',
       ratingCount: 0,
@@ -170,9 +173,12 @@ describe('bộ lọc có số đếm', () => {
     },
   });
   const used = row('iPhone 16 cũ đẹp 99%', {
+    brand: apple,
     variants: [{ option1Value: '', option2Value: '', price: 1, stock: 0, reserved: 0 }],
   });
+  // Tên có chữ "iPhone" nhưng không gắn hãng thì không tính vào hãng nào
   const rows = [hn, hcm, used];
+  const noBrand = row('Ốp lưng iPhone 17');
 
   it('đếm theo hãng, nơi bán, tình trạng, còn hàng', () => {
     const f = buildFacets(rows, {});
@@ -204,5 +210,6 @@ describe('bộ lọc có số đếm', () => {
     expect(applyFacets(rows, { location: 'TP.HCM' })).toEqual([hcm]);
     expect(applyFacets(rows, { inStock: true })).toEqual([hn, hcm]);
     expect(applyFacets(rows, { official: true })).toEqual([hcm]);
+    expect(applyFacets([...rows, noBrand], { brand: 'apple' })).toEqual([hn, used]);
   });
 });

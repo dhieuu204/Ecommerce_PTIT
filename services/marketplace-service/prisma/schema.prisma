@@ -121,6 +121,7 @@ model Shop {
   reviews       Review[]
   followers     ShopFollow[]
   conversations Conversation[]
+  brands        Brand[]
 
   pageSections PageSection[]
 
@@ -152,19 +153,25 @@ model ShopApplication {
 
 /// Danh mục 2 cấp: cấp 1 hiện trên thanh danh mục (có icon), sản phẩm gắn vào cấp 2
 model Category {
-  id        String   @id @default(uuid()) @db.Uuid
+  id           String   @id @default(uuid()) @db.Uuid
   /// Trống = danh mục cấp 1
-  parentId  String?  @map("parent_id") @db.Uuid
-  name      String   @db.VarChar(60)
+  parentId     String?  @map("parent_id") @db.Uuid
+  name         String   @db.VarChar(60)
   /// Dùng trên đường dẫn web, ví dụ dien-thoai
-  slug      String   @unique @db.VarChar(80)
+  slug         String   @unique @db.VarChar(80)
   /// Tên icon lucide cho danh mục cấp 1, ví dụ smartphone
-  icon      String?  @db.VarChar(40)
+  icon         String?  @db.VarChar(40)
   /// Số nhỏ đứng trước
-  sort      Int      @default(0)
+  sort         Int      @default(0)
   /// Ẩn khỏi web; sản phẩm đang gắn vẫn giữ nguyên
-  hidden    Boolean  @default(false)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  hidden       Boolean  @default(false)
+  /// Ảnh ô danh mục ở trang chủ và menu; trống thì hiện icon (CAT-06)
+  imageUrl     String?  @map("image_url") @db.VarChar(500)
+  /// Mẫu thông số: [{ key, label, options?, filterable }]. Danh mục con để trống thì theo danh mục cha (CAT-06)
+  specTemplate Json     @default("[]") @map("spec_template")
+  /// Mức giá lọc nhanh: [{ min?, max? }] (đồng). Danh mục con để trống thì theo danh mục cha (CAT-06)
+  priceRanges  Json     @default("[]") @map("price_ranges")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
   children Category[] @relation("CategoryTree")
@@ -172,6 +179,38 @@ model Category {
 
   @@index([parentId])
   @@map("categories")
+}
+
+enum BrandStatus {
+  /// Đang dùng
+  ACTIVE
+  /// Shop đề xuất, chờ duyệt: chỉ shop đó gắn được, chưa hiện trên sàn
+  PENDING
+  /// Ngừng dùng hoặc bị từ chối
+  HIDDEN
+}
+
+/// Thương hiệu (CAT-05): admin quản lý, shop đề xuất thêm
+model Brand {
+  id               String      @id @default(uuid()) @db.Uuid
+  name             String      @db.VarChar(40)
+  /// Mã trên bộ lọc, ví dụ apple; sinh từ tên nên cũng là để không trùng tên
+  slug             String      @unique @db.VarChar(60)
+  /// Cụm từ không dấu, chữ thường trong câu tìm được hiểu là hãng này (iphone, ipad = Apple)
+  keywords         String[]    @default([])
+  logoUrl          String?     @map("logo_url") @db.VarChar(500)
+  status           BrandStatus @default(ACTIVE)
+  /// Số nhỏ được xét trước khi câu tìm có tên nhiều hãng
+  sort             Int         @default(100)
+  /// Shop đề xuất; trống = admin tạo
+  proposedByShopId String?     @map("proposed_by_shop_id") @db.Uuid
+  rejectReason     String?     @map("reject_reason") @db.VarChar(500)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  proposedByShop Shop?     @relation(fields: [proposedByShopId], references: [id], onDelete: SetNull)
+  products       Product[]
+
+  @@map("brands")
 }
 
 enum ProductStatus {
@@ -189,8 +228,12 @@ model Product {
   shopId         String                   @map("shop_id") @db.Uuid
   /// Danh mục cấp 2
   categoryId     String                   @map("category_id") @db.Uuid
+  /// Thương hiệu (CAT-05); trống = không có thương hiệu
+  brandId        String?                  @map("brand_id") @db.Uuid
   name           String                   @db.VarChar(120)
   description    String                   @db.VarChar(5000)
+  /// Thông số: [{ key?, label, value }]; có key là theo mẫu thông số của danh mục (CAT-06)
+  specs          Json                     @default("[]")
   status         ProductStatus            @default(ACTIVE)
   /// Tên nhóm phân loại, ví dụ "Màu sắc", "Dung lượng". Trống = không có nhóm đó
   option1Name    String?                  @map("option1_name") @db.VarChar(30)
@@ -218,6 +261,7 @@ model Product {
 
   shop           Shop             @relation(fields: [shopId], references: [id])
   category       Category         @relation(fields: [categoryId], references: [id])
+  brand          Brand?           @relation(fields: [brandId], references: [id])
   variants       ProductVariant[]
   images         ProductImage[]
   reviews        Review[]
@@ -226,6 +270,8 @@ model Product {
 
   @@index([shopId, status])
   @@index([categoryId, status])
+  @@index([brandId])
+  @@index([specs(ops: JsonbPathOps)], type: Gin)
   @@index([searchVector], type: Gin)
   @@map("products")
 }

@@ -27,6 +27,7 @@ import { toastCartError } from '@/lib/cart-errors';
 import type { ProductDetail } from '@/lib/catalog-types';
 import { isColorOption, swatchColor } from '@/lib/color-swatch';
 import { formatMoney } from '@/lib/format';
+import { descriptionSpecs } from '@/lib/specs';
 import { cn } from '@/lib/utils';
 import {
   type Selection,
@@ -46,23 +47,9 @@ const SPEC_GROUPS = [
   { match: /pin/i, icon: IconBattery3 },
 ];
 
-/** "Thông số nổi bật" trong mô tả (các dòng "- Nhãn: giá trị") */
-function parseSpecs(description: string): Array<{ label: string; value: string }> {
-  const at = description.indexOf('Thông số nổi bật');
-  if (at < 0) return [];
-  return description
-    .slice(at)
-    .split('\n')
-    .filter((l) => l.startsWith('- ') && l.includes(':'))
-    .map((l) => {
-      const [label, ...rest] = l.slice(2).split(':');
-      return { label: label!.trim(), value: rest.join(':').trim() };
-    });
-}
-
 /** Tối đa 4 thông số theo thứ tự chip, camera, màn hình, pin; thiếu nhóm nào thì bỏ nhóm đó */
-function highlightSpecs(description: string) {
-  const specs = parseSpecs(description);
+function highlightSpecs(product: ProductDetail) {
+  const specs = product.specs.length ? product.specs : descriptionSpecs(product.description);
   return SPEC_GROUPS.flatMap(({ match, icon }) => {
     const s = specs.find((x) => match.test(x.label));
     return s ? [{ ...s, icon }] : [];
@@ -151,7 +138,7 @@ function SpotlightCard({ product }: { product: ProductDetail }) {
   const sizes = product.option2Name ? group2Choices(product.variants, sel) : [];
   const images = useMemo(() => imagesFor(product, sel.o1), [product, sel.o1]);
   const image = images[Math.min(imageIndex, images.length - 1)] ?? null;
-  const specs = useMemo(() => highlightSpecs(product.description), [product.description]);
+  const specs = useMemo(() => highlightSpecs(product), [product]);
   const price = variant?.price ?? product.minPrice;
   const original = variant?.originalPrice ?? null;
   const percent = discountPercent(price, original);

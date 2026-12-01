@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { isDeepStrictEqual } from 'node:util';
 import { AppError, writeAudit, type AuthUser } from '@san/nest-common';
 import { PrismaService } from '../prisma.service';
 import { Prisma, type Category } from '../../generated/prisma';
+import { priceRangesOf, templateOf, type PriceRange, type SpecField } from '../catalog/specs';
+import { assertUploadedImage } from '../common/content-rules';
+import { StorageService } from '../uploads/storage.service';
+import { CATALOG_IMAGE_PREFIX } from '../uploads/uploads.controller';
+import { cleanPriceRanges, cleanTemplate } from './category-rules';
 import type { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 
 /** Danh mục cấp 2 trên menu */
@@ -10,6 +16,10 @@ export interface CategoryItem {
   name: string;
   slug: string;
   icon: string | null;
+  /** Ảnh ô danh mục; null thì web hiện icon (CAT-06) */
+  imageUrl: string | null;
+  /** Mức giá lọc nhanh (danh mục con chưa đặt thì theo cha) */
+  priceRanges: PriceRange[];
 }
 
 /** Danh mục cấp 1 kèm danh mục con (GET /categories) */
@@ -24,6 +34,10 @@ export interface AdminCategory {
   name: string;
   slug: string;
   icon: string | null;
+  imageUrl: string | null;
+  /** Của riêng danh mục này; trống thì dùng của danh mục cha */
+  specTemplate: SpecField[];
+  priceRanges: PriceRange[];
   sort: number;
   hidden: boolean;
   /** Số sản phẩm đang gắn (mọi trạng thái). Danh mục cấp 1: tổng của các danh mục con */
@@ -47,7 +61,10 @@ const notFound = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy danh m
 /** Danh mục 2 cấp (CAT-01): cây cho menu, quản lý ở trang admin */
 @Injectable()
 export class CategoriesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   /** Cây danh mục chưa ẩn cho menu: cấp 1 kèm con, theo thứ tự rồi theo tên */
   async tree(): Promise<CategoryNode[]> {
@@ -56,13 +73,28 @@ export class CategoriesService {
       orderBy: ORDER,
       include: { children: { where: { hidden: false }, orderBy: ORDER } },
     });
-    const item = (c: Category): CategoryItem => ({
+    const item = (c: Category, parent: Category | null): CategoryItem => ({
       id: c.id,
       name: c.name,
       slug: c.slug,
       icon: c.icon,
+      imageUrl: c.imageUrl,
+      priceRanges: priceRangesOf({ ...c, parent }),
     });
-    return roots.map((r) => ({ ...item(r), children: r.children.map(item) }));
+    return roots.map((r) => ({
+      ...item(r, null),
+      children: r.children.map((c) => item(c, r)),
+    }));
+  }
+
+  /** Mẫu thông số đang dùng của danh mục */
+  async specTemplate(id: string): Promise<SpecField[]> {
+    const category = await this.prisma.category.findUnique({
+      where: { id },
+      include: { parent: true },
+    });
+    if (!category) throw notFound();
+    return templateOf(category);
   }
 
   /** Cả danh mục ẩn, kèm số sản phẩm */
@@ -84,6 +116,9 @@ export class CategoriesService {
   }
 
   async create(admin: AuthUser, dto: CreateCategoryDto): Promise<AdminCategory> {
+    if (dto.imageUrl) this.checkImage(dto.imageUrl);
+    const specTemplate = cleanTemplate(dto.specTemplate ?? []);
+    const priceRanges = cleanPriceRanges(dto.priceRanges ?? []);
     try {
       const created = await this.prisma.$transaction(async (tx) => {
         if (dto.parentId) await this.checkParent(tx, dto.parentId);
@@ -94,6 +129,9 @@ export class CategoriesService {
             slug: dto.slug,
             parentId: dto.parentId ?? null,
             icon: dto.icon ?? null,
+            imageUrl: dto.imageUrl ?? null,
+            specTemplate: specTemplate as unknown as Prisma.InputJsonArray,
+            priceRanges: priceRanges as unknown as Prisma.InputJsonArray,
             sort: dto.sort ?? 0,
           },
         });
@@ -121,6 +159,23 @@ export class CategoriesService {
         const data: Prisma.CategoryUncheckedUpdateInput = {};
         if (dto.name != null) data.name = dto.name;
         if (dto.icon !== undefined) data.icon = dto.icon;
+        if (dto.imageUrl !== undefined && dto.imageUrl !== before.imageUrl) {
+          if (dto.imageUrl) this.checkImage(dto.imageUrl);
+          data.imageUrl = dto.imageUrl;
+        }
+        // So theo nội dung: jsonb trả lại khóa theo thứ tự khác
+        if (dto.specTemplate != null) {
+          const next = cleanTemplate(dto.specTemplate);
+          if (!isDeepStrictEqual(next, before.specTemplate)) {
+            data.specTemplate = next as unknown as Prisma.InputJsonArray;
+          }
+        }
+        if (dto.priceRanges != null) {
+          const next = cleanPriceRanges(dto.priceRanges);
+          if (!isDeepStrictEqual(next, before.priceRanges)) {
+            data.priceRanges = next as unknown as Prisma.InputJsonArray;
+          }
+        }
         if (dto.sort != null) data.sort = dto.sort;
         if (dto.hidden != null) data.hidden = dto.hidden;
         if (dto.slug != null && dto.slug !== before.slug) {
@@ -204,6 +259,10 @@ export class CategoriesService {
 
   // ----- phần dùng chung -----
 
+  private checkImage(url: string): void {
+    assertUploadedImage(this.storage, url, CATALOG_IMAGE_PREFIX);
+  }
+
   /** Cha phải là danh mục cấp 1 đang có */
   private async checkParent(tx: Prisma.TransactionClient, parentId: string): Promise<void> {
     const parent = await tx.category.findUnique({ where: { id: parentId } });
@@ -228,6 +287,9 @@ export class CategoriesService {
       slug: c.slug,
       parentId: c.parentId,
       icon: c.icon,
+      imageUrl: c.imageUrl,
+      specTemplate: c.specTemplate,
+      priceRanges: c.priceRanges,
       sort: c.sort,
       hidden: c.hidden,
     };
@@ -240,6 +302,9 @@ export class CategoriesService {
       name: c.name,
       slug: c.slug,
       icon: c.icon,
+      imageUrl: c.imageUrl,
+      specTemplate: templateOf(c),
+      priceRanges: priceRangesOf(c),
       sort: c.sort,
       hidden: c.hidden,
       productCount,

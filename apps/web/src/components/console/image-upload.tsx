@@ -7,13 +7,15 @@ import { LIMITS } from '@/lib/limits';
 import { IMAGE_TYPES } from '@/lib/product-limits';
 import { cn } from '@/lib/utils';
 
-/** Tải một ảnh nội dung sàn (POST /uploads/banner-image): ảnh lên ngay khi chọn, trả đường dẫn để lưu kèm form */
+/** Tải một ảnh ở trang admin: ảnh lên ngay khi chọn, trả đường dẫn để lưu kèm form */
 export function ImageUpload({
   value,
   onChange,
   aspect,
   fit = 'cover',
   removable = false,
+  endpoint = 'banner-image',
+  maxMb = LIMITS.bannerMaxMb,
   onBusy,
 }: {
   value: string;
@@ -22,6 +24,9 @@ export function ImageUpload({
   aspect: string;
   fit?: 'cover' | 'contain';
   removable?: boolean;
+  /** POST /uploads/{endpoint} */
+  endpoint?: 'banner-image' | 'catalog-image';
+  maxMb?: number;
   /** Đang tải: để form khóa nút Lưu */
   onBusy?: (busy: boolean) => void;
 }) {
@@ -38,15 +43,13 @@ export function ImageUpload({
     if (input.current) input.current.value = '';
     if (!file) return;
     if (!IMAGE_TYPES.includes(file.type)) return setError('Chỉ nhận ảnh JPG, PNG hoặc WebP.');
-    if (file.size > LIMITS.bannerMaxMb * 1024 * 1024) {
-      return setError(`Ảnh tối đa ${LIMITS.bannerMaxMb} MB.`);
-    }
+    if (file.size > maxMb * 1024 * 1024) return setError(`Ảnh tối đa ${maxMb} MB.`);
     setError('');
     working(true);
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const { url } = await api<{ url: string }>(`${API.market}/uploads/banner-image`, {
+      const { url } = await api<{ url: string }>(`${API.market}/uploads/${endpoint}`, {
         method: 'POST',
         formData,
       });
@@ -112,9 +115,7 @@ export function ImageUpload({
             <IconTrash /> Gỡ ảnh
           </Button>
         )}
-        <span className="text-xs text-muted-foreground">
-          JPG, PNG, WebP, tối đa {LIMITS.bannerMaxMb} MB
-        </span>
+        <span className="text-xs text-muted-foreground">JPG, PNG, WebP, tối đa {maxMb} MB</span>
       </div>
       {error && (
         <p className="text-xs text-destructive" role="alert">

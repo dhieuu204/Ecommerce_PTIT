@@ -23,6 +23,7 @@ import {
   type AdminCategoryNode,
   type CategoryNode,
 } from './categories.service';
+import type { SpecField } from '../catalog/specs';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 
 /** Cây danh mục cho thanh danh mục và mega menu (CAT-01). Không cần đăng nhập. */
@@ -37,6 +38,12 @@ export class CategoriesController {
   @Header('Cache-Control', 'public, max-age=60')
   tree(): Promise<CategoryNode[]> {
     return this.categories.tree();
+  }
+
+  /** Mẫu thông số đang dùng của danh mục (chưa đặt riêng thì theo danh mục cha), cho form đăng hàng (CAT-06) */
+  @Get(':categoryId/specs')
+  specs(@Param('categoryId', ParseIdPipe) id: string): Promise<SpecField[]> {
+    return this.categories.specTemplate(id);
   }
 }
 
@@ -62,7 +69,7 @@ export class AdminCategoriesController {
     return this.categories.create(admin, dto);
   }
 
-  /** Sửa tên, slug, icon, thứ tự, ẩn/hiện, đổi danh mục cha */
+  /** Sửa tên, slug, icon, ảnh, mẫu thông số, mức giá lọc, thứ tự, ẩn/hiện, đổi danh mục cha */
   @Patch(':categoryId')
   @ApiResponse({ status: 400, description: 'INVALID_PARENT: danh mục cha không phải cấp 1' })
   @ApiResponse({

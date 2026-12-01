@@ -17,6 +17,7 @@ import {
   NotEquals,
   ValidateNested,
 } from 'class-validator';
+import { MAX_SPECS, SPEC_LABEL_MAX, SPEC_VALUE_MAX } from '../../catalog/specs';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 /** Chuỗi rỗng coi như không có (null) */
@@ -79,6 +80,27 @@ export class ImageInputDto {
   option1Value?: string | null;
 }
 
+/** Một dòng thông số (CAT-06) */
+export class SpecInputDto {
+  /** Mã ô trong mẫu của danh mục; trống = dòng tự thêm */
+  @IsOptional()
+  @Transform(trimOrNull)
+  @IsString()
+  @MaxLength(40)
+  key?: string | null;
+
+  @Transform(trim)
+  @IsString()
+  @MaxLength(SPEC_LABEL_MAX, { message: `Tên thông số tối đa ${SPEC_LABEL_MAX} ký tự.` })
+  label!: string;
+
+  /** Trống = bỏ dòng này */
+  @Transform(trim)
+  @IsString()
+  @MaxLength(SPEC_VALUE_MAX, { message: `Giá trị thông số tối đa ${SPEC_VALUE_MAX} ký tự.` })
+  value!: string;
+}
+
 /** Tạo sản phẩm, hoặc gửi lại toàn bộ khi sửa (CAT-02, CAT-03) */
 export class ProductInputDto {
   /** Tên sản phẩm, 5–120 ký tự */
@@ -96,6 +118,19 @@ export class ProductInputDto {
   /** Danh mục cấp 2, chưa ẩn */
   @IsUUID('all', { message: 'Vui lòng chọn danh mục.' })
   categoryId!: string;
+
+  /** Thương hiệu (GET /shops/me/brands). null = không có thương hiệu; không gửi = giữ nguyên khi sửa (CAT-05) */
+  @IsOptional()
+  @IsUUID('all', { message: 'Thương hiệu không hợp lệ.' })
+  brandId?: string | null;
+
+  /** Thông số: theo mẫu của danh mục (gửi `key`) và dòng tự thêm; không gửi = giữ nguyên khi sửa (CAT-06) */
+  @IsOptional()
+  @IsArray({ message: 'Thông số không hợp lệ.' })
+  @ArrayMaxSize(MAX_SPECS, { message: `Tối đa ${MAX_SPECS} thông số.` })
+  @ValidateNested({ each: true })
+  @Type(() => SpecInputDto)
+  specs?: SpecInputDto[];
 
   /** Khối lượng khi đóng gói (gram) */
   @IsInt({ message: 'Khối lượng phải là số nguyên (gram).' })

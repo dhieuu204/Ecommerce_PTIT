@@ -6,6 +6,28 @@ import type { BankAccount } from './types';
 
 // ----- Danh mục (CAT-01) -----
 
+/** Mức giá lọc nhanh (đồng); thiếu một đầu là "dưới" hoặc "trên" (CAT-06) */
+export interface PriceRange {
+  min?: number;
+  max?: number;
+}
+
+/** Một ô trong mẫu thông số của danh mục (CAT-06), GET /categories/{id}/specs */
+export interface SpecField {
+  key: string;
+  label: string;
+  /** Chỉ chọn trong danh sách; không có = gõ tự do */
+  options?: string[];
+  filterable: boolean;
+}
+
+/** Một dòng thông số; có `key` là ô của mẫu danh mục */
+export interface ProductSpec {
+  key?: string;
+  label: string;
+  value: string;
+}
+
 /** GET /categories: cây danh mục chưa ẩn */
 export interface CategoryNode {
   id: string;
@@ -13,6 +35,10 @@ export interface CategoryNode {
   slug: string;
   /** Tên icon lucide-react, ví dụ "smartphone" */
   icon: string | null;
+  /** Ảnh ô danh mục; null thì hiện icon */
+  imageUrl: string | null;
+  /** Mức giá lọc nhanh (danh mục con chưa đặt thì theo cha) */
+  priceRanges: PriceRange[];
   children?: CategoryNode[];
 }
 
@@ -23,12 +49,42 @@ export interface AdminCategory {
   name: string;
   slug: string;
   icon: string | null;
+  imageUrl: string | null;
+  /** Của riêng danh mục; trống thì theo danh mục cha */
+  specTemplate: SpecField[];
+  priceRanges: PriceRange[];
   sort: number;
   hidden: boolean;
   /** Số sản phẩm (mọi trạng thái); cấp 1 là tổng của các con */
   productCount: number;
   createdAt: string;
   children?: AdminCategory[];
+}
+
+// ----- Thương hiệu (CAT-05) -----
+
+export type BrandStatus = 'ACTIVE' | 'PENDING' | 'HIDDEN';
+
+/** GET /shops/me/brands */
+export interface SellerBrand {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  /** PENDING: đề xuất của shop đang chờ duyệt */
+  status: BrandStatus;
+  /** Cụm từ không dấu để gợi ý hãng theo tên sản phẩm */
+  keywords: string[];
+}
+
+/** GET /admin/brands */
+export interface AdminBrand extends SellerBrand {
+  sort: number;
+  productCount: number;
+  /** Shop đề xuất; null = admin tạo */
+  proposedBy: { shopId: string; shopName: string } | null;
+  rejectReason: string | null;
+  createdAt: string;
 }
 
 // ----- Xem hàng công khai (CAT-04, SRC-01) -----
@@ -104,6 +160,12 @@ export interface FacetValue {
   value: string;
   label: string;
   count: number;
+}
+
+/** Thương hiệu và thông số lọc được của một danh mục (GET /products/filters) */
+export interface CategoryFilters {
+  brands: FacetValue[];
+  specs: Array<{ key: string; label: string; values: FacetValue[] }>;
 }
 
 /** Bộ tìm kiếm đã hiểu gì và đã làm gì (trường `search` của GET /products khi có từ khóa, SRC-02) */
@@ -196,6 +258,10 @@ export interface ProductDetail {
   option1Name: string | null;
   option2Name: string | null;
   category: CategoryRef;
+  /** Thương hiệu đang dùng trên sàn; null = không có (CAT-05) */
+  brand: { name: string; slug: string; logoUrl: string | null } | null;
+  /** Thông số theo thứ tự hiển thị (CAT-06) */
+  specs: Array<{ label: string; value: string }>;
   images: ProductImage[];
   variants: Array<{
     id: string;
@@ -329,6 +395,8 @@ export interface SellerProduct {
   removedReason: string | null;
   categoryId: string;
   category: CategoryRef;
+  brand: { id: string; name: string; status: BrandStatus } | null;
+  specs: ProductSpec[];
   weight: number;
   option1Name: string | null;
   option2Name: string | null;
@@ -346,6 +414,8 @@ export interface ProductInput {
   name: string;
   description: string;
   categoryId: string;
+  brandId?: string | null;
+  specs?: ProductSpec[];
   weight: number;
   option1Name?: string | null;
   option2Name?: string | null;

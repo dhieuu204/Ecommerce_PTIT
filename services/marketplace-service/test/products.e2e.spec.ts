@@ -119,6 +119,8 @@ describeDb('Sản phẩm của seller và tồn kho (CAT-02, CAT-03, INV-01)', (
           slug: 'iphone',
           parent: { id: cat('dien-thoai'), name: 'Điện thoại', slug: 'dien-thoai' },
         },
+        brand: null,
+        specs: [],
         weight: 400,
         option1Name: 'Màu sắc',
         option2Name: 'Dung lượng',
