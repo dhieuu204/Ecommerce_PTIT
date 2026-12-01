@@ -3,6 +3,8 @@ import { PageQuery } from '@san/nest-common';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsIn,
   IsNotEmpty,
@@ -78,6 +80,36 @@ export class ShopOrdersQuery extends PageQuery {
   @IsString()
   @MaxLength(30)
   q?: string;
+}
+
+/** Xác nhận nhiều đơn một lần (SHP-12) */
+export class BulkConfirmDto {
+  @IsArray({ message: 'Danh sách đơn không hợp lệ.' })
+  @ArrayMinSize(1, { message: 'Chọn ít nhất 1 đơn.' })
+  @ArrayMaxSize(50, { message: 'Mỗi lần xác nhận tối đa 50 đơn.' })
+  @ArrayUnique({ message: 'Đơn bị trùng.' })
+  @IsUUID('all', { each: true, message: 'Đơn hàng không hợp lệ.' })
+  ids!: string[];
+}
+
+/** Xuất Excel đơn của shop (SHP-12) */
+export class ExportOrdersQuery {
+  /** Ngày đầu YYYY-MM-DD (giờ Việt Nam); trống = 30 ngày gần nhất */
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  from?: string;
+
+  /** Ngày cuối, gồm cả ngày này */
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  to?: string;
+
+  @ApiPropertyOptional({ enum: SHOP_ORDER_STATUSES })
+  @IsOptional()
+  @IsIn(SHOP_ORDER_STATUSES, { message: 'Trạng thái không hợp lệ.' })
+  status?: (typeof SHOP_ORDER_STATUSES)[number];
 }
 
 export class ReasonDto {

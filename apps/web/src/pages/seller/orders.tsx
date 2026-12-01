@@ -13,6 +13,7 @@ import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { Pager } from '@/components/console/pager';
 import { PageHeader } from '@/components/layout/page-header';
 import { RefundBadge, ShopOrderStatusBadge } from '@/components/orders/order-parts';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDebounced } from '@/hooks/use-debounced';
@@ -21,6 +22,8 @@ import { elapsed, formatDateTime, formatMoney } from '@/lib/format';
 import type { SellerOrder, SellerOrderPage, ShopOrderStatus } from '@/lib/order-types';
 import { cn } from '@/lib/utils';
 import { CARD } from '@/pages/checkout/checkout-parts';
+import { ExportOrdersButton, OrdersBulkBar } from './orders-bulk';
+import { sellerOrdersKey } from './orders-key';
 
 const PAGE_SIZE = 20;
 type Tab = ShopOrderStatus | 'ALL';
@@ -55,8 +58,6 @@ const NEXT_ACTION: Partial<Record<ShopOrderStatus, string>> = {
 /** Cột của dòng đơn trên màn rộng: sản phẩm | tiền hàng | dự kiến nhận | trạng thái */
 const COLS = 'lg:grid-cols-[minmax(0,1fr)_8rem_8rem_11rem]';
 
-export const sellerOrdersKey = ['seller', 'orders'] as const;
-
 /** Kênh người bán › Đơn hàng (ORD-02, ORD-03): đơn con của shop theo trạng thái */
 export function SellerOrdersPage() {
   const [params, setParams] = useSearchParams();
@@ -64,6 +65,7 @@ export function SellerOrdersPage() {
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
   const [search, setSearch] = useState(q);
+  const [selected, setSelected] = useState<string[]>([]);
   const debounced = useDebounced(search.trim());
 
   const update = (next: Record<string, string | null>) => {
@@ -88,6 +90,15 @@ export function SellerOrdersPage() {
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
+  // Xác nhận nhiều đơn: chỉ ở tab Chờ xác nhận, chỉ giữ lựa chọn còn nhìn thấy
+  const picking = status === 'TO_CONFIRM';
+  const rows = list.data?.items ?? [];
+  const chosen = picking
+    ? selected.filter((id) => rows.some((o) => o.id === id && o.status === 'TO_CONFIRM'))
+    : [];
+  const allChosen = rows.length > 0 && chosen.length === rows.length;
+  const toggle = (id: string) =>
+    setSelected((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
   const counts = list.data?.counts;
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined;
 
@@ -97,26 +108,29 @@ export function SellerOrdersPage() {
         crumbs={[{ label: 'Đơn hàng' }]}
         title="Đơn hàng"
         actions={
-          <div className="relative w-full sm:w-72">
-            <IconSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink/40 [stroke-width:1.75]" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm mã đơn…"
-              className="h-10 rounded-lg bg-card pr-8 pl-9"
-              aria-label="Tìm mã đơn"
-            />
-            {search && (
-              <button
-                type="button"
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-ink/40 transition hover:text-navy"
-                onClick={() => setSearch('')}
-                aria-label="Xóa tìm kiếm"
-              >
-                <IconX className="size-4 [stroke-width:2]" />
-              </button>
-            )}
-          </div>
+          <>
+            <ExportOrdersButton />
+            <div className="relative w-full sm:w-72">
+              <IconSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink/40 [stroke-width:1.75]" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm mã đơn…"
+                className="h-10 rounded-lg bg-card pr-8 pl-9"
+                aria-label="Tìm mã đơn"
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-ink/40 transition hover:text-navy"
+                  onClick={() => setSearch('')}
+                  aria-label="Xóa tìm kiếm"
+                >
+                  <IconX className="size-4 [stroke-width:2]" />
+                </button>
+              )}
+            </div>
+          </>
         }
       />
       <div className={cn(CARD, 'overflow-hidden')}>
@@ -194,11 +208,36 @@ export function SellerOrdersPage() {
               <span className="text-right">Dự kiến nhận</span>
               <span className="text-right">Trạng thái</span>
             </div>
+            {picking && (
+              <label className="flex cursor-pointer items-center gap-2.5 border-b border-ink/[0.06] px-4 py-2.5 text-sm text-charcoal lg:px-5">
+                <Checkbox
+                  checked={allChosen}
+                  onCheckedChange={() => setSelected(allChosen ? [] : rows.map((o) => o.id))}
+                />
+                Chọn cả trang
+              </label>
+            )}
             <div className="divide-y divide-ink/[0.06]">
-              {list.data.items.map((o) => (
-                <Row key={o.id} order={o} />
-              ))}
+              {list.data.items.map((o) =>
+                picking ? (
+                  <div key={o.id} className="flex">
+                    <label className="flex cursor-pointer items-center pl-4 lg:pl-5">
+                      <Checkbox
+                        checked={chosen.includes(o.id)}
+                        onCheckedChange={() => toggle(o.id)}
+                        aria-label={`Chọn đơn ${o.code}`}
+                      />
+                    </label>
+                    <div className="min-w-0 flex-1">
+                      <Row order={o} />
+                    </div>
+                  </div>
+                ) : (
+                  <Row key={o.id} order={o} />
+                ),
+              )}
             </div>
+            <OrdersBulkBar ids={chosen} onClear={() => setSelected([])} />
             <Pager
               className="border-t border-ink/[0.06] px-5 py-3"
               page={page}

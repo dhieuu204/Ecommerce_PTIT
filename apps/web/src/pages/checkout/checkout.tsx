@@ -19,6 +19,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { QuantityStepper } from '@/components/catalog/quantity-stepper';
 import { LoadError } from '@/components/console/empty-state';
+import { FreeShipLine } from '@/components/catalog/shop-policy';
 import { ShopLogo } from '@/components/console/shop-logo';
 import { SHIPPING_SOURCE } from '@/components/orders/order-parts';
 import { SandboxChip, SimulatedChip } from '@/components/orders/shipment-parts';
@@ -359,7 +360,8 @@ export function CheckoutPage() {
     (sum, s) => sum + s.items.reduce((a, i) => a + i.quantity, 0),
     0,
   );
-  const saved = data.shopDiscount + data.platformDiscount + data.shippingDiscount;
+  const saved =
+    data.shopDiscount + data.platformDiscount + data.shippingDiscount + data.shopShippingDiscount;
   const eligiblePlatform = data.platformVouchers.filter((v) => v.eligible).length;
   const eligibleShipping = data.shippingVouchers.filter((v) => v.eligible).length;
   // Lỗi mã gõ tay ở ô mã vận chuyển và ô voucher sàn (cùng shopId = null)
@@ -536,6 +538,13 @@ export function CheckoutPage() {
             )}
             {data.platformDiscount > 0 && (
               <SummaryRow label="Voucher của sàn" value={data.platformDiscount} minus />
+            )}
+            {data.shopShippingDiscount > 0 && (
+              <SummaryRow
+                label="Shop miễn phí vận chuyển"
+                value={data.shopShippingDiscount}
+                minus
+              />
             )}
             {data.shippingDiscount > 0 && (
               <SummaryRow label="Giảm phí vận chuyển" value={data.shippingDiscount} minus />
@@ -842,8 +851,11 @@ function MethodOption({
 
 /** Một dòng hàng: đổi được số lượng và phân loại ngay tại đây (lưu vào đúng dòng giỏ rồi tính lại đơn) */
 function ItemRow({ item, edit }: { item: CheckoutLine; edit: LineEdit }) {
-  const greyed = item.state === 'OUT_OF_STOCK' || item.state === 'UNAVAILABLE';
-  const unavailable = item.state === 'UNAVAILABLE';
+  const greyed =
+    item.state === 'OUT_OF_STOCK' ||
+    item.state === 'UNAVAILABLE' ||
+    item.state === 'SHOP_ON_VACATION';
+  const unavailable = item.state === 'UNAVAILABLE' || item.state === 'SHOP_ON_VACATION';
   const hasDiscount = !!item.originalPrice && item.originalPrice > item.price;
   const { trackSaving } = edit;
 
@@ -1043,16 +1055,19 @@ function ShopBlock({
               <span className="text-xs text-ink/50">{SHIPPING_SOURCE[shop.shippingFeeSource]}</span>
             )}
           </span>
-          {/* Có mã miễn phí vận chuyển: gạch phí gốc, hiện phí sau giảm */}
+          {/* Được giảm phí ship (mã sàn hoặc shop miễn): gạch phí gốc, hiện phí sau giảm */}
           <span className="flex shrink-0 items-baseline gap-2 font-medium text-charcoal">
-            {shop.shippingDiscount > 0 && (
+            {shop.shippingDiscount + shop.shopShippingDiscount > 0 && (
               <span className="text-xs font-normal text-ink/40 line-through">
                 {formatMoney(shop.shippingFee)}
               </span>
             )}
-            {formatMoney(shop.shippingFee - shop.shippingDiscount)}
+            {formatMoney(shop.shippingFee - shop.shopShippingDiscount - shop.shippingDiscount)}
           </span>
         </div>
+        {shop.freeShip && shop.shopShippingDiscount === 0 && (
+          <FreeShipLine freeShip={shop.freeShip} className="px-4 pb-2.5 lg:px-5" />
+        )}
 
         {shop.platformDiscount > 0 && (
           <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px] text-ink/60 lg:px-5">

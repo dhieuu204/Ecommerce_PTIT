@@ -102,6 +102,16 @@ model Shop {
   suspendReason     String?    @map("suspend_reason") @db.VarChar(500)
   /// Nhận thanh toán khi nhận hàng (COD, P4)
   codEnabled        Boolean    @default(true) @map("cod_enabled")
+  /// Tạm nghỉ bán (SHP-09): hàng vẫn xem được, không đặt được. Quá vacation_until thì tự bán lại
+  onVacation        Boolean    @default(false) @map("on_vacation")
+  vacationNote      String?    @map("vacation_note") @db.VarChar(300)
+  vacationUntil     DateTime?  @map("vacation_until") @db.Timestamptz(3)
+  /// Miễn phí ship do shop chịu (SHP-10): đơn từ mức này; trống = không bật
+  freeShipMinOrder  Int?       @map("free_ship_min_order")
+  /// Chịu tối đa mỗi đơn con; trống = miễn hết phí
+  freeShipMax       Int?       @map("free_ship_max")
+  /// Trả lời chat tự động (SHP-11): { welcome, away, faqs }
+  autoReply         Json       @default("{}") @map("auto_reply")
   /// Thời điểm của quyết định đình chỉ/khôi phục đã áp dụng: sự kiện cũ hơn tới sau thì bỏ qua
   moderatedAt       DateTime?  @map("moderated_at") @db.Timestamptz(3)
   /// Nhãn "Chính hãng" (SHP-05): admin MODERATION gắn cho shop bán hàng chính hãng đã được sàn xác minh
@@ -122,6 +132,7 @@ model Shop {
   followers     ShopFollow[]
   conversations Conversation[]
   brands        Brand[]
+  groups        ShopGroup[]
 
   pageSections PageSection[]
 
@@ -256,6 +267,8 @@ model Product {
   commissionRate Int?                     @map("commission_rate")
   createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Seller ghim lên đầu trang shop (SHP-08), ghim sau đứng trước; trống = không ghim
+  pinnedAt       DateTime?                @map("pinned_at") @db.Timestamptz(3)
   /// Từ khóa tìm kiếm đã bỏ dấu, PostgreSQL tự tính từ tên (cột GENERATED viết tay trong migration p2)
   searchVector   Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, f_unaccent(lower((name)::text)))")) @map("search_vector")
 
@@ -606,70 +619,72 @@ enum RefundStatus {
 
 /// Đơn con: phần của một shop trong đơn tổng, có vòng đời riêng (STATE-01)
 model ShopOrder {
-  id                  String            @id @default(uuid()) @db.Uuid
+  id                   String            @id @default(uuid()) @db.Uuid
   /// Mã đơn tổng + "-1", "-2"
-  code                String            @unique @db.VarChar(24)
-  orderId             String            @map("order_id") @db.Uuid
-  shopId              String            @map("shop_id") @db.Uuid
+  code                 String            @unique @db.VarChar(24)
+  orderId              String            @map("order_id") @db.Uuid
+  shopId               String            @map("shop_id") @db.Uuid
   /// Tên shop lúc đặt
-  shopName            String            @map("shop_name") @db.VarChar(80)
-  status              ShopOrderStatus   @default(PENDING)
+  shopName             String            @map("shop_name") @db.VarChar(80)
+  status               ShopOrderStatus   @default(PENDING)
   /// Tiền hàng
-  subtotal            Int
-  shopVoucherId       String?           @map("shop_voucher_id") @db.Uuid
-  shopVoucherCode     String?           @map("shop_voucher_code") @db.VarChar(20)
-  shopDiscount        Int               @default(0) @map("shop_discount")
+  subtotal             Int
+  shopVoucherId        String?           @map("shop_voucher_id") @db.Uuid
+  shopVoucherCode      String?           @map("shop_voucher_code") @db.VarChar(20)
+  shopDiscount         Int               @default(0) @map("shop_discount")
   /// Phần voucher sàn chia cho đơn con này (sàn chịu)
-  platformDiscount    Int               @default(0) @map("platform_discount")
-  shippingFee         Int               @map("shipping_fee")
-  shippingFeeSource   ShippingFeeSource @map("shipping_fee_source")
+  platformDiscount     Int               @default(0) @map("platform_discount")
+  shippingFee          Int               @map("shipping_fee")
+  shippingFeeSource    ShippingFeeSource @map("shipping_fee_source")
   /// Phần mã miễn phí vận chuyển chia cho đơn con này (VCH-04, sàn chịu), không vượt shippingFee
-  shippingDiscount    Int               @default(0) @map("shipping_discount")
-  /// Buyer trả = subtotal - shopDiscount - platformDiscount + shippingFee - shippingDiscount
-  total               Int
+  shippingDiscount     Int               @default(0) @map("shipping_discount")
+  /// Phần phí ship shop chịu (SHP-10), trừ vào tiền shop nhận. Cộng với shippingDiscount không vượt shippingFee
+  shopShippingDiscount Int               @default(0) @map("shop_shipping_discount")
+  /// Buyer trả = subtotal - shopDiscount - platformDiscount + shippingFee - shopShippingDiscount - shippingDiscount
+  total                Int
   /// Phí sàn theo phần vạn (500 = 5%), payment-service chụp; có khi đơn đã trả
-  platformFeeRate     Int?              @map("platform_fee_rate")
-  platformFee         Int?              @map("platform_fee")
+  platformFeeRate      Int?              @map("platform_fee_rate")
+  platformFee          Int?              @map("platform_fee")
   /// Seller dự kiến nhận
-  sellerAmount        Int?              @map("seller_amount")
+  sellerAmount         Int?              @map("seller_amount")
   /// Hạn shop xác nhận (khi sang TO_CONFIRM)
-  confirmBefore       DateTime?         @map("confirm_before") @db.Timestamptz(3)
-  confirmedAt         DateTime?         @map("confirmed_at") @db.Timestamptz(3)
-  cancelledBy         CancelActor?      @map("cancelled_by")
-  cancelReason        String?           @map("cancel_reason") @db.VarChar(500)
-  cancelledAt         DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  confirmBefore        DateTime?         @map("confirm_before") @db.Timestamptz(3)
+  confirmedAt          DateTime?         @map("confirmed_at") @db.Timestamptz(3)
+  cancelledBy          CancelActor?      @map("cancelled_by")
+  cancelReason         String?           @map("cancel_reason") @db.VarChar(500)
+  cancelledAt          DateTime?         @map("cancelled_at") @db.Timestamptz(3)
   /// Buyer xin hủy sau khi shop xác nhận
-  cancelRequestReason String?           @map("cancel_request_reason") @db.VarChar(500)
-  cancelRequestedAt   DateTime?         @map("cancel_requested_at") @db.Timestamptz(3)
+  cancelRequestReason  String?           @map("cancel_request_reason") @db.VarChar(500)
+  cancelRequestedAt    DateTime?         @map("cancel_requested_at") @db.Timestamptz(3)
   /// Đã dùng lượt xin hủy (mỗi đơn con 1 lần)
-  cancelRequestUsed   Boolean           @default(false) @map("cancel_request_used")
+  cancelRequestUsed    Boolean           @default(false) @map("cancel_request_used")
   /// Trạng thái hoàn tiền (nhận từ payment-service)
-  refundStatus        RefundStatus      @default(NONE) @map("refund_status")
-  refundUpdatedAt     DateTime?         @map("refund_updated_at") @db.Timestamptz(3)
+  refundStatus         RefundStatus      @default(NONE) @map("refund_status")
+  refundUpdatedAt      DateTime?         @map("refund_updated_at") @db.Timestamptz(3)
   // ----- P4: giao hàng -----
   /// Số GHN thu hộ (COD), 0 với trả trước
-  codAmount           Int               @default(0) @map("cod_amount")
+  codAmount            Int               @default(0) @map("cod_amount")
   /// Hạn bàn giao cho GHN (tính từ lúc sang TO_CONFIRM)
-  handoverBefore      DateTime?         @map("handover_before") @db.Timestamptz(3)
-  pickedAt            DateTime?         @map("picked_at") @db.Timestamptz(3)
-  deliveredAt         DateTime?         @map("delivered_at") @db.Timestamptz(3)
+  handoverBefore       DateTime?         @map("handover_before") @db.Timestamptz(3)
+  pickedAt             DateTime?         @map("picked_at") @db.Timestamptz(3)
+  deliveredAt          DateTime?         @map("delivered_at") @db.Timestamptz(3)
   /// Tự hoàn tất lúc này nếu người mua chưa bấm "Đã nhận"
-  completeBefore      DateTime?         @map("complete_before") @db.Timestamptz(3)
-  completedAt         DateTime?         @map("completed_at") @db.Timestamptz(3)
+  completeBefore       DateTime?         @map("complete_before") @db.Timestamptz(3)
+  completedAt          DateTime?         @map("completed_at") @db.Timestamptz(3)
   /// GHN báo đã hoàn kiện về shop
-  returnedAt          DateTime?         @map("returned_at") @db.Timestamptz(3)
+  returnedAt           DateTime?         @map("returned_at") @db.Timestamptz(3)
   /// Shop chưa xác nhận nhận kiện tới lúc này thì tự đóng, không cộng kho
-  returnCloseBefore   DateTime?         @map("return_close_before") @db.Timestamptz(3)
+  returnCloseBefore    DateTime?         @map("return_close_before") @db.Timestamptz(3)
   /// Ghi chú khi admin xác nhận sự cố GHN
-  incidentNote        String?           @map("incident_note") @db.VarChar(500)
+  incidentNote         String?           @map("incident_note") @db.VarChar(500)
   // ----- P7: cộng tác viên -----
   /// CTV của đơn con (gắn lúc đặt theo lượt bấm mới nhất), trống = không có
-  affiliateId         String?           @map("affiliate_id") @db.Uuid
-  affiliateClickId    String?           @map("affiliate_click_id") @db.Uuid
+  affiliateId          String?           @map("affiliate_id") @db.Uuid
+  affiliateClickId     String?           @map("affiliate_click_id") @db.Uuid
   /// Tổng hoa hồng các dòng (shop trả)
-  commission          Int               @default(0)
-  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  commission           Int               @default(0)
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   order         Order          @relation(fields: [orderId], references: [id])
   shop          Shop           @relation(fields: [shopId], references: [id])
@@ -1288,6 +1303,22 @@ enum SectionType {
 }
 
 /// Khối của trang dạng khối (ADM-04). shop_id trống = trang chủ; chưa có khối nào = dùng bố cục mặc định
+model ShopGroup {
+  id         String   @id @default(uuid()) @db.Uuid
+  shopId     String   @map("shop_id") @db.Uuid
+  name       String   @db.VarChar(60)
+  /// Sản phẩm của shop, theo thứ tự shop xếp
+  productIds String[] @default([]) @map("product_ids") @db.Uuid
+  sort       Int      @default(0)
+  hidden     Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, sort])
+  @@map("shop_groups")
+}
+
 model PageSection {
   id        String      @id @default(uuid()) @db.Uuid
   shopId    String?     @map("shop_id") @db.Uuid

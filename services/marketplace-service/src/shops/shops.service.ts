@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma.service';
 import { StorageService } from '../uploads/storage.service';
 import { shopCoverPrefix, shopLogoPrefix } from '../uploads/uploads.controller';
 import { ratingAvg } from '../reviews/rating';
+import { isOnVacation } from './shop-policy';
 import { Prisma, type Shop, type ShopApplication } from '../../generated/prisma';
 import type {
   ChangeRequestDto,
@@ -47,6 +48,14 @@ export interface ShopView {
   suspendReason: string | null;
   /** Shop nhận thanh toán khi nhận hàng (COD-01) */
   codEnabled: boolean;
+  /** Tạm nghỉ (SHP-09). `vacationActive` đã tính ngày mở lại */
+  onVacation: boolean;
+  vacationActive: boolean;
+  vacationNote: string | null;
+  vacationUntil: Date | null;
+  /** Miễn phí ship do shop chịu (SHP-10) */
+  freeShipMinOrder: number | null;
+  freeShipMax: number | null;
   createdAt: Date;
   /** P6 (ENG-03): số người theo dõi (seller không xem được danh sách), sao shop và số đánh giá */
   followerCount: number;
@@ -188,6 +197,7 @@ export class ShopsService implements OnModuleInit {
       coverUrl: dto.coverUrl,
       phone: dto.phone,
       codEnabled: dto.codEnabled,
+      ...this.policyChanges(dto),
     };
     if (dto.pickupAddress) {
       const p = await this.resolvePickup(dto.pickupAddress, 'pickupAddress.');
@@ -210,6 +220,24 @@ export class ShopsService implements OnModuleInit {
       });
     });
     return this.myShop(user.id);
+  }
+
+  /** Tạm nghỉ và miễn phí ship; tắt thì xóa phần chi tiết đi kèm */
+  private policyChanges(dto: UpdateShopDto): Prisma.ShopUpdateInput {
+    const until = dto.vacationUntil ? new Date(dto.vacationUntil) : dto.vacationUntil;
+    if (dto.onVacation !== false && until && until <= new Date()) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Dữ liệu chưa hợp lệ.', {
+        fields: { vacationUntil: 'Ngày mở lại phải ở sau thời điểm hiện tại.' },
+      });
+    }
+    return {
+      onVacation: dto.onVacation ?? undefined,
+      vacationNote: dto.vacationNote,
+      // Tắt tạm nghỉ thì bỏ ngày mở lại, để lần nghỉ sau không dính ngày cũ
+      vacationUntil: dto.onVacation === false ? null : until,
+      freeShipMinOrder: dto.freeShipMinOrder,
+      freeShipMax: dto.freeShipMinOrder === null ? null : dto.freeShipMax,
+    };
   }
 
   /**
@@ -525,6 +553,12 @@ export class ShopsService implements OnModuleInit {
         : null,
       suspendReason: shop.suspendReason,
       codEnabled: shop.codEnabled,
+      onVacation: shop.onVacation,
+      vacationActive: isOnVacation(shop),
+      vacationNote: shop.vacationNote,
+      vacationUntil: shop.vacationUntil,
+      freeShipMinOrder: shop.freeShipMinOrder,
+      freeShipMax: shop.freeShipMax,
       createdAt: shop.createdAt,
       followerCount,
       ratingAvg: ratingAvg(shop.ratingTotal, shop.ratingCount),

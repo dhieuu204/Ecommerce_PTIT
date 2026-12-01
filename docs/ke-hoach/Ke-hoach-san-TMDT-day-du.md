@@ -94,6 +94,11 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | SHP-05 | Nhãn shop "Chính hãng" | Admin kiểm duyệt | M | Sau P7 | Admin `MODERATION` gắn/gỡ nhãn kèm lý do, ghi nhật ký, không tự gắn cho shop của mình; nhãn hiện ở thẻ sản phẩm, trang shop, bảng so giá, gợi ý tìm kiếm; người mua lọc được "Shop chính hãng"; shop có nhãn được đủ điểm uy tín khi xếp hạng tìm kiếm. |
 | SHP-06 | Trang "Tất cả gian hàng" | Người mua | M | Sau P7 | Trang `/gian-hang` liệt kê mọi shop đang bán; tìm theo tên shop hoặc sản phẩm shop bán; lọc nơi bán và "Shop chính hãng" có số đếm; sắp xếp bán chạy, đánh giá cao, mới tham gia; mỗi thẻ có sao, số sản phẩm, đã bán, người theo dõi, thời gian tham gia và 3 sản phẩm bán chạy; trang chủ và trang tìm kiếm có link "Xem tất cả" sang đây. |
 | SHP-07 | Trang shop dạng gian hàng | Seller, Người mua | M | Sau P7 | Seller tải, đổi, gỡ ảnh bìa ở Hồ sơ shop (chỉ ảnh của chính mình, ghi nhật ký); shop chưa có ảnh bìa dùng nền ghép từ ảnh sản phẩm bán chạy. Trang shop có 3 tab: Trang chủ shop (voucher, danh mục của shop, bán chạy, hàng mới, hàng theo danh mục, giới thiệu), Sản phẩm (lọc theo danh mục của shop, giá, sao, sắp xếp), Đánh giá. |
+| SHP-08 | Trang shop dạng khối, nhóm hàng, ghim | Seller, Buyer | M, web | Sau P7 | Shop tự thêm, sửa, xếp, ẩn khối; nhóm hàng riêng; ghim sản phẩm; chỉ hiện hàng của chính shop. |
+| SHP-09 | Tạm nghỉ bán | Seller, Buyer | M, web | Sau P7 | Hàng vẫn xem được, không thêm giỏ, không đặt được; tự bán lại khi tới ngày; đơn cũ vẫn giao. |
+| SHP-10 | Shop tự miễn phí vận chuyển | Seller, Buyer | M, P, web | Sau P7 | Shop chịu phần giảm, trừ vào tiền nhận của đơn, không âm; phí sàn như cũ; mã sàn áp phần còn lại; trả hàng không được hoàn khoản này. |
+| SHP-11 | Trả lời chat tự động | Seller, Buyer | M, web | Sau P7 | Lời chào, ngoài giờ, câu hỏi thường gặp; có nhãn tự động; tin của khách vẫn tính chưa đọc. |
+| SHP-12 | Thao tác hàng loạt, xuất Excel | Seller | M, web | Sau P7 | Ẩn/hiện, ghim, nhóm, tăng giảm giá nhiều sản phẩm; xác nhận nhiều đơn; cái không làm được báo lý do; xuất Excel sản phẩm và đơn. |
 
 ### 5.2. Sản phẩm, tồn và tìm kiếm
 

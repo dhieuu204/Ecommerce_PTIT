@@ -130,6 +130,8 @@ export class MessageView {
   imageKey!: string | null;
   /** PRODUCT / ORDER */
   card!: ProductCardView | OrderCardView | null;
+  /** Tin shop trả lời tự động (SHP-11) */
+  auto!: boolean;
   clientKey!: string;
   createdAt!: Date;
 }
@@ -145,7 +147,14 @@ export class ConversationView {
   id!: string;
   /** Vai của người gọi trong cuộc này */
   role!: ChatRole;
-  shop!: { id: string; name: string; logoUrl: string | null; suspended: boolean };
+  shop!: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    suspended: boolean;
+    /** Câu hỏi thường gặp để người mua bấm hỏi nhanh (SHP-11); rỗng ở vai shop */
+    faqs: string[];
+  };
   buyer!: { id: string; name: string };
   lastMessageAt!: Date | null;
   lastMessagePreview!: string | null;

@@ -172,6 +172,8 @@ Kiểu: `packages/shared/src/events/order.ts`. Sự kiện P3 `order.placed` th�
 
 VCH-04 (sau P7): mỗi đơn con của `order.placed` thêm `shippingDiscount` (phần mã miễn phí vận chuyển, sàn chịu; sự kiện cũ không có thì coi là 0). `total` = tiền hàng − voucher shop − voucher sàn + phí ship − `shippingDiscount`. payment-service chép vào `seller_earnings.shipping_discount`, không đổi tiền seller.
 
+SHP-10 (sau P7): mỗi đơn con của `order.placed` thêm `shopShippingDiscount` (phần phí ship shop chịu; sự kiện cũ không có thì coi là 0). `total` trừ thêm phần này. payment-service ghi vào `seller_earnings.shop_shipping_discount` và trừ vào tiền seller, tối đa bằng số còn lại sau phí sàn và hoa hồng; phần vượt sàn chịu, cộng vào `shipping_discount`.
+
 | Sự kiện | Gửi → nhận | Khi nào |
 | --- | --- | --- |
 | `shop_order.delivered` | marketplace → payment | GHN báo giao thành công (SHIP-03) |

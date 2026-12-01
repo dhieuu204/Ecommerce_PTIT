@@ -10,6 +10,7 @@ import {
   type PaymentSucceededPayload,
   type RefundUpdatedPayload,
 } from '@san/shared';
+import { buyerShippingFee } from '../checkout/pricing';
 import { Notifier } from '../notifications/notifier.service';
 import { applyReturnRefund, OPEN_RETURN_STATUSES } from '../returns/return-state';
 import { MarketSetting } from '../settings';
@@ -379,8 +380,8 @@ export class OrderLifecycle {
     if (so.status !== 'SHIPPING') return;
     const order = await tx.order.findUniqueOrThrow({ where: { id: so.orderId } });
     const paid = order.paymentStatus === 'PAID';
-    // Hoàn tiền hàng sau voucher, giữ phần phí ship chiều đi người mua thực trả (đã trừ mã Free Ship, VCH-04)
-    const refundAmount = paid ? so.total - (so.shippingFee - so.shippingDiscount) : 0;
+    // Hoàn tiền hàng sau voucher, giữ phần phí ship chiều đi người mua thực trả
+    const refundAmount = paid ? so.total - buyerShippingFee(so) : 0;
     await tx.shopOrder.update({
       where: { id: so.id },
       data: {

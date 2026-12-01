@@ -43,6 +43,8 @@ const MENU: ConsoleMenuGroup[] = [
     title: 'Shop',
     items: [
       { to: '/kenh-nguoi-ban/danh-gia', label: 'Đánh giá' },
+      { to: '/kenh-nguoi-ban/trang-shop', label: 'Trang shop' },
+      { to: '/kenh-nguoi-ban/cai-dat-ban-hang', label: 'Cài đặt bán hàng' },
       { to: '/kenh-nguoi-ban/ho-so-shop', label: 'Hồ sơ shop' },
       { to: '/kenh-nguoi-ban/ho-so-shop#dia-chi-lay-hang', label: 'Địa chỉ lấy hàng' },
     ],

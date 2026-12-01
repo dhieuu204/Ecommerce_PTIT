@@ -167,6 +167,8 @@ Bảng cũ đổi: `order_items` thêm `flash_sale_item_id` → flash_sale_items
 | `site_contents` | Sau P7 | key, value (JSON), updated_at | Thông tin sàn đã đặt: brand, contact, footer, theme (ADM-06); `default_pages`, `catalog_specs` đánh dấu việc chỉ làm một lần (tạo trang mặc định, chuyển thông số và thương hiệu). |
 | `brands` | Sau P7 | id, name<br>slug (không trùng)<br>keywords, logo_url, sort<br>status (ACTIVE, PENDING, HIDDEN)<br>proposed_by_shop_id → shops, reject_reason<br>created_at | Thương hiệu (CAT-05): admin quản lý, shop đề xuất, admin duyệt. |
 
+Công cụ người bán (SHP-08..11): bảng `shop_groups` (id, shop_id → shops, name, product_ids, sort, hidden, created_at) là nhóm hàng riêng của shop; `page_sections.shop_id` dùng cho trang shop; `shops` thêm `on_vacation`, `vacation_note`, `vacation_until`, `free_ship_min_order`, `free_ship_max`, `auto_reply` (JSON); `products` thêm `pinned_at`; `shop_orders` và `seller_earnings` (payment_db) thêm `shop_shipping_discount`.
+
 Thương hiệu và thông số (CAT-05, CAT-06): `products` thêm `brand_id` → brands, `specs` (JSON `[{ key?, label, value }]`, có chỉ mục GIN để lọc); `categories` thêm `image_url`, `spec_template` (JSON `[{ key, label, options?, filterable }]`), `price_ranges` (JSON `[{ min?, max? }]`).
 
 Voucher Free Ship (VCH-04): `vouchers.discount_type` thêm `SHIPPING` (chỉ voucher sàn, `value` = giảm phí ship tối đa); `orders` thêm `shipping_voucher_id`, `shipping_voucher_code`, `shipping_discount`; `shop_orders` thêm `shipping_discount`.

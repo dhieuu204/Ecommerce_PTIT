@@ -516,6 +516,11 @@ function EarningRow({ e }: { e: Earning }) {
       <div className="flex justify-between text-sm lg:block lg:text-right">
         <span className="text-xs text-muted-foreground lg:hidden">Shop nhận</span>
         <span className="font-bold text-navy tabular-nums">{formatMoney(e.sellerReceives)}</span>
+        {e.shopShippingDiscount > 0 && (
+          <span className="block text-xs text-ink/55">
+            đã trừ phí ship shop chịu {formatMoney(e.shopShippingDiscount)}
+          </span>
+        )}
         {e.commission > 0 && (
           <span className="block text-xs text-ink/55">
             đã trừ hoa hồng CTV {formatMoney(e.commission - e.returnCommissionReversed)}

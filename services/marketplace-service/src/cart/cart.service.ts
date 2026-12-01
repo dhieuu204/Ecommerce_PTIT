@@ -8,6 +8,14 @@ import {
   type LineFlash,
 } from '../flash-sales/flash-pricing';
 import { PrismaService } from '../prisma.service';
+import {
+  freeShipView,
+  isOnVacation,
+  POLICY_SELECT,
+  vacationView,
+  type FreeShipView,
+  type VacationView,
+} from '../shops/shop-policy';
 import { MarketSetting } from '../settings';
 import type { Prisma } from '../../generated/prisma';
 import type { AddCartItemDto, CartSelectionDto, UpdateCartItemDto } from './dto/cart.dto';
@@ -15,9 +23,10 @@ import type { AddCartItemDto, CartSelectionDto, UpdateCartItemDto } from './dto/
 /**
  * Tình trạng một dòng giỏ:
  * OK; NOT_ENOUGH_STOCK: số lượng trong giỏ lớn hơn số còn bán được; OUT_OF_STOCK: hết hàng;
- * UNAVAILABLE: sản phẩm bị ẩn, biến thể bị bỏ hoặc shop không hoạt động.
+ * UNAVAILABLE: sản phẩm bị ẩn, biến thể bị bỏ hoặc shop không hoạt động; SHOP_ON_VACATION: shop tạm nghỉ (SHP-09).
  */
-export type CartItemState = 'OK' | 'NOT_ENOUGH_STOCK' | 'OUT_OF_STOCK' | 'UNAVAILABLE';
+export type CartItemState =
+  'OK' | 'NOT_ENOUGH_STOCK' | 'OUT_OF_STOCK' | 'UNAVAILABLE' | 'SHOP_ON_VACATION';
 
 /** Một dòng giỏ (giá luôn là giá hiện tại) */
 export interface CartItemView {
@@ -46,7 +55,15 @@ export interface CartItemView {
 
 /** Một nhóm shop trong giỏ */
 export interface CartShopGroup {
-  shop: { id: string; name: string; logoUrl: string | null };
+  shop: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    /** Đang tạm nghỉ (SHP-09); null khi đang bán */
+    vacation: VacationView | null;
+    /** Điều kiện miễn phí ship của shop (SHP-10); null khi không bật */
+    freeShip: FreeShipView | null;
+  };
   /** Mới thêm trước */
   items: CartItemView[];
 }
@@ -75,7 +92,7 @@ const variantInclude = {
     select: {
       id: true,
       status: true,
-      shop: { select: { id: true, ownerId: true, status: true } },
+      shop: { select: { id: true, ownerId: true, status: true, ...POLICY_SELECT } },
     },
   },
 } satisfies Prisma.ProductVariantInclude;
@@ -116,7 +133,9 @@ export class CartService {
                   select: { url: true, option1Value: true },
                   orderBy: [{ sort: 'asc' }, { id: 'asc' }],
                 },
-                shop: { select: { id: true, name: true, logoUrl: true, status: true } },
+                shop: {
+                  select: { id: true, name: true, logoUrl: true, status: true, ...POLICY_SELECT },
+                },
               },
             },
           },
@@ -150,11 +169,13 @@ export class CartService {
       const available = unavailable ? 0 : Math.max(0, v.stock - v.reserved);
       const state: CartItemState = unavailable
         ? 'UNAVAILABLE'
-        : available === 0
-          ? 'OUT_OF_STOCK'
-          : item.quantity > available
-            ? 'NOT_ENOUGH_STOCK'
-            : 'OK';
+        : isOnVacation(p.shop, now)
+          ? 'SHOP_ON_VACATION'
+          : available === 0
+            ? 'OUT_OF_STOCK'
+            : item.quantity > available
+              ? 'NOT_ENOUGH_STOCK'
+              : 'OK';
       const offer = offers.get(v.id);
       const priced = priceLine(
         v,
@@ -175,7 +196,13 @@ export class CartService {
       let group = groups.get(p.shop.id);
       if (!group) {
         group = {
-          shop: { id: p.shop.id, name: p.shop.name ?? '', logoUrl: p.shop.logoUrl },
+          shop: {
+            id: p.shop.id,
+            name: p.shop.name ?? '',
+            logoUrl: p.shop.logoUrl,
+            vacation: vacationView(p.shop, now),
+            freeShip: freeShipView(p.shop),
+          },
           items: [],
         };
         groups.set(p.shop.id, group);
@@ -330,6 +357,9 @@ export class CartService {
   private assertSellable(v: VariantWithProduct): void {
     if (!sellable(v)) {
       throw new AppError(409, 'PRODUCT_UNAVAILABLE', 'Sản phẩm này hiện không còn bán.');
+    }
+    if (isOnVacation(v.product.shop)) {
+      throw new AppError(409, 'SHOP_ON_VACATION', 'Shop đang tạm nghỉ nên chưa mua được.');
     }
   }
 

@@ -42,7 +42,7 @@ import { formatDateTime, formatMoney } from '@/lib/format';
 import type { SellerOrder } from '@/lib/order-types';
 import { cn } from '@/lib/utils';
 import { CARD, CardTitle, PRIMARY_BUTTON } from '@/pages/checkout/checkout-parts';
-import { sellerOrdersKey } from './orders';
+import { sellerOrdersKey } from './orders-key';
 
 /** Nút chính và nút phụ của dải việc cần làm */
 const PRIMARY = cn(
@@ -254,6 +254,14 @@ export function SellerOrderDetailPage() {
               value={o.platformFee ?? 0}
               minus
             />
+            {o.shopShippingDiscount > 0 && (
+              <MoneyRow
+                label="Miễn phí vận chuyển"
+                hint="Shop chịu"
+                value={o.shopShippingDiscount}
+                minus
+              />
+            )}
             {o.affiliate && (
               <MoneyRow
                 label="Hoa hồng cộng tác viên"

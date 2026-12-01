@@ -111,6 +111,17 @@ export class ProductSearchQuery extends PageQuery {
   @IsUUID('all', { message: 'Shop không hợp lệ.' })
   shopId?: string;
 
+  /** Chỉ hàng trong một nhóm của shop (SHP-08); không chọn cách sắp xếp thì theo thứ tự shop xếp */
+  @IsOptional()
+  @IsUUID('all', { message: 'Nhóm hàng không hợp lệ.' })
+  groupId?: string;
+
+  /** Chỉ hàng shop ghim, ghim sau đứng trước (SHP-08) */
+  @IsOptional()
+  @Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => toBool(obj[key]))
+  @IsBoolean({ message: 'Giá trị hàng ghim không hợp lệ.' })
+  pinned?: boolean;
+
   /** Sao trung bình (làm tròn 1 chữ số) từ số này trở lên, 1–5; sản phẩm chưa có đánh giá không ra (P6) */
   @IsOptional()
   @Type(() => Number)

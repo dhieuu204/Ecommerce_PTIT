@@ -16,6 +16,7 @@ import type { ProductFiltersQuery, ProductSearchQuery, ShopListQuery } from './d
 import { compareListings, sameProductKey, type ComparedListing } from './same-product';
 import { toPrefixQuery } from './search';
 import { hasSearchIntent, parseQuery } from './search/parse-query';
+import { ShopGroupsService, type PublicGroup } from '../shop-page/shop-groups.service';
 import { SearchEngine, type SearchMeta } from './search/search-engine.service';
 import { specConditions } from './spec-sql';
 import {
@@ -28,6 +29,12 @@ import {
 } from './specs';
 import { locationLabel, provinceOfLabel, shopLocation } from './shop-location';
 import { ratingAvg, ratingTenthsSql } from '../reviews/rating';
+import {
+  freeShipView,
+  vacationView,
+  type FreeShipView,
+  type VacationView,
+} from '../shops/shop-policy';
 
 export { shopLocation };
 
@@ -144,6 +151,10 @@ export interface ProductDetail {
     joinedAt: Date;
     /** Nhãn "Chính hãng" (SHP-05) */
     official: boolean;
+    /** Đang tạm nghỉ (SHP-09): không đặt được; null khi đang bán */
+    vacation: VacationView | null;
+    /** Điều kiện miễn phí ship của shop (SHP-10); null khi không bật */
+    freeShip: FreeShipView | null;
   };
   /** Hoa hồng cộng tác viên (P7, phần vạn); null = shop không bật. Web chỉ hiện cho CTV */
   commissionRate: number | null;
@@ -181,8 +192,14 @@ export interface PublicShop {
   following: boolean;
   /** Nhãn "Chính hãng" do sàn gắn (SHP-05) */
   official: boolean;
+  /** Đang tạm nghỉ (SHP-09); null khi đang bán */
+  vacation: VacationView | null;
+  /** Điều kiện miễn phí ship của shop (SHP-10); null khi không bật */
+  freeShip: FreeShipView | null;
   /** Danh mục shop đang bán, nhiều sản phẩm trước (SHP-07); rỗng khi shop bị đình chỉ */
   categories: Array<CategoryRef & { productCount: number }>;
+  /** Nhóm hàng riêng của shop đang hiện và có hàng bán (SHP-08) */
+  groups: PublicGroup[];
 }
 
 /** Kết quả GET /products; có từ khóa thì kèm `search`: bộ tìm kiếm đã hiểu gì, số đếm bộ lọc (SRC-02) */
@@ -263,6 +280,7 @@ export class CatalogService {
     private readonly prisma: PrismaService,
     private readonly engine: SearchEngine,
     private readonly settings: SettingsService,
+    private readonly groups: ShopGroupsService,
   ) {}
 
   /** Nạp thẻ sản phẩm, giữ đúng thứ tự mã */
@@ -308,11 +326,22 @@ export class CatalogService {
       );
     }
     conditions.push(...specConditions(q.specs));
+    if (q.groupId) {
+      conditions.push(
+        Prisma.sql`p.id = ANY((SELECT g.product_ids FROM shop_groups g WHERE g.id = ${q.groupId}::uuid AND g.shop_id = p.shop_id AND NOT g.hidden)::uuid[])`,
+      );
+    }
+    if (q.pinned) conditions.push(Prisma.sql`p.pinned_at IS NOT NULL`);
     const where = Prisma.join(conditions, ' AND ');
 
     const sort = !q.sort || q.sort === 'relevance' ? 'newest' : q.sort;
+    const natural = q.groupId
+      ? Prisma.sql`array_position((SELECT g.product_ids FROM shop_groups g WHERE g.id = ${q.groupId}::uuid), p.id),`
+      : q.pinned
+        ? Prisma.sql`p.pinned_at DESC,`
+        : Prisma.empty;
     const orderBy = {
-      newest: Prisma.empty,
+      newest: q.sort ? Prisma.empty : natural,
       price_asc: Prisma.sql`p.min_price ASC,`,
       price_desc: Prisma.sql`p.min_price DESC,`,
       best_selling: Prisma.sql`p.sold_count DESC,`,
@@ -422,6 +451,8 @@ export class CatalogService {
         productCount,
         joinedAt,
         official: p.shop.official,
+        vacation: vacationView(p.shop),
+        freeShip: freeShipView(p.shop),
       },
       ratingAvg: ratingAvg(p.ratingTotal, p.ratingCount),
       ratingCount: p.ratingCount,
@@ -653,7 +684,7 @@ export class CatalogService {
     if (!shop || (shop.status !== 'ACTIVE' && shop.status !== 'SUSPENDED')) {
       throw notFound('shop');
     }
-    const [province, productCount, joinedAt, followerCount, following, categories] =
+    const [province, productCount, joinedAt, followerCount, following, categories, groups] =
       await Promise.all([
         shop.pickupProvinceId
           ? this.prisma.province.findUnique({ where: { id: shop.pickupProvinceId } })
@@ -665,6 +696,7 @@ export class CatalogService {
           ? this.prisma.shopFollow.count({ where: { shopId: shop.id, userId: viewerId } })
           : 0,
         this.shopCategories(shop),
+        this.groups.publicList(shop.id),
       ]);
     return {
       id: shop.id,
@@ -682,7 +714,10 @@ export class CatalogService {
       followerCount,
       following: following > 0,
       official: shop.official,
+      vacation: vacationView(shop),
+      freeShip: freeShipView(shop),
       categories,
+      groups,
     };
   }
 

@@ -66,11 +66,17 @@ const IMAGE_COLS: Record<number, string> = {
   4: 'grid-cols-2 lg:grid-cols-4',
 };
 
-function ImagesBlock({ section: s }: { section: PublicSection }) {
+export function ImagesBlock({
+  section: s,
+  className = FRAME,
+}: {
+  section: PublicSection;
+  className?: string;
+}) {
   const images = s.config.images ?? [];
   if (images.length === 0) return null;
   return (
-    <section className={FRAME}>
+    <section className={className}>
       {s.title && <SectionTitle title={s.title} />}
       <div className={cn('grid gap-3 md:gap-4', IMAGE_COLS[images.length])}>
         {images.map((img) => (

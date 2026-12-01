@@ -372,7 +372,7 @@ export function ChatWindow({
     );
   }
   const c = conv.data;
-  const lastOwn = [...messages].reverse().find((m) => m.senderRole === c.role);
+  const lastOwn = [...messages].reverse().find((m) => m.senderRole === c.role && !m.auto);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -421,6 +421,7 @@ export function ChatWindow({
                         <MessageBody m={m} mine={mine} role={c.role} />
                       </div>
                       <span className="mt-0.5 px-1 text-[10px] text-ink/40">
+                        {m.auto && 'Trả lời tự động · '}
                         {messageTime(m.createdAt)}
                         {mine &&
                           m.id === lastOwn?.id &&
@@ -476,6 +477,23 @@ export function ChatWindow({
               setAttach(null);
             }}
           />
+        )}
+        {c.role === 'BUYER' && c.shop.faqs.length > 0 && (
+          <div
+            className="flex gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            aria-label="Câu hỏi thường gặp"
+          >
+            {c.shop.faqs.map((question) => (
+              <button
+                key={question}
+                type="button"
+                onClick={() => send({ type: 'TEXT', text: question })}
+                className="shrink-0 rounded-lg border border-ink/10 bg-card px-2.5 py-1.5 text-xs text-ink/75 transition hover:border-navy/40 hover:text-navy"
+              >
+                {question}
+              </button>
+            ))}
+          </div>
         )}
         <form
           className="flex items-end gap-1.5 px-2 pb-2 md:px-3"

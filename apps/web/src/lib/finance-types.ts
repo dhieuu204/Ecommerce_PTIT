@@ -85,6 +85,8 @@ export interface Earning {
   /** P7: hoa hồng CTV shop trả (đã trừ trong sellerAmount) và phần được trả lại do trả hàng */
   commission: number;
   returnCommissionReversed: number;
+  /** SHP-10: phần phí ship shop chịu, đã trừ trong sellerAmount */
+  shopShippingDiscount: number;
   sellerReceives: number;
   status: EarningStatus;
   waitingFor: string | null;

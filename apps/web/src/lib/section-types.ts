@@ -28,6 +28,9 @@ export interface SectionConfig {
   categoryId?: string | null;
   sort?: ProductSort;
   rows?: 1 | 2;
+  /** Trang shop: nhóm hàng của shop, hoặc hàng ghim (SHP-08) */
+  groupId?: string | null;
+  pinned?: boolean;
   imageUrl?: string | null;
   heading?: string | null;
   text?: string | null;
@@ -55,11 +58,57 @@ export interface AdminSection {
   hidden: boolean;
 }
 
-/** Tên và công dụng từng loại khối; `titled`: có tiêu đề; `single`: mỗi trang chỉ một khối */
-export const SECTION_INFO: Record<
-  SectionType,
-  { label: string; text: string; titled: boolean; single: boolean; editable: boolean }
-> = {
+interface SectionInfo {
+  label: string;
+  text: string;
+  /** Có tiêu đề */
+  titled: boolean;
+  /** Mỗi trang chỉ một khối */
+  single: boolean;
+  editable: boolean;
+}
+
+/** Loại khối của trang shop (SHP-08) */
+export const SHOP_SECTION_INFO: Partial<Record<SectionType, SectionInfo>> = {
+  VOUCHERS: {
+    label: 'Mã giảm giá',
+    text: 'Voucher đang chạy của shop.',
+    titled: false,
+    single: true,
+    editable: false,
+  },
+  CATEGORIES: {
+    label: 'Danh mục của shop',
+    text: 'Các danh mục và nhóm hàng shop đang bán.',
+    titled: false,
+    single: true,
+    editable: false,
+  },
+  PRODUCTS: {
+    label: 'Hàng sản phẩm',
+    text: 'Theo danh mục, hàng ghim, nhóm hàng hoặc tự chọn.',
+    titled: true,
+    single: false,
+    editable: true,
+  },
+  IMAGES: {
+    label: 'Ảnh quảng cáo',
+    text: '1 đến 4 ảnh có link.',
+    titled: true,
+    single: false,
+    editable: true,
+  },
+  TEXT: {
+    label: 'Đoạn chữ',
+    text: 'Chữ định dạng đơn giản: tiêu đề, danh sách, link.',
+    titled: true,
+    single: false,
+    editable: true,
+  },
+};
+
+/** Loại khối của trang chủ (ADM-04) */
+export const SECTION_INFO: Record<SectionType, SectionInfo> = {
   HERO: {
     label: 'Banner đầu trang',
     text: 'Banner trượt và 2 ô nhỏ, ảnh đặt ở trang Banner.',

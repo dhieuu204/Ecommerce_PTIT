@@ -3,16 +3,19 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsInt,
+  IsISO8601,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUrl,
   Length,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { trimOrNull } from '../../common/content-rules';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -150,6 +153,41 @@ export class UpdateShopDto {
   @IsOptional()
   @IsBoolean({ message: 'Lựa chọn COD không hợp lệ.' })
   codEnabled?: boolean;
+
+  /** Tạm nghỉ bán (SHP-09): hàng vẫn xem được nhưng không đặt được */
+  @IsOptional()
+  @IsBoolean({ message: 'Lựa chọn tạm nghỉ không hợp lệ.' })
+  onVacation?: boolean;
+
+  /** Lời nhắn cho người mua khi tạm nghỉ; `null` = bỏ */
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Transform(trimOrNull)
+  @IsString()
+  @MaxLength(300, { message: 'Lời nhắn tối đa 300 ký tự.' })
+  vacationNote?: string | null;
+
+  /** Lúc tự bán lại; `null` = nghỉ tới khi tắt */
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsISO8601({ strict: true }, { message: 'Ngày mở lại không hợp lệ.' })
+  vacationUntil?: string | null;
+
+  /** Miễn phí ship cho đơn từ mức này (đồng, tiền hàng sau voucher shop), shop chịu (SHP-10); `null` = tắt */
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @IsOptional()
+  @IsInt({ message: 'Đơn tối thiểu phải là số nguyên (đồng).' })
+  @Min(0, { message: 'Đơn tối thiểu không được âm.' })
+  @Max(1_000_000_000, { message: 'Đơn tối thiểu quá lớn.' })
+  freeShipMinOrder?: number | null;
+
+  /** Shop chịu tối đa mỗi đơn (đồng); `null` = miễn hết phí ship */
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @IsOptional()
+  @IsInt({ message: 'Mức tối đa phải là số nguyên (đồng).' })
+  @Min(1000, { message: 'Mức tối đa ít nhất 1.000đ.' })
+  @Max(10_000_000, { message: 'Mức tối đa quá lớn.' })
+  freeShipMax?: number | null;
 }
 
 /** Đổi tên shop và/hoặc tài khoản ngân hàng: phải duyệt lại (SHP-03). Gửi ít nhất một mục. */

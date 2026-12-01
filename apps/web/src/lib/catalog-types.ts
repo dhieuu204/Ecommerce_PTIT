@@ -87,6 +87,20 @@ export interface AdminBrand extends SellerBrand {
   createdAt: string;
 }
 
+// ----- Chính sách bán hàng của shop (SHP-09, SHP-10) -----
+
+/** Shop đang tạm nghỉ; null = đang bán */
+export interface VacationView {
+  note: string | null;
+  until: string | null;
+}
+
+/** Shop tự miễn phí ship cho đơn từ minOrder, tối đa max (null = hết phí); null = không bật */
+export interface FreeShipView {
+  minOrder: number;
+  max: number | null;
+}
+
 // ----- Xem hàng công khai (CAT-04, SRC-01) -----
 
 export type ProductSort =
@@ -279,6 +293,8 @@ export interface ProductDetail {
     productCount: number;
     joinedAt: string;
     official: boolean;
+    vacation: VacationView | null;
+    freeShip: FreeShipView | null;
   };
   /** P6: sao, số đánh giá, số tim, người xem đã thả tim chưa */
   ratingAvg: number | null;
@@ -309,13 +325,19 @@ export interface PublicShop {
   following: boolean;
   /** Nhãn "Chính hãng" do sàn gắn (SHP-05) */
   official: boolean;
+  vacation: VacationView | null;
+  freeShip: FreeShipView | null;
   /** Danh mục shop đang bán, nhiều sản phẩm trước (SHP-07); rỗng khi shop tạm ngừng bán */
   categories: Array<{ id: string; name: string; slug: string; productCount: number }>;
+  /** Nhóm hàng riêng của shop (SHP-08) */
+  groups: Array<{ id: string; name: string; productCount: number }>;
 }
 
 // ----- Giỏ hàng (CRT-01) -----
 
-export type CartItemState = 'OK' | 'NOT_ENOUGH_STOCK' | 'OUT_OF_STOCK' | 'UNAVAILABLE';
+/** SHOP_ON_VACATION: shop tạm nghỉ (SHP-09) */
+export type CartItemState =
+  'OK' | 'NOT_ENOUGH_STOCK' | 'OUT_OF_STOCK' | 'UNAVAILABLE' | 'SHOP_ON_VACATION';
 
 export interface CartItem {
   id: string;
@@ -342,7 +364,16 @@ export interface CartItem {
 
 /** GET /cart (PATCH/DELETE dòng giỏ, chọn, xóa nhiều cũng trả về giỏ đầy đủ) */
 export interface Cart {
-  shops: Array<{ shop: { id: string; name: string; logoUrl: string | null }; items: CartItem[] }>;
+  shops: Array<{
+    shop: {
+      id: string;
+      name: string;
+      logoUrl: string | null;
+      vacation: VacationView | null;
+      freeShip: FreeShipView | null;
+    };
+    items: CartItem[];
+  }>;
   /** Chỉ tính dòng đang chọn và state = OK */
   selectedCount: number;
   selectedTotal: number;
@@ -371,6 +402,22 @@ export interface SellerProductRow {
   updatedAt: string;
   /** Hoa hồng cộng tác viên (P7, phần vạn); null = không bật */
   commissionRate: number | null;
+  /** Đang ghim lên đầu trang shop (SHP-08) */
+  pinned: boolean;
+}
+
+/** GET /shops/me/groups: nhóm hàng riêng của shop (SHP-08) */
+export interface SellerGroup {
+  id: string;
+  name: string;
+  products: Array<{ id: string; name: string; image: string | null; status: ProductStatus }>;
+  hidden: boolean;
+}
+
+/** Kết quả thao tác hàng loạt (SHP-12) */
+export interface BulkResult {
+  updated: number;
+  skipped: Array<{ id: string; name: string; reason: string }>;
 }
 
 export interface SellerVariant {

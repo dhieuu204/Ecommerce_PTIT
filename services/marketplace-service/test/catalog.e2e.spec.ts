@@ -311,6 +311,8 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
           productCount: 2,
           joinedAt: expect.any(String),
           official: false,
+          vacation: null,
+          freeShip: null,
         },
         ratingAvg: null,
         ratingCount: 0,
@@ -367,6 +369,9 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
         followerCount: 0,
         following: false,
         official: false,
+        vacation: null,
+        freeShip: null,
+        groups: [],
         // Danh mục shop đang bán (SHP-07): bằng số sản phẩm thì xếp theo tên
         categories: [
           { id: cat('iphone'), name: 'iPhone', slug: 'iphone', productCount: 1 },

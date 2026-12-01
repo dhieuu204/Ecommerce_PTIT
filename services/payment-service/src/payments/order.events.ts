@@ -72,6 +72,10 @@ export class PaymentOrderEvents implements OnModuleInit {
       const fee = platformFee(so.subtotal, so.shopDiscount, rate);
       // P7: hoa hồng CTV do shop trả, trừ vào tiền seller nhận; phí sàn vẫn tính trên tiền hàng sau voucher shop
       const commission = so.affiliate?.commission ?? 0;
+      const left = Math.max(0, so.subtotal - so.shopDiscount - fee - commission);
+      // SHP-10: shop chịu phí ship, trừ vào tiền nhận của đơn này, không quá số còn lại (phần lẻ của đơn rất nhỏ
+      // sàn chịu như mã miễn phí vận chuyển). Sự kiện cũ không có trường này
+      const shopPays = Math.min(so.shopShippingDiscount ?? 0, left);
       return {
         orderId: p.orderId,
         orderCode: p.code,
@@ -84,11 +88,12 @@ export class PaymentOrderEvents implements OnModuleInit {
         platformDiscount: so.platformDiscount,
         shippingFee: so.shippingFee,
         // VCH-04: sàn chịu phần giảm phí ship, không đổi tiền seller (sự kiện cũ không có trường này)
-        shippingDiscount: so.shippingDiscount ?? 0,
+        shippingDiscount: (so.shippingDiscount ?? 0) + (so.shopShippingDiscount ?? 0) - shopPays,
+        shopShippingDiscount: shopPays,
         buyerPaid: so.total,
         platformFeeRate: rate,
         platformFee: fee,
-        sellerAmount: Math.max(0, so.subtotal - so.shopDiscount - fee - commission),
+        sellerAmount: left - shopPays,
         affiliateId: so.affiliate?.affiliateId ?? null,
         affiliateUserId: so.affiliate?.userId ?? null,
         commission,
@@ -232,7 +237,10 @@ export class PaymentOrderEvents implements OnModuleInit {
         returnDeduction: applied ? s.deduction : 0,
         returnFeeReversed: applied ? s.feeReversed : 0,
         returnCommissionReversed: applied ? s.commissionReduction : 0,
-        ...(s.newSellerAmount === 0 && applied ? { status: 'REFUNDED' as const } : {}),
+        // Còn hoa hồng CTV của món không trả thì vẫn chờ hoàn tất để chuyển cho CTV
+        ...(s.newSellerAmount === 0 && s.commissionReduction >= row.commission && applied
+          ? { status: 'REFUNDED' as const }
+          : {}),
       });
       this.logger.log(
         `Trả hàng ${p.code}: hoàn người mua ${amount}đ, trừ seller ${s.deduction}đ, giảm phí sàn ${s.feeReversed}đ, trừ hoa hồng CTV ${s.commissionReduction}đ.`,

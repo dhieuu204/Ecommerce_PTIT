@@ -8,6 +8,7 @@ import {
   IconShoppingBag,
   IconTicket,
   IconTrash,
+  IconTruckDelivery,
 } from '@tabler/icons-react';
 import { FlashLineTag } from '@/components/catalog/flash-strip';
 import { useQuery } from '@tanstack/react-query';
@@ -18,6 +19,7 @@ import { useProductSearch } from '@/components/catalog/browse-query';
 import { QuantityStepper } from '@/components/catalog/quantity-stepper';
 import { shortValue } from '@/components/catalog/voucher-ticket';
 import { LoadError } from '@/components/console/empty-state';
+import { freeShipText, VacationNotice } from '@/components/catalog/shop-policy';
 import { ShopLogo } from '@/components/console/shop-logo';
 import { ProductRow, SectionTitle } from '@/components/home/home-sections';
 import { Button } from '@/components/ui/button';
@@ -46,7 +48,7 @@ const CARD = 'rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]';
 const COLS = 'lg:grid lg:grid-cols-[minmax(0,1fr)_8rem_8rem_8rem_2.5rem] lg:items-center lg:gap-3';
 
 /** Chọn được = chưa "không còn bán" */
-const selectable = (it: CartItem) => it.state !== 'UNAVAILABLE';
+const selectable = (it: CartItem) => it.state !== 'UNAVAILABLE' && it.state !== 'SHOP_ON_VACATION';
 
 /** Số tiền gọn: 300000 → "300k", 15000000 → "15tr" */
 function compactMoney(n: number): string {
@@ -407,6 +409,8 @@ function ShopGroup({
           <IconChevronRight className="size-4 shrink-0 text-ink/35 [stroke-width:2]" />
         </Link>
       </header>
+      <VacationNotice vacation={group.shop.vacation} className="mx-4 mt-3 lg:mx-5" />
+      <FreeShipHint group={group} />
       <ShopVoucherHint shopId={group.shop.id} />
       <div className="divide-y divide-ink/[0.06]">
         {group.items.map((item) => (
@@ -417,9 +421,27 @@ function ShopGroup({
   );
 }
 
+/** Còn thiếu bao nhiêu để được shop miễn phí vận chuyển (SHP-10) */
+function FreeShipHint({ group }: { group: Cart['shops'][number] }) {
+  const rule = group.shop.freeShip;
+  if (!rule) return null;
+  const chosen = group.items
+    .filter((it) => it.selected && it.state === 'OK')
+    .reduce((sum, it) => sum + it.price * it.quantity, 0);
+  const missing = rule.minOrder - chosen;
+  return (
+    <p className="flex items-center gap-1.5 px-4 pt-3 text-[13px] text-ship lg:px-5">
+      <IconTruckDelivery className="size-4 shrink-0 [stroke-width:1.75]" />
+      {chosen > 0 && missing > 0
+        ? `Mua thêm ${formatMoney(missing)} để được shop miễn phí vận chuyển`
+        : freeShipText(rule)}
+    </p>
+  );
+}
+
 function CartRow({ item, onToggle }: { item: CartItem; onToggle: () => void }) {
   const { setQuantity, setVariant, remove } = useCartItemActions(item.id);
-  const unavailable = item.state === 'UNAVAILABLE';
+  const unavailable = item.state === 'UNAVAILABLE' || item.state === 'SHOP_ON_VACATION';
   const outOfStock = item.state === 'OUT_OF_STOCK';
   const greyed = unavailable || outOfStock;
   const hasDiscount = !!item.originalPrice && item.originalPrice > item.price;
@@ -578,11 +600,15 @@ function StateNote({ item, onReduce }: { item: CartItem; onReduce: () => void })
       </div>
     );
   }
-  if (item.state === 'OUT_OF_STOCK' || item.state === 'UNAVAILABLE') {
+  if (item.state !== 'OK') {
     return (
       <div className="mt-2">
         <span className="inline-flex rounded-md bg-ink/[0.06] px-2 py-1 text-xs font-medium text-ink/60">
-          {item.state === 'OUT_OF_STOCK' ? 'Tạm hết hàng' : 'Sản phẩm không còn bán'}
+          {item.state === 'OUT_OF_STOCK'
+            ? 'Tạm hết hàng'
+            : item.state === 'SHOP_ON_VACATION'
+              ? 'Shop đang tạm nghỉ'
+              : 'Sản phẩm không còn bán'}
         </span>
       </div>
     );

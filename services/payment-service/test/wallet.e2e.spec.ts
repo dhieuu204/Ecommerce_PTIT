@@ -422,6 +422,25 @@ describeDb('Ví seller và đối soát (P4: FIN-01/02, COD-02, PAY-05)', () => 
       });
     });
 
+    it('đơn shop tự miễn phí ship (SHP-10): ví chỉ nhận phần còn lại, đối soát phí ship theo số người mua trả', async () => {
+      const p = order('COD');
+      p.shopOrders[0]!.shopShippingDiscount = 10_000;
+      p.shopOrders[0]!.total -= 10_000;
+      await placed(p);
+      await delivered(p, 0, 'GHNA1');
+      await completed(p);
+      const res = await upload(await file([['GHNA1', so(p).total]])).expect(201);
+      expect(res.body.items[0]).toMatchObject({
+        result: 'MATCHED',
+        shippingDifference: so(p).shippingFee - 10_000 - 22_000,
+      });
+      expect(await wallet(so(p).shopId)).toMatchObject({
+        pending: 0,
+        available: SELLER_A - 10_000,
+      });
+      await expectLedgerMatches(so(p).shopId);
+    });
+
     it('chưa hoàn tất mà đã đối soát: chờ hoàn tất mới khả dụng', async () => {
       const p = order('COD');
       await placed(p);

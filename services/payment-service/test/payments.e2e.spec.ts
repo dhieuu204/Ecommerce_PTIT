@@ -98,6 +98,35 @@ describeDb('Thanh toán và hoàn tiền (PAY-01..04, REF-01) — cổng MÔ PH�
     });
   });
 
+  it('shop tự miễn phí ship (SHP-10): trừ vào tiền shop nhận, phí sàn tính như cũ, không âm', async () => {
+    const p = placedOrder(buyer, {});
+    // Đơn con 1: tiền hàng sau voucher shop 180.000, phí 9.000; shop chịu 30.000 tiền ship
+    p.shopOrders[0]!.shopShippingDiscount = 30_000;
+    p.shopOrders[0]!.total -= 30_000;
+    // Đơn con 2 rất nhỏ: tiền hàng 10.000, phí 500, shop chịu 10.000 nhưng chỉ còn 9.500 để trừ
+    Object.assign(p.shopOrders[1]!, {
+      subtotal: 10_000,
+      shopDiscount: 0,
+      shippingDiscount: 5_000,
+      shopShippingDiscount: 10_000,
+    });
+    await placed(p);
+    const rows = await earnings(p.orderId);
+    expect(rows[0]).toMatchObject({
+      shopShippingDiscount: 30_000,
+      shippingDiscount: 0,
+      platformFee: 9_000,
+      sellerAmount: 141_000,
+    });
+    // Phần lẻ 500đ sàn chịu, tính vào trợ giá phí ship
+    expect(rows[1]).toMatchObject({
+      shopShippingDiscount: 9_500,
+      shippingDiscount: 5_500,
+      platformFee: 500,
+      sellerAmount: 0,
+    });
+  });
+
   it('tạo lần thanh toán: chưa nhận đơn → 409; đơn người khác → 404; cùng key / còn lần chờ → trả lại lần cũ', async () => {
     const p = placedOrder(buyer);
     expect((await create(p.orderId).expect(409)).body.code).toBe('ORDER_NOT_READY');

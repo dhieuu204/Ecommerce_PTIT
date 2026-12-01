@@ -20,6 +20,7 @@ import {
   BuyerOrdersController,
   SellerOrdersController,
 } from './orders.controller';
+import { OrdersBulkService } from './orders-bulk.service';
 import { OrdersService } from './orders.service';
 
 /**
@@ -60,6 +61,7 @@ import { OrdersService } from './orders.service';
     UserClient,
     PaymentClient,
     OrdersService,
+    OrdersBulkService,
     OrderLifecycle,
     ShipmentsService,
     OrderEvents,

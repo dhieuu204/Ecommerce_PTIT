@@ -5,7 +5,7 @@
 
 import type { BankAccount, ReturnSummary } from './after-sales-types';
 import type { EarningStatus } from './finance-types';
-import type { LineFlash } from './catalog-types';
+import type { LineFlash, FreeShipView } from './catalog-types';
 
 export type ShopOrderStatus =
   | 'PENDING'
@@ -43,7 +43,8 @@ export type RefundStatus = 'NONE' | 'PROCESSING' | 'NEEDS_MANUAL' | 'SUCCEEDED' 
 
 // ----- checkout -----
 
-export type LineState = 'OK' | 'NOT_ENOUGH_STOCK' | 'OUT_OF_STOCK' | 'UNAVAILABLE' | 'OWN_PRODUCT';
+export type LineState =
+  'OK' | 'NOT_ENOUGH_STOCK' | 'OUT_OF_STOCK' | 'UNAVAILABLE' | 'OWN_PRODUCT' | 'SHOP_ON_VACATION';
 
 export interface CheckoutLine {
   cartItemId: string;
@@ -93,6 +94,10 @@ export interface CheckoutShop {
   platformDiscount: number;
   /** Phần mã miễn phí vận chuyển của shop này (VCH-04) */
   shippingDiscount: number;
+  /** Phần phí ship shop chịu (SHP-10) */
+  shopShippingDiscount: number;
+  /** Điều kiện miễn phí ship của shop; null khi không bật */
+  freeShip: FreeShipView | null;
   total: number;
 }
 
@@ -120,6 +125,8 @@ export interface CheckoutPreview {
   platformDiscount: number;
   shippingFee: number;
   shippingDiscount: number;
+  /** Phần phí ship shop chịu (SHP-10) */
+  shopShippingDiscount: number;
   total: number;
   problems: Array<{ cartItemId: string | null; message: string }>;
   voucherErrors: Array<{ shopId: string | null; code: string; message: string }>;
@@ -216,6 +223,8 @@ export interface ShopOrder {
   shippingFeeSource: ShippingFeeSource;
   /** Phần mã miễn phí vận chuyển (VCH-04) */
   shippingDiscount: number;
+  /** Phần phí ship shop chịu (SHP-10) */
+  shopShippingDiscount: number;
   total: number;
   codAmount: number;
   confirmBefore: string | null;
@@ -262,6 +271,8 @@ export interface Order {
   platformDiscount: number;
   shippingFee: number;
   shippingDiscount: number;
+  /** Phần phí ship shop chịu (SHP-10) */
+  shopShippingDiscount: number;
   total: number;
   shopOrders: ShopOrder[];
   buyer?: { id: string; name: string; email: string };
@@ -299,6 +310,8 @@ export interface SellerOrder {
   shippingFeeSource: ShippingFeeSource;
   /** Sàn giảm phí ship cho người mua (VCH-04): sàn chịu, không trừ tiền shop */
   shippingDiscount: number;
+  /** Phần phí ship shop chịu (SHP-10) */
+  shopShippingDiscount: number;
   platformFeeRate: number | null;
   platformFee: number | null;
   sellerAmount: number | null;

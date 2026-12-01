@@ -28,19 +28,23 @@ import {
   ProductResults,
 } from '@/components/catalog/browse-parts';
 import { OfficialBadge } from '@/components/catalog/official-badge';
+import { FreeShipLine, VacationNotice } from '@/components/catalog/shop-policy';
 import { VoucherTicket } from '@/components/catalog/voucher-ticket';
 import { ChatWithShopButton } from '@/components/chat/chat-with-shop-button';
 import { LoadError } from '@/components/console/empty-state';
 import { ShopLogo } from '@/components/console/shop-logo';
+import { ImagesBlock } from '@/components/home/home-blocks';
 import { ProductRow, SectionTitle } from '@/components/home/home-sections';
 import { ReportButton } from '@/components/moderation/report-button';
 import { ShopEngagement } from '@/components/reviews/engagement';
 import { ReviewsSection } from '@/components/reviews/review-list';
 import { formatCount, formatRating } from '@/components/reviews/stars';
+import { RichText } from '@/components/rich-text';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAffiliateLanding } from '@/hooks/use-my-affiliate';
 import { API, ApiError, api } from '@/lib/api';
 import type { ProductSort, PublicShop, Voucher } from '@/lib/catalog-types';
+import type { PublicSection } from '@/lib/section-types';
 import { cn } from '@/lib/utils';
 import { CARD, CardTitle } from '@/pages/checkout/checkout-parts';
 
@@ -50,9 +54,6 @@ const SORTS: ProductSort[] = ['newest', 'best_selling', 'rating', 'price_asc', '
 const STICKY_HEADER_PX = 128;
 /** Số thẻ một hàng ở tab Trang chủ shop (5 cột trên màn lớn) */
 const ROW_SIZE = 5;
-/** Tab Trang chủ shop có thêm hàng cho các danh mục tiếp theo (tối đa 2, danh mục có từ 3 sản phẩm) */
-const CATEGORY_ROWS = 2;
-const CATEGORY_ROW_MIN = 3;
 
 /** Hàng bán chạy của shop: dùng chung cho hàng "Bán chạy nhất" và nền bìa dự phòng (một lần tải) */
 const bestSelling = (shopId: string): ProductSearchParams => ({
@@ -195,6 +196,7 @@ function ShopHeader({ shop }: { shop: PublicShop }) {
                     Gửi hàng từ {shop.provinceName}
                   </div>
                 )}
+                <FreeShipLine freeShip={shop.freeShip} className="mt-1" />
                 <div className="mt-3">{buttons}</div>
               </div>
             </div>
@@ -292,12 +294,18 @@ function ShopVouchers({ shopId }: { shopId: string }) {
   );
 }
 
-/** Danh mục shop đang bán, bấm là sang tab Sản phẩm đã lọc */
+/** Nhóm hàng và danh mục shop đang bán, bấm là sang tab Sản phẩm đã lọc */
 function ShopCategories({ shop }: { shop: PublicShop }) {
   return (
     <section className={cn(CARD, 'mt-4 p-5')}>
       <CardTitle>Danh mục của shop</CardTitle>
       <ChipRow className="mt-3.5">
+        {shop.groups.map((g) => (
+          <Link key={g.id} to={productsLink({ nhom: g.id })} className={chipClass(false)}>
+            {g.name}
+            <span className="text-xs font-normal text-ink/45 tabular-nums">{g.productCount}</span>
+          </Link>
+        ))}
         {shop.categories.map((c) => (
           <Link key={c.id} to={productsLink({ 'danh-muc': c.slug })} className={chipClass(false)}>
             {c.name}
@@ -313,62 +321,114 @@ function ShopCategories({ shop }: { shop: PublicShop }) {
 function ShopRow({
   title,
   params,
+  rows,
   more,
 }: {
-  title: string;
+  title: string | null;
   params: ProductSearchParams;
+  rows: 1 | 2;
   more: string;
 }) {
   const q = useProductSearch(params);
-  const items = (q.data?.items ?? []).slice(0, ROW_SIZE);
+  const items = (q.data?.items ?? []).slice(0, rows * ROW_SIZE);
   if (q.isError || (q.isSuccess && items.length === 0)) return null;
   return (
     <section className="mt-7">
-      <SectionTitle title={title} more={more} />
-      <ProductRow items={items} loading={q.isPending} />
+      <SectionTitle title={title ?? ''} more={more} />
+      <ProductRow items={items} loading={q.isPending} rows={rows} />
     </section>
   );
 }
 
+/** Một khối của trang shop (SHP-08) */
+function ShopBlock({ shop, section: s }: { shop: PublicShop; section: PublicSection }) {
+  switch (s.type) {
+    case 'VOUCHERS':
+      return <ShopVouchers shopId={shop.id} />;
+    case 'CATEGORIES':
+      return shop.categories.length + shop.groups.length > 1 ? (
+        <ShopCategories shop={shop} />
+      ) : null;
+    case 'PRODUCTS': {
+      const { productIds, groupId, pinned, categoryId, sort, rows = 1 } = s.config;
+      if (productIds?.length) {
+        if (!s.products?.length) return null;
+        return (
+          <section className="mt-7">
+            {s.title && <SectionTitle title={s.title} />}
+            <ProductRow items={s.products.slice(0, rows * ROW_SIZE)} loading={false} rows={rows} />
+          </section>
+        );
+      }
+      const category = shop.categories.find((c) => c.id === categoryId);
+      const params: ProductSearchParams = {
+        shopId: shop.id,
+        groupId: groupId ?? undefined,
+        pinned: pinned ? 'true' : undefined,
+        categoryId: categoryId ?? undefined,
+        // Nhóm và hàng ghim theo thứ tự shop xếp
+        sort: groupId || pinned ? undefined : (sort ?? 'best_selling'),
+        pageSize: rows * ROW_SIZE,
+      };
+      return (
+        <ShopRow
+          title={s.title}
+          params={params}
+          rows={rows}
+          more={productsLink({
+            ...(groupId ? { nhom: groupId } : {}),
+            ...(category ? { 'danh-muc': category.slug } : {}),
+            ...(!groupId && !pinned && sort && sort !== 'newest' ? { sort } : {}),
+          })}
+        />
+      );
+    }
+    case 'IMAGES':
+      return <ImagesBlock section={s} className="mt-7" />;
+    case 'TEXT':
+      return (
+        <section className={cn(CARD, 'mt-7 p-5')}>
+          {s.title && <CardTitle>{s.title}</CardTitle>}
+          <div className={cn(s.title && 'mt-3')}>
+            <RichText text={s.config.content ?? ''} />
+          </div>
+        </section>
+      );
+    default:
+      return null;
+  }
+}
+
 function ShopHome({ shop }: { shop: PublicShop }) {
-  if (shop.productCount === 0) {
+  const sections = useQuery({
+    queryKey: ['shop-sections', shop.id],
+    queryFn: () => api<PublicSection[]>(`${API.market}/shops/${shop.id}/sections`),
+  });
+  if (sections.isPending) {
     return (
-      <>
-        <ShopVouchers shopId={shop.id} />
+      <div className="mt-4 space-y-4">
+        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-64 rounded-2xl" />
+      </div>
+    );
+  }
+  if (sections.isError) {
+    return (
+      <div className={cn(CARD, 'mt-4')}>
+        <LoadError message={sections.error.message} onRetry={() => void sections.refetch()} />
+      </div>
+    );
+  }
+  return (
+    <>
+      {sections.data.map((s) => (
+        <ShopBlock key={s.key} shop={shop} section={s} />
+      ))}
+      {shop.productCount === 0 && (
         <div className={cn(CARD, 'mt-4')}>
           <NoProducts filtered={false} onClear={() => {}} text="Shop chưa đăng sản phẩm nào." />
         </div>
-      </>
-    );
-  }
-  // Hàng theo danh mục bỏ qua danh mục lớn nhất (hàng "Bán chạy nhất" phần lớn đã là danh mục đó), để
-  // trang chủ shop giới thiệu thêm các dòng hàng khác
-  const categoryRows = shop.categories
-    .slice(1)
-    .filter((c) => c.productCount >= CATEGORY_ROW_MIN)
-    .slice(0, CATEGORY_ROWS);
-  return (
-    <>
-      <ShopVouchers shopId={shop.id} />
-      {shop.categories.length > 1 && <ShopCategories shop={shop} />}
-      <ShopRow
-        title="Bán chạy nhất"
-        params={bestSelling(shop.id)}
-        more={productsLink({ sort: 'best_selling' })}
-      />
-      <ShopRow
-        title="Hàng mới về"
-        params={{ shopId: shop.id, sort: 'newest', pageSize: ROW_SIZE }}
-        more={productsLink()}
-      />
-      {categoryRows.map((c) => (
-        <ShopRow
-          key={c.id}
-          title={c.name}
-          params={{ shopId: shop.id, categoryId: c.id, sort: 'best_selling', pageSize: ROW_SIZE }}
-          more={productsLink({ 'danh-muc': c.slug })}
-        />
-      ))}
+      )}
       {shop.description && (
         <section className={cn(CARD, 'mt-7 p-5')}>
           <CardTitle>Giới thiệu shop</CardTitle>
@@ -387,22 +447,45 @@ function ShopHome({ shop }: { shop: PublicShop }) {
 function ShopProducts({ shop }: { shop: PublicShop }) {
   const browse = useBrowseState('newest');
   const { state } = browse;
-  const active = shop.categories.find((c) => c.slug === browse.params.get('danh-muc'));
+  const group = shop.groups.find((g) => g.id === browse.params.get('nhom'));
+  const active = group
+    ? undefined
+    : shop.categories.find((c) => c.slug === browse.params.get('danh-muc'));
   const products = useProductSearch({
     shopId: shop.id,
+    groupId: group?.id,
     categoryId: active?.id,
-    sort: state.sort,
+    // Trong nhóm mà chưa chọn cách sắp xếp: theo thứ tự shop xếp
+    sort: group && !state.sortExplicit ? undefined : state.sort,
     minPrice: state.minPrice,
     maxPrice: state.maxPrice,
     minRating: state.minRating,
     page: state.page,
   });
-  const pick = (slug?: string) => browse.update({ 'danh-muc': slug });
   const filtered = browse.hasPriceFilter || browse.hasRatingFilter;
-  const sidebar = shop.categories.length > 1;
+  const sidebar = shop.categories.length + shop.groups.length > 1;
   const options = [
-    { slug: undefined, name: 'Tất cả sản phẩm', count: shop.productCount },
-    ...shop.categories.map((c) => ({ slug: c.slug, name: c.name, count: c.productCount })),
+    {
+      key: 'all',
+      name: 'Tất cả sản phẩm',
+      count: shop.productCount,
+      on: !group && !active,
+      pick: () => browse.update({ nhom: undefined, 'danh-muc': undefined }),
+    },
+    ...shop.groups.map((g) => ({
+      key: g.id,
+      name: g.name,
+      count: g.productCount,
+      on: g.id === group?.id,
+      pick: () => browse.update({ nhom: g.id, 'danh-muc': undefined }),
+    })),
+    ...shop.categories.map((c) => ({
+      key: c.id,
+      name: c.name,
+      count: c.productCount,
+      on: c.id === active?.id,
+      pick: () => browse.update({ nhom: undefined, 'danh-muc': c.slug }),
+    })),
   ];
 
   return (
@@ -419,16 +502,15 @@ function ShopProducts({ shop }: { shop: PublicShop }) {
           </div>
           <ul>
             {options.map((o) => {
-              const on = o.slug === active?.slug;
               return (
-                <li key={o.slug ?? 'all'}>
+                <li key={o.key}>
                   <button
                     type="button"
-                    aria-current={on ? 'true' : undefined}
-                    onClick={() => pick(o.slug)}
+                    aria-current={o.on ? 'true' : undefined}
+                    onClick={o.pick}
                     className={cn(
                       'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition',
-                      on
+                      o.on
                         ? 'bg-champagne-50 font-semibold text-navy'
                         : 'text-ink/75 hover:bg-page hover:text-navy',
                     )}
@@ -447,11 +529,11 @@ function ShopProducts({ shop }: { shop: PublicShop }) {
           <ChipRow className="mb-3 lg:hidden">
             {options.map((o) => (
               <button
-                key={o.slug ?? 'all'}
+                key={o.key}
                 type="button"
-                aria-pressed={o.slug === active?.slug}
-                className={chipClass(o.slug === active?.slug, 'sm')}
-                onClick={() => pick(o.slug)}
+                aria-pressed={o.on}
+                className={chipClass(o.on, 'sm')}
+                onClick={o.pick}
               >
                 {o.name}
                 <span className="text-xs font-normal text-ink/45 tabular-nums">{o.count}</span>
@@ -585,6 +667,7 @@ export function ShopPage() {
         </div>
       ) : (
         <>
+          <VacationNotice vacation={s.vacation} className="mt-4" />
           <div ref={navRef} className="mt-4 scroll-mt-32 md:scroll-mt-20">
             <ShopNav shop={s} tab={tab} onTab={openTab} />
           </div>

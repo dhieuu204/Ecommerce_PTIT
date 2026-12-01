@@ -419,6 +419,7 @@ describeDb('Sản phẩm của seller và tồn kho (CAT-02, CAT-03, INV-01)', (
       ]);
       expect(all.body.items[2]).toEqual({
         commissionRate: null,
+        pinned: false,
         id: phone.id,
         name: 'Điện thoại iPhone 16 Pro',
         status: 'ACTIVE',

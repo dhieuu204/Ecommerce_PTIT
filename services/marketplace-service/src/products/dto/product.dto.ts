@@ -4,7 +4,9 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -12,6 +14,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  Max,
   MaxLength,
   Min,
   NotEquals,
@@ -173,6 +176,39 @@ export class ProductStatusDto {
   /** ACTIVE = đang bán, HIDDEN = tạm ẩn */
   @IsIn(['ACTIVE', 'HIDDEN'], { message: 'Trạng thái phải là ACTIVE hoặc HIDDEN.' })
   status!: 'ACTIVE' | 'HIDDEN';
+}
+
+/** Ghim sản phẩm lên đầu trang shop (SHP-08) */
+export class ProductPinDto {
+  @IsBoolean({ message: 'pinned phải là true hoặc false.' })
+  pinned!: boolean;
+}
+
+export const BULK_ACTIONS = ['SHOW', 'HIDE', 'PIN', 'UNPIN', 'ADD_TO_GROUP', 'PRICE'] as const;
+
+/** Thao tác nhiều sản phẩm một lần (SHP-12) */
+export class BulkProductsDto {
+  @IsArray({ message: 'Danh sách sản phẩm không hợp lệ.' })
+  @ArrayMinSize(1, { message: 'Chọn ít nhất 1 sản phẩm.' })
+  @ArrayMaxSize(100, { message: 'Mỗi lần tối đa 100 sản phẩm.' })
+  @ArrayUnique({ message: 'Sản phẩm bị trùng.' })
+  @IsUUID('all', { each: true, message: 'Sản phẩm không hợp lệ.' })
+  ids!: string[];
+
+  @IsIn(BULK_ACTIONS, { message: 'Thao tác không hợp lệ.' })
+  action!: (typeof BULK_ACTIONS)[number];
+
+  /** ADD_TO_GROUP: nhóm hàng của shop */
+  @IsOptional()
+  @IsUUID('all', { message: 'Nhóm hàng không hợp lệ.' })
+  groupId?: string;
+
+  /** PRICE: tăng (dương) hoặc giảm (âm) bao nhiêu %, giá mới làm tròn tới nghìn đồng */
+  @IsOptional()
+  @IsInt({ message: 'Phần trăm phải là số nguyên.' })
+  @Min(-90, { message: 'Giảm tối đa 90%.' })
+  @Max(500, { message: 'Tăng tối đa 500%.' })
+  percent?: number;
 }
 
 /** Điều chỉnh tồn kho một biến thể (INV-01) */

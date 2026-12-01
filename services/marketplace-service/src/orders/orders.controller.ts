@@ -1,16 +1,31 @@
-import { Body, Controller, Get, Headers, HttpCode, Ip, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Ip,
+  Param,
+  Post,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, ParseIdPipe, RequirePermissions, type AuthUser } from '@san/nest-common';
 import type { Page } from '@san/shared';
 import type { PaymentLink } from '../clients/payment.client';
+import { XLSX_MIME } from '../common/xlsx';
 import {
   AdminOrdersQuery,
+  BulkConfirmDto,
   BuyerOrdersQuery,
+  ExportOrdersQuery,
   IncidentDto,
   ReasonDto,
   ReturnReceivedDto,
   ShopOrdersQuery,
 } from './dto/orders.dto';
+import { OrdersBulkService, type BulkConfirmResult } from './orders-bulk.service';
 import {
   OrdersService,
   type OrderView,
@@ -115,13 +130,40 @@ export class BuyerOrdersController {
 @ApiBearerAuth()
 @Controller('shops/me/orders')
 export class SellerOrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly bulk: OrdersBulkService,
+  ) {}
 
   /** Đơn con của shop, kèm số đơn theo từng trạng thái */
   @Get()
   @ApiResponse({ status: 409, description: 'SHOP_NOT_ACTIVE: shop chưa được duyệt' })
   list(@CurrentUser() user: AuthUser, @Query() q: ShopOrdersQuery): Promise<SellerOrderPage> {
     return this.orders.sellerList(user.id, q);
+  }
+
+  /** Xuất Excel đơn đặt trong khoảng ngày, mỗi dòng hàng một dòng (SHP-12) */
+  @Get('export')
+  @ApiResponse({ status: 400, description: 'INVALID_RANGE' })
+  @ApiResponse({ status: 409, description: 'SHOP_NOT_ACTIVE; TOO_MANY_ROWS' })
+  async export(
+    @CurrentUser() user: AuthUser,
+    @Query() q: ExportOrdersQuery,
+  ): Promise<StreamableFile> {
+    return new StreamableFile(await this.bulk.export(user, q), {
+      type: XLSX_MIME,
+      disposition: 'attachment; filename="don-hang.xlsx"',
+    });
+  }
+
+  /** Xác nhận nhiều đơn một lần (SHP-12); đơn không xác nhận được trả kèm lý do */
+  @Post('bulk-confirm')
+  @HttpCode(200)
+  bulkConfirm(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkConfirmDto,
+  ): Promise<BulkConfirmResult> {
+    return this.bulk.confirm(user, dto.ids);
   }
 
   @Get(':shopOrderId')

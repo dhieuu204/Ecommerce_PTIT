@@ -335,6 +335,8 @@ export class AssistantTools {
       ...(p.brand && { brand: p.brand.name }),
       shop: p.shop.name,
       officialShop: p.shop.official,
+      ...(p.shop.vacation && { shopOnVacation: 'Shop đang tạm nghỉ, chưa đặt được' }),
+      ...(p.shop.freeShip && { shopFreeShipFrom: p.shop.freeShip.minOrder }),
       priceFrom: p.minPrice,
       priceTo: p.maxPrice,
       rating: p.ratingAvg,

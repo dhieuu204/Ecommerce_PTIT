@@ -11,6 +11,7 @@ import type {
   ReturnRequest,
   ShopOrderStatus,
 } from '../../generated/prisma';
+import { buyerShippingFee } from '../checkout/pricing';
 import { NotificationsService } from './notifications.service';
 
 type Tx = Prisma.TransactionClient;
@@ -205,7 +206,7 @@ export class Notifier {
       case 'RETURNING': {
         const refund =
           so.refundStatus === 'PROCESSING'
-            ? ` Sàn sẽ hoàn ${money(so.total - (so.shippingFee - so.shippingDiscount))} tiền hàng cho bạn.`
+            ? ` Sàn sẽ hoàn ${money(so.total - buyerShippingFee(so))} tiền hàng cho bạn.`
             : '';
         await buyer(
           'ORDER_FAILED',

@@ -8,7 +8,8 @@ import {
   type AuthUser,
 } from '@san/nest-common';
 import { CreateSectionDto, ReorderSectionsDto, UpdateSectionDto } from './dto/section.dto';
-import { SectionsService, type PublicSection, type SectionView } from './sections.service';
+import type { SectionView } from './section-editor.service';
+import { SectionsService, type PublicSection } from './sections.service';
 
 /** Các khối đang hiện trên trang chủ (ADM-04). Không cần đăng nhập. */
 @ApiTags('Trang chủ')

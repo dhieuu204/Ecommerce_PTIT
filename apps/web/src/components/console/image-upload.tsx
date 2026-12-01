@@ -25,7 +25,7 @@ export function ImageUpload({
   fit?: 'cover' | 'contain';
   removable?: boolean;
   /** POST /uploads/{endpoint} */
-  endpoint?: 'banner-image' | 'catalog-image';
+  endpoint?: 'banner-image' | 'catalog-image' | 'shop-page-image';
   maxMb?: number;
   /** Đang tải: để form khóa nút Lưu */
   onBusy?: (busy: boolean) => void;

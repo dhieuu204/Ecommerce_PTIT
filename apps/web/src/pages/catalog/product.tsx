@@ -31,6 +31,7 @@ import { effectivePrice, FlashStrip } from '@/components/catalog/flash-strip';
 import { OtherSellers } from '@/components/catalog/other-sellers';
 import { ProductGallery } from '@/components/catalog/product-gallery';
 import { QuantityStepper } from '@/components/catalog/quantity-stepper';
+import { FreeShipLine, VacationNotice } from '@/components/catalog/shop-policy';
 import { dayMonth, shortValue } from '@/components/catalog/voucher-ticket';
 import { SectionTitle } from '@/components/home/home-sections';
 import { FollowButton, joinedFor } from '@/components/home/home-shops';
@@ -123,7 +124,8 @@ function ProductView({ product }: { product: ProductDetail }) {
   };
 
   const cart = useCartActions(product, thumb);
-  const canBuy = available > 0;
+  const { vacation } = product.shop;
+  const canBuy = available > 0 && !vacation;
   const quantity = Math.min(qty, available);
   // Giá Flash Sale khi khung đang chạy và phân loại còn suất (FLS-03)
   const shown = effectivePrice(variant, product.flashSale);
@@ -154,10 +156,13 @@ function ProductView({ product }: { product: ProductDetail }) {
                       -{percent}%
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-card/90 px-2.5 py-1 text-xs font-semibold text-charcoal shadow-sm">
-                    <IconRosetteDiscountCheckFilled className="size-4 text-navy" />
-                    Chính hãng
-                  </span>
+                  {/* Chỉ shop được sàn gắn nhãn "Chính hãng" (SHP-05) */}
+                  {product.shop.official && (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-card/90 px-2.5 py-1 text-xs font-semibold text-charcoal shadow-sm">
+                      <IconRosetteDiscountCheckFilled className="size-4 text-navy" />
+                      Chính hãng
+                    </span>
+                  )}
                 </div>
               }
             />
@@ -249,13 +254,17 @@ function ProductView({ product }: { product: ProductDetail }) {
             )}
 
             <ShopVouchers shopId={product.shop.id} />
+            <FreeShipLine freeShip={product.shop.freeShip} className="mt-4" />
+            <VacationNotice vacation={vacation} className="mt-4" />
 
             {/* Số lượng */}
             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
               <span className="text-sm font-medium text-charcoal">Số lượng</span>
               <QuantityStepper value={qty} max={available} onChange={setQty} disabled={!canBuy} />
               <span className="text-sm text-ink/55">
-                {canBuy ? `${available.toLocaleString('vi-VN')} sản phẩm có sẵn` : 'Tạm hết hàng'}
+                {available > 0
+                  ? `${available.toLocaleString('vi-VN')} sản phẩm có sẵn`
+                  : 'Tạm hết hàng'}
               </span>
             </div>
 
@@ -268,7 +277,11 @@ function ProductView({ product }: { product: ProductDetail }) {
                 className="flex h-14 flex-1 flex-col items-center justify-center rounded-lg bg-gradient-to-r from-header-from to-header-to text-white shadow-[0_12px_24px_-12px_rgba(238,77,45,0.7)] transition hover:brightness-105 focus-visible:ring-2 focus-visible:ring-champagne focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="text-base leading-tight font-bold">
-                  {canBuy ? 'Mua ngay' : 'Phân loại này đã hết hàng'}
+                  {canBuy
+                    ? 'Mua ngay'
+                    : vacation
+                      ? 'Shop đang tạm nghỉ'
+                      : 'Phân loại này đã hết hàng'}
                 </span>
                 {canBuy && (
                   <span className="text-xs leading-tight opacity-90">
@@ -371,7 +384,7 @@ function ProductView({ product }: { product: ProductDetail }) {
             onClick={() => cart.buyNow(variant.id, quantity)}
             className="h-12 rounded-lg bg-gradient-to-r from-header-from to-header-to px-6 text-[15px] font-bold text-white disabled:opacity-50"
           >
-            {canBuy ? 'Mua ngay' : 'Hết hàng'}
+            {canBuy ? 'Mua ngay' : vacation ? 'Shop tạm nghỉ' : 'Hết hàng'}
           </button>
         </div>
       </div>

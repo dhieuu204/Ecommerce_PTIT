@@ -883,3 +883,28 @@ API cũ bổ sung:
 - GET `/products`: `brand` dùng được cả khi không có `q`; thêm `specs` là JSON mã ô → các giá trị, ví dụ `{"ram":["8 GB","12 GB"]}` (tối đa 10 ô, mỗi ô 10 giá trị). Từ khóa khớp cả tên thương hiệu. `search.facets.brands` và `understood` lấy từ bảng thương hiệu, không đoán từ tên.
 - GET `/products/{id}`: thêm `brand` (chỉ hãng đang dùng), `specs` (`[{ label, value }]`, nhãn theo mẫu hiện tại).
 - POST/PUT `/shops/me/products`: thêm `brandId` (null = không có; không gửi = giữ nguyên khi sửa; không dùng được → 400 `INVALID_BRAND`) và `specs` (tối đa 40 dòng; ô có danh sách chỉ nhận giá trị trong danh sách; trùng tên, thiếu tên, thiếu giá trị → 400 theo ô `specs.2.value`; không gửi = giữ nguyên).
+
+## 16. Công cụ người bán (SHP-08..12)
+
+Quyết định ở `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md` mục 2 và 8. Tất cả ở marketplace-service, seller của shop đã duyệt (409 `SHOP_NOT_ACTIVE`).
+
+| API | Ai gọi | Mã | Quy tắc |
+| --- | --- | --- | --- |
+| GET/POST/PATCH/DELETE `/shops/me/groups[/{id}]`, PUT `/shops/me/groups/order` | Seller | SHP-08 | Nhóm hàng riêng, tối đa 30 nhóm, mỗi nhóm 200 sản phẩm của shop theo thứ tự. 409: `GROUP_EXISTS`, `TOO_MANY_GROUPS`, `GROUPS_CHANGED`. |
+| PATCH `/shops/me/products/{id}/pin` | Seller | SHP-08 | `{ pinned }`, tối đa 20 sản phẩm ghim (409 `TOO_MANY_PINNED`). |
+| GET `/shops/{id}/sections` | Mọi người | SHP-08 | Các khối trang shop đang hiện, kèm sẵn thẻ của hàng tự chọn. Shop bị đình chỉ → rỗng. Chưa tùy chỉnh: voucher, danh mục, hàng ghim, các nhóm, bán chạy, mới về. |
+| `/shops/me/sections` (GET, POST, PATCH, DELETE, PUT order, POST customize/reset) | Seller | SHP-08 | Như trang chủ (mục 14) nhưng chỉ các loại `VOUCHERS`, `CATEGORIES`, `PRODUCTS`, `IMAGES`, `TEXT` (400 `INVALID_SECTION_TYPE`); hàng, nhóm phải của chính shop; ảnh tải bằng POST `/uploads/shop-page-image`. Không ghi nhật ký admin. |
+| GET/PUT `/shops/me/auto-reply` | Seller | SHP-11 | `{ welcome, away: { text, from, to } \| null, faqs: [{ question, answer }] }`, tối đa 10 câu hỏi. |
+| POST `/shops/me/products/bulk` | Seller | SHP-12 | `{ ids (tối đa 100), action: SHOW\|HIDE\|PIN\|UNPIN\|ADD_TO_GROUP\|PRICE, groupId?, percent? }` → `{ updated, skipped: [{ id, name, reason }] }`. Giá làm tròn tới nghìn, ra ngoài khoảng giá thì bỏ qua sản phẩm đó. |
+| POST `/shops/me/orders/bulk-confirm` | Seller | SHP-12 | `{ ids (tối đa 50) }` → `{ confirmed, failed: [{ id, code, reason }] }`; đơn lỗi không chặn đơn khác. |
+| GET `/shops/me/products/export`, GET `/shops/me/orders/export?from&to&status` | Seller | SHP-12 | File `.xlsx`. Đơn: tối đa 366 ngày, 5.000 đơn (409 `TOO_MANY_ROWS`). |
+
+API cũ bổ sung:
+
+- PATCH `/shops/me`: `onVacation`, `vacationNote`, `vacationUntil` (SHP-09); `freeShipMinOrder` (null = tắt), `freeShipMax` (null = miễn hết phí) (SHP-10).
+- GET `/products/{id}` (`shop`), GET `/shops/{id}`, GET `/cart` (từng shop): thêm `vacation: { note, until } | null`, `freeShip: { minOrder, max } | null`; GET `/shops/{id}` thêm `groups`.
+- GET `/products`: thêm `groupId`, `pinned=true`; không chọn cách sắp xếp thì theo thứ tự shop xếp / ghim sau đứng trước.
+- Shop tạm nghỉ: thêm giỏ → 409 `SHOP_ON_VACATION`; dòng giỏ và dòng đặt hàng có `state = SHOP_ON_VACATION`, không đặt được. Quá `vacationUntil` tự bán lại.
+- POST `/checkout/preview`, đơn hàng: thêm `shopShippingDiscount` (phần phí ship shop chịu). Người mua trả = tiền hàng − voucher shop − voucher sàn + phí ship − `shopShippingDiscount` − `shippingDiscount`. Mã miễn phí vận chuyển của sàn tính trên phần phí còn lại.
+- GET `/shops/me/earnings` (payment-service): thêm `shopShippingDiscount`, đã trừ trong `sellerAmount`.
+- Tin nhắn chat: thêm `auto` (shop trả lời tự động); GET `/conversations` thêm `shop.faqs` (chỉ vai người mua).

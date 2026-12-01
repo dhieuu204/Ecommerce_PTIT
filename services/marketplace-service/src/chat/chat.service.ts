@@ -5,6 +5,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma.service';
 import { sortImages } from '../products/products.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { autoReplyOf, pickAutoReply } from './auto-reply';
 import { Prisma, type Conversation, type Message, type Shop } from '../../generated/prisma';
 import type {
   ChatRole,
@@ -159,7 +160,7 @@ export class ChatService {
       const again = await tx.message.findUnique({
         where: { conversationId_clientKey: { conversationId, clientKey: dto.clientKey } },
       });
-      if (again) return { message: again, fresh: false };
+      if (again) return { message: again, fresh: false, auto: null };
       const now = await tx.conversation.findUniqueOrThrow({ where: { id: conversationId } });
       const message = await tx.message.create({
         data: {
@@ -185,18 +186,68 @@ export class ChatService {
         },
       });
       if (otherBefore === 0) await this.notifyOther(tx, conv, role, built.preview);
-      return { message, fresh: true };
+      const auto = role === 'BUYER' ? await this.autoReply(tx, conv, message) : null;
+      return { message, fresh: true, auto };
     });
 
     const view = messageView(result.message);
     if (result.fresh) {
       for (const userId of [conv.buyerId, conv.shop.ownerId]) {
         this.realtime.emitToUser(userId, 'chat:message', { conversationId, message: view });
+        if (result.auto) {
+          this.realtime.emitToUser(userId, 'chat:message', {
+            conversationId,
+            message: messageView(result.auto),
+          });
+        }
       }
     } else if (result.message.senderId !== user.id) {
       throw keyReused();
     }
     return view;
+  }
+
+  /**
+   * Shop tự trả lời (SHP-11) ngay sau tin của khách, trong cùng giao dịch. Tin của khách vẫn tính chưa đọc với
+   * shop, danh sách chat của shop vẫn hiện câu khách hỏi.
+   */
+  private async autoReply(tx: Tx, conv: ConversationRow, asked: Message): Promise<Message | null> {
+    if (conv.shop.status !== 'ACTIVE') return null;
+    const last = (where: Prisma.MessageWhereInput) =>
+      tx.message.findFirst({
+        where: { conversationId: conv.id, senderRole: 'SHOP', ...where },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      });
+    const [lastShop, lastAway] = [
+      await last({}),
+      await last({ clientKey: { startsWith: 'auto-away-' } }),
+    ];
+    const reply = pickAutoReply(autoReplyOf(conv.shop.autoReply), conv.shop, {
+      text: asked.type === 'TEXT' ? asked.content : null,
+      now: asked.createdAt,
+      lastShopMessageAt: lastShop?.createdAt ?? null,
+      lastAwayAt: lastAway?.createdAt ?? null,
+    });
+    if (!reply) return null;
+    const message = await tx.message.create({
+      data: {
+        conversationId: conv.id,
+        senderId: conv.shop.ownerId,
+        senderRole: 'SHOP',
+        type: 'TEXT',
+        content: reply.text,
+        card: { kind: 'AUTO' },
+        clientKey: `auto-${reply.kind}-${asked.id}`,
+        // Sau tin của khách một chút để luôn xếp đúng thứ tự (hai tin cùng giao dịch có cùng giờ)
+        createdAt: new Date(asked.createdAt.getTime() + 1),
+      },
+    });
+    await tx.conversation.update({
+      where: { id: conv.id },
+      data: { lastMessageAt: message.createdAt, buyerUnread: { increment: 1 } },
+    });
+    return message;
   }
 
   /** Đánh dấu đã đọc hết ở vai của mình; báo cả hai bên (`chat:read`) */
@@ -367,6 +418,10 @@ export function conversationView(c: ConversationRow, role: ChatRole): Conversati
       name: c.shop.name ?? '',
       logoUrl: c.shop.logoUrl,
       suspended: c.shop.status === 'SUSPENDED',
+      faqs:
+        role === 'BUYER' && c.shop.status === 'ACTIVE'
+          ? autoReplyOf(c.shop.autoReply).faqs.map((f) => f.question)
+          : [],
     },
     buyer: { id: c.buyerId, name: c.buyerName },
     lastMessageAt: c.lastMessageAt,
@@ -377,6 +432,9 @@ export function conversationView(c: ConversationRow, role: ChatRole): Conversati
   };
 }
 
+/** Tin shop trả lời tự động (SHP-11) */
+const isAuto = (m: Message) => (m.card as { kind?: string } | null)?.kind === 'AUTO';
+
 export function messageView(m: Message): MessageView {
   return {
     id: m.id,
@@ -385,7 +443,8 @@ export function messageView(m: Message): MessageView {
     type: m.type,
     text: m.type === 'TEXT' ? m.content : null,
     imageKey: m.type === 'IMAGE' ? m.content : null,
-    card: (m.card as unknown as ProductCardView | OrderCardView | null) ?? null,
+    card: isAuto(m) ? null : ((m.card as unknown as ProductCardView | OrderCardView) ?? null),
+    auto: isAuto(m),
     clientKey: m.clientKey,
     createdAt: m.createdAt,
   };

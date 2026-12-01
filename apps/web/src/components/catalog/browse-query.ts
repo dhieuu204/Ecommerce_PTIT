@@ -21,6 +21,9 @@ export interface ProductSearchParams {
   maxPrice?: number;
   /** P6: sao trung bình từ số này trở lên (1–5) */
   minRating?: number;
+  /** Nhóm hàng của shop, chỉ hàng shop ghim (SHP-08) */
+  groupId?: string;
+  pinned?: 'true';
   /** Thông số (CAT-06): JSON {"ram":["8 GB"]} */
   specs?: string;
   /** Hãng (CAT-05); nơi bán, hàng mới/cũ, còn hàng, tìm đúng chữ đã gõ chỉ có tác dụng khi có q (SRC-02) */

@@ -3,10 +3,13 @@ import {
   IconExternalLink,
   IconEye,
   IconEyeOff,
+  IconFileSpreadsheet,
   IconHistory,
   IconLoader2,
   IconPackage,
   IconPencil,
+  IconPin,
+  IconPinnedOff,
   IconPlus,
   IconSearch,
   IconX,
@@ -21,6 +24,7 @@ import { Pager } from '@/components/console/pager';
 import { PageHeader } from '@/components/layout/page-header';
 import { RemovedReasonLine } from '@/components/moderation/removed-note';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,6 +39,7 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { useMyShop } from '@/hooks/use-my-shop';
 import { API, api } from '@/lib/api';
 import type { ProductStatus, SellerProductRow } from '@/lib/catalog-types';
+import { downloadFile } from '@/lib/download';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { showApiError } from '@/lib/form';
 import { PRODUCT_LIMITS } from '@/lib/product-limits';
@@ -48,6 +53,7 @@ import {
   SELLER_PRODUCTS_KEY,
   sellerProductKey,
 } from './product-shared';
+import { ProductsBulkBar } from './products-bulk';
 import { StockAdjustDialog, StockHistoryDialog } from './stock-dialogs';
 
 const PAGE_SIZE = 20;
@@ -74,6 +80,8 @@ export function ProductsPage() {
   const shop = useMyShop();
   const [stockFor, setStockFor] = useState<string | null>(null);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
 
   const update = (next: Record<string, string | null>) => {
     const p = new URLSearchParams(params);
@@ -124,6 +132,23 @@ export function ProductsPage() {
   });
 
   const rows = list.data?.items ?? [];
+  // Đổi trang hay bộ lọc thì chỉ giữ lựa chọn còn nhìn thấy
+  const chosen = selected.filter((id) => rows.some((p) => p.id === id));
+  const allChosen = rows.length > 0 && chosen.length === rows.length;
+  const toggleRow = (id: string) =>
+    setSelected((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
+  const toggleAll = () => setSelected(allChosen ? [] : rows.map((p) => p.id));
+
+  async function exportExcel() {
+    setExporting(true);
+    try {
+      await downloadFile(`${API.market}/shops/me/products/export`, 'san-pham.xlsx');
+    } catch (e) {
+      showApiError(e);
+    } finally {
+      setExporting(false);
+    }
+  }
   const filtered = !!(q || categoryId || status !== 'ALL');
   const shopActive = shop.data?.status === 'ACTIVE';
 
@@ -134,11 +159,22 @@ export function ProductsPage() {
         title="Sản phẩm của shop"
         description="Đăng là bán ngay. Tồn kho đổi bằng nút Điều chỉnh tồn, mỗi lần đều ghi lịch sử."
         actions={
-          <Button asChild className="h-10 rounded-lg px-5">
-            <Link to="/kenh-nguoi-ban/san-pham/moi">
-              <IconPlus /> Thêm sản phẩm
-            </Link>
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              className="h-10 rounded-lg"
+              disabled={exporting}
+              onClick={() => void exportExcel()}
+            >
+              {exporting ? <IconLoader2 className="animate-spin" /> : <IconFileSpreadsheet />} Xuất
+              Excel
+            </Button>
+            <Button asChild className="h-10 rounded-lg px-5">
+              <Link to="/kenh-nguoi-ban/san-pham/moi">
+                <IconPlus /> Thêm sản phẩm
+              </Link>
+            </Button>
+          </>
         }
       />
 
@@ -263,7 +299,14 @@ export function ProductsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-ivory text-left text-xs tracking-wide whitespace-nowrap text-muted-foreground uppercase">
-                    <th className="px-5 py-3 font-normal">Sản phẩm</th>
+                    <th className="w-10 py-3 pl-5">
+                      <Checkbox
+                        checked={allChosen}
+                        onCheckedChange={toggleAll}
+                        aria-label="Chọn tất cả sản phẩm trên trang"
+                      />
+                    </th>
+                    <th className="px-3 py-3 font-normal">Sản phẩm</th>
                     <th className="px-3 py-3 font-normal">Giá</th>
                     <th className="px-3 py-3 font-normal">Còn bán / Tồn</th>
                     <th className="px-3 py-3 text-right font-normal">Đã bán</th>
@@ -274,7 +317,14 @@ export function ProductsPage() {
                 <tbody className="divide-y">
                   {rows.map((p) => (
                     <tr key={p.id} className="group transition hover:bg-champagne-50/40">
-                      <td className="min-w-[240px] px-5 py-3">
+                      <td className="py-3 pl-5">
+                        <Checkbox
+                          checked={chosen.includes(p.id)}
+                          onCheckedChange={() => toggleRow(p.id)}
+                          aria-label={`Chọn ${p.name}`}
+                        />
+                      </td>
+                      <td className="min-w-[240px] px-3 py-3">
                         <div className="flex items-center gap-3">
                           <ProductThumb url={p.image} className="size-14" />
                           <div className="min-w-0">
@@ -284,7 +334,8 @@ export function ProductsPage() {
                             >
                               {p.name}
                             </Link>
-                            <div className="mt-0.5 text-xs text-muted-foreground">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                              {p.pinned && <PinnedMark />}
                               {p.categoryName} · {variantText(p.variantCount)}
                             </div>
                           </div>
@@ -345,6 +396,12 @@ export function ProductsPage() {
               {rows.map((p) => (
                 <li key={p.id} className="rounded-xl border bg-white p-3.5 shadow-xs">
                   <div className="flex gap-3">
+                    <Checkbox
+                      className="mt-1"
+                      checked={chosen.includes(p.id)}
+                      onCheckedChange={() => toggleRow(p.id)}
+                      aria-label={`Chọn ${p.name}`}
+                    />
                     <ProductThumb url={p.image} className="size-20" />
                     <div className="min-w-0 flex-1">
                       <Link
@@ -353,7 +410,8 @@ export function ProductsPage() {
                       >
                         {p.name}
                       </Link>
-                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                        {p.pinned && <PinnedMark />}
                         {p.categoryName} · {variantText(p.variantCount)}
                       </div>
                       <div className="mt-1 text-sm font-semibold text-navy tabular-nums">
@@ -396,6 +454,7 @@ export function ProductsPage() {
           </div>
         )}
 
+        <ProductsBulkBar ids={chosen} onClear={() => setSelected([])} />
         {list.data && list.data.total > 0 && (
           <div className="border-t px-4 py-3 md:px-5">
             <Pager
@@ -423,6 +482,15 @@ export function ProductsPage() {
         onOpenChange={(o) => !o && setHistoryFor(null)}
       />
     </div>
+  );
+}
+
+/** Đang ghim lên đầu trang shop (SHP-08) */
+function PinnedMark() {
+  return (
+    <span className="inline-flex items-center gap-0.5 font-medium text-navy">
+      <IconPin className="size-3.5" /> Ghim
+    </span>
   );
 }
 
@@ -498,6 +566,19 @@ function RowMenu({
     }
   }
 
+  async function togglePin() {
+    setBusy(true);
+    try {
+      await api(`${productPath(row.id)}/pin`, { method: 'PATCH', body: { pinned: !row.pinned } });
+      await queryClient.invalidateQueries({ queryKey: SELLER_PRODUCTS_KEY });
+      toast.success(row.pinned ? 'Đã bỏ ghim.' : 'Đã ghim lên đầu trang shop.');
+    } catch (e) {
+      showApiError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -519,6 +600,10 @@ function RowMenu({
           <IconHistory /> Lịch sử tồn kho
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => void togglePin()}>
+          {row.pinned ? <IconPinnedOff /> : <IconPin />}
+          {row.pinned ? 'Bỏ ghim' : 'Ghim lên trang shop'}
+        </DropdownMenuItem>
         {row.status === 'REMOVED' ? (
           <DropdownMenuItem disabled>
             <IconEyeOff /> Bị gỡ: không tự bật bán được

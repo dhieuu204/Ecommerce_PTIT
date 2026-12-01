@@ -7,8 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDebounced } from '@/hooks/use-debounced';
 import { API, api } from '@/lib/api';
-import type { ProductDetail, PublicShop, ShopListPage } from '@/lib/catalog-types';
+import type {
+  ProductDetail,
+  PublicShop,
+  SellerProduct,
+  SellerProductRow,
+  ShopListPage,
+} from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
+import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface Entity {
@@ -209,6 +216,77 @@ export function ProductPicker({
             }
           : null,
       }))}
+    />
+  );
+}
+
+type KnownProduct = { id: string; name: string; image: string | null };
+
+/** Chọn sản phẩm của shop mình. `known`: sản phẩm đã có sẵn tên và ảnh, không phải tải lại từng cái */
+export function SellerProductPicker({
+  ids,
+  onChange,
+  max,
+  known = [],
+}: {
+  ids: string[];
+  onChange: (ids: string[]) => void;
+  max: number;
+  known?: KnownProduct[];
+}) {
+  const [query, setQuery] = useState('');
+  const [seen, setSeen] = useState<Record<string, KnownProduct>>({});
+  const q = useDebounced(query.trim(), 300);
+  const params = { q, pageSize: 20 };
+  const found = useQuery({
+    queryKey: ['seller', 'product-picker', params],
+    queryFn: () =>
+      api<Page<SellerProductRow>>(`${API.market}/shops/me/products`, { query: params }),
+    enabled: q.length >= 2,
+  });
+  const have: Record<string, KnownProduct> = {
+    ...seen,
+    ...Object.fromEntries(known.map((k) => [k.id, k])),
+  };
+  const missing = ids.filter((id) => !have[id]);
+  const loaded = useQueries({
+    queries: missing.map((id) => ({
+      queryKey: ['seller', 'product', id, 'brief'],
+      queryFn: () => api<SellerProduct>(`${API.market}/shops/me/products/${id}`),
+    })),
+  });
+  const brief = (id: string) => {
+    if (have[id]) return { gone: false, data: { ...have[id], note: '' } };
+    const r = loaded[missing.indexOf(id)];
+    return {
+      gone: !!r?.isError,
+      data: r?.data
+        ? { id, name: r.data.name, image: r.data.images[0]?.url ?? null, note: '' }
+        : null,
+    };
+  };
+  return (
+    <Picker
+      ids={ids}
+      onChange={(next) => {
+        const items = found.data?.items ?? [];
+        const added = items.filter((p) => next.includes(p.id));
+        setSeen((s) => ({ ...s, ...Object.fromEntries(added.map((p) => [p.id, p])) }));
+        onChange(next);
+      }}
+      max={max}
+      query={query}
+      onQuery={setQuery}
+      searching={found.isFetching || q !== query.trim()}
+      placeholder="Tìm sản phẩm của shop để thêm"
+      goneText="Sản phẩm không còn, sẽ không hiện"
+      results={(found.data?.items ?? []).map((p) => ({
+        id: p.id,
+        name: p.name,
+        image: p.image,
+        note: `${formatMoney(p.minPrice)}${p.status === 'ACTIVE' ? '' : ' · đang không bán'}`,
+      }))}
+      chosen={ids.map(brief)}
     />
   );
 }

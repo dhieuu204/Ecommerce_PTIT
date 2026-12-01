@@ -325,6 +325,20 @@ export const router = createBrowserRouter([
                   import('@/pages/seller/chat').then((m) => ({ Component: m.SellerChatPage })),
               },
               {
+                path: 'trang-shop',
+                lazy: () =>
+                  import('@/pages/seller/shop-page').then((m) => ({
+                    Component: m.ShopPageBuilder,
+                  })),
+              },
+              {
+                path: 'cai-dat-ban-hang',
+                lazy: () =>
+                  import('@/pages/seller/sales-settings').then((m) => ({
+                    Component: m.SalesSettingsPage,
+                  })),
+              },
+              {
                 path: 'ho-so-shop',
                 lazy: () =>
                   import('@/pages/seller/shop-profile').then((m) => ({

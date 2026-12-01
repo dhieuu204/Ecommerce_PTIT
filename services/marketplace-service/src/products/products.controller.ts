@@ -1,14 +1,29 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, ParseIdPipe, type AuthUser } from '@san/nest-common';
 import type { Page } from '@san/shared';
+import { XLSX_MIME } from '../common/xlsx';
 import {
+  BulkProductsDto,
   ProductInputDto,
+  ProductPinDto,
   ProductStatusDto,
   SellerProductQuery,
   StockAdjustDto,
   StockHistoryQuery,
 } from './dto/product.dto';
+import { ProductsBulkService, type BulkResult } from './products-bulk.service';
 import {
   ProductsService,
   type SellerProduct,
@@ -35,7 +50,10 @@ const productRules = ApiResponse({
 @ApiBearerAuth()
 @Controller('shops/me/products')
 export class ProductsController {
-  constructor(private readonly products: ProductsService) {}
+  constructor(
+    private readonly products: ProductsService,
+    private readonly bulk: ProductsBulkService,
+  ) {}
 
   /** Lọc theo trạng thái, danh mục, tên; mới sửa lên đầu */
   @Get()
@@ -45,6 +63,24 @@ export class ProductsController {
     @Query() q: SellerProductQuery,
   ): Promise<Page<SellerProductRow>> {
     return this.products.list(user, q);
+  }
+
+  /** Xuất Excel: mỗi phân loại đang bán một dòng (SHP-12) */
+  @Get('export')
+  @ApiResponse({ status: 409, description: 'SHOP_NOT_ACTIVE; TOO_MANY_ROWS' })
+  async export(@CurrentUser() user: AuthUser): Promise<StreamableFile> {
+    return new StreamableFile(await this.bulk.export(user), {
+      type: XLSX_MIME,
+      disposition: 'attachment; filename="san-pham.xlsx"',
+    });
+  }
+
+  /** Ẩn/hiện, ghim, thêm vào nhóm, tăng giảm giá nhiều sản phẩm (SHP-12); bỏ qua kèm lý do cái không làm được */
+  @Post('bulk')
+  @HttpCode(200)
+  @ApiResponse({ status: 409, description: 'SHOP_NOT_ACTIVE; TOO_MANY_PINNED; GROUP_FULL' })
+  bulkAction(@CurrentUser() user: AuthUser, @Body() dto: BulkProductsDto): Promise<BulkResult> {
+    return this.bulk.run(user, dto);
   }
 
   /** Tạo sản phẩm: bán ngay (ACTIVE) */
@@ -101,6 +137,17 @@ export class ProductsController {
     @Body() dto: ProductStatusDto,
   ): Promise<SellerProduct> {
     return this.products.setStatus(user, productId, dto);
+  }
+
+  /** Ghim hoặc bỏ ghim lên đầu trang shop (SHP-08) */
+  @Patch(':productId/pin')
+  @ApiResponse({ status: 409, description: 'SHOP_NOT_ACTIVE; TOO_MANY_PINNED' })
+  setPinned(
+    @CurrentUser() user: AuthUser,
+    @Param('productId', ParseIdPipe) productId: string,
+    @Body() dto: ProductPinDto,
+  ): Promise<{ id: string; pinned: boolean }> {
+    return this.products.setPinned(user, productId, dto.pinned);
   }
 
   /** Điều chỉnh tồn: `change` dương là nhập thêm, âm là bớt; ghi một dòng lịch sử */

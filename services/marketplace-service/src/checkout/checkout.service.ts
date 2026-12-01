@@ -13,6 +13,13 @@ import {
 import { Notifier } from '../notifications/notifier.service';
 import { PrismaService } from '../prisma.service';
 import { MarketSetting } from '../settings';
+import {
+  freeShipView,
+  isOnVacation,
+  POLICY_SELECT,
+  shopShippingDiscount,
+  type FreeShipView,
+} from '../shops/shop-policy';
 import { UserClient, type BuyerAddress } from '../clients/user.client';
 import type { Prisma, Voucher } from '../../generated/prisma';
 import type { PreviewCheckoutDto } from './dto/checkout.dto';
@@ -27,7 +34,8 @@ import { ShippingFeeService, type ShippingQuote } from './shipping-fee.service';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
-export type LineState = 'OK' | 'NOT_ENOUGH_STOCK' | 'OUT_OF_STOCK' | 'UNAVAILABLE' | 'OWN_PRODUCT';
+export type LineState =
+  'OK' | 'NOT_ENOUGH_STOCK' | 'OUT_OF_STOCK' | 'UNAVAILABLE' | 'OWN_PRODUCT' | 'SHOP_ON_VACATION';
 
 /** Một dòng hàng trong bản xem trước */
 export interface CheckoutLine {
@@ -89,6 +97,10 @@ export interface CheckoutShop {
   platformDiscount: number;
   /** Phần mã miễn phí vận chuyển của đơn con này (VCH-04, sàn chịu) */
   shippingDiscount: number;
+  /** Phần phí ship shop chịu (SHP-10) */
+  shopShippingDiscount: number;
+  /** Điều kiện miễn phí ship của shop; null khi shop không bật */
+  freeShip: FreeShipView | null;
   /** Buyer trả cho shop này */
   total: number;
 }
@@ -134,8 +146,10 @@ export interface CheckoutData {
   shopDiscount: number;
   platformDiscount: number;
   shippingFee: number;
-  /** Tổng phần giảm phí vận chuyển */
+  /** Tổng phần giảm phí vận chuyển của mã sàn */
   shippingDiscount: number;
+  /** Tổng phần phí ship các shop chịu (SHP-10) */
+  shopShippingDiscount: number;
   total: number;
   /** Dòng hết hàng, không còn bán, vượt tồn... phải sửa giỏ trước khi đặt */
   problems: CheckoutProblem[];
@@ -498,6 +512,7 @@ export class CheckoutService {
           shippingFee: shop.shippingFee,
           shippingFeeSource: shop.shippingFeeSource,
           shippingDiscount: shop.shippingDiscount,
+          shopShippingDiscount: shop.shopShippingDiscount,
           total: shop.total,
           codAmount: cod ? shop.total : 0,
           affiliateId: affiliate?.affiliateId ?? null,
@@ -578,6 +593,7 @@ export class CheckoutService {
         platformDiscount: shop.platformDiscount,
         shippingFee: shop.shippingFee,
         shippingDiscount: shop.shippingDiscount,
+        shopShippingDiscount: shop.shopShippingDiscount,
         total: shop.total,
         items: shop.items.map((l) => ({
           name: l.productName,
@@ -746,6 +762,7 @@ export class CheckoutService {
                     pickupDistrictId: true,
                     pickupWardCode: true,
                     codEnabled: true,
+                    ...POLICY_SELECT,
                   },
                 },
               },
@@ -788,13 +805,16 @@ export class CheckoutService {
           ? 'OWN_PRODUCT'
           : unavailable
             ? 'UNAVAILABLE'
-            : available === 0
-              ? 'OUT_OF_STOCK'
-              : row.quantity > available
-                ? 'NOT_ENOUGH_STOCK'
-                : 'OK';
+            : isOnVacation(p.shop)
+              ? 'SHOP_ON_VACATION'
+              : available === 0
+                ? 'OUT_OF_STOCK'
+                : row.quantity > available
+                  ? 'NOT_ENOUGH_STOCK'
+                  : 'OK';
       const message = {
         OK: null,
+        SHOP_ON_VACATION: `Shop "${p.shop.name ?? ''}" đang tạm nghỉ nên chưa đặt được "${p.name}".`,
         OWN_PRODUCT: `"${p.name}" là hàng của shop bạn, không mua được.`,
         UNAVAILABLE: `"${p.name}" hiện không còn bán.`,
         OUT_OF_STOCK: `"${p.name}" đã hết hàng.`,
@@ -910,6 +930,12 @@ export class CheckoutService {
             g.items.reduce((a, l) => a + l.weight * l.quantity, 0),
           ),
         }));
+      // SHP-10: shop tự miễn phí ship, tính trên tiền hàng sau voucher shop
+      const shopPaysShip = shopShippingDiscount(
+        g.shop,
+        subtotal - (applied?.discount ?? 0),
+        quote.fee,
+      );
       shops.push({
         shop: { id: shopId, name: g.shop.name ?? '', logoUrl: g.shop.logoUrl },
         items: g.items,
@@ -921,6 +947,8 @@ export class CheckoutService {
         shippingFeeSource: quote.source,
         platformDiscount: 0,
         shippingDiscount: 0,
+        shopShippingDiscount: shopPaysShip,
+        freeShip: freeShipView(g.shop),
         total: 0,
       });
     }
@@ -968,8 +996,10 @@ export class CheckoutService {
       platformVoucher = best(platformRunning, (v) => evaluate(v, base));
     }
 
-    // Mã miễn phí vận chuyển (VCH-04): đơn tối thiểu tính như voucher sàn, giảm trên tổng phí ship
-    const fee = shops.reduce((a, s) => a + s.shippingFee, 0);
+    // Mã miễn phí vận chuyển (VCH-04): đơn tối thiểu tính như voucher sàn, giảm trên phần phí ship còn lại sau
+    // khi shop tự miễn (SHP-10)
+    const restFees = shops.map((s) => s.shippingFee - s.shopShippingDiscount);
+    const fee = restFees.reduce((a, f) => a + f, 0);
     const shippingRunning = running.filter(
       (v) => v.shopId === null && v.discountType === 'SHIPPING',
     );
@@ -1005,10 +1035,7 @@ export class CheckoutService {
     } else if (shippingCode === undefined) {
       shippingVoucher = best(shippingRunning, (v) => evaluate(v, base, fee));
     }
-    const shipParts = splitShippingDiscount(
-      shippingVoucher?.discount ?? 0,
-      shops.map((s) => s.shippingFee),
-    );
+    const shipParts = splitShippingDiscount(shippingVoucher?.discount ?? 0, restFees);
     shops.forEach((s, i) => (s.shippingDiscount = shipParts[i]!));
 
     const totals = applyPlatformVoucher(shops, platformVoucher?.discount ?? 0);
@@ -1039,8 +1066,9 @@ export class CheckoutService {
       subtotal: shops.reduce((a, s) => a + s.subtotal, 0),
       shopDiscount: shops.reduce((a, s) => a + s.shopDiscount, 0),
       platformDiscount: platformVoucher?.discount ?? 0,
-      shippingFee: fee,
+      shippingFee: shops.reduce((a, s) => a + s.shippingFee, 0),
       shippingDiscount: shippingVoucher?.discount ?? 0,
+      shopShippingDiscount: shops.reduce((a, s) => a + s.shopShippingDiscount, 0),
       total: totals.total,
       problems,
       voucherErrors,
@@ -1122,6 +1150,7 @@ function diff(before: CheckoutData, now: CheckoutData): string[] {
         s.platformDiscount,
         s.shippingFee,
         s.shippingDiscount ?? 0,
+        s.shopShippingDiscount ?? 0,
         s.total,
       ]),
     );

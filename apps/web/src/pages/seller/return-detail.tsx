@@ -28,7 +28,7 @@ import { API, api } from '@/lib/api';
 import type { ReturnRequest } from '@/lib/after-sales-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { sellerOrdersKey } from './orders';
+import { sellerOrdersKey } from './orders-key';
 import { sellerReturnsKey } from './returns';
 
 type Dialog = null | 'ACCEPT' | 'REJECT' | 'INSPECT';

@@ -78,6 +78,8 @@ export interface EarningView {
   commission: number;
   /** Hoa hồng được trả lại cho shop do trả hàng (P7) */
   returnCommissionReversed: number;
+  /** Phần phí ship shop chịu (SHP-10), đã trừ trong sellerAmount */
+  shopShippingDiscount: number;
   sellerAmount: number;
   /** Đã hoàn cho người mua do trả hàng (P5) */
   returnRefund: number;
@@ -259,6 +261,7 @@ export class SellerWalletService {
         platformFee: e.platformFee,
         commission: e.commission,
         returnCommissionReversed: e.returnCommissionReversed,
+        shopShippingDiscount: e.shopShippingDiscount,
         sellerAmount: e.sellerAmount,
         returnRefund: e.returnRefund,
         returnDeduction: e.returnDeduction,

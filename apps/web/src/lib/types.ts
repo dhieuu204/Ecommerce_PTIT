@@ -78,6 +78,14 @@ export interface ShopView {
   suspendReason: string | null;
   /** Shop nhận thanh toán khi nhận hàng (COD) */
   codEnabled: boolean;
+  /** Tạm nghỉ (SHP-09); vacationActive đã tính ngày mở lại */
+  onVacation: boolean;
+  vacationActive: boolean;
+  vacationNote: string | null;
+  vacationUntil: string | null;
+  /** Miễn phí ship do shop chịu (SHP-10) */
+  freeShipMinOrder: number | null;
+  freeShipMax: number | null;
   createdAt: string;
 }
 

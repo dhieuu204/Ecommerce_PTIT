@@ -19,6 +19,7 @@ export function cartErrorText(error: unknown): { title: string; description?: st
         title: 'Đây là sản phẩm của shop bạn.',
         description: 'Bạn không thể tự mua hàng của shop mình.',
       };
+    case 'SHOP_ON_VACATION':
     case 'PRODUCT_UNAVAILABLE':
       return { title: 'Sản phẩm này hiện không còn bán.' };
     case 'CART_FULL':

@@ -13,6 +13,8 @@ export interface EarningAmounts {
   sellerAmount: number;
   /** Hoa hồng CTV chụp lúc đặt (P7); thiếu = 0 */
   commission?: number;
+  /** Phần phí ship shop chịu (SHP-10), đã trừ trong sellerAmount; thiếu = 0. Trả hàng không được hoàn khoản này */
+  shopShippingDiscount?: number;
 }
 
 /** Kết quả yêu cầu trả hàng nhận qua return.resolved */
@@ -72,7 +74,9 @@ export function settleReturn(e: EarningAmounts, r: ReturnRefundInput): ReturnSet
         : Math.floor((commissionBase * r.refundAmount) / r.maxRefundAmount);
   const newCommission = commission - commissionReduction;
   const newSellerAmount =
-    baseReduction === 0 ? e.sellerAmount : Math.max(0, newBase - newPlatformFee - newCommission);
+    baseReduction === 0
+      ? e.sellerAmount
+      : Math.max(0, newBase - newPlatformFee - newCommission - (e.shopShippingDiscount ?? 0));
   return {
     baseReduction,
     newPlatformFee,

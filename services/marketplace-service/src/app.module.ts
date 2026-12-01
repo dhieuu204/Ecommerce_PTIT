@@ -6,6 +6,7 @@ import { CoreModule } from './core.module';
 import { HealthController } from './health/health.controller';
 import { LocationsModule } from './locations/locations.module';
 import { PrismaService } from './prisma.service';
+import { ShopPageModule } from './shop-page/shop-page.module';
 import { ShopsModule } from './shops/shops.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { CartModule } from './cart/cart.module';
@@ -73,6 +74,8 @@ import { AssistantModule } from './assistant/assistant.module';
     SiteModule,
     ProductsModule,
     ReportsModule,
+    // Trang shop dạng khối, nhóm hàng (SHP-08): trước CatalogModule để /shops/me/groups vào đúng chỗ
+    ShopPageModule,
     // Sau ShopsModule: GET /shops/{shopId} (công khai) không được che GET /shops/me
     CatalogModule,
     // P6: đánh giá (ENG-01, ENG-02), theo dõi shop và thả tim (ENG-03)

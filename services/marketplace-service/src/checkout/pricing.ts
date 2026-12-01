@@ -61,11 +61,22 @@ export interface ShopAmounts {
   shippingFee: number;
   /** Phần mã miễn phí vận chuyển của đơn con (VCH-04), mặc định 0 */
   shippingDiscount?: number;
+  /** Phần phí ship shop chịu (SHP-10), mặc định 0 */
+  shopShippingDiscount?: number;
+}
+
+/** Phí ship người mua thực trả của đơn con: trừ phần shop chịu (SHP-10) và phần mã miễn phí vận chuyển (VCH-04) */
+export function buyerShippingFee(so: {
+  shippingFee: number;
+  shopShippingDiscount: number;
+  shippingDiscount: number;
+}): number {
+  return so.shippingFee - so.shopShippingDiscount - so.shippingDiscount;
 }
 
 export interface ShopTotals extends ShopAmounts {
   platformDiscount: number;
-  /** Buyer trả cho đơn con = subtotal - shopDiscount - platformDiscount + shippingFee - shippingDiscount */
+  /** Buyer trả = subtotal - shopDiscount - platformDiscount + shippingFee - shopShippingDiscount - shippingDiscount */
   total: number;
 }
 
@@ -84,7 +95,13 @@ export function applyPlatformVoucher(
     return {
       ...s,
       platformDiscount: pd,
-      total: s.subtotal - s.shopDiscount - pd + s.shippingFee - (s.shippingDiscount ?? 0),
+      total:
+        s.subtotal -
+        s.shopDiscount -
+        pd +
+        s.shippingFee -
+        (s.shopShippingDiscount ?? 0) -
+        (s.shippingDiscount ?? 0),
     };
   });
   return { shops: result, total: result.reduce((a, s) => a + s.total, 0) };

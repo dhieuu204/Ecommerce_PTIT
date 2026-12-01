@@ -24,6 +24,9 @@ export const returnImagePrefix = (userId: string) => `return-images/${userId}/`;
 /** Thư mục ảnh đánh giá của một người, bucket công khai; khi gửi đánh giá kiểm ảnh nằm trong đây (P6: ENG-01). */
 export const reviewImagePrefix = (userId: string) => `review-images/${userId}/`;
 
+/** Thư mục ảnh khối trang shop của một người; khi lưu khối kiểm ảnh nằm trong đây (SHP-08) */
+export const shopPagePrefix = (userId: string) => `shop-pages/${userId}/`;
+
 /** Thư mục ảnh banner trang chủ; khi lưu banner kiểm ảnh nằm trong đây (ADM-03) */
 export const BANNER_IMAGE_PREFIX = 'banners/';
 
@@ -92,6 +95,25 @@ export class UploadsController {
       this.config.coverMaxMb,
       'Vui lòng chọn ảnh bìa.',
     );
+  }
+
+  /** Tải ảnh cho khối trang shop: JPG/PNG/WebP, tối đa 3 MB. Chỉ chủ shop đã được duyệt (SHP-08) */
+  @Post('shop-page-image')
+  @HttpCode(201)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+  })
+  @ApiResponse({ status: 400, description: 'FILE_REQUIRED, INVALID_IMAGE hoặc FILE_TOO_LARGE' })
+  @ApiResponse({ status: 409, description: 'SHOP_NOT_ACTIVE: shop chưa được duyệt' })
+  @ApiResponse({ status: 503, description: 'STORAGE_UNAVAILABLE: chưa lưu được ảnh' })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: HARD_LIMIT_BYTES, files: 1 } }))
+  async shopPageImage(
+    @CurrentUser() user: AuthUser,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<{ url: string }> {
+    await requireSellerShop(this.prisma, user.id);
+    return this.save(file, shopPagePrefix(user.id), this.config.coverMaxMb, 'Vui lòng chọn ảnh.');
   }
 
   /**

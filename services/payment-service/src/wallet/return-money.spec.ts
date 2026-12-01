@@ -40,6 +40,25 @@ describe('Tiền seller sau trả hàng (REF-02, FIN-03)', () => {
     expect(s).toMatchObject({ newSellerAmount: 0, deduction: 384_750, feeReversed: 20_250 });
   });
 
+  it('shop tự miễn phí ship (SHP-10): trả một phần vẫn bị trừ khoản đã chịu, trả hết không âm', () => {
+    const free: EarningAmounts = { ...e, sellerAmount: 354_750, shopShippingDiscount: 30_000 };
+    const part = settleReturn(free, {
+      refundAmount: 180_000,
+      maxRefundAmount: 180_000,
+      sellerBase: 180_000,
+      platformCovers: false,
+    });
+    // Còn 225.000 − phí 11.250 − 30.000 phí ship đã chịu
+    expect(part).toMatchObject({ newSellerAmount: 183_750, deduction: 171_000 });
+    const all = settleReturn(free, {
+      refundAmount: 375_000,
+      maxRefundAmount: 375_000,
+      sellerBase: 405_000,
+      platformCovers: false,
+    });
+    expect(all).toMatchObject({ newSellerAmount: 0, deduction: 354_750 });
+  });
+
   it('admin hoàn một phần: bớt theo tỉ lệ, làm tròn xuống', () => {
     // Hoàn 50.000 / tối đa 180.000 → bớt ⌊180.000 × 50/180⌋ = 50.000
     const s = settleReturn(e, {

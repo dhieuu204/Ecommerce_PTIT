@@ -34,7 +34,9 @@ export interface PlacedShopOrder {
    * này: coi là 0
    */
   shippingDiscount?: number;
-  /** Buyer trả cho đơn con này = subtotal - shopDiscount - platformDiscount + shippingFee - shippingDiscount */
+  /** Phần phí ship shop chịu (SHP-10), trừ vào tiền shop nhận. Sự kiện cũ không có: coi là 0 */
+  shopShippingDiscount?: number;
+  /** Buyer trả = subtotal - shopDiscount - platformDiscount + shippingFee - shopShippingDiscount - shippingDiscount */
   total: number;
   items: PlacedOrderItem[];
   /**

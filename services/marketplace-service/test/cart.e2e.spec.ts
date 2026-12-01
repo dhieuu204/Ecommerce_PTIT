@@ -79,7 +79,13 @@ describeDb('Giỏ hàng (CRT-01)', () => {
     expect(await cart()).toEqual({
       shops: [
         {
-          shop: { id: shop.id, name: 'Shop Điện Thoại', logoUrl: shop.logoUrl },
+          shop: {
+            id: shop.id,
+            name: 'Shop Điện Thoại',
+            logoUrl: shop.logoUrl,
+            vacation: null,
+            freeShip: null,
+          },
           items: [
             {
               id: first.body.itemId,

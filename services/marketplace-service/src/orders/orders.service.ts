@@ -77,6 +77,8 @@ export interface ShopOrderView {
   shippingFeeSource: string;
   /** Phần mã miễn phí vận chuyển (VCH-04, sàn chịu) */
   shippingDiscount: number;
+  /** Phần phí ship shop chịu (SHP-10) */
+  shopShippingDiscount: number;
   total: number;
   /** Số GHN thu hộ (COD) */
   codAmount: number;
@@ -133,6 +135,8 @@ export interface OrderView {
   platformDiscount: number;
   shippingFee: number;
   shippingDiscount: number;
+  /** Tổng phần phí ship các shop chịu (SHP-10) */
+  shopShippingDiscount: number;
   total: number;
   shopOrders: ShopOrderView[];
   /** Chỉ admin thấy */
@@ -162,6 +166,8 @@ export interface SellerOrderView {
   shippingFeeSource: string;
   /** Sàn giảm phí ship cho người mua (VCH-04): sàn chịu, không trừ tiền shop */
   shippingDiscount: number;
+  /** Shop chịu (SHP-10), đã trừ trong sellerAmount */
+  shopShippingDiscount: number;
   codAmount: number;
   /** Payment-service tính khi nhận đơn */
   platformFeeRate: number | null;
@@ -795,6 +801,7 @@ export class OrdersService {
       platformDiscount: o.platformDiscount,
       shippingFee: o.shippingFee,
       shippingDiscount: o.shippingDiscount,
+      shopShippingDiscount: o.shopOrders.reduce((a, so) => a + so.shopShippingDiscount, 0),
       total: o.total,
       shopOrders: (o.shopOrders as ShopOrderRow[]).map((so) => ({
         id: so.id,
@@ -808,6 +815,7 @@ export class OrdersService {
         shippingFee: so.shippingFee,
         shippingFeeSource: so.shippingFeeSource,
         shippingDiscount: so.shippingDiscount,
+        shopShippingDiscount: so.shopShippingDiscount,
         total: so.total,
         codAmount: so.codAmount,
         confirmBefore: so.confirmBefore,
@@ -870,6 +878,7 @@ export class OrdersService {
       shippingFee: so.shippingFee,
       shippingFeeSource: so.shippingFeeSource,
       shippingDiscount: so.shippingDiscount,
+      shopShippingDiscount: so.shopShippingDiscount,
       codAmount: so.codAmount,
       platformFeeRate: so.platformFeeRate,
       platformFee: so.platformFee,

@@ -354,6 +354,9 @@ export function AdminOrderDetailPage() {
               value={o.platformDiscount}
               minus
             />
+            {o.shopShippingDiscount > 0 && (
+              <MoneyRow label="Shop miễn phí vận chuyển" value={o.shopShippingDiscount} minus />
+            )}
             {o.shippingDiscount > 0 && (
               <MoneyRow
                 label="Giảm phí vận chuyển"

@@ -44,6 +44,8 @@ export interface SellerProductRow {
   updatedAt: Date;
   /** Hoa hồng cộng tác viên (P7, phần vạn); null = không bật */
   commissionRate: number | null;
+  /** Đang ghim lên đầu trang shop (SHP-08) */
+  pinned: boolean;
 }
 
 export interface CategoryRef {
@@ -219,6 +221,7 @@ export class ProductsService {
         categoryName: p.category.name,
         updatedAt: p.updatedAt,
         commissionRate: p.commissionRate,
+        pinned: p.pinnedAt !== null,
       };
     });
     return toPage(items, Number(countRows[0]?.total ?? 0), q);
@@ -452,6 +455,27 @@ export class ProductsService {
       );
     }
     return this.detail(shop.id, productId);
+  }
+
+  /** Ghim / bỏ ghim lên đầu trang shop (SHP-08), tối đa MAX_PINNED sản phẩm */
+  async setPinned(
+    user: AuthUser,
+    productId: string,
+    pinned: boolean,
+  ): Promise<{ id: string; pinned: boolean }> {
+    const shop = await requireSellerShop(this.prisma, user.id);
+    await this.prisma.$transaction(async (tx) => {
+      await lockPins(tx, shop.id);
+      const p = await tx.product.findFirst({ where: { id: productId, shopId: shop.id } });
+      if (!p) throw notFound();
+      if (pinned === (p.pinnedAt !== null)) return;
+      if (pinned) await assertPinRoom(tx, shop.id, 1);
+      await tx.product.update({
+        where: { id: productId },
+        data: { pinnedAt: pinned ? new Date() : null, updatedAt: p.updatedAt },
+      });
+    });
+    return { id: productId, pinned };
   }
 
   /**
@@ -806,6 +830,29 @@ export class ProductsService {
       variants,
       images,
     };
+  }
+}
+
+/** Mỗi shop ghim tối đa bao nhiêu sản phẩm */
+const MAX_PINNED = 20;
+
+/** Các lần ghim của một shop chạy lần lượt để không vượt giới hạn */
+export async function lockPins(tx: Prisma.TransactionClient, shopId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pins:${shopId}`}))`;
+}
+
+export async function assertPinRoom(
+  tx: Prisma.TransactionClient,
+  shopId: string,
+  adding: number,
+): Promise<void> {
+  const now = await tx.product.count({ where: { shopId, pinnedAt: { not: null } } });
+  if (now + adding > MAX_PINNED) {
+    throw new AppError(
+      409,
+      'TOO_MANY_PINNED',
+      `Mỗi shop ghim tối đa ${MAX_PINNED} sản phẩm, hãy bỏ ghim bớt.`,
+    );
   }
 }
 

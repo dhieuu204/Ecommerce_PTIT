@@ -67,12 +67,14 @@ model SellerEarning {
   shippingFee              Int           @map("shipping_fee")
   /// Phần mã miễn phí vận chuyển của đơn con (VCH-04): sàn chịu, không trừ vào tiền seller
   shippingDiscount         Int           @default(0) @map("shipping_discount")
-  /// Buyer trả cho đơn con = subtotal - shopDiscount - platformDiscount + shippingFee - shippingDiscount
+  /// Phần phí ship shop chịu (SHP-10): trừ vào tiền seller nhận
+  shopShippingDiscount     Int           @default(0) @map("shop_shipping_discount")
+  /// Buyer trả cho đơn con = subtotal - shopDiscount - platformDiscount + shippingFee - shopShippingDiscount - shippingDiscount
   buyerPaid                Int           @map("buyer_paid")
   /// Phí sàn theo phần vạn (500 = 5%), chụp lúc nhận đơn
   platformFeeRate          Int           @map("platform_fee_rate")
   platformFee              Int           @map("platform_fee")
-  /// Seller nhận = subtotal - shopDiscount - platformFee
+  /// Seller nhận = subtotal - shopDiscount - platformFee - commission - shopShippingDiscount
   sellerAmount             Int           @map("seller_amount")
   status                   EarningStatus @default(UNPAID)
   /// Trống với đơn COD (không có hạn thanh toán)

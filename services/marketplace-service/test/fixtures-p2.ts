@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PrismaService } from '../src/prisma.service';
-import type { Product, ProductVariant, Shop } from '../generated/prisma';
+import type { Prisma, Product, ProductVariant, Shop } from '../generated/prisma';
 
 /**
  * Dữ liệu mẫu P2 ghi thẳng vào database (không qua API sản phẩm), để test giỏ hàng, voucher,
@@ -14,7 +14,7 @@ const next = () => `${Date.now().toString(36)}${(seq++).toString(36)}`;
 export async function makeShop(
   prisma: PrismaService,
   ownerId: string,
-  overrides: Partial<Shop> = {},
+  overrides: Partial<Prisma.ShopUncheckedCreateInput> = {},
 ): Promise<Shop> {
   const name = overrides.name ?? `Shop ${next()}`;
   const shop = await prisma.shop.create({

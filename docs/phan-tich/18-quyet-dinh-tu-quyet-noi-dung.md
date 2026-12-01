@@ -75,3 +75,16 @@ Kiểm thử: mỗi đợt có test tự động riêng. **Sheet test cho ngư�
 8. Từ khóa tìm kiếm khớp cả tên thương hiệu của sản phẩm (tìm "sony" ra máy PlayStation không có chữ Sony trong tên).
 9. Tên danh mục ở ô "Mua theo danh mục" hiện đủ tối đa 2 dòng, bỏ tên ngắn viết cứng "Đồng hồ".
 10. Thương hiệu và thông số thuộc bộ quyền `MODERATION` như danh mục.
+
+## 8. Điểm Claude tự quyết khi code đợt 4 (chủ đồ án có thể đổi)
+
+1. Tạm nghỉ: hàng vẫn hiện và tìm được, chỉ không đặt được; đơn đã đặt vẫn phải giao. Tới ngày mở lại thì tự bán, không cần tắt tay.
+2. Miễn phí ship: mức tối thiểu tính trên tiền hàng **sau voucher shop**; shop đặt được mức chịu tối đa mỗi đơn. Đơn rất nhỏ mà tiền còn lại sau phí sàn và hoa hồng không đủ trừ thì phần lẻ sàn chịu, tính vào trợ giá phí ship trong báo cáo. Trả hết cả đơn thì tiền shop về 0, không âm.
+3. Giao thất bại, hủy đơn: shop không mất khoản này vì chưa ghi tiền; người mua được hoàn đúng tiền hàng.
+4. Trả hàng làm tiền shop về 0 nhưng CTV còn hoa hồng của món không trả: đơn con vẫn chờ hoàn tất để chuyển hoa hồng cho CTV (trước đây sẽ đóng luôn).
+5. Trang shop dùng 5 loại khối: mã giảm giá, danh mục, hàng sản phẩm (theo danh mục, hàng ghim, nhóm, tự chọn), ảnh, đoạn chữ. Ảnh chỉ dẫn tới trang trong sàn.
+6. Ghim tối đa 20 sản phẩm; mỗi shop 30 nhóm, mỗi nhóm 200 sản phẩm.
+7. Tăng giảm giá hàng loạt làm tròn tới nghìn đồng; giá gốc không còn lớn hơn giá bán thì bỏ. Giá Flash Sale đã đăng ký giữ nguyên, giá bán xuống thấp hơn thì Flash không áp.
+8. File Excel tự viết (không thêm thư viện), đã đọc lại bằng exceljs để kiểm. Không ghi số điện thoại người nhận vào file.
+9. Chat tự động: thứ tự ưu tiên câu hỏi thường gặp, rồi tạm nghỉ/ngoài giờ, rồi lời chào; chào lại sau 24 giờ, nhắc ngoài giờ lại sau 6 giờ. Nhãn tự động lưu trong cột `card` có sẵn, không thêm cột.
+10. Nhãn "Chính hãng" trên ảnh trang sản phẩm trước đây hiện cho **mọi** sản phẩm, nay chỉ hiện khi shop có nhãn của sàn (SHP-05).

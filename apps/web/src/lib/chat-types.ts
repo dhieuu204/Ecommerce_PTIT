@@ -37,6 +37,8 @@ export interface ChatMessage {
   /** Ảnh trong bucket riêng tư, xem qua GET /chat-images/... (khóa = đường dẫn) */
   imageKey: string | null;
   card: ProductCard | OrderCard | null;
+  /** Tin shop trả lời tự động (SHP-11) */
+  auto: boolean;
   clientKey: string;
   createdAt: string;
 }
@@ -51,7 +53,14 @@ export interface Conversation {
   id: string;
   /** Vai của tôi trong cuộc trò chuyện */
   role: ChatRole;
-  shop: { id: string; name: string; logoUrl: string | null; suspended: boolean };
+  shop: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    suspended: boolean;
+    /** Câu hỏi thường gặp để người mua hỏi nhanh (SHP-11) */
+    faqs: string[];
+  };
   buyer: { id: string; name: string };
   lastMessageAt: string | null;
   lastMessagePreview: string | null;
