@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { UserAvatar } from '@/components/user-avatar';
 import { API, api } from '@/lib/api';
 import type { SellerReview, SellerReviewPage } from '@/lib/engagement-types';
 import { formatDateTime } from '@/lib/format';
@@ -267,7 +268,14 @@ function ReviewRow({ review: r, onReply }: { review: SellerReview; onReply: () =
       <div className="min-w-0 flex-1 text-sm">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Stars value={r.rating} starClassName="size-4" />
-          <span className="font-medium text-ink">{r.buyerName}</span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+            <UserAvatar
+              name={r.buyerName.slice(0, 1)}
+              src={r.buyerAvatar}
+              className="size-5 text-[10px] ring-0"
+            />
+            {r.buyerName}
+          </span>
           <span className="text-xs text-ink/50">
             {formatDateTime(r.createdAt)}
             {r.edited && ' · Đã sửa'} ·{' '}

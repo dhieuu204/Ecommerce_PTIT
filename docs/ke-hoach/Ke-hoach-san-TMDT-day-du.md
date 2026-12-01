@@ -87,6 +87,8 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | ACC-03 | Quên/đổi mật khẩu | Người có tài khoản | U | P1 | Token dùng một lần, có hạn; không đổi mật khẩu chỉ dựa vào email được nhập. |
 | ACC-04 | Hồ sơ và sổ địa chỉ | Buyer/Seller | U | P1 | Sửa được thông tin của mình; đơn đã đặt giữ snapshot địa chỉ cũ. |
 | ACC-05 | Role và bộ quyền admin | Admin | U | P1 | API chặn truy cập sai quyền/sai chủ; cấp/thu hồi quyền có nhật ký. |
+| ACC-06 | Ảnh đại diện | Mọi người dùng | U, M, web | Sau P7 | Chỉ nhận ảnh chính mình tải lên kho ảnh của sàn; ảnh hiện ở header, hồ sơ, đánh giá và chat; sự kiện tới sai thứ tự không làm hiện ảnh cũ. |
+| ACC-07 | Đổi email đăng nhập | Mọi người dùng | U, web | Sau P7 | Nhập lại mật khẩu (nếu có); mã gửi tới cả email cũ và email mới, đủ hai mã mới đổi; email đã có người dùng thì chặn; đổi xong đăng xuất thiết bị khác và báo về email cũ. |
 | SHP-01 | Đăng ký shop | Seller | M | P1 | Lưu hồ sơ chờ duyệt và tạo yêu cầu ở A có thể retry mà không trùng. |
 | SHP-02 | Duyệt/từ chối shop | Admin kiểm duyệt | A | P1 | Có lý do/người duyệt; M chỉ áp quyết định đúng phiên bản hồ sơ. |
 | SHP-03 | Hồ sơ, địa chỉ lấy/trả hàng | Seller | M | P1 | Seller chỉ sửa shop mình; thông tin cần cho vận chuyển được kiểm tra. |
@@ -124,6 +126,7 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | VCH-01 | Voucher shop/sàn | Seller/Admin | M | P2–P3 | Giới hạn quyền tạo, hiệu lực, điều kiện, mức giảm; xác định bên chịu chi phí. |
 | VCH-02 | Xem/lưu/áp mã | Buyer | M | P3 | Backend tính lại; lượt dùng/ngân sách giới hạn không bị vượt khi nhiều người đặt đồng thời. |
 | VCH-03 | Phân bổ và hoàn voucher | Hệ thống | M | P3, P5 | P3 hủy theo đơn con, P5 theo phần trả; làm tròn đúng và gửi dữ liệu đảo trợ giá cho P. |
+| VCH-05 | Kho voucher | Buyer | M, web | Sau P7 | Lưu voucher từ trang chủ, trang shop, trang sản phẩm, giỏ hoặc nhập mã; checkout chỉ tự áp mã đã lưu, mã chưa lưu có nút "Lưu và dùng", gõ mã thì tự lưu; kho chia còn dùng được, đã dùng, hết hiệu lực. |
 | VCH-04 | Voucher miễn phí vận chuyển | Admin/Buyer | M, P | Sau P7 | Admin `FINANCE` tạo mã giảm phí ship tối đa X; mỗi đơn dùng thêm 1 mã này ngoài voucher sàn; chia theo phí ship từng đơn con, không vượt phí; sàn chịu, tiền seller không đổi; hoàn tiền, đối soát COD, báo cáo tính đúng phần giảm (`docs/phan-tich/16`). |
 | FLS-01 | Shop đăng ký Flash Sale | Seller | M | Sau P7 | Khung giờ cố định mỗi ngày; giá Flash thấp hơn giá bán ít nhất 10% (cấu hình), số suất không vượt tồn; sửa/bỏ được trước giờ bắt đầu (`docs/phan-tich/16`). |
 | FLS-02 | Mua giá Flash Sale | Buyer | M | Sau P7 | Giỏ và đơn tính đúng giá Flash; không bán quá số suất khi đặt đồng thời; mỗi người tối đa N món (cấu hình); vượt thì cả dòng giá thường; hủy đơn trả suất. |
@@ -138,6 +141,9 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | ORD-03 | Seller xác nhận/từ chối | Seller | M | P3–P4 | Chỉ xử lý khi tiền/COD và kiểm tra đơn đủ điều kiện; có lý do, timeout và cách xử lý tồn/tiền. |
 | ORD-04 | Hết hạn thanh toán/xác nhận | Hệ thống | M | P3 | Job chạy lại không hủy/hoàn tồn trùng; cạnh tranh với callback/bàn giao được kiểm soát. |
 | ORD-05 | Hủy trước bàn giao | Buyer/Seller/Admin | M | P3 | Đúng quyền/chính sách, không hủy thành công đồng thời với bàn giao; gửi P hoàn khoản đã thu. |
+| ORD-06 | Mua lại | Buyer | M, web | Sau P7 | Đơn con đã xong việc thêm lại vào giỏ với giá hiện tại, không quá số còn bán được; món ngừng bán, hết hàng, shop tạm nghỉ thì báo lý do. |
+| ORD-07 | Lời nhắn cho shop | Buyer, Seller | M, web | Sau P7 | Mỗi shop trong đơn một lời nhắn tối đa 200 ký tự; shop thấy ở danh sách, chi tiết đơn và file Excel. |
+| ORD-08 | Tìm trong đơn mua | Buyer | M, web | Sau P7 | Tìm theo mã đơn, tên shop, tên sản phẩm, gõ có dấu hay không dấu đều ra; chỉ trong đơn của mình. |
 | RSK-01 | Kiểm tra đơn theo luật | Hệ thống/Admin | A | P3 | Có kết quả rõ, ngưỡng/timeout đã chốt; M không tự duyệt đơn vì A chưa trả lời. |
 
 ### 5.4. Thanh toán và hoàn tiền

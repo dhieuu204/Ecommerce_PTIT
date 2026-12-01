@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsDateString,
+  IsEmail,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -45,6 +46,39 @@ export class UpdateProfileDto {
   @ValidateIf((_o, v) => v !== null && v !== undefined)
   @IsIn(GENDERS, { message: 'Giới tính không hợp lệ.' })
   gender?: (typeof GENDERS)[number] | null;
+
+  /** Ảnh đại diện: đường dẫn trả về từ marketplace POST /uploads/avatar; null = gỡ ảnh (ACC-06) */
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf((_o, v) => v !== null && v !== undefined)
+  @IsString({ message: 'Ảnh đại diện không hợp lệ.' })
+  @MaxLength(500, { message: 'Ảnh đại diện không hợp lệ.' })
+  avatarUrl?: string | null;
+}
+
+const lower = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+/** Bắt đầu đổi email (ACC-07): gửi mã tới email đang dùng và email mới */
+export class StartEmailChangeDto {
+  @Transform(lower)
+  @IsEmail({}, { message: 'Email không hợp lệ.' })
+  @MaxLength(254, { message: 'Email tối đa 254 ký tự.' })
+  newEmail!: string;
+
+  /** Mật khẩu hiện tại; tài khoản chỉ đăng nhập bằng Google thì bỏ trống */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  password?: string;
+}
+
+/** Nhập hai mã 6 số đã gửi tới email cũ và email mới */
+export class ConfirmEmailChangeDto {
+  @Matches(/^\d{6}$/, { message: 'Mã gồm 6 chữ số.' })
+  oldCode!: string;
+
+  @Matches(/^\d{6}$/, { message: 'Mã gồm 6 chữ số.' })
+  newCode!: string;
 }
 
 export class ChangePasswordDto {

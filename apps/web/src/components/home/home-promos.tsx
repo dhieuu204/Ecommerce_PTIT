@@ -1,9 +1,8 @@
 import { IconBuildingStore, IconCheck } from '@tabler/icons-react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { Link } from 'react-router';
-import { toast } from 'sonner';
 import { useProductSearch } from '@/components/catalog/browse-query';
+import { useSavedVouchers } from '@/hooks/use-saved-vouchers';
 import { dayMonth, shortValue } from '@/components/catalog/voucher-ticket';
 import { Skeleton } from '@/components/ui/skeleton';
 import { HOME_BEST_SELLING } from './home-sections';
@@ -91,28 +90,20 @@ function Ticket({
  * Vé voucher: cuống cam ghi mức giảm, thân ghi điều kiện, shop (hoặc "Mọi shop" với voucher sàn) và hạn
  * dùng, nút "Lưu" trong vé. Voucher sàn có nhãn gập góc "Voucher sàn"; mã miễn phí vận chuyển (VCH-04) cuống
  * xanh ngọc, nhãn "Mã vận chuyển".
- * "Lưu" = sao chép mã: bước thanh toán tự chọn voucher tốt nhất và cho đổi voucher, nên không cần kho
- * voucher đã lưu riêng.
+ * "Lưu" = cất vào kho voucher (VCH-05): bước thanh toán tự áp mã đã lưu giảm nhiều nhất.
  */
 function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string } | null }) {
-  const [saved, setSaved] = useState(false);
+  const wallet = useSavedVouchers();
+  const saved = wallet.isSaved(v.id);
   const expiry = expiryText(v.endAt);
   const ship = v.discountType === 'SHIPPING';
-  const save = async () => {
-    try {
-      await navigator.clipboard.writeText(v.code);
-      setSaved(true);
-      toast.success(`Đã lưu mã ${v.code}`, {
-        description: shop
-          ? `Dùng khi thanh toán đơn của ${shop.name}.`
-          : ship
-            ? 'Dùng cho đơn của mọi shop, chọn ở mục Mã miễn phí vận chuyển khi thanh toán.'
-            : 'Dùng cho đơn của mọi shop, chọn ở mục Voucher sàn khi thanh toán.',
-      });
-    } catch {
-      toast.error(`Không lưu được. Mã voucher là ${v.code}.`);
-    }
-  };
+  const save = () =>
+    wallet.save(
+      v,
+      shop
+        ? `Tự áp khi thanh toán đơn của ${shop.name} đủ điều kiện.`
+        : 'Tự áp khi thanh toán đơn đủ điều kiện, ở mọi shop.',
+    );
 
   return (
     <Ticket
@@ -174,9 +165,10 @@ function VoucherCard({ v, shop }: { v: Voucher; shop: { id: string; name: string
         <button
           type="button"
           onClick={() => void save()}
+          disabled={saved || wallet.pending === v.id}
           aria-label={saved ? `Đã lưu mã ${v.code}` : `Lưu mã ${v.code}`}
           className={cn(
-            'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-champagne focus-visible:outline-none active:scale-[0.96]',
+            'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-champagne focus-visible:outline-none active:scale-[0.96] disabled:active:scale-100',
             saved ? 'border border-navy/30 text-navy' : 'bg-navy text-white hover:bg-navy-900',
           )}
         >

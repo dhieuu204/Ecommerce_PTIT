@@ -36,8 +36,11 @@ describeDb('Mã miễn phí vận chuyển (VCH-04)', () => {
   });
 
   const auth = (u: User) => ({ Authorization: `Bearer ${u.token}` });
-  const shipVoucher = (data: Partial<{ code: string; value: number; minOrder: number }> = {}) =>
-    t.prisma.voucher.create({
+  /** Mã miễn phí vận chuyển, lưu sẵn trong kho của người mua (checkout chỉ tự áp mã đã lưu, VCH-05) */
+  const shipVoucher = async (
+    data: Partial<{ code: string; value: number; minOrder: number }> = {},
+  ) => {
+    const v = await t.prisma.voucher.create({
       data: {
         shopId: null,
         code: data.code ?? `FS${Math.floor(Math.random() * 1e6)}`,
@@ -52,6 +55,9 @@ describeDb('Mã miễn phí vận chuyển (VCH-04)', () => {
         createdBy: randomUUID(),
       },
     });
+    await t.prisma.savedVoucher.create({ data: { userId: buyer.id, voucherId: v.id } });
+    return v;
+  };
   async function addToCart(variantId: string) {
     const res = await t
       .http()

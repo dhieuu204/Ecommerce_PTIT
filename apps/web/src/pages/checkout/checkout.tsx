@@ -161,6 +161,8 @@ export function CheckoutPage() {
   /** Số thay đổi số lượng/phân loại chưa lưu xong: còn thì chưa cho đặt hàng */
   const [saving, setSaving] = useState(0);
   const [switching, setSwitching] = useState<string | null>(null);
+  /** Lời nhắn cho từng shop (ORD-07), gửi kèm lúc đặt hàng */
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const trackSaving = useCallback((delta: 1 | -1) => setSaving((n) => n + delta), []);
 
   const data = preview.data;
@@ -268,7 +270,13 @@ export function CheckoutPage() {
       order = await api<PlacedOrder>(`${API.market}/orders`, {
         method: 'POST',
         // P7: lượt bấm link cộng tác viên còn hạn (đơn có CTV thì shop trả hoa hồng, người mua không đổi gì)
-        body: { checkoutId: data.checkoutId, affiliateClickIds: affiliateClickIds() },
+        body: {
+          checkoutId: data.checkoutId,
+          affiliateClickIds: affiliateClickIds(),
+          notes: data.shops
+            .map((s) => ({ shopId: s.shop.id, note: (notes[s.shop.id] ?? '').trim() }))
+            .filter((n) => n.note),
+        },
       });
     } catch (e) {
       setPlacing(null);
@@ -402,6 +410,8 @@ export function CheckoutPage() {
               error={voucherErrors.find((v) => v.shopId === s.shop.id)?.message}
               onVoucher={() => setVoucherFor(s)}
               edit={edit}
+              note={notes[s.shop.id] ?? ''}
+              onNote={(note) => setNotes((n) => ({ ...n, [s.shop.id]: note }))}
             />
           ))}
 
@@ -981,11 +991,15 @@ function ShopBlock({
   error,
   onVoucher,
   edit,
+  note,
+  onNote,
 }: {
   shop: CheckoutShop;
   error?: string;
   onVoucher: () => void;
   edit: LineEdit;
+  note: string;
+  onNote: (note: string) => void;
 }) {
   const eligible = shop.vouchers.filter((v) => v.eligible).length;
   const quantity = shop.items.reduce((a, i) => a + i.quantity, 0);
@@ -1044,6 +1058,17 @@ function ShopBlock({
           </div>
           {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
         </div>
+
+        <label className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 lg:px-5">
+          <span className="shrink-0 text-charcoal">Lời nhắn</span>
+          <input
+            value={note}
+            onChange={(e) => onNote(e.target.value)}
+            maxLength={200}
+            placeholder="Lưu ý cho shop, ví dụ giờ nhận hàng"
+            className="h-9 w-full min-w-0 rounded-lg border border-ink/15 bg-card px-3 text-sm outline-none placeholder:text-ink/40 focus:border-navy/50 focus:ring-2 focus:ring-champagne/30 sm:max-w-md"
+          />
+        </label>
 
         <div className="flex items-center justify-between gap-3 px-4 py-3 lg:px-5">
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-charcoal">

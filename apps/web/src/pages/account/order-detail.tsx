@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatWithShopButton } from '@/components/chat/chat-with-shop-button';
+import { REORDERABLE, ReorderButton } from '@/components/orders/reorder-button';
 import { LoadError } from '@/components/console/empty-state';
 import { ShopLogo } from '@/components/console/shop-logo';
 import {
@@ -592,6 +593,9 @@ function ShopOrderCard({
           </p>
         )}
         <DeliveryNote so={so} cod={cod} />
+        {so.buyerNote && (
+          <p className={cn(NOTE, 'bg-page text-ink/70')}>Lời nhắn cho shop: {so.buyerNote}</p>
+        )}
         {so.returnRequest && (
           <Link
             to={`/tai-khoan/tra-hang/${so.returnRequest.id}`}
@@ -674,6 +678,9 @@ function ShopOrderCard({
             </Button>
           )}
           <ReviewOrderButton status={so.status} />
+          {REORDERABLE.includes(so.status) && (
+            <ReorderButton shopOrderId={so.id} className="h-8 px-3" />
+          )}
           {so.canConfirmReceived && (
             <button
               type="button"

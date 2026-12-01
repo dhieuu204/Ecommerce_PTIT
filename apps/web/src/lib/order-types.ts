@@ -74,6 +74,8 @@ export interface VoucherOption {
   discount: number;
   eligible: boolean;
   reason: string | null;
+  /** Đã có trong kho voucher (VCH-05); chỉ mã đã lưu được tự áp */
+  saved: boolean;
 }
 
 export interface AppliedVoucher {
@@ -226,6 +228,8 @@ export interface ShopOrder {
   /** Phần phí ship shop chịu (SHP-10) */
   shopShippingDiscount: number;
   total: number;
+  /** Lời nhắn người mua gửi shop lúc đặt (ORD-07) */
+  buyerNote: string | null;
   codAmount: number;
   confirmBefore: string | null;
   confirmedAt: string | null;
@@ -302,6 +306,8 @@ export interface SellerOrder {
   checkStatus: 'PENDING' | 'PASSED' | 'REJECTED';
   buyerName: string;
   receiver: { name: string; phone: string; address: string };
+  /** Lời nhắn người mua gửi shop lúc đặt (ORD-07) */
+  buyerNote: string | null;
   items: OrderItem[];
   subtotal: number;
   shopVoucherCode: string | null;

@@ -69,6 +69,8 @@ describeDb('Shop tạm nghỉ (SHP-09) và tự miễn phí ship (SHP-10)', () =
         startAt: new Date(Date.now() - 3_600_000),
         endAt: new Date(Date.now() + 86_400_000),
         createdBy: randomUUID(),
+        // Lưu sẵn trong kho của người mua để checkout tự áp (VCH-05)
+        saves: { create: { userId: buyer.id } },
       },
     });
   const cart = async () =>
@@ -215,6 +217,7 @@ describeDb('Shop tạm nghỉ (SHP-09) và tự miễn phí ship (SHP-10)', () =
           startAt: new Date(Date.now() - 3_600_000),
           endAt: new Date(Date.now() + 86_400_000),
           createdBy: randomUUID(),
+          saves: { create: { userId: buyer.id } },
         },
       });
       expect((await preview()).body.shopShippingDiscount).toBe(0);

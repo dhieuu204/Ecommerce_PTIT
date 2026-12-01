@@ -6,7 +6,7 @@ import { PrismaService } from '../prisma.service';
 import { requireSellerShop } from '../products/seller-shop';
 import { OPEN_RETURN_STATUSES } from '../returns/return-state';
 import { ShipmentsService } from '../shipping/shipments.service';
-import type { Prisma, ReturnStatus, ShopOrderStatus } from '../../generated/prisma';
+import { Prisma, type ReturnStatus, type ShopOrderStatus } from '../../generated/prisma';
 import type {
   AdminOrdersQuery,
   BuyerOrdersQuery,
@@ -80,6 +80,8 @@ export interface ShopOrderView {
   /** Phần phí ship shop chịu (SHP-10) */
   shopShippingDiscount: number;
   total: number;
+  /** Lời nhắn người mua gửi shop lúc đặt (ORD-07) */
+  buyerNote: string | null;
   /** Số GHN thu hộ (COD) */
   codAmount: number;
   confirmBefore: Date | null;
@@ -157,6 +159,8 @@ export interface SellerOrderView {
   checkStatus: 'PENDING' | 'PASSED' | 'REJECTED';
   buyerName: string;
   receiver: { name: string; phone: string; address: string };
+  /** Lời nhắn người mua gửi shop lúc đặt (ORD-07) */
+  buyerNote: string | null;
   items: OrderItemView[];
   subtotal: number;
   shopVoucherCode: string | null;
@@ -305,7 +309,32 @@ export class OrdersService {
   // ===== Người mua =====
 
   async buyerList(userId: string, q: BuyerOrdersQuery): Promise<Page<OrderView>> {
-    return this.list({ buyerId: userId, ...tabWhere(q.tab) }, q, false);
+    const where: Prisma.OrderWhereInput = { buyerId: userId, ...tabWhere(q.tab) };
+    if (q.q) where.id = { in: await this.searchBuyerOrders(userId, q.q) };
+    return this.list(where, q, false);
+  }
+
+  /**
+   * Tìm đơn của người mua (ORD-08): mã đơn tổng/đơn con (bắt đầu bằng), tên shop hoặc tên sản phẩm (chứa,
+   * không phân biệt dấu). Trả tối đa 1.000 đơn khớp, phân trang ở bước sau.
+   */
+  private async searchBuyerOrders(userId: string, text: string): Promise<string[]> {
+    const esc = (s: string) => s.replace(/[\\%_]/g, '\\$&');
+    const code = `${esc(text.toUpperCase())}%`;
+    const words = `%${esc(text.toLowerCase())}%`;
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT DISTINCT o.id FROM orders o
+      JOIN shop_orders so ON so.order_id = o.id
+      WHERE o.buyer_id = ${userId}::uuid AND (
+        o.code LIKE ${code} OR so.code LIKE ${code}
+        OR f_unaccent(lower(so.shop_name)) LIKE f_unaccent(${words})
+        OR EXISTS (
+          SELECT 1 FROM order_items oi
+          WHERE oi.shop_order_id = so.id AND f_unaccent(lower(oi.product_name)) LIKE f_unaccent(${words})
+        )
+      )
+      LIMIT 1000`;
+    return rows.map((r) => r.id);
   }
 
   async buyerDetail(userId: string, orderId: string): Promise<OrderView> {
@@ -817,6 +846,7 @@ export class OrdersService {
         shippingDiscount: so.shippingDiscount,
         shopShippingDiscount: so.shopShippingDiscount,
         total: so.total,
+        buyerNote: so.buyerNote,
         codAmount: so.codAmount,
         confirmBefore: so.confirmBefore,
         confirmedAt: so.confirmedAt,
@@ -871,6 +901,7 @@ export class OrdersService {
         phone: so.order.receiverPhone,
         address: so.order.address,
       },
+      buyerNote: so.buyerNote,
       items: so.items.map(itemView),
       subtotal: so.subtotal,
       shopVoucherCode: so.shopVoucherCode,

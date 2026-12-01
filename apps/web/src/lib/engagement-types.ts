@@ -22,6 +22,8 @@ export interface ReviewSummary {
 export interface PublicReview {
   id: string;
   buyerName: string;
+  /** Ảnh đại diện hiện tại của người mua (ACC-06) */
+  buyerAvatar: string | null;
   rating: number;
   content: string;
   images: string[];

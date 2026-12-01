@@ -58,7 +58,7 @@ export function UserMenu({ tone = 'dark' }: { tone?: 'dark' | 'light' | 'shop' }
             tone === 'dark' ? 'text-white hover:bg-white/10' : 'text-ink hover:bg-ivory-200',
           )}
         >
-          <UserAvatar name={user.fullName} className="size-8 text-xs" />
+          <UserAvatar name={user.fullName} src={user.avatarUrl} className="size-8 text-xs" />
           <span className="hidden max-w-32 truncate font-medium md:inline">{user.fullName}</span>
         </DropdownMenuTrigger>
       )}

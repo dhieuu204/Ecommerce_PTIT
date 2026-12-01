@@ -66,6 +66,7 @@ import {
   type ShopApplicationSubmittedPayload,
   type ShopSuspensionDecidedPayload,
 } from './shop';
+import { USER_PROFILE_UPDATED, type UserProfileUpdatedPayload } from './user';
 
 export * from './affiliate';
 export * from './envelope';
@@ -75,6 +76,7 @@ export * from './order';
 export * from './payment';
 export * from './return';
 export * from './shop';
+export * from './user';
 
 /**
  * Bảng tra tên sự kiện → kiểu payload. Thêm sự kiện mới: khai báo payload ở file theo chủ đề,
@@ -109,6 +111,7 @@ export interface EventPayloads {
   [NOTIFICATION_CREATED]: NotificationCreatedPayload;
   [AFFILIATE_APPLICATION_SUBMITTED]: AffiliateApplicationSubmittedPayload;
   [AFFILIATE_DECIDED]: AffiliateDecidedPayload;
+  [USER_PROFILE_UPDATED]: UserProfileUpdatedPayload;
 }
 
 /** Phiên bản nội dung của sự kiện đã đổi kiểu không tương thích; sự kiện không có ở đây là version 1 */

@@ -120,6 +120,7 @@ export class OrdersBulkService {
         vnCell(so.deliveredAt),
         vnCell(so.completedAt),
         so.cancelReason,
+        i === 0 ? so.buyerNote : null,
       ]),
     );
     return buildXlsx(
@@ -145,6 +146,7 @@ export class OrdersBulkService {
         { header: 'Đã giao lúc', width: 17 },
         { header: 'Hoàn tất lúc', width: 17 },
         { header: 'Lý do hủy', width: 30 },
+        { header: 'Lời nhắn của người mua', width: 30 },
       ],
       data,
     );

@@ -11,7 +11,7 @@
  * Chạy lại không tạo trùng: shop đã có thì chỉ thêm sản phẩm demo còn thiếu (so theo tên).
  */
 import '../env';
-import { DEMO_SHOPS, type ShopApplicationData } from '@san/shared';
+import { DEMO_SHOPS, DEMO_USERS, type ShopApplicationData } from '@san/shared';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Prisma } from '../../generated/prisma';
@@ -34,6 +34,24 @@ const SYSTEM_ID = '00000000-0000-0000-0000-000000000000';
 /** Voucher demo chạy 90 ngày; chạy lại seed mà còn dưới 30 ngày thì gia hạn */
 const VOUCHER_DAYS = 90;
 const VOUCHER_MIN_LEFT_DAYS = 30;
+/**
+ * Bộ mã demo cũ (trước kho voucher VCH-05). Chạy seed thì kết thúc các mã này (giữ lại để đơn cũ vẫn xem được
+ * mã đã dùng) và tạo bộ mã mới bên dưới.
+ */
+const RETIRED_CODES = [
+  'TAOXANH500',
+  'GALAXY10',
+  'SAOVIET200',
+  'PHUKIEN15',
+  'MAYCU300',
+  'SAN100K',
+  'SAN5',
+  'FREESHIP30K',
+  'FREESHIP50K',
+  'SAN50K',
+];
+/** Mã người mua demo đã lưu sẵn trong kho voucher, để trình diễn checkout tự áp */
+const BUYER_SAVED_CODES = ['HK80K', 'HKSHIP25', 'TX300K', 'GH8'];
 /** Shop demo có nhãn "Chính hãng": đại lý lớn bán hàng chính hãng (Táo Xanh, Galaxy Hub, Sao Việt, Laptop Bách Khoa, Phương Nam) */
 const DEMO_OFFICIAL_SHOPS = ['A', 'B', 'C', 'E', 'L'] as const;
 
@@ -259,127 +277,7 @@ async function main() {
     }
     if (covers) console.log(`Đặt ảnh bìa cho ${covers} shop demo.`);
 
-    // Voucher: 2 voucher shop + 1 voucher sàn, chạy 30 ngày (P2 chỉ hiện, áp vào đơn ở P3)
-    const start = new Date();
-    const end = new Date(start.getTime() + VOUCHER_DAYS * DAY);
-    const vouchers = [
-      {
-        shopId: DEMO_SHOPS.A.id,
-        code: 'TAOXANH500',
-        name: 'Giảm 500.000đ đơn từ 15 triệu',
-        discountType: 'AMOUNT' as const,
-        value: 500_000,
-        maxDiscount: null,
-        minOrder: 15_000_000,
-        createdBy: DEMO_SHOPS.A.owner.id,
-      },
-      {
-        shopId: DEMO_SHOPS.B.id,
-        code: 'GALAXY10',
-        name: 'Giảm 10% tối đa 300.000đ',
-        discountType: 'PERCENT' as const,
-        value: 10,
-        maxDiscount: 300_000,
-        minOrder: 1_000_000,
-        createdBy: DEMO_SHOPS.B.owner.id,
-      },
-      {
-        shopId: DEMO_SHOPS.C.id,
-        code: 'SAOVIET200',
-        name: 'Giảm 200.000đ đơn từ 5 triệu',
-        discountType: 'AMOUNT' as const,
-        value: 200_000,
-        maxDiscount: null,
-        minOrder: 5_000_000,
-        createdBy: DEMO_SHOPS.C.owner.id,
-      },
-      {
-        shopId: DEMO_SHOPS.D.id,
-        code: 'PHUKIEN15',
-        name: 'Giảm 15% tối đa 50.000đ',
-        discountType: 'PERCENT' as const,
-        value: 15,
-        maxDiscount: 50_000,
-        minOrder: 200_000,
-        createdBy: DEMO_SHOPS.D.owner.id,
-      },
-      {
-        shopId: DEMO_SHOPS.H.id,
-        code: 'MAYCU300',
-        name: 'Giảm 300.000đ đơn từ 8 triệu',
-        discountType: 'AMOUNT' as const,
-        value: 300_000,
-        maxDiscount: null,
-        minOrder: 8_000_000,
-        createdBy: DEMO_SHOPS.H.owner.id,
-      },
-      {
-        shopId: null,
-        code: 'SAN100K',
-        name: 'Voucher sàn giảm 100.000đ đơn từ 2 triệu',
-        discountType: 'AMOUNT' as const,
-        value: 100_000,
-        maxDiscount: null,
-        minOrder: 2_000_000,
-        createdBy: SYSTEM_ID,
-      },
-      {
-        shopId: null,
-        code: 'SAN5',
-        name: 'Voucher sàn giảm 5% tối đa 300.000đ',
-        discountType: 'PERCENT' as const,
-        value: 5,
-        maxDiscount: 300_000,
-        minOrder: 5_000_000,
-        createdBy: SYSTEM_ID,
-      },
-      // Mã miễn phí vận chuyển (VCH-04): giảm phí ship tối đa value, sàn chịu
-      {
-        shopId: null,
-        code: 'FREESHIP30K',
-        name: 'Miễn phí vận chuyển tối đa 30.000đ',
-        discountType: 'SHIPPING' as const,
-        value: 30_000,
-        maxDiscount: null,
-        minOrder: 300_000,
-        createdBy: SYSTEM_ID,
-      },
-      {
-        shopId: null,
-        code: 'FREESHIP50K',
-        name: 'Miễn phí vận chuyển tối đa 50.000đ cho đơn nhiều shop',
-        discountType: 'SHIPPING' as const,
-        value: 50_000,
-        maxDiscount: null,
-        minOrder: 2_000_000,
-        createdBy: SYSTEM_ID,
-      },
-      {
-        shopId: null,
-        code: 'SAN50K',
-        name: 'Voucher sàn giảm 50.000đ',
-        discountType: 'AMOUNT' as const,
-        value: 50_000,
-        maxDiscount: null,
-        minOrder: 300_000,
-        createdBy: SYSTEM_ID,
-      },
-    ];
-    for (const v of vouchers) {
-      const existing = await prisma.voucher.findUnique({ where: { code: v.code } });
-      if (existing) {
-        // Chạy lại seed: voucher demo sắp hết hạn thì gia hạn để lúc trình diễn vẫn dùng được
-        if (existing.endAt.getTime() < start.getTime() + VOUCHER_MIN_LEFT_DAYS * DAY) {
-          await prisma.voucher.update({ where: { id: existing.id }, data: { endAt: end } });
-          console.log(`Đã gia hạn voucher ${v.code}`);
-        }
-        continue;
-      }
-      await prisma.voucher.create({
-        data: { ...v, startAt: start, endAt: end, quantity: 200, perUserLimit: 1 },
-      });
-      console.log(`Đã tạo voucher ${v.code}`);
-    }
+    await seedDemoVouchers(prisma);
 
     await seedDemoHistory(prisma, new Set(products.map((p) => p.name)));
     await seedDemoReviewImages(prisma);
@@ -394,3 +292,153 @@ main().catch((e: Error) => {
   console.error(e.message);
   process.exit(1);
 });
+
+/**
+ * Voucher demo (VCH-01, VCH-04, VCH-05): kết thúc bộ mã cũ, tạo bộ mã mới (5 voucher shop, 4 voucher sàn
+ * đang chạy, 1 voucher sàn sắp diễn ra), lưu sẵn vài mã vào kho của người mua demo.
+ */
+async function seedDemoVouchers(prisma: PrismaService): Promise<void> {
+  const now = new Date();
+  for (const code of RETIRED_CODES) {
+    const old = await prisma.voucher.findUnique({ where: { code } });
+    if (!old || old.endAt <= now) continue;
+    await prisma.voucher.update({
+      where: { id: old.id },
+      data: { endAt: now, ...(old.startAt > now ? { startAt: now } : {}) },
+    });
+    console.log(`Đã kết thúc voucher cũ ${code}`);
+  }
+
+  const start = now;
+  const end = new Date(start.getTime() + VOUCHER_DAYS * DAY);
+  const soon = new Date(start.getTime() + 2 * DAY);
+  const vouchers = [
+    {
+      shopId: DEMO_SHOPS.A.id,
+      code: 'TX300K',
+      name: 'Giảm 300.000đ đơn từ 10 triệu',
+      discountType: 'AMOUNT' as const,
+      value: 300_000,
+      maxDiscount: null,
+      minOrder: 10_000_000,
+      createdBy: DEMO_SHOPS.A.owner.id,
+    },
+    {
+      shopId: DEMO_SHOPS.B.id,
+      code: 'GH8',
+      name: 'Giảm 8% tối đa 400.000đ',
+      discountType: 'PERCENT' as const,
+      value: 8,
+      maxDiscount: 400_000,
+      minOrder: 2_000_000,
+      createdBy: DEMO_SHOPS.B.owner.id,
+    },
+    {
+      shopId: DEMO_SHOPS.C.id,
+      code: 'SV150K',
+      name: 'Giảm 150.000đ đơn từ 3 triệu',
+      discountType: 'AMOUNT' as const,
+      value: 150_000,
+      maxDiscount: null,
+      minOrder: 3_000_000,
+      createdBy: DEMO_SHOPS.C.owner.id,
+    },
+    {
+      shopId: DEMO_SHOPS.D.id,
+      code: 'PK20',
+      name: 'Giảm 20% tối đa 60.000đ',
+      discountType: 'PERCENT' as const,
+      value: 20,
+      maxDiscount: 60_000,
+      minOrder: 150_000,
+      createdBy: DEMO_SHOPS.D.owner.id,
+    },
+    {
+      shopId: DEMO_SHOPS.H.id,
+      code: 'MC250K',
+      name: 'Giảm 250.000đ đơn từ 6 triệu',
+      discountType: 'AMOUNT' as const,
+      value: 250_000,
+      maxDiscount: null,
+      minOrder: 6_000_000,
+      createdBy: DEMO_SHOPS.H.owner.id,
+    },
+    {
+      shopId: null,
+      code: 'HK80K',
+      name: 'Giảm 80.000đ đơn từ 1 triệu',
+      discountType: 'AMOUNT' as const,
+      value: 80_000,
+      maxDiscount: null,
+      minOrder: 1_000_000,
+      createdBy: SYSTEM_ID,
+    },
+    {
+      shopId: null,
+      code: 'HK6',
+      name: 'Giảm 6% tối đa 250.000đ',
+      discountType: 'PERCENT' as const,
+      value: 6,
+      maxDiscount: 250_000,
+      minOrder: 4_000_000,
+      createdBy: SYSTEM_ID,
+    },
+    {
+      shopId: null,
+      code: 'HKSHIP25',
+      name: 'Miễn phí vận chuyển tối đa 25.000đ',
+      discountType: 'SHIPPING' as const,
+      value: 25_000,
+      maxDiscount: null,
+      minOrder: 250_000,
+      createdBy: SYSTEM_ID,
+    },
+    {
+      shopId: null,
+      code: 'HKSHIP40',
+      name: 'Miễn phí vận chuyển tối đa 40.000đ đơn từ 1,5 triệu',
+      discountType: 'SHIPPING' as const,
+      value: 40_000,
+      maxDiscount: null,
+      minOrder: 1_500_000,
+      createdBy: SYSTEM_ID,
+    },
+  ];
+  const upcoming = {
+    shopId: null,
+    code: 'HKCUOITUAN',
+    name: 'Cuối tuần giảm 120.000đ đơn từ 1,5 triệu',
+    discountType: 'AMOUNT' as const,
+    value: 120_000,
+    maxDiscount: null,
+    minOrder: 1_500_000,
+    createdBy: SYSTEM_ID,
+  };
+  const all = [
+    ...vouchers.map((v) => ({ ...v, startAt: start, endAt: end })),
+    { ...upcoming, startAt: soon, endAt: new Date(soon.getTime() + VOUCHER_DAYS * DAY) },
+  ];
+  for (const v of all) {
+    const existing = await prisma.voucher.findUnique({ where: { code: v.code } });
+    if (existing) {
+      // Chạy lại seed: voucher demo sắp hết hạn thì gia hạn để lúc trình diễn vẫn dùng được
+      if (existing.endAt.getTime() < start.getTime() + VOUCHER_MIN_LEFT_DAYS * DAY) {
+        await prisma.voucher.update({ where: { id: existing.id }, data: { endAt: v.endAt } });
+        console.log(`Đã gia hạn voucher ${v.code}`);
+      }
+      continue;
+    }
+    await prisma.voucher.create({ data: { ...v, quantity: 200, perUserLimit: 1 } });
+    console.log(`Đã tạo voucher ${v.code}`);
+  }
+
+  const toSave = await prisma.voucher.findMany({
+    where: { code: { in: BUYER_SAVED_CODES } },
+    select: { id: true },
+  });
+  const { count } = await prisma.savedVoucher.createMany({
+    data: toSave.map((v) => ({ userId: DEMO_USERS.buyer.id, voucherId: v.id })),
+    skipDuplicates: true,
+  });
+  if (count) console.log(`Lưu sẵn ${count} voucher vào kho của ${DEMO_USERS.buyer.email}.`);
+}

@@ -61,7 +61,8 @@ export interface Conversation {
     /** Câu hỏi thường gặp để người mua hỏi nhanh (SHP-11) */
     faqs: string[];
   };
-  buyer: { id: string; name: string };
+  /** Tên và ảnh hiện tại của người mua (ACC-06) */
+  buyer: { id: string; name: string; avatarUrl: string | null };
   lastMessageAt: string | null;
   lastMessagePreview: string | null;
   /** Số tin tôi chưa đọc */

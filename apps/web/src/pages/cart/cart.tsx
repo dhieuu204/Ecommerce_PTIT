@@ -1,4 +1,5 @@
 import {
+  IconCheck,
   IconAlertTriangle,
   IconChevronRight,
   IconHome,
@@ -34,6 +35,7 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCart } from '@/hooks/use-cart';
+import { useSavedVouchers } from '@/hooks/use-saved-vouchers';
 import { API, api } from '@/lib/api';
 import type { Cart, CartItem, Voucher } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
@@ -347,30 +349,44 @@ function CartView({ cart }: { cart: Cart }) {
   );
 }
 
-/** Mã giảm của shop dưới đầu thẻ shop (chỉ để biết; áp mã ở bước đặt hàng) */
+/**
+ * Mã giảm của shop dưới đầu thẻ shop: bấm mã chưa lưu để cất vào kho voucher (VCH-05); bước đặt hàng tự áp mã
+ * đã lưu giảm nhiều nhất.
+ */
 function ShopVoucherHint({ shopId }: { shopId: string }) {
   const q = useQuery({
     queryKey: ['shop-vouchers', shopId],
     queryFn: () => api<Voucher[]>(`${API.market}/shops/${shopId}/vouchers`),
     staleTime: 60_000,
   });
+  const wallet = useSavedVouchers();
   const list = q.data ?? [];
   if (list.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-ink/[0.06] px-4 py-2.5 text-xs lg:px-5">
       <IconTicket className="size-4 text-navy [stroke-width:1.75]" />
-      {list.slice(0, 3).map((v) => (
-        <span
-          key={v.id}
-          className="rounded-md border border-dashed border-navy/40 bg-champagne-50 px-2 py-0.5 font-semibold text-navy"
-        >
-          Giảm {shortValue(v)}
-          {v.minOrder > 0 && (
-            <span className="font-normal text-navy/75"> đơn từ {compactMoney(v.minOrder)}</span>
-          )}
-        </span>
-      ))}
-      <span className="text-ink/45">Áp dụng ở bước đặt hàng</span>
+      {list.slice(0, 3).map((v) => {
+        const saved = wallet.isSaved(v.id);
+        return (
+          <button
+            key={v.id}
+            type="button"
+            onClick={() => void wallet.save(v, 'Tự áp khi thanh toán đơn của shop đủ điều kiện.')}
+            disabled={saved || wallet.pending === v.id}
+            aria-label={saved ? `Đã lưu mã ${v.code}` : `Lưu mã ${v.code}`}
+            className="inline-flex items-center gap-1 rounded-md border border-dashed border-navy/40 bg-champagne-50 px-2 py-0.5 font-semibold text-navy transition outline-none hover:border-navy focus-visible:ring-2 focus-visible:ring-champagne disabled:hover:border-navy/40"
+          >
+            Giảm {shortValue(v)}
+            {v.minOrder > 0 && (
+              <span className="font-normal text-navy/75"> đơn từ {compactMoney(v.minOrder)}</span>
+            )}
+            <span className="ml-0.5 border-l border-navy/25 pl-1.5">
+              {saved ? <IconCheck className="size-3.5 [stroke-width:2.5]" aria-hidden /> : 'Lưu'}
+            </span>
+          </button>
+        );
+      })}
+      <span className="text-ink/45">Mã đã lưu tự áp ở bước đặt hàng</span>
     </div>
   );
 }

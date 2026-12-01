@@ -259,6 +259,8 @@ describeDb('Cộng tác viên (P7: AFF-01..06)', () => {
           perUserLimit: 1,
           startAt: new Date(Date.now() - 3600_000),
           endAt: new Date(Date.now() + 86_400_000),
+          // Lưu sẵn trong kho của người mua để checkout tự áp (VCH-05)
+          saves: { create: { userId: buyer.id } },
         },
       });
       const a = await activeAffiliate();

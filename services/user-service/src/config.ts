@@ -43,6 +43,10 @@ export class AppConfig {
   /** API marketplace-service, để kiểm mã tỉnh/huyện/xã */
   readonly marketplaceApiUrl = text('MARKETPLACE_API_URL', 'http://localhost:3002/api/market/v1');
 
+  /** Ảnh công khai (MinIO): ảnh đại diện phải nằm ở <PUBLIC_FILE_URL>/<bucket>/avatars/<userId>/ (ACC-06) */
+  readonly publicFileUrl = text('PUBLIC_FILE_URL', 'http://localhost:9000');
+  readonly publicBucket = text('MINIO_PUBLIC_BUCKET', 'san-public');
+
   /** Máy chủ gửi mail. Mặc định Mailpit (hộp thư giả khi dev, xem ở http://localhost:8025) */
   readonly smtpUrl = text('SMTP_URL', 'smtp://localhost:1025');
   readonly mailFrom = text('MAIL_FROM', 'HK Shop <no-reply@hkshop.local>');

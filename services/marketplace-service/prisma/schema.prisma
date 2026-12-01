@@ -444,9 +444,25 @@ model Voucher {
 
   shop   Shop?          @relation(fields: [shopId], references: [id])
   usages VoucherUsage[]
+  saves  SavedVoucher[]
 
   @@index([shopId, endAt])
   @@map("vouchers")
+}
+
+/// Kho voucher của người mua (VCH-05): voucher phải lưu mới được checkout tự áp; nhập mã thì tự lưu
+model SavedVoucher {
+  /// Người mua (userId)
+  userId    String   @map("user_id") @db.Uuid
+  voucherId String   @map("voucher_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  /// Voucher chưa bắt đầu bị xóa thì bỏ luôn khỏi kho
+  voucher Voucher @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+
+  @@id([userId, voucherId])
+  @@index([userId, createdAt])
+  @@map("saved_vouchers")
 }
 
 /// Lượt dùng voucher (VCH-02). Giới hạn mỗi người đếm các dòng chưa trả lượt
@@ -642,6 +658,8 @@ model ShopOrder {
   shopShippingDiscount Int               @default(0) @map("shop_shipping_discount")
   /// Buyer trả = subtotal - shopDiscount - platformDiscount + shippingFee - shopShippingDiscount - shippingDiscount
   total                Int
+  /// Lời nhắn người mua gửi shop lúc đặt (ORD-07)
+  buyerNote            String?           @map("buyer_note") @db.VarChar(200)
   /// Phí sàn theo phần vạn (500 = 5%), payment-service chụp; có khi đơn đã trả
   platformFeeRate      Int?              @map("platform_fee_rate")
   platformFee          Int?              @map("platform_fee")
@@ -1361,6 +1379,19 @@ model SiteContent {
 }
 
 /// Sự kiện chờ gửi lên RabbitMQ. Ghi cùng lúc (cùng giao dịch) với dữ liệu nghiệp vụ, tiến trình riêng gửi đi.
+/// Tên và ảnh đại diện hiện tại của người dùng (ACC-06), bản sao nhận từ user-service qua sự kiện
+/// user.profile_updated; dùng để hiện ảnh trong đánh giá và chat. Chưa có dòng = chưa từng đổi tên/ảnh
+model BuyerProfile {
+  userId    String   @id @map("user_id") @db.Uuid
+  name      String   @db.VarChar(100)
+  avatarUrl String?  @map("avatar_url") @db.VarChar(500)
+  /// Lúc sửa hồ sơ ở user-service (ms): sự kiện tới sai thứ tự thì chỉ giữ bản mới hơn
+  version   BigInt
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("buyer_profiles")
+}
+
 model OutboxEvent {
   /// = eventId của sự kiện
   id        String    @id @db.Uuid

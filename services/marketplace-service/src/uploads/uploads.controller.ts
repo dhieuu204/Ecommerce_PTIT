@@ -30,6 +30,12 @@ export const shopPagePrefix = (userId: string) => `shop-pages/${userId}/`;
 /** Thư mục ảnh banner trang chủ; khi lưu banner kiểm ảnh nằm trong đây (ADM-03) */
 export const BANNER_IMAGE_PREFIX = 'banners/';
 
+/**
+ * Thư mục ảnh đại diện của một người (ACC-06). user-service kiểm ảnh nằm trong đây khi lưu hồ sơ, nên đổi
+ * tên thư mục thì sửa cả user-service.
+ */
+export const avatarPrefix = (userId: string) => `avatars/${userId}/`;
+
 /** Thư mục ảnh danh mục và logo thương hiệu; khi lưu kiểm ảnh nằm trong đây (CAT-05, CAT-06) */
 export const CATALOG_IMAGE_PREFIX = 'catalog/';
 
@@ -67,6 +73,31 @@ export class UploadsController {
       shopLogoPrefix(user.id),
       this.config.logoMaxMb,
       'Vui lòng chọn ảnh logo.',
+    );
+  }
+
+  /**
+   * Tải ảnh đại diện: JPG/PNG/WebP, tối đa 2 MB. Ai đăng nhập cũng tải được. Trả đường dẫn ảnh để lưu bằng
+   * PATCH /me của user-service (ACC-06)
+   */
+  @Post('avatar')
+  @HttpCode(201)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+  })
+  @ApiResponse({ status: 400, description: 'FILE_REQUIRED, INVALID_IMAGE hoặc FILE_TOO_LARGE' })
+  @ApiResponse({ status: 503, description: 'STORAGE_UNAVAILABLE: chưa lưu được ảnh' })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: HARD_LIMIT_BYTES, files: 1 } }))
+  async avatar(
+    @CurrentUser() user: AuthUser,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<{ url: string }> {
+    return this.save(
+      file,
+      avatarPrefix(user.id),
+      this.config.logoMaxMb,
+      'Vui lòng chọn ảnh đại diện.',
     );
   }
 

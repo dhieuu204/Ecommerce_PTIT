@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 const MENU = [
   { to: '/tai-khoan/don-mua', label: 'Đơn mua' },
   { to: '/tai-khoan/tra-hang', label: 'Trả hàng/Hoàn tiền' },
+  { to: '/tai-khoan/kho-voucher', label: 'Kho voucher' },
   { to: '/tai-khoan/danh-gia', label: 'Đánh giá của tôi' },
   { to: '/tai-khoan/yeu-thich', label: 'Sản phẩm yêu thích' },
   { to: '/tai-khoan/shop-theo-doi', label: 'Shop đang theo dõi' },
@@ -40,7 +41,7 @@ export function AccountLayout() {
         <div className="rounded-2xl bg-card p-4 shadow-[0_1px_2px_rgba(15,26,61,0.04)] md:p-5">
           {user && (
             <div className="flex items-center gap-3 border-b pb-4">
-              <UserAvatar name={user.fullName} />
+              <UserAvatar name={user.fullName} src={user.avatarUrl} />
               <div className="min-w-0">
                 <div className="truncate font-semibold text-charcoal">{user.fullName}</div>
                 <div className="truncate text-xs text-muted-foreground">{user.email}</div>

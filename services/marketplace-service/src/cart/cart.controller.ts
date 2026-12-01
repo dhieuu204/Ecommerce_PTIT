@@ -5,9 +5,10 @@ import {
   AddCartItemDto,
   CartSelectionDto,
   RemoveCartItemsDto,
+  ReorderDto,
   UpdateCartItemDto,
 } from './dto/cart.dto';
-import { CartService, type AddedCartItem, type CartView } from './cart.service';
+import { CartService, type AddedCartItem, type CartView, type ReorderResult } from './cart.service';
 
 const stockErrors = ApiResponse({
   status: 409,
@@ -75,6 +76,17 @@ export class CartController {
   @HttpCode(200)
   select(@CurrentUser() user: AuthUser, @Body() dto: CartSelectionDto): Promise<CartView> {
     return this.cart.select(user.id, dto);
+  }
+
+  /**
+   * Mua lại một đơn con (ORD-06): thêm các món còn bán vào giỏ (không quá số còn bán được), chỉ chọn sẵn các
+   * dòng này. Món không thêm được hoặc chỉ thêm được một phần thì báo trong `notices`.
+   */
+  @Post('reorder')
+  @HttpCode(200)
+  @ApiResponse({ status: 404, description: 'NOT_FOUND: không có đơn này hoặc đơn của người khác' })
+  reorder(@CurrentUser() user: AuthUser, @Body() dto: ReorderDto): Promise<ReorderResult> {
+    return this.cart.reorder(user.id, dto.shopOrderId);
   }
 
   /** Xóa nhiều dòng một lần. Trả giỏ mới */

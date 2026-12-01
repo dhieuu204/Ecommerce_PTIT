@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { Pager } from '@/components/console/pager';
 import { Skeleton } from '@/components/ui/skeleton';
+import { UserAvatar } from '@/components/user-avatar';
 import { API, api } from '@/lib/api';
 import type { PublicReview, PublicReviewPage, ReviewSummary } from '@/lib/engagement-types';
 import { formatDate } from '@/lib/format';
@@ -243,12 +244,11 @@ export function ReviewItem({
 }) {
   return (
     <article className="flex gap-3 py-5 sm:gap-4">
-      <span
-        aria-hidden
-        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-semibold text-champagne"
-      >
-        {r.buyerName.slice(0, 1).toUpperCase()}
-      </span>
+      <UserAvatar
+        name={r.buyerName.slice(0, 1)}
+        src={r.buyerAvatar}
+        className="text-champagne ring-0"
+      />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="text-sm font-semibold text-ink">{r.buyerName}</span>

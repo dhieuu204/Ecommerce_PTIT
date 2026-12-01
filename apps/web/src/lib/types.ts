@@ -9,6 +9,8 @@ export interface SessionUser {
   email: string;
   fullName: string;
   permissions: Permission[];
+  /** Ảnh đại diện (ACC-06); null = chưa có */
+  avatarUrl: string | null;
 }
 
 /** GET /api/user/v1/me */
@@ -20,6 +22,10 @@ export interface Profile {
   /** YYYY-MM-DD */
   birthday: string | null;
   gender: 'MALE' | 'FEMALE' | 'OTHER' | null;
+  /** Ảnh đại diện (ACC-06) */
+  avatarUrl: string | null;
+  /** Email mới đang chờ xác minh (ACC-07) */
+  pendingEmail: string | null;
   status: 'UNVERIFIED' | 'ACTIVE' | 'LOCKED';
   permissions: Permission[];
   hasPassword: boolean;

@@ -444,3 +444,10 @@ Thông báo mới (marketplace tạo, mục 3 của `13-quyet-dinh-p6.md`):
 | `AFFILIATE_ORDER` | CTV | Có đơn mới gắn với mình | |
 | `WITHDRAWAL_*` (có sẵn) | CTV | Như của shop | Như cũ |
 
+## 10. Sự kiện công cụ người mua (ACC-06)
+
+Kiểu: `packages/shared/src/events/user.ts`.
+
+| Sự kiện | Chiều | Nội dung |
+| --- | --- | --- |
+| `user.profile_updated` (mới, v1) | U → M | `userId`, `fullName`, `avatarUrl` (null = đã gỡ), `version` (lúc sửa hồ sơ, ms). Phát khi đổi họ tên hoặc ảnh. marketplace ghi vào `buyer_profiles` chỉ khi `version` lớn hơn bản đang giữ, nên bản cũ tới sau bị bỏ. |

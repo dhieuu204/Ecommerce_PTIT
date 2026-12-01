@@ -231,6 +231,11 @@ export function SellerOrderDetailPage() {
               <IconMapPin className="mt-0.5 size-[1.125rem] shrink-0 text-navy [stroke-width:1.75]" />
               <span className="leading-6 text-ink/65">{o.receiver.address}</span>
             </div>
+            {o.buyerNote && (
+              <div className="mt-3 rounded-lg bg-champagne-50 px-3 py-2.5 leading-6 text-charcoal">
+                <span className="font-medium">Lời nhắn của người mua:</span> {o.buyerNote}
+              </div>
+            )}
           </section>
           <section className={cn(CARD, 'p-5')}>
             <div className="mb-2 flex items-center justify-between gap-2">

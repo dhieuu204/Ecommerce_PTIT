@@ -70,6 +70,18 @@ export class PreviewCheckoutDto {
   paymentMethod?: 'VNPAY' | 'COD';
 }
 
+/** Lời nhắn cho một shop (ORD-07) */
+export class ShopNoteDto {
+  @IsUUID('all', { message: 'Shop không hợp lệ.' })
+  shopId!: string;
+
+  /** Ví dụ "Giao giờ hành chính"; trống = không nhắn */
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString({ message: 'Lời nhắn phải là chữ.' })
+  @MaxLength(200, { message: 'Lời nhắn tối đa 200 ký tự.' })
+  note!: string;
+}
+
 export class PlaceOrderDto {
   /** Mã phiên nhận từ bước xem trước */
   @IsUUID('all', { message: 'Mã phiên đặt hàng không hợp lệ.' })
@@ -84,4 +96,12 @@ export class PlaceOrderDto {
   @ArrayMaxSize(20)
   @IsUUID('all', { each: true, message: 'Mã lượt bấm không hợp lệ.' })
   affiliateClickIds?: string[];
+
+  /** Lời nhắn cho từng shop trong đơn (ORD-07); shop không có trong đơn thì bỏ qua */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => ShopNoteDto)
+  notes?: ShopNoteDto[];
 }

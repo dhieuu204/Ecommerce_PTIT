@@ -1,6 +1,12 @@
-import { IconCalendar, IconMail, IconRosetteDiscountCheck } from '@tabler/icons-react';
+import {
+  IconCalendar,
+  IconCamera,
+  IconLoader2,
+  IconMail,
+  IconRosetteDiscountCheck,
+} from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Field, inputClass, PHONE_PATTERN, SubmitButton } from '@/components/form-bits';
@@ -8,12 +14,15 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UserAvatar } from '@/components/user-avatar';
-import { API, api, refreshSession } from '@/lib/api';
+import { API, ApiError, api, refreshSession } from '@/lib/api';
 import { showApiError } from '@/lib/form';
+import { LIMITS } from '@/lib/limits';
+import { IMAGE_TYPES } from '@/lib/product-limits';
 import { formatDate } from '@/lib/format';
 import type { Profile } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AccountCard, PROFILE_KEY, useProfile } from './account-parts';
+import { EmailChangeDialog } from './email-change';
 
 interface ProfileForm {
   fullName: string;
@@ -38,10 +47,14 @@ const GENDERS = [
 /** Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD (chặn chọn ngày sinh ở tương lai) */
 const todayVN = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-/** Hồ sơ của tôi (ACC-04, màn hình F): họ tên, SĐT, ngày sinh, giới tính. Email không đổi ở P1. */
+/**
+ * Hồ sơ của tôi (ACC-04, màn hình F): họ tên, SĐT, ngày sinh, giới tính; ảnh đại diện (ACC-06); đổi email
+ * đăng nhập có xác minh email cũ và mới (ACC-07).
+ */
 export function ProfilePage() {
   const profile = useProfile();
   const queryClient = useQueryClient();
+  const [emailDialog, setEmailDialog] = useState<null | 'new' | 'resume'>(null);
   const {
     register,
     handleSubmit,
@@ -110,7 +123,20 @@ export function ProfilePage() {
               })}
             />
           </Field>
-          <Field id="email" label="Email" hint="Email dùng để đăng nhập, không đổi được.">
+          <Field
+            id="email"
+            label="Email"
+            hint="Email dùng để đăng nhập."
+            aside={
+              <button
+                type="button"
+                onClick={() => setEmailDialog('new')}
+                className="text-sm font-medium text-navy hover:underline"
+              >
+                Đổi email
+              </button>
+            }
+          >
             <div className="relative">
               <input
                 id="email"
@@ -125,6 +151,20 @@ export function ProfilePage() {
                 </span>
               )}
             </div>
+            {p.pendingEmail && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-champagne-50 px-3 py-2 text-sm text-charcoal">
+                <span className="min-w-0 break-all">
+                  Đang chờ xác minh email mới <b className="font-semibold">{p.pendingEmail}</b>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEmailDialog('resume')}
+                  className="font-medium text-navy hover:underline"
+                >
+                  Nhập mã
+                </button>
+              </div>
+            )}
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field id="phone" label="Số điện thoại" error={errors.phone?.message}>
@@ -204,7 +244,7 @@ export function ProfilePage() {
         </form>
 
         <aside className="order-1 flex items-center gap-4 rounded-xl bg-page p-4 lg:order-2 lg:flex-col lg:gap-3 lg:self-start lg:px-5 lg:py-6 lg:text-center">
-          <UserAvatar name={p.fullName} className="size-16 text-xl ring-4 lg:size-24 lg:text-3xl" />
+          <AvatarControl profile={p} />
           <div className="min-w-0 space-y-2 lg:space-y-3">
             <div>
               <div className="font-semibold break-words text-charcoal">{p.fullName}</div>
@@ -228,7 +268,112 @@ export function ProfilePage() {
           </div>
         </aside>
       </div>
+      <EmailChangeDialog
+        open={emailDialog !== null}
+        onOpenChange={(o) => !o && setEmailDialog(null)}
+        profile={p}
+        resume={emailDialog === 'resume'}
+      />
     </AccountCard>
+  );
+}
+
+/**
+ * Ảnh đại diện (ACC-06): bấm ảnh để chọn ảnh mới (JPG/PNG/WebP), tải lên kho ảnh của sàn rồi lưu vào hồ sơ;
+ * lấy vé mới để header hiện ảnh. Ảnh hiện cả ở đánh giá và chat.
+ */
+function AvatarControl({ profile }: { profile: Profile }) {
+  const qc = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  // Cùng giới hạn với logo shop (LOGO_MAX_MB của marketplace-service)
+  const maxMb = LIMITS.shopLogoMaxMb;
+
+  const saveUrl = async (avatarUrl: string | null) => {
+    const saved = await api<Profile>(`${API.user}/me`, { method: 'PATCH', body: { avatarUrl } });
+    qc.setQueryData([...PROFILE_KEY, saved.id], saved);
+    void refreshSession();
+  };
+  const run = async (work: () => Promise<void>, done: string) => {
+    setBusy(true);
+    try {
+      await work();
+      toast.success(done);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Chưa lưu được ảnh, bạn thử lại.');
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  };
+  const upload = (file: File) => {
+    if (!IMAGE_TYPES.includes(file.type)) return toast.error('Chỉ nhận ảnh JPG, PNG hoặc WebP.');
+    if (file.size > maxMb * 1024 * 1024) return toast.error(`Ảnh tối đa ${maxMb} MB.`);
+    const form = new FormData();
+    form.append('file', file);
+    void run(async () => {
+      const { url } = await api<{ url: string }>(`${API.market}/uploads/avatar`, {
+        method: 'POST',
+        formData: form,
+      });
+      await saveUrl(url);
+    }, 'Đã đổi ảnh đại diện.');
+  };
+
+  return (
+    <div className="flex shrink-0 flex-col items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={busy}
+        aria-label="Đổi ảnh đại diện"
+        className="group relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-champagne focus-visible:ring-offset-2"
+      >
+        <UserAvatar
+          name={profile.fullName}
+          src={profile.avatarUrl}
+          className="size-16 text-xl ring-4 lg:size-24 lg:text-3xl"
+        />
+        <span className="absolute inset-0 flex items-center justify-center rounded-full bg-charcoal/45 text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
+          <IconCamera className="size-6" />
+        </span>
+        {busy && (
+          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-white/70">
+            <IconLoader2 className="size-6 animate-spin text-navy" />
+          </span>
+        )}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept={IMAGE_TYPES.join(',')}
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) upload(f);
+        }}
+      />
+      <span className="flex items-center gap-2 text-xs">
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          disabled={busy}
+          className="font-medium text-navy hover:underline"
+        >
+          {profile.avatarUrl ? 'Đổi ảnh' : 'Thêm ảnh'}
+        </button>
+        {profile.avatarUrl && (
+          <button
+            type="button"
+            onClick={() => void run(() => saveUrl(null), 'Đã gỡ ảnh đại diện.')}
+            disabled={busy}
+            className="text-ink/55 hover:text-red-600"
+          >
+            Gỡ ảnh
+          </button>
+        )}
+      </span>
+    </div>
   );
 }
 

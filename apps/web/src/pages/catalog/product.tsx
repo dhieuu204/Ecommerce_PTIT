@@ -43,6 +43,7 @@ import { ShopLogo } from '@/components/console/shop-logo';
 import { ReportButton } from '@/components/moderation/report-button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAddToCart, useBuyNow } from '@/hooks/use-cart';
+import { useSavedVouchers } from '@/hooks/use-saved-vouchers';
 import { API, ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/auth';
 import { toastCartError } from '@/lib/cart-errors';
@@ -549,7 +550,7 @@ function OptionBox({
   );
 }
 
-/** Mã giảm giá của shop: vé nhỏ cuống cam (cùng kiểu vé ở trang chủ), bấm "Lưu" để sao chép mã */
+/** Mã giảm giá của shop: vé nhỏ cuống cam (cùng kiểu vé ở trang chủ), bấm "Lưu" để cất vào kho voucher */
 function ShopVouchers({ shopId }: { shopId: string }) {
   const vouchers = useQuery({
     queryKey: ['shop-vouchers', shopId],
@@ -571,16 +572,9 @@ function ShopVouchers({ shopId }: { shopId: string }) {
 }
 
 function VoucherMini({ voucher: v }: { voucher: Voucher }) {
-  const [saved, setSaved] = useState(false);
-  const save = async () => {
-    try {
-      await navigator.clipboard.writeText(v.code);
-      setSaved(true);
-      toast.success(`Đã lưu mã ${v.code}`, { description: 'Dùng khi thanh toán đơn của shop.' });
-    } catch {
-      toast.error(`Không lưu được. Mã voucher là ${v.code}.`);
-    }
-  };
+  const wallet = useSavedVouchers();
+  const saved = wallet.isSaved(v.id);
+  const save = () => wallet.save(v, 'Tự áp khi thanh toán đơn của shop đủ điều kiện.');
   const short = compactMoney;
   return (
     <div className="relative flex h-16 rounded-lg border border-ink/10 bg-card">
@@ -608,6 +602,7 @@ function VoucherMini({ voucher: v }: { voucher: Voucher }) {
         <button
           type="button"
           onClick={() => void save()}
+          disabled={saved || wallet.pending === v.id}
           aria-label={saved ? `Đã lưu mã ${v.code}` : `Lưu mã ${v.code}`}
           className={cn(
             'inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2.5 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-champagne focus-visible:outline-none',

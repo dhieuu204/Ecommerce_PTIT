@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AppError, SettingsService, skipTake, toPage, type AuthUser } from '@san/nest-common';
 import type { Page } from '@san/shared';
+import { buyerFaces, type BuyerFace } from '../buyer-profiles/buyer-profiles';
 import { AppConfig } from '../config';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma.service';
@@ -38,6 +39,8 @@ export interface PublicReview {
   id: string;
   /** Tên người mua đã che bớt, ví dụ "N***n" */
   buyerName: string;
+  /** Ảnh đại diện hiện tại của người mua (ACC-06); null = chưa có */
+  buyerAvatar: string | null;
   rating: number;
   content: string;
   images: string[];
@@ -382,9 +385,13 @@ export class ReviewsService {
       }),
       this.prisma.review.count({ where }),
     ]);
+    const faces = await buyerFaces(
+      this.prisma,
+      rows.map((r) => r.buyerId),
+    );
     return toPage(
       rows.map((r) => ({
-        ...publicView(r),
+        ...publicView(r, faces),
         ...(withProduct ? { product: { id: r.product.id, name: r.product.name } } : {}),
       })),
       total,
@@ -414,7 +421,18 @@ export class ReviewsService {
       this.prisma.review.count({ where: { ...base, sellerReply: null } }),
     ]);
     const summary = await this.summary(base, shop);
-    return { ...toPage(rows.map(sellerView), total, q), summary: { ...summary, unreplied } };
+    const faces = await buyerFaces(
+      this.prisma,
+      rows.map((r) => r.buyerId),
+    );
+    return {
+      ...toPage(
+        rows.map((r) => sellerView(r, faces)),
+        total,
+        q,
+      ),
+      summary: { ...summary, unreplied },
+    };
   }
 
   /** Shop trả lời đánh giá (lần đầu) hoặc sửa câu trả lời của mình. Đánh giá của shop khác → 404 */
@@ -429,7 +447,7 @@ export class ReviewsService {
       where: { id: reviewId },
       include: SELLER_INCLUDE,
     });
-    return sellerView(row);
+    return sellerView(row, await buyerFaces(this.prisma, [row.buyerId]));
   }
 
   // ----- Phụ -----
@@ -520,10 +538,12 @@ const SELLER_INCLUDE = {
   orderItem: { select: { image: true, shopOrder: { select: { code: true } } } },
 } satisfies Prisma.ReviewInclude;
 
-function publicView(r: Review): PublicReview {
+/** Tên che bớt giữ như lúc đánh giá; ảnh là ảnh hiện tại của người mua */
+function publicView(r: Review, faces: Map<string, BuyerFace>): PublicReview {
   return {
     id: r.id,
     buyerName: maskName(r.buyerName),
+    buyerAvatar: faces.get(r.buyerId)?.avatarUrl ?? null,
     rating: r.rating,
     content: r.content,
     images: r.images,
@@ -535,9 +555,12 @@ function publicView(r: Review): PublicReview {
   };
 }
 
-function sellerView(r: Prisma.ReviewGetPayload<{ include: typeof SELLER_INCLUDE }>): SellerReview {
+function sellerView(
+  r: Prisma.ReviewGetPayload<{ include: typeof SELLER_INCLUDE }>,
+  faces: Map<string, BuyerFace>,
+): SellerReview {
   return {
-    ...publicView(r),
+    ...publicView(r, faces),
     product: { id: r.product.id, name: r.product.name, image: r.orderItem.image },
     shopOrderId: r.shopOrderId,
     shopOrderCode: r.orderItem.shopOrder.code,

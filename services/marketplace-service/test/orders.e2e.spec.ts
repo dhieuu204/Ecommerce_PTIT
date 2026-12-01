@@ -70,7 +70,8 @@ describeDb('Đặt hàng và đơn (P3: ORD-01..05, INV-02, VCH-02/03)', () => {
       endAt: Date;
     }> = {},
   ) {
-    return t.prisma.voucher.create({
+    // Lưu sẵn vào kho của người mua: checkout chỉ tự áp voucher đã lưu (VCH-05)
+    const v = await t.prisma.voucher.create({
       data: {
         shopId,
         code: data.code ?? `V${Math.floor(Math.random() * 1e8)}`,
@@ -86,6 +87,8 @@ describeDb('Đặt hàng và đơn (P3: ORD-01..05, INV-02, VCH-02/03)', () => {
         createdBy: randomUUID(),
       },
     });
+    await t.prisma.savedVoucher.create({ data: { userId: buyer.id, voucherId: v.id } });
+    return v;
   }
 
   const preview = (body: object, u: User = buyer) =>
@@ -310,7 +313,8 @@ describeDb('Đặt hàng và đơn (P3: ORD-01..05, INV-02, VCH-02/03)', () => {
       const a = await addToCart(shirt.id, 1, buyer);
       const b = await addToCart(shirt.id, 1, other);
       const pa = await preview({ itemIds: [a] }, buyer).expect(201);
-      const pb = await preview({ itemIds: [b] }, other).expect(201);
+      // Người thứ hai chưa lưu mã: gõ mã thì tự lưu và áp
+      const pb = await preview({ itemIds: [b], platformVoucherCode: 'SAN1' }, other).expect(201);
       expect(pa.body.platformVoucher.code).toBe('SAN1');
       expect(pb.body.platformVoucher.code).toBe('SAN1');
       await place(pa.body.checkoutId, buyer).expect(201);

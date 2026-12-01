@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AppError, skipTake, toPage, type AuthUser } from '@san/nest-common';
 import type { Page } from '@san/shared';
+import { buyerFaces, type BuyerFace } from '../buyer-profiles/buyer-profiles';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma.service';
 import { sortImages } from '../products/products.service';
@@ -73,7 +74,7 @@ export class ChatService {
         conv = await this.prisma.conversation.findUniqueOrThrow({ where, include: { shop: true } });
       }
     }
-    return conversationView(conv, 'BUYER');
+    return this.view(conv, 'BUYER');
   }
 
   async list(user: AuthUser, q: ConversationsQuery): Promise<Page<ConversationView>> {
@@ -99,8 +100,12 @@ export class ChatService {
       }),
       this.prisma.conversation.count({ where }),
     ]);
+    const faces = await buyerFaces(
+      this.prisma,
+      rows.map((c) => c.buyerId),
+    );
     return toPage(
-      rows.map((c) => conversationView(c, q.role)),
+      rows.map((c) => conversationView(c, q.role, faces.get(c.buyerId))),
       total,
       q,
     );
@@ -122,7 +127,13 @@ export class ChatService {
 
   async detail(user: AuthUser, conversationId: string): Promise<ConversationView> {
     const { conv, role } = await this.party(user.id, conversationId);
-    return conversationView(conv, role);
+    return this.view(conv, role);
+  }
+
+  /** Một cuộc trò chuyện kèm tên và ảnh hiện tại của người mua */
+  private async view(conv: ConversationRow, role: ChatRole): Promise<ConversationView> {
+    const faces = await buyerFaces(this.prisma, [conv.buyerId]);
+    return conversationView(conv, role, faces.get(conv.buyerId));
   }
 
   /** Các tin cũ hơn `before` (không có: tin mới nhất), trả theo thứ tự thời gian */
@@ -409,7 +420,12 @@ function keyReused(): AppError {
   );
 }
 
-export function conversationView(c: ConversationRow, role: ChatRole): ConversationView {
+/** `face`: tên và ảnh hiện tại của người mua (ACC-06); không có thì dùng tên lúc mở chat, không ảnh */
+export function conversationView(
+  c: ConversationRow,
+  role: ChatRole,
+  face?: BuyerFace,
+): ConversationView {
   return {
     id: c.id,
     role,
@@ -423,7 +439,7 @@ export function conversationView(c: ConversationRow, role: ChatRole): Conversati
           ? autoReplyOf(c.shop.autoReply).faqs.map((f) => f.question)
           : [],
     },
-    buyer: { id: c.buyerId, name: c.buyerName },
+    buyer: { id: c.buyerId, name: face?.name ?? c.buyerName, avatarUrl: face?.avatarUrl ?? null },
     lastMessageAt: c.lastMessageAt,
     lastMessagePreview: c.lastMessagePreview,
     unread: role === 'BUYER' ? c.buyerUnread : c.shopUnread,

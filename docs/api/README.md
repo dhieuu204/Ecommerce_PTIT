@@ -908,3 +908,28 @@ API cũ bổ sung:
 - POST `/checkout/preview`, đơn hàng: thêm `shopShippingDiscount` (phần phí ship shop chịu). Người mua trả = tiền hàng − voucher shop − voucher sàn + phí ship − `shopShippingDiscount` − `shippingDiscount`. Mã miễn phí vận chuyển của sàn tính trên phần phí còn lại.
 - GET `/shops/me/earnings` (payment-service): thêm `shopShippingDiscount`, đã trừ trong `sellerAmount`.
 - Tin nhắn chat: thêm `auto` (shop trả lời tự động); GET `/conversations` thêm `shop.faqs` (chỉ vai người mua).
+
+## 17. Công cụ người mua (ACC-06, ACC-07, VCH-05, ORD-06..08)
+
+Quyết định ở `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md` mục 3 và 9.
+
+| API | Service | Ai gọi | Mã | Quy tắc |
+| --- | --- | --- | --- | --- |
+| POST `/uploads/avatar` | M | Người đã đăng nhập | ACC-06 | JPG/PNG/WebP, tối đa `LOGO_MAX_MB`; lưu ở `avatars/{userId}/` trong bucket công khai, trả `{ url }`. |
+| PATCH `/me` (thêm `avatarUrl`) | U | Chính mình | ACC-06 | `null` = gỡ ảnh. Ảnh phải nằm ở `<PUBLIC_FILE_URL>/<bucket>/avatars/{userId}/<uuid>.<đuôi>`, khác thì 400 `INVALID_AVATAR`. Đổi tên hoặc ảnh thì phát `user.profile_updated`. Kết quả đăng nhập/làm mới vé thêm `user.avatarUrl`. |
+| POST `/me/email` | U | Chính mình | ACC-07 | `{ newEmail, password? }` (tài khoản chỉ có Google thì không cần mật khẩu). Gửi mã tới email đang dùng và email mới, lưu `pendingEmail`. 400 `WRONG_PASSWORD`; 409 `EMAIL_TAKEN`; 429 `RESEND_TOO_SOON` (`details.retryAfter`), `TOO_MANY_CODES`; 503 `MAIL_SEND_FAILED`. |
+| POST `/me/email/confirm` | U | Chính mình | ACC-07 | `{ oldCode, newCode }`. Sai thì 400 `CODE_INVALID` kèm lỗi theo ô, mã đúng vẫn dùng lại được; 409 `NO_PENDING_EMAIL`, `EMAIL_TAKEN`. Đổi xong đăng xuất thiết bị khác, báo về email cũ; web gọi `/auth/refresh` để vé mang email mới. |
+| DELETE `/me/email` | U | Chính mình | ACC-07 | Bỏ yêu cầu đang chờ (xóa `pendingEmail` và mã chưa dùng). |
+| GET `/me/vouchers?tab=USABLE\|USED\|EXPIRED` | M | Buyer | VCH-05 | Voucher đã lưu kèm `shop`, `savedAt`, `usedByMe` và `counts` của 3 tab. USABLE gồm cả sắp diễn ra, sắp hết hạn trước. |
+| GET `/me/vouchers/ids` | M | Buyer | VCH-05 | `{ ids }`: voucher đã lưu còn hạn, để web hiện "Đã lưu". |
+| POST `/me/vouchers` | M | Buyer | VCH-05 | `{ code }` (không phân biệt hoa thường). Đã lưu thì trả lại như cũ. 404 `VOUCHER_NOT_FOUND`; 409 `VOUCHER_ENDED`, `VOUCHER_SOLD_OUT`. |
+| DELETE `/me/vouchers/{voucherId}` | M | Buyer | VCH-05 | Bỏ khỏi kho; không có trong kho cũng trả 204. |
+| POST `/cart/reorder` | M | Buyer | ORD-06 | `{ shopOrderId }` (đơn của người khác → 404) → `{ itemIds, notices: [{ productName, variantName, message }], count }`. Mỗi phân loại thêm đúng số đã mua, không quá số còn bán được, giỏ có sẵn thì giữ số lớn hơn; giỏ chỉ chọn sẵn các dòng vừa thêm. |
+
+API cũ bổ sung:
+
+- POST `/checkout/preview`: mỗi voucher trong `vouchers`, `platformVouchers`, `shippingVouchers` thêm `saved`. Bỏ trống mã thì **chỉ tự áp voucher đã lưu** giảm nhiều nhất; mã người mua chọn hoặc gõ (còn hạn) thì tự lưu vào kho trước khi tính.
+- POST `/orders`: thêm `notes: [{ shopId, note }]` (tối đa 200 ký tự, trống thì bỏ, shop không có trong đơn thì bỏ qua). Đơn con của người mua và của shop thêm `buyerNote`; file Excel đơn của shop thêm cột "Lời nhắn của người mua".
+- GET `/orders`: thêm `q` (mã đơn bắt đầu bằng, tên shop hoặc tên sản phẩm chứa, không phân biệt dấu), dùng chung với `tab`.
+- GET `/products/{id}/reviews`, `/shops/{id}/reviews`, `/shops/me/reviews`: thêm `buyerAvatar` (ảnh hiện tại; tên che bớt giữ như lúc đánh giá).
+- `/conversations`: `buyer` thêm `avatarUrl`; `buyer.name` là tên hiện tại khi người mua đã đổi tên.

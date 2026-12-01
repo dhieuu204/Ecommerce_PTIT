@@ -94,4 +94,52 @@ export class CodeService {
     });
     if (count === 0) throw expired();
   }
+
+  /**
+   * Kiểm nhiều mã một lần (đổi email: mã email cũ và mã email mới). Chỉ đánh dấu đã dùng khi đúng hết; sai
+   * thì 400 CODE_INVALID kèm lỗi theo từng ô, mã đúng vẫn dùng lại được ở lần nhập sau.
+   */
+  async consumeAll(
+    userId: string,
+    entries: Array<{ purpose: CodePurpose; code: string; field: string }>,
+  ): Promise<void> {
+    const max = this.config.codeMaxAttempts;
+    const fields: Record<string, string> = {};
+    const ok: string[] = [];
+    for (const e of entries) {
+      const row = await this.prisma.verificationCode.findFirst({
+        where: { userId, purpose: e.purpose, usedAt: null },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (!row || row.expiresAt <= new Date() || row.attempts >= max) {
+        fields[e.field] = 'Mã đã hết hạn hoặc không còn dùng được. Bạn gửi lại mã mới.';
+        continue;
+      }
+      if (row.codeHash === hashCode(userId, e.code)) {
+        ok.push(row.id);
+        continue;
+      }
+      const { count } = await this.prisma.verificationCode.updateMany({
+        where: { id: row.id, usedAt: null, attempts: { lt: max } },
+        data: { attempts: { increment: 1 } },
+      });
+      const left = max - row.attempts - 1;
+      fields[e.field] =
+        count === 0 || left <= 0
+          ? `Bạn đã nhập sai ${max} lần. Bạn gửi lại mã mới.`
+          : `Mã không đúng. Bạn còn ${left} lần thử.`;
+    }
+    if (Object.keys(fields).length > 0) {
+      throw new AppError(400, 'CODE_INVALID', 'Mã xác minh chưa đúng.', { fields });
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.verificationCode.updateMany({
+        where: { id: { in: ok }, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (count !== ok.length) {
+        throw new AppError(400, 'CODE_EXPIRED', 'Mã đã được dùng. Bạn gửi lại mã mới.');
+      }
+    });
+  }
 }

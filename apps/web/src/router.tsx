@@ -143,6 +143,11 @@ export const router = createBrowserRouter([
                   import('@/pages/account/addresses').then((m) => ({ Component: m.AddressesPage })),
               },
               {
+                path: 'kho-voucher',
+                lazy: () =>
+                  import('@/pages/account/vouchers').then((m) => ({ Component: m.VouchersPage })),
+              },
+              {
                 path: 'don-mua',
                 lazy: () =>
                   import('@/pages/account/orders').then((m) => ({ Component: m.OrdersPage })),

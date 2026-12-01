@@ -9,6 +9,12 @@ import {
 } from '@san/nest-common';
 import type { Page } from '@san/shared';
 import { ListVouchersQuery, VoucherDto } from './dto/voucher.dto';
+import { MyVouchersQuery, SaveVoucherDto } from './dto/wallet.dto';
+import {
+  VoucherWalletService,
+  type WalletPage,
+  type WalletVoucher,
+} from './voucher-wallet.service';
 import { VouchersService, type VoucherView } from './vouchers.service';
 
 const createErrors = ApiResponse({
@@ -160,6 +166,47 @@ export class PlatformVouchersController {
   @Get('platform')
   list(): Promise<VoucherView[]> {
     return this.vouchers.publicPlatformList();
+  }
+}
+
+/**
+ * Kho voucher của người mua (VCH-05). Checkout chỉ tự áp voucher đã lưu; nhập mã ở checkout thì tự lưu.
+ */
+@ApiTags('Kho voucher')
+@ApiBearerAuth()
+@Controller('me/vouchers')
+export class MyVouchersController {
+  constructor(private readonly wallet: VoucherWalletService) {}
+
+  /** Voucher đã lưu theo tab: còn dùng được (sắp hết hạn trước), đã dùng, hết hiệu lực; kèm số ở mỗi tab */
+  @Get()
+  list(@CurrentUser() user: AuthUser, @Query() q: MyVouchersQuery): Promise<WalletPage> {
+    return this.wallet.list(user.id, q);
+  }
+
+  /** Mã các voucher đã lưu còn hạn, để web hiện "Đã lưu" ở các dải voucher */
+  @Get('ids')
+  ids(@CurrentUser() user: AuthUser): Promise<{ ids: string[] }> {
+    return this.wallet.savedIds(user.id);
+  }
+
+  /** Lưu voucher theo mã. Đã lưu rồi thì trả lại như cũ */
+  @Post()
+  @HttpCode(200)
+  @ApiResponse({ status: 404, description: 'VOUCHER_NOT_FOUND: mã không tồn tại' })
+  @ApiResponse({ status: 409, description: 'VOUCHER_ENDED, VOUCHER_SOLD_OUT' })
+  save(@CurrentUser() user: AuthUser, @Body() dto: SaveVoucherDto): Promise<WalletVoucher> {
+    return this.wallet.save(user.id, dto.code);
+  }
+
+  /** Bỏ voucher khỏi kho */
+  @Delete(':voucherId')
+  @HttpCode(204)
+  async remove(
+    @CurrentUser() user: AuthUser,
+    @Param('voucherId', ParseIdPipe) voucherId: string,
+  ): Promise<void> {
+    await this.wallet.remove(user.id, voucherId);
   }
 }
 

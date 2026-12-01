@@ -50,6 +50,7 @@ export class CheckoutController {
       user,
       dto.checkoutId,
       dto.affiliateClickIds ?? [],
+      new Map((dto.notes ?? []).filter((n) => n.note).map((n) => [n.shopId, n.note])),
     );
     res.status(created ? 201 : 200);
     return order;

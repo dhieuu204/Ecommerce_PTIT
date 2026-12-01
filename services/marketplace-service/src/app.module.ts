@@ -32,6 +32,7 @@ import { SiteModule } from './site/site.module';
 import { BannersModule } from './banners/banners.module';
 import { BrandsModule } from './brands/brands.module';
 import { AssistantModule } from './assistant/assistant.module';
+import { BuyerProfilesModule } from './buyer-profiles/buyer-profiles.module';
 
 // Mỗi nhóm nghiệp vụ là một module riêng trong src/<ten-module>/ (xem CLAUDE.md, mục Quy ước code).
 @Module({
@@ -48,6 +49,7 @@ import { AssistantModule } from './assistant/assistant.module';
     SettingsModule.forRoot(MARKET_SETTINGS),
     CoreModule,
     NotificationsModule,
+    BuyerProfilesModule,
     RealtimeModule,
     ChatModule,
     LocationsModule,

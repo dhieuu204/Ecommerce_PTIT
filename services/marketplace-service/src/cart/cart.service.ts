@@ -87,6 +87,16 @@ export interface AddedCartItem {
   count: number;
 }
 
+/** Kết quả mua lại (ORD-06) */
+export interface ReorderResult {
+  /** Dòng giỏ vừa thêm lại; giỏ chỉ chọn sẵn các dòng này */
+  itemIds: string[];
+  /** Món không thêm được hoặc chỉ thêm được một phần, kèm lý do */
+  notices: Array<{ productName: string; variantName: string; message: string }>;
+  /** Số dòng trong giỏ (cho biểu tượng giỏ) */
+  count: number;
+}
+
 const variantInclude = {
   product: {
     select: {
@@ -341,6 +351,81 @@ export class CartService {
   async removeMany(userId: string, itemIds: string[]): Promise<CartView> {
     await this.prisma.cartItem.deleteMany({ where: { userId, id: { in: itemIds } } });
     return this.view(userId);
+  }
+
+  /**
+   * Mua lại một đơn con (ORD-06). Mỗi phân loại: thêm đúng số đã mua nhưng không quá số còn bán được; giỏ có
+   * sẵn dòng đó thì giữ số lớn hơn (không cộng dồn). Giá là giá hiện tại. Bỏ chọn các dòng khác để sang
+   * checkout chỉ có các món vừa mua lại.
+   */
+  async reorder(userId: string, shopOrderId: string): Promise<ReorderResult> {
+    const so = await this.prisma.shopOrder.findFirst({
+      where: { id: shopOrderId, order: { buyerId: userId } },
+      include: { items: { orderBy: { id: 'asc' } } },
+    });
+    if (!so) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy đơn hàng.');
+    const wanted = new Map<
+      string,
+      { quantity: number; productName: string; variantName: string }
+    >();
+    for (const it of so.items) {
+      const cur = wanted.get(it.variantId);
+      wanted.set(it.variantId, {
+        quantity: (cur?.quantity ?? 0) + it.quantity,
+        productName: it.productName,
+        variantName: it.variantName,
+      });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockCart(tx, userId);
+      const itemIds: string[] = [];
+      const notices: ReorderResult['notices'] = [];
+      let lines = await tx.cartItem.count({ where: { userId } });
+      for (const [variantId, w] of wanted) {
+        const note = (message: string) =>
+          notices.push({ productName: w.productName, variantName: w.variantName, message });
+        const v = await this.findVariant(tx, variantId);
+        if (!v || !sellable(v) || v.product.shop.ownerId === userId) {
+          note('Sản phẩm không còn bán.');
+          continue;
+        }
+        if (isOnVacation(v.product.shop)) {
+          note('Shop đang tạm nghỉ.');
+          continue;
+        }
+        const available = Math.max(0, v.stock - v.reserved);
+        if (available === 0) {
+          note('Đã hết hàng.');
+          continue;
+        }
+        const existing = await tx.cartItem.findUnique({
+          where: { userId_variantId: { userId, variantId } },
+        });
+        if (!existing && lines >= this.config.cartMaxItems) {
+          note(`Giỏ hàng đã đủ ${this.config.cartMaxItems} sản phẩm.`);
+          continue;
+        }
+        const add = Math.min(w.quantity, available);
+        if (add < w.quantity) note(`Chỉ còn ${available} sản phẩm nên đã thêm ${add}.`);
+        const quantity = Math.min(Math.max(existing?.quantity ?? 0, add), available);
+        const item = existing
+          ? await tx.cartItem.update({ where: { id: existing.id }, data: { quantity } })
+          : await tx.cartItem.create({ data: { userId, variantId, quantity } });
+        if (!existing) lines += 1;
+        itemIds.push(item.id);
+      }
+      if (itemIds.length > 0) {
+        await tx.cartItem.updateMany({
+          where: { userId, id: { notIn: itemIds } },
+          data: { selected: false },
+        });
+        await tx.cartItem.updateMany({
+          where: { userId, id: { in: itemIds } },
+          data: { selected: true },
+        });
+      }
+      return { itemIds, notices, count: lines };
+    });
   }
 
   // ----- phần dùng chung -----

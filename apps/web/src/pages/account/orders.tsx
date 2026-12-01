@@ -1,5 +1,6 @@
-import { IconChevronRight, IconClock, IconReceipt } from '@tabler/icons-react';
+import { IconChevronRight, IconClock, IconReceipt, IconSearch, IconX } from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { Pager } from '@/components/console/pager';
@@ -10,6 +11,8 @@ import {
   ShopOrderStatusBadge,
   useCountdown,
 } from '@/components/orders/order-parts';
+import { REORDERABLE, ReorderButton } from '@/components/orders/reorder-button';
+import { useDebounced } from '@/hooks/use-debounced';
 import { Skeleton } from '@/components/ui/skeleton';
 import { API, api } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
@@ -31,34 +34,77 @@ const TABS: Array<{ value: BuyerTab; label: string }> = [
 
 export const ordersKey = ['orders'] as const;
 
-/** Tài khoản › Đơn mua (ORD-02, SHIP-03): đơn tổng mới nhất trước, mỗi đơn chia theo shop */
+/**
+ * Tài khoản › Đơn mua (ORD-02, SHIP-03): đơn tổng mới nhất trước, mỗi đơn chia theo shop. Ô tìm theo mã đơn,
+ * tên shop, tên sản phẩm (ORD-08); đơn con đã xong có nút "Mua lại" (ORD-06).
+ */
 export function OrdersPage() {
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') ?? 'ALL') as BuyerTab;
   const page = Math.max(1, Number(params.get('page')) || 1);
+  const q = params.get('q') ?? '';
+  const [text, setText] = useState(q);
+  const typed = useDebounced(text.trim(), 400);
   const list = useQuery({
-    queryKey: [...ordersKey, 'list', tab, page],
+    queryKey: [...ordersKey, 'list', tab, page, q],
     queryFn: () =>
       api<Page<Order>>(`${API.market}/orders`, {
-        query: { tab, page, pageSize: PAGE_SIZE },
+        query: { tab, page, pageSize: PAGE_SIZE, q: q || undefined },
       }),
     placeholderData: keepPreviousData,
   });
 
-  const go = (next: { tab?: BuyerTab; page?: number }) => {
+  const go = (next: { tab?: BuyerTab; page?: number; q?: string }) => {
     const p = new URLSearchParams(params);
     if (next.tab) {
       if (next.tab === 'ALL') p.delete('tab');
       else p.set('tab', next.tab);
       p.delete('page');
     }
+    if (next.q !== undefined) {
+      if (next.q) p.set('q', next.q);
+      else p.delete('q');
+      p.delete('page');
+    }
     if (next.page) p.set('page', String(next.page));
     setParams(p, { replace: true });
   };
 
+  // Gõ xong mới tìm (đỡ gọi API mỗi phím)
+  useEffect(() => {
+    if (typed !== q) go({ q: typed });
+  }, [typed]);
+
   return (
     <div>
-      <h1 className="mb-4 text-xl font-bold tracking-tight text-charcoal md:text-2xl">Đơn mua</h1>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-xl font-bold tracking-tight text-charcoal md:text-2xl">Đơn mua</h1>
+        <label className="relative block sm:w-80">
+          <span className="sr-only">Tìm đơn hàng</span>
+          <IconSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink/40" />
+          <input
+            type="search"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={100}
+            placeholder="Mã đơn, tên shop hoặc sản phẩm"
+            className="h-10 w-full rounded-lg border border-ink/15 bg-card pr-9 pl-9 text-sm outline-none placeholder:text-ink/40 focus:border-navy/50 focus:ring-2 focus:ring-champagne/30 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {text && (
+            <button
+              type="button"
+              onClick={() => {
+                setText('');
+                go({ q: '' });
+              }}
+              aria-label="Xóa từ khóa"
+              className="absolute top-1/2 right-2 rounded-full p-1 text-ink/45 transition -translate-y-1/2 hover:text-navy"
+            >
+              <IconX className="size-4" />
+            </button>
+          )}
+        </label>
+      </div>
       <nav
         className={cn(
           CARD,
@@ -91,6 +137,13 @@ export function OrdersPage() {
         </div>
       ) : list.isError ? (
         <LoadError className={CARD} message={list.error.message} onRetry={() => list.refetch()} />
+      ) : list.data.items.length === 0 && q ? (
+        <EmptyState
+          className={CARD}
+          icon={IconSearch}
+          title="Không tìm thấy đơn hàng"
+          text={`Không có đơn nào khớp "${q}" ở mục này.`}
+        />
       ) : list.data.items.length === 0 ? (
         <EmptyState
           className={CARD}
@@ -178,6 +231,11 @@ function OrderCard({ order }: { order: Order }) {
                 </div>
               )}
             </Link>
+            {REORDERABLE.includes(so.status) && (
+              <div className="flex justify-end pb-3">
+                <ReorderButton shopOrderId={so.id} className="h-8 px-3" />
+              </div>
+            )}
           </div>
         ))}
       </div>

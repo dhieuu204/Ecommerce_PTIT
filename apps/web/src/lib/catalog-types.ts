@@ -577,3 +577,23 @@ export interface ShopViolations {
     targetName: string;
   }>;
 }
+
+/** Một voucher trong kho của người mua (GET /me/vouchers, VCH-05) */
+export interface WalletVoucher extends Voucher {
+  /** Shop phát hành; null = voucher sàn */
+  shop: { id: string; name: string; logoUrl: string | null } | null;
+  savedAt: string;
+  /** Số lượt mình đã dùng */
+  usedByMe: number;
+}
+
+/** USABLE: còn dùng được (gồm sắp diễn ra); USED: đã dùng hết lượt của mình; EXPIRED: hết hạn hoặc hết lượt */
+export type WalletTab = 'USABLE' | 'USED' | 'EXPIRED';
+
+export interface WalletPage {
+  items: WalletVoucher[];
+  page: number;
+  pageSize: number;
+  total: number;
+  counts: Record<WalletTab, number>;
+}

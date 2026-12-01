@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { AppError, type AuthUser } from '@san/nest-common';
-import type { Permission } from '@san/shared';
+import { AppError, EventBus, type AuthUser } from '@san/nest-common';
+import { USER_PROFILE_UPDATED, type Permission } from '@san/shared';
+import { AppConfig } from '../config';
 import { checkPassword, hashPassword } from '../common/password';
 import { PrismaService } from '../prisma.service';
 import { SessionService } from '../sessions/session.service';
@@ -16,6 +17,10 @@ export interface Profile {
   /** YYYY-MM-DD */
   birthday: string | null;
   gender: 'MALE' | 'FEMALE' | 'OTHER' | null;
+  /** Ảnh đại diện; null = chưa có (ACC-06) */
+  avatarUrl: string | null;
+  /** Email mới đang chờ xác minh (ACC-07) */
+  pendingEmail: string | null;
   status: 'UNVERIFIED' | 'ACTIVE' | 'LOCKED';
   permissions: Permission[];
   /** Đã có mật khẩu (false: chỉ đăng nhập bằng Google, đổi mật khẩu thì bỏ trống mật khẩu hiện tại) */
@@ -33,6 +38,8 @@ export function toProfile(u: User): Profile {
     phone: u.phone,
     birthday: u.birthday ? u.birthday.toISOString().slice(0, 10) : null,
     gender: u.gender,
+    avatarUrl: u.avatarUrl,
+    pendingEmail: u.pendingEmail,
     status: u.status,
     permissions: u.permissions,
     hasPassword: u.passwordHash !== null,
@@ -47,33 +54,62 @@ export class MeService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
+    private readonly config: AppConfig,
+    private readonly events: EventBus,
   ) {}
 
   async get(userId: string): Promise<Profile> {
     return toProfile(await this.find(userId));
   }
 
-  /** Sửa hồ sơ. Đổi họ tên thì web gọi /auth/refresh để vé đăng nhập mang tên mới. */
+  /**
+   * Sửa hồ sơ. Đổi họ tên thì web gọi /auth/refresh để vé đăng nhập mang tên mới. Đổi họ tên hoặc ảnh thì báo
+   * marketplace (USER_PROFILE_UPDATED) để đánh giá và chat hiện theo.
+   */
   async update(userId: string, dto: UpdateProfileDto): Promise<Profile> {
-    await this.find(userId);
+    const before = await this.find(userId);
     if (dto.birthday && new Date(dto.birthday) > new Date()) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Dữ liệu chưa hợp lệ.', {
         fields: { birthday: 'Ngày sinh không được ở tương lai.' },
       });
     }
-    const user = await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        fullName: dto.fullName,
-        phone: dto.phone,
-        birthday:
-          dto.birthday === undefined
-            ? undefined
-            : dto.birthday && new Date(`${dto.birthday}T00:00:00Z`),
-        gender: dto.gender,
-      },
+    if (dto.avatarUrl) this.checkAvatar(userId, dto.avatarUrl);
+    const user = await this.prisma.$transaction(async (tx) => {
+      const after = await tx.user.update({
+        where: { id: userId },
+        data: {
+          fullName: dto.fullName,
+          phone: dto.phone,
+          birthday:
+            dto.birthday === undefined
+              ? undefined
+              : dto.birthday && new Date(`${dto.birthday}T00:00:00Z`),
+          gender: dto.gender,
+          avatarUrl: dto.avatarUrl,
+        },
+      });
+      if (after.fullName !== before.fullName || after.avatarUrl !== before.avatarUrl) {
+        await this.events.publish(tx, USER_PROFILE_UPDATED, {
+          userId,
+          fullName: after.fullName,
+          avatarUrl: after.avatarUrl,
+          version: after.updatedAt.getTime(),
+        });
+      }
+      return after;
     });
     return toProfile(user);
+  }
+
+  /** Ảnh phải do chính người này tải lên kho ảnh của sàn (POST /uploads/avatar ở marketplace) */
+  private checkAvatar(userId: string, url: string): void {
+    const prefix = `${this.config.publicFileUrl}/${this.config.publicBucket}/avatars/${userId}/`;
+    if (
+      !url.startsWith(prefix) ||
+      !/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(url.slice(prefix.length))
+    ) {
+      throw new AppError(400, 'INVALID_AVATAR', 'Ảnh đại diện phải được tải lên từ trang này.');
+    }
   }
 
   /**

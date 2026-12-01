@@ -45,6 +45,12 @@ export class UpdateCartItemDto {
   variantId?: string;
 }
 
+/** Mua lại một đơn con (ORD-06) */
+export class ReorderDto {
+  @IsUUID('all', { message: 'Đơn hàng không hợp lệ.' })
+  shopOrderId!: string;
+}
+
 export class CartSelectionDto {
   /** Các dòng giỏ cần chọn/bỏ chọn (dòng không phải của mình bị bỏ qua) */
   @ArrayMinSize(1, { message: 'Chưa chọn dòng nào.' })

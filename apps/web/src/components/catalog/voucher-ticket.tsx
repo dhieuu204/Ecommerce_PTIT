@@ -1,6 +1,5 @@
-import { IconCheck, IconCopy } from '@tabler/icons-react';
-import { useState } from 'react';
-import { toast } from 'sonner';
+import { IconCheck } from '@tabler/icons-react';
+import { useSavedVouchers } from '@/hooks/use-saved-vouchers';
 import type { Voucher } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -39,22 +38,12 @@ export function shortValue(v: Pick<Voucher, 'discountType' | 'value'>) {
 
 /**
  * Vé voucher cùng kiểu mã giảm giá ở trang chủ: cuống cam răng cưa ghi mức giảm, thân vé ghi điều kiện, hạn
- * dùng và nút sao chép mã.
+ * dùng và nút "Lưu" vào kho voucher (VCH-05).
  */
 export function VoucherTicket({ voucher, className }: { voucher: Voucher; className?: string }) {
-  const [copied, setCopied] = useState(false);
+  const wallet = useSavedVouchers();
+  const saved = wallet.isSaved(voucher.id);
   const left = voucher.quantity - voucher.usedCount;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(voucher.code);
-      setCopied(true);
-      toast.success(`Đã sao chép mã ${voucher.code}`);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error(`Không sao chép được. Mã voucher là ${voucher.code}.`);
-    }
-  };
 
   return (
     <div
@@ -96,21 +85,20 @@ export function VoucherTicket({ voucher, className }: { voucher: Voucher; classN
           </span>
           <button
             type="button"
-            onClick={() => void copy()}
-            aria-label={`Sao chép mã ${voucher.code}`}
+            onClick={() =>
+              void wallet.save(voucher, 'Tự áp khi thanh toán đơn của shop đủ điều kiện.')
+            }
+            disabled={saved || wallet.pending === voucher.id}
+            aria-label={saved ? `Đã lưu mã ${voucher.code}` : `Lưu mã ${voucher.code}`}
             className={cn(
-              'inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition outline-none focus-visible:ring-2 focus-visible:ring-champagne',
-              copied
-                ? 'border-navy bg-champagne-50 text-navy'
-                : 'border-navy/40 text-navy hover:bg-champagne-50',
+              'inline-flex h-7 shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-semibold transition outline-none focus-visible:ring-2 focus-visible:ring-champagne',
+              saved
+                ? 'border border-navy/30 text-navy'
+                : 'bg-navy text-white hover:bg-navy-900 disabled:opacity-60',
             )}
           >
-            {copied ? (
-              <IconCheck className="size-3.5 [stroke-width:2.5]" />
-            ) : (
-              <IconCopy className="size-3.5" />
-            )}
-            {copied ? 'Đã chép' : 'Sao chép'}
+            {saved && <IconCheck className="size-3.5 [stroke-width:2.5]" />}
+            {saved ? 'Đã lưu' : 'Lưu'}
           </button>
         </div>
       </div>

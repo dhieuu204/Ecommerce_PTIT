@@ -10,5 +10,7 @@ import { JwksController } from './jwks.controller';
 @Module({
   controllers: [AuthController, GoogleController, JwksController],
   providers: [AuthService, CodeService, GoogleClient],
+  // Đổi email (ACC-07) dùng chung mã 6 số
+  exports: [CodeService],
 })
 export class AuthModule {}

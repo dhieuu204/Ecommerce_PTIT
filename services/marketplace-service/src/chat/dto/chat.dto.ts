@@ -155,7 +155,8 @@ export class ConversationView {
     /** Câu hỏi thường gặp để người mua bấm hỏi nhanh (SHP-11); rỗng ở vai shop */
     faqs: string[];
   };
-  buyer!: { id: string; name: string };
+  /** Tên và ảnh hiện tại của người mua (ACC-06) */
+  buyer!: { id: string; name: string; avatarUrl: string | null };
   lastMessageAt!: Date | null;
   lastMessagePreview!: string | null;
   /** Số tin chưa đọc của người gọi */

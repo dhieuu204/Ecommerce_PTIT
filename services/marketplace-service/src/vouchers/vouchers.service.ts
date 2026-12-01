@@ -45,7 +45,7 @@ export function voucherState(
   return 'ENDED';
 }
 
-function toView(v: Voucher, now = new Date()): VoucherView {
+export function toVoucherView(v: Voucher, now = new Date()): VoucherView {
   return {
     id: v.id,
     shopId: v.shopId,
@@ -125,7 +125,7 @@ export class VouchersService {
       this.prisma.voucher.count({ where }),
     ]);
     return toPage(
-      items.map((v) => toView(v, now)),
+      items.map((v) => toVoucherView(v, now)),
       total,
       q,
     );
@@ -151,7 +151,7 @@ export class VouchersService {
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
-    return items.map((v) => toView(v, now));
+    return items.map((v) => toVoucherView(v, now));
   }
 
   /** Voucher sàn đang chạy và còn lượt, sắp hết hạn trước (trang chủ). Không cần đăng nhập */
@@ -166,7 +166,7 @@ export class VouchersService {
       },
       orderBy: [{ endAt: 'asc' }, { id: 'asc' }],
     });
-    return items.map((v) => toView(v, now));
+    return items.map((v) => toVoucherView(v, now));
   }
 
   async create(scope: VoucherScope, dto: VoucherDto): Promise<VoucherView> {
@@ -180,7 +180,7 @@ export class VouchersService {
         await this.audit(tx, scope, 'CREATE_VOUCHER', created.id, undefined, data);
         return created;
       });
-      return toView(v);
+      return toVoucherView(v);
     } catch (e) {
       throw mapConflict(e);
     }
@@ -238,7 +238,7 @@ export class VouchersService {
         await this.audit(tx, scope, 'UPDATE_VOUCHER', v.id, snapshot(v), snapshot(after));
         return after;
       });
-      return toView(updated);
+      return toVoucherView(updated);
     } catch (e) {
       throw mapConflict(e);
     }
@@ -266,7 +266,7 @@ export class VouchersService {
       );
       return after;
     });
-    return toView(updated);
+    return toVoucherView(updated);
   }
 
   /** Chỉ xóa được voucher chưa bắt đầu */

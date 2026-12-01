@@ -71,7 +71,7 @@ function ChatHeader({ conv, backTo }: { conv: Conversation; backTo: string }) {
           className="size-10 rounded-full border border-ink/[0.06]"
         />
       ) : (
-        <UserAvatar name={conv.buyer.name} className="size-10" />
+        <UserAvatar name={conv.buyer.name} src={conv.buyer.avatarUrl} className="size-10" />
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">

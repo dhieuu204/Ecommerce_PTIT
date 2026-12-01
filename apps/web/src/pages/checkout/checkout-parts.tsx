@@ -1,7 +1,8 @@
 import { IconCheck, IconMapPin, IconPlus, IconTicket } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { toast } from 'sonner';
 import { shortValue, voucherDiscountText } from '@/components/catalog/voucher-ticket';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,7 +15,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { API, api } from '@/lib/api';
+import { myVouchersKey, savedVoucherIdsKey } from '@/hooks/use-saved-vouchers';
+import { API, ApiError, api } from '@/lib/api';
 import { formatDate, formatMoney } from '@/lib/format';
 import type { VoucherOption } from '@/lib/order-types';
 import type { Address } from '@/lib/types';
@@ -174,7 +176,8 @@ export function AddressDialog({
 
 /**
  * Chọn voucher (của một shop, hoặc voucher sàn). Voucher chưa đủ điều kiện vẫn hiện, mờ đi và ghi lý do.
- * Voucher sàn có thêm ô nhập mã.
+ * Voucher sàn có thêm ô nhập mã. Mã chưa có trong kho voucher (VCH-05) có nút "Lưu và dùng" (áp ngay, máy chủ
+ * tự lưu); mã chưa đủ điều kiện thì chỉ "Lưu" để dùng sau.
  */
 export function VoucherDialog({
   open,
@@ -242,44 +245,71 @@ export function VoucherDialog({
               Hiện chưa có voucher nào.
             </p>
           )}
-          {options.map((v) => (
-            <button
-              key={v.code}
-              type="button"
-              disabled={!v.eligible}
-              onClick={() => setPicked(v.code)}
-              className={cn(
-                'flex w-full overflow-hidden rounded-lg border text-left transition disabled:cursor-not-allowed',
-                picked === v.code
-                  ? 'border-navy bg-champagne-50'
-                  : 'border-ink/15 enabled:hover:border-navy/40',
-                !v.eligible && 'opacity-55 grayscale',
-              )}
-            >
-              <TicketStub className="w-[4.75rem] px-2 py-3">
-                <span className="text-lg leading-none font-bold">{shortValue(v)}</span>
-                <span className="mt-1 max-w-full truncate text-[10px] font-medium opacity-90">
-                  {v.code}
-                </span>
-              </TicketStub>
-              <span className="min-w-0 flex-1 px-3 py-2.5 text-sm">
-                <span className="block font-semibold text-charcoal">{voucherDiscountText(v)}</span>
-                <span className="mt-0.5 block text-xs text-ink/55">
-                  Đơn từ {formatMoney(v.minOrder)} · HSD {formatDate(v.endAt)}
-                </span>
-                {v.eligible ? (
-                  <span className="mt-0.5 block text-xs font-semibold text-navy">
-                    Giảm {formatMoney(v.discount)} cho đơn này
+          {options.map((v) => {
+            const body = (
+              <span className={cn('flex min-w-0 flex-1', !v.eligible && 'opacity-55 grayscale')}>
+                <TicketStub className="w-[4.75rem] px-2 py-3">
+                  <span className="text-lg leading-none font-bold">{shortValue(v)}</span>
+                  <span className="mt-1 max-w-full truncate text-[10px] font-medium opacity-90">
+                    {v.code}
                   </span>
-                ) : (
-                  <span className="mt-0.5 block text-xs text-red-600">{v.reason}</span>
+                </TicketStub>
+                <span className="min-w-0 flex-1 px-3 py-2.5 text-sm">
+                  <span className="block font-semibold text-charcoal">
+                    {voucherDiscountText(v)}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-ink/55">
+                    Đơn từ {formatMoney(v.minOrder)} · HSD {formatDate(v.endAt)}
+                  </span>
+                  {v.eligible ? (
+                    <span className="mt-0.5 block text-xs font-semibold text-navy">
+                      Giảm {formatMoney(v.discount)} cho đơn này
+                    </span>
+                  ) : (
+                    <span className="mt-0.5 block text-xs text-red-600">{v.reason}</span>
+                  )}
+                </span>
+              </span>
+            );
+            if (!v.saved) {
+              return (
+                <div
+                  key={v.code}
+                  className="flex w-full items-center overflow-hidden rounded-lg border border-dashed border-ink/20 text-left"
+                >
+                  {body}
+                  <span className="flex shrink-0 items-center pr-3">
+                    {v.eligible ? (
+                      <Button size="sm" className="h-8 px-3" onClick={() => apply(v.code)}>
+                        Lưu và dùng
+                      </Button>
+                    ) : (
+                      <SaveForLater code={v.code} />
+                    )}
+                  </span>
+                </div>
+              );
+            }
+            return (
+              <button
+                key={v.code}
+                type="button"
+                disabled={!v.eligible}
+                onClick={() => setPicked(v.code)}
+                className={cn(
+                  'flex w-full overflow-hidden rounded-lg border text-left transition disabled:cursor-not-allowed',
+                  picked === v.code
+                    ? 'border-navy bg-champagne-50'
+                    : 'border-ink/15 enabled:hover:border-navy/40',
                 )}
-              </span>
-              <span className="flex items-center pr-3">
-                <RadioDot on={picked === v.code} />
-              </span>
-            </button>
-          ))}
+              >
+                {body}
+                <span className="flex items-center pr-3">
+                  <RadioDot on={picked === v.code} />
+                </span>
+              </button>
+            );
+          })}
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
           <Button variant="ghost" onClick={() => apply(null)}>
@@ -291,6 +321,36 @@ export function VoucherDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Lưu mã chưa đủ điều kiện vào kho để dùng sau (VCH-05); lưu xong tính lại bản xem trước */
+function SaveForLater({ code }: { code: string }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api(`${API.market}/me/vouchers`, { method: 'POST', body: { code } });
+      void qc.invalidateQueries({ queryKey: savedVoucherIdsKey });
+      void qc.invalidateQueries({ queryKey: myVouchersKey });
+      await qc.invalidateQueries({ queryKey: ['checkout'] });
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Chưa lưu được mã, bạn thử lại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="h-8 px-3"
+      disabled={busy}
+      onClick={() => void save()}
+    >
+      Lưu
+    </Button>
   );
 }
 

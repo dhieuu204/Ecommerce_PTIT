@@ -21,6 +21,7 @@ import {
   type FreeShipView,
 } from '../shops/shop-policy';
 import { UserClient, type BuyerAddress } from '../clients/user.client';
+import { saveTypedVouchers } from '../vouchers/voucher-wallet.service';
 import type { Prisma, Voucher } from '../../generated/prisma';
 import type { PreviewCheckoutDto } from './dto/checkout.dto';
 import {
@@ -74,6 +75,8 @@ export interface VoucherOption {
   eligible: boolean;
   /** Vì sao chưa dùng được, ví dụ "Mua thêm 50.000đ để dùng mã này" */
   reason: string | null;
+  /** Đã có trong kho voucher (VCH-05). Chỉ voucher đã lưu được tự áp; chưa lưu thì web hiện "Lưu và dùng" */
+  saved: boolean;
 }
 
 export interface AppliedVoucher {
@@ -230,6 +233,16 @@ export class CheckoutService {
     dto: PreviewCheckoutDto,
   ): Promise<CheckoutPreview> {
     const address = await this.pickAddress(authorization, dto.addressId);
+    // VCH-05: mã người mua tự chọn hoặc gõ thì lưu vào kho
+    await saveTypedVouchers(
+      this.prisma,
+      buyer.id,
+      [
+        ...(dto.shopVouchers ?? []).map((c) => c.code),
+        dto.platformVoucherCode,
+        dto.shippingVoucherCode,
+      ].filter((c): c is string => Boolean(c)),
+    );
     let shopVouchers: Record<string, string | null> | undefined;
     if (dto.shopVouchers) {
       shopVouchers = {};
@@ -274,6 +287,7 @@ export class CheckoutService {
     buyer: AuthUser,
     checkoutId: string,
     affiliateClickIds: string[] = [],
+    notes: Map<string, string> = new Map(),
   ): Promise<PlacedOrder & { created: boolean }> {
     return this.prisma.$transaction(
       async (tx) => {
@@ -328,7 +342,14 @@ export class CheckoutService {
           );
         }
 
-        const order = await this.createOrder(tx, buyer, checkout.id, fresh, affiliateClickIds);
+        const order = await this.createOrder(
+          tx,
+          buyer,
+          checkout.id,
+          fresh,
+          affiliateClickIds,
+          notes,
+        );
         await tx.cartItem.deleteMany({ where: { userId: buyer.id, id: { in: input.itemIds } } });
         await tx.checkout.update({ where: { id: checkout.id }, data: { orderId: order.orderId } });
         return { ...order, created: true };
@@ -345,6 +366,7 @@ export class CheckoutService {
     checkoutId: string,
     d: CheckoutData,
     affiliateClickIds: string[],
+    notes: Map<string, string>,
   ): Promise<PlacedOrder> {
     const s = await this.settings.values([
       MarketSetting.paymentMinutes,
@@ -514,6 +536,7 @@ export class CheckoutService {
           shippingDiscount: shop.shippingDiscount,
           shopShippingDiscount: shop.shopShippingDiscount,
           total: shop.total,
+          buyerNote: notes.get(shop.shop.id) || null,
           codAmount: cod ? shop.total : 0,
           affiliateId: affiliate?.affiliateId ?? null,
           affiliateClickId: affiliate?.clickId ?? null,
@@ -887,6 +910,14 @@ export class CheckoutService {
     const usedByMe = new Map(usage.map((u) => [u.voucherId, u._count._all]));
     const evaluate = (v: Voucher, base: number, fee = 0) =>
       evaluateVoucher(v, base, now, usedByMe.get(v.id) ?? 0, fee);
+    // VCH-05: chỉ tự áp voucher đã lưu trong kho
+    const savedRows = await db.savedVoucher.findMany({
+      where: { userId: buyerId, voucherId: { in: allVouchers.map((v) => v.id) } },
+      select: { voucherId: true },
+    });
+    const saved = new Set(savedRows.map((s) => s.voucherId));
+    const isSaved = (v: Voucher) => saved.has(v.id);
+    const option = (v: Voucher, r: VoucherResult) => toOption(v, r, saved.has(v.id));
 
     const voucherErrors: VoucherError[] = [];
     const shops: CheckoutShop[] = [];
@@ -894,7 +925,7 @@ export class CheckoutService {
       const subtotal = g.items.reduce((a, l) => a + l.lineTotal, 0);
       const options = running
         .filter((v) => v.shopId === shopId)
-        .map((v) => toOption(v, evaluate(v, subtotal)));
+        .map((v) => option(v, evaluate(v, subtotal)));
       let applied: AppliedVoucher | null = null;
       const chosen = input.shopVouchers?.[shopId];
       if (chosen) {
@@ -913,7 +944,7 @@ export class CheckoutService {
         }
       } else if (chosen === undefined && input.autoShopVouchers) {
         applied = best(
-          running.filter((v) => v.shopId === shopId),
+          running.filter((v) => v.shopId === shopId && isSaved(v)),
           (v) => evaluate(v, subtotal),
         );
       }
@@ -958,7 +989,7 @@ export class CheckoutService {
     const platformRunning = running.filter(
       (v) => v.shopId === null && v.discountType !== 'SHIPPING',
     );
-    const platformVouchers = platformRunning.map((v) => toOption(v, evaluate(v, base)));
+    const platformVouchers = platformRunning.map((v) => option(v, evaluate(v, base)));
     let platformVoucher: AppliedVoucher | null = null;
     const platformCode = input.platformVoucherCode;
     if (platformCode) {
@@ -993,7 +1024,7 @@ export class CheckoutService {
         };
       }
     } else if (platformCode === undefined) {
-      platformVoucher = best(platformRunning, (v) => evaluate(v, base));
+      platformVoucher = best(platformRunning.filter(isSaved), (v) => evaluate(v, base));
     }
 
     // Mã miễn phí vận chuyển (VCH-04): đơn tối thiểu tính như voucher sàn, giảm trên phần phí ship còn lại sau
@@ -1003,7 +1034,7 @@ export class CheckoutService {
     const shippingRunning = running.filter(
       (v) => v.shopId === null && v.discountType === 'SHIPPING',
     );
-    const shippingVouchers = shippingRunning.map((v) => toOption(v, evaluate(v, base, fee)));
+    const shippingVouchers = shippingRunning.map((v) => option(v, evaluate(v, base, fee)));
     let shippingVoucher: AppliedVoucher | null = null;
     const shippingCode = input.shippingVoucherCode;
     if (shippingCode) {
@@ -1033,7 +1064,7 @@ export class CheckoutService {
         };
       }
     } else if (shippingCode === undefined) {
-      shippingVoucher = best(shippingRunning, (v) => evaluate(v, base, fee));
+      shippingVoucher = best(shippingRunning.filter(isSaved), (v) => evaluate(v, base, fee));
     }
     const shipParts = splitShippingDiscount(shippingVoucher?.discount ?? 0, restFees);
     shops.forEach((s, i) => (s.shippingDiscount = shipParts[i]!));
@@ -1106,7 +1137,7 @@ export function evaluateVoucher(
   return { eligible: true, discount, reason: null };
 }
 
-function toOption(v: Voucher, r: VoucherResult): VoucherOption {
+function toOption(v: Voucher, r: VoucherResult, saved: boolean): VoucherOption {
   return {
     code: v.code,
     name: v.name,
@@ -1118,6 +1149,7 @@ function toOption(v: Voucher, r: VoucherResult): VoucherOption {
     discount: r.discount,
     eligible: r.eligible,
     reason: r.reason,
+    saved,
   };
 }
 

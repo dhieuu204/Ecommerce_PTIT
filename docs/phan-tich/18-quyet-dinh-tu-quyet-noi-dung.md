@@ -88,3 +88,16 @@ Kiểm thử: mỗi đợt có test tự động riêng. **Sheet test cho ngư�
 8. File Excel tự viết (không thêm thư viện), đã đọc lại bằng exceljs để kiểm. Không ghi số điện thoại người nhận vào file.
 9. Chat tự động: thứ tự ưu tiên câu hỏi thường gặp, rồi tạm nghỉ/ngoài giờ, rồi lời chào; chào lại sau 24 giờ, nhắc ngoài giờ lại sau 6 giờ. Nhãn tự động lưu trong cột `card` có sẵn, không thêm cột.
 10. Nhãn "Chính hãng" trên ảnh trang sản phẩm trước đây hiện cho **mọi** sản phẩm, nay chỉ hiện khi shop có nhãn của sàn (SHP-05).
+
+## 9. Điểm Claude tự quyết khi code đợt 5 (chủ đồ án có thể đổi)
+
+1. Ảnh đại diện tải qua marketplace (nơi có kho ảnh), user-service chỉ nhận ảnh nằm trong thư mục `avatars/<mã người dùng>/` của kho ảnh sàn. Cỡ tối đa dùng chung mức của logo shop.
+2. Ảnh trong đánh giá và chat lấy từ bản sao `buyer_profiles` (chủ đồ án duyệt bảng này thay cho 2 cột ảnh). Đánh giá giữ tên che bớt như lúc viết, chỉ ảnh là ảnh hiện tại; chat hiện cả tên và ảnh hiện tại. Người chưa từng đổi tên/ảnh thì hiện như cũ (chữ cái đầu).
+3. Đổi email: tài khoản có mật khẩu phải nhập lại mật khẩu; tài khoản chỉ đăng nhập bằng Google thì không. Sai một mã chỉ báo ô đó, mã đúng vẫn dùng lại được; mỗi mã sai tối đa 5 lần như mã xác minh. Đổi xong thì thiết bị khác bị đăng xuất, email cũ nhận thư báo (che bớt email mới). Liên kết Google giữ nguyên.
+4. Kho voucher: lưu được voucher đang chạy hoặc sắp diễn ra; hết hạn, hết lượt thì không lưu. Gõ mã ở checkout chỉ lưu mã có thật và còn hạn. Shop xóa voucher chưa bắt đầu thì voucher biến khỏi kho. Không giới hạn số voucher trong kho.
+5. Ở checkout, mã chưa lưu mà đủ điều kiện có nút "Lưu và dùng" (áp ngay, máy chủ tự lưu); chưa đủ điều kiện thì chỉ có nút "Lưu" để dùng sau. Nút "Lưu" ở trang chủ, trang shop, trang sản phẩm, giỏ trước đây chỉ sao chép mã, nay lưu thật vào kho; chưa đăng nhập thì sang trang đăng nhập.
+6. Mua lại: hiện ở đơn con đã xong việc (hoàn tất, đã hủy, đã hoàn hàng, giao thất bại, sự cố đã xử lý). Giỏ có sẵn món đó thì giữ số lớn hơn, không cộng dồn. Giỏ chỉ chọn sẵn các món vừa thêm để sang thanh toán ngay.
+7. Lời nhắn cho shop gửi lúc bấm đặt hàng (không lưu ở bản xem trước); đặt lại cùng phiên không đổi lời nhắn đã lưu.
+8. Tìm đơn: mã đơn tìm theo phần đầu, tên shop và tên sản phẩm tìm theo chữ có trong tên, không phân biệt dấu; kết hợp được với tab trạng thái.
+9. Dữ liệu demo: chạy `seed:demo` thì kết thúc 10 mã cũ (giữ lại để đơn cũ vẫn xem được mã đã dùng) và tạo bộ mã mới: 5 voucher shop (TX300K, GH8, SV150K, PK20, MC250K), 4 voucher sàn đang chạy (HK80K, HK6, HKSHIP25, HKSHIP40), 1 voucher sàn sắp diễn ra (HKCUOITUAN, mở sau 2 ngày). Người mua demo có sẵn HK80K, HKSHIP25, TX300K, GH8 trong kho.
+10. Mã chức năng mới: ACC-06 (ảnh đại diện), ACC-07 (đổi email), VCH-05 (kho voucher), ORD-06 (mua lại), ORD-07 (lời nhắn), ORD-08 (tìm đơn).

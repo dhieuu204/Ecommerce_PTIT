@@ -35,6 +35,9 @@ enum Permission {
 enum CodePurpose {
   VERIFY_EMAIL
   RESET_PASSWORD
+  /// Đổi email (ACC-07): mã gửi email đang dùng và mã gửi email mới
+  CHANGE_EMAIL_OLD
+  CHANGE_EMAIL_NEW
 }
 
 /// Tài khoản. Một tài khoản vừa mua vừa bán được; admin là tài khoản có ít nhất một bộ quyền.
@@ -50,6 +53,10 @@ model User {
   phone            String?      @db.VarChar(10)
   birthday         DateTime?    @db.Date
   gender           Gender?
+  /// Ảnh đại diện (ACC-06): đường dẫn ảnh đã tải qua marketplace POST /uploads/avatar
+  avatarUrl        String?      @map("avatar_url") @db.VarChar(500)
+  /// Email mới đang chờ xác minh (ACC-07); trống = không có yêu cầu đổi
+  pendingEmail     String?      @map("pending_email") @db.VarChar(254)
   status           UserStatus   @default(UNVERIFIED)
   /// Bộ quyền admin; rỗng = không phải admin
   permissions      Permission[] @default([])

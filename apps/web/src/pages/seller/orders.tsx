@@ -2,6 +2,7 @@ import {
   IconChevronRight,
   IconClipboardList,
   IconClock,
+  IconMessage2,
   IconPhotoOff,
   IconSearch,
   IconX,
@@ -323,6 +324,15 @@ function Row({ order }: { order: SellerOrder }) {
               {first?.variantName && `${first.variantName} · `}Số lượng: {first?.quantity}
               {more > 0 && <span> · và {more} sản phẩm khác</span>}
             </div>
+            {order.buyerNote && (
+              <div
+                className="mt-1 flex items-center gap-1 text-xs text-champagne-600"
+                title={order.buyerNote}
+              >
+                <IconMessage2 className="size-3.5 shrink-0 [stroke-width:1.75]" />
+                <span className="line-clamp-1">{order.buyerNote}</span>
+              </div>
+            )}
           </div>
         </div>
         <div className="flex justify-between text-sm lg:block lg:text-right">

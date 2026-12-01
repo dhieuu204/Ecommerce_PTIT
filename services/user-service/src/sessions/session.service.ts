@@ -17,7 +17,14 @@ export interface LoginResult {
   accessToken: string;
   /** Số giây access token còn sống */
   expiresIn: number;
-  user: { id: string; email: string; fullName: string; permissions: Permission[] };
+  user: {
+    id: string;
+    email: string;
+    fullName: string;
+    permissions: Permission[];
+    /** Ảnh đại diện (ACC-06) */
+    avatarUrl: string | null;
+  };
 }
 
 type SessionUser = LoginResult['user'];
@@ -129,18 +136,15 @@ export class SessionService {
     });
   }
 
-  private result(
-    user: { id: string; email: string; fullName: string; permissions: Permission[] },
-    sessionId: string,
-  ): LoginResult {
-    const { id, email, fullName, permissions } = user;
+  private result(user: SessionUser, sessionId: string): LoginResult {
+    const { id, email, fullName, permissions, avatarUrl } = user;
     return {
       accessToken: signAccessToken(
         { id, email, name: fullName, permissions, sessionId },
         this.signingKey,
       ),
       expiresIn: ACCESS_TOKEN_SECONDS,
-      user: { id, email, fullName, permissions },
+      user: { id, email, fullName, permissions, avatarUrl },
     };
   }
 

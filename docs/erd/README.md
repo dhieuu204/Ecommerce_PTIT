@@ -1,6 +1,6 @@
 # Bảng dữ liệu (ERD)
 
-Cách làm đã chốt: **khung cả dự án + chi tiết theo phase**. File này là khung của cả 4 service (P1–P6): tên bảng, phase làm bảng đó, các cột chính và quan hệ. Tổng cộng 60 bảng (P3 bỏ `saved_vouchers`), trong đó 12 bảng kỹ thuật (3 bảng giống nhau ở mỗi service). Chi tiết đủ cột chỉ viết cho phase sắp code:
+Cách làm đã chốt: **khung cả dự án + chi tiết theo phase**. File này là khung của cả 4 service (P1–P6): tên bảng, phase làm bảng đó, các cột chính và quan hệ. Tổng cộng 60 bảng (P3 bỏ `saved_vouchers`, đợt 5 sau P7 thêm lại làm kho voucher), trong đó 12 bảng kỹ thuật (3 bảng giống nhau ở mỗi service). Chi tiết đủ cột chỉ viết cho phase sắp code:
 
 | Phase | Chi tiết đủ cột ở đâu |
 | --- | --- |
@@ -40,8 +40,8 @@ Sơ đồ: `docs/so-do/09-erd-u-user-service`
 
 | Bảng | Phase | Cột chính | Ghi chú |
 | --- | --- | --- | --- |
-| `users` | P1 | id<br>email (không trùng), password_hash<br>google_id (không trùng)<br>full_name, phone, birthday, gender<br>status: UNVERIFIED \| ACTIVE \| LOCKED<br>permissions: bộ quyền admin<br>failed_logins, locked_until | Tài khoản và bộ quyền admin |
-| `verification_codes` | P1 | id<br>user_id → users<br>purpose: VERIFY_EMAIL \| RESET_PASSWORD<br>code_hash, expires_at, attempts, used_at | Mã 6 số gửi qua email |
+| `users` | P1 | id<br>email (không trùng), password_hash<br>google_id (không trùng)<br>full_name, phone, birthday, gender<br>avatar_url (ACC-06), pending_email (email mới chờ xác minh, ACC-07)<br>status: UNVERIFIED \| ACTIVE \| LOCKED<br>permissions: bộ quyền admin<br>failed_logins, locked_until | Tài khoản và bộ quyền admin |
+| `verification_codes` | P1 | id<br>user_id → users<br>purpose: VERIFY_EMAIL \| RESET_PASSWORD \| CHANGE_EMAIL_OLD \| CHANGE_EMAIL_NEW<br>code_hash, expires_at, attempts, used_at | Mã 6 số gửi qua email |
 | `sessions` | P1 | id<br>user_id → users<br>token_hash, expires_at, revoked_at<br>device | Phiên đăng nhập (refresh token) |
 | `addresses` | P1 | id<br>user_id → users<br>receiver_name, phone<br>province_id, district_id, ward_code<br>street, is_default | Sổ địa chỉ, tối đa 10 |
 
@@ -82,7 +82,7 @@ Sơ đồ: `docs/so-do/10-erd-m-marketplace-service`
 | `vouchers` | P2 | id<br>shop_id? → shops (trống = voucher sàn)<br>code, name, discount_type: AMOUNT \| PERCENT<br>value, max_discount<br>min_order, start_at, end_at<br>quantity, per_user_limit, used_count<br>created_by | Voucher shop và sàn |
 | `voucher_usages` | P3 | id<br>voucher_id → vouchers<br>user_id ↗U<br>order_id → orders<br>shop_order_id? → shop_orders (trống = voucher sàn)<br>amount (số tiền đã giảm)<br>returned_at (trả lượt khi hủy) | Lượt dùng voucher. Giới hạn mỗi người đếm các dòng chưa trả |
 
-Không có bảng `saved_vouchers` (quyết định P3: không có bước lưu voucher).
+| `saved_vouchers` | Sau P7 | user_id ↗U, voucher_id → vouchers (khóa chính 2 cột; voucher bị xóa thì xóa theo)<br>created_at | Kho voucher của người mua (VCH-05). Checkout chỉ tự áp voucher đã lưu. Thay quyết định P3 số 9 "không có bước lưu". |
 
 ### Đơn hàng (P3)
 
@@ -166,6 +166,8 @@ Bảng cũ đổi: `order_items` thêm `flash_sale_item_id` → flash_sale_items
 | `pages` | Sau P7 | id, slug (không trùng), title, content, hidden<br>created_at, updated_at | Trang nội dung admin soạn (ADM-05). |
 | `site_contents` | Sau P7 | key, value (JSON), updated_at | Thông tin sàn đã đặt: brand, contact, footer, theme (ADM-06); `default_pages`, `catalog_specs` đánh dấu việc chỉ làm một lần (tạo trang mặc định, chuyển thông số và thương hiệu). |
 | `brands` | Sau P7 | id, name<br>slug (không trùng)<br>keywords, logo_url, sort<br>status (ACTIVE, PENDING, HIDDEN)<br>proposed_by_shop_id → shops, reject_reason<br>created_at | Thương hiệu (CAT-05): admin quản lý, shop đề xuất, admin duyệt. |
+
+Công cụ người mua: bảng `buyer_profiles` (user_id ↗U khóa chính, name, avatar_url, version, updated_at) là bản sao tên và ảnh hiện tại nhận qua sự kiện `user.profile_updated`, để hiện ảnh trong đánh giá và chat (ACC-06); `shop_orders` thêm `buyer_note` (lời nhắn cho shop, ORD-07).
 
 Công cụ người bán (SHP-08..11): bảng `shop_groups` (id, shop_id → shops, name, product_ids, sort, hidden, created_at) là nhóm hàng riêng của shop; `page_sections.shop_id` dùng cho trang shop; `shops` thêm `on_vacation`, `vacation_note`, `vacation_until`, `free_ship_min_order`, `free_ship_max`, `auto_reply` (JSON); `products` thêm `pinned_at`; `shop_orders` và `seller_earnings` (payment_db) thêm `shop_shipping_discount`.
 

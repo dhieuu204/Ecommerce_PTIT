@@ -69,7 +69,7 @@ export function ConversationList({
                 className="size-11 rounded-full border border-ink/[0.06]"
               />
             ) : (
-              <UserAvatar name={c.buyer.name} className="size-11" />
+              <UserAvatar name={c.buyer.name} src={c.buyer.avatarUrl} className="size-11" />
             )}
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">

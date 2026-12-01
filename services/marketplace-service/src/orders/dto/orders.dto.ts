@@ -51,6 +51,16 @@ export class BuyerOrdersQuery extends PageQuery {
   @IsOptional()
   @IsIn(BUYER_TABS, { message: 'Tab không hợp lệ.' })
   tab: BuyerTab = 'ALL';
+
+  /**
+   * Người mua (ORD-08): mã đơn, tên shop hoặc tên sản phẩm (gõ có dấu hay không dấu đều được).
+   * Admin: mã đơn tổng hoặc mã đơn con.
+   */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100, { message: 'Từ khóa tối đa 100 ký tự.' })
+  q?: string;
 }
 
 export class AdminOrdersQuery extends BuyerOrdersQuery {
@@ -59,13 +69,6 @@ export class AdminOrdersQuery extends BuyerOrdersQuery {
   @IsOptional()
   @IsIn(ADMIN_TABS, { message: 'Tab không hợp lệ.' })
   override tab: BuyerTab = 'ALL';
-
-  /** Mã đơn tổng hoặc mã đơn con */
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(30)
-  q?: string;
 }
 
 export class ShopOrdersQuery extends PageQuery {
