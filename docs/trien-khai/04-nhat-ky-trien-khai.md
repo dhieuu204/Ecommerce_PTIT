@@ -284,3 +284,9 @@ Mẫu một mục:
 
 - CI cho `6e50f2f` xanh, đủ 5 image. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `26e0edf` sang `6e50f2f`. Cụm đang chạy `1f3d636` nên lần cập nhật tới gồm cả banner (ADM-03) và đợt 1.
 - Trước khi `kubectl apply`: kiểm Secret `payment-service`, `marketplace-service`, `minio` có đủ khóa (bản mới thiếu khóa thì không khởi động) và sao lưu database.
+
+### 01/12/2026: Đổi tag sang `f6d2b76` (đợt 2: trang chủ dạng khối, trang nội dung, thông tin sàn)
+
+- CI cho `f6d2b76` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `6e50f2f` sang `f6d2b76`.
+- Lần cập nhật tới gồm cả banner, đợt 1 và đợt 2; pod marketplace mới tự áp 2 migration (`add_banners`, `add_site_content`, chỉ thêm bảng) và tự tạo nội dung trang chủ mặc định một lần.
+- Vẫn phải kiểm Secret và sao lưu database trước khi `kubectl apply` (mục 6e50f2f ở trên).
