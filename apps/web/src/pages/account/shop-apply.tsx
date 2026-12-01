@@ -9,7 +9,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useController, useForm } from 'react-hook-form';
-import { Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import {
   DigitsInput,
@@ -446,9 +446,16 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
                     className="mt-0.5 size-5 rounded-[5px] bg-white data-[state=checked]:border-navy data-[state=checked]:bg-navy"
                   />
                   <span>
-                    Tôi đồng ý <span className="font-medium text-navy">Quy định người bán</span> và
-                    phí sàn{fee === undefined ? '' : ` ${ratePercent(fee)}`} trên mỗi đơn giao thành
-                    công.
+                    Tôi đồng ý{' '}
+                    <Link
+                      to="/trang/quy-dinh-nguoi-ban"
+                      target="_blank"
+                      className="font-medium text-navy hover:underline"
+                    >
+                      Quy định người bán
+                    </Link>{' '}
+                    và phí sàn{fee === undefined ? '' : ` ${ratePercent(fee)}`} trên mỗi đơn giao
+                    thành công.
                   </span>
                 </label>
                 {fieldState.error && (

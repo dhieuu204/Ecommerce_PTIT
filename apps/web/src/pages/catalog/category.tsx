@@ -1,5 +1,6 @@
 import { IconFolderSearch, IconLayoutGrid } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
+import { useTitle } from '@/hooks/use-site';
 import { useBrowseState, useProductSearch } from '@/components/catalog/browse-query';
 import {
   Breadcrumb,
@@ -35,6 +36,7 @@ export function CategoryPage() {
   const { state } = browse;
   const found = findCategory(categories.data, slug);
   const current = found ? (found.child ?? found.parent) : null;
+  useTitle(current?.name);
 
   const products = useProductSearch(
     {

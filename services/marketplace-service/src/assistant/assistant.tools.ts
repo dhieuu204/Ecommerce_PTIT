@@ -62,7 +62,7 @@ export function toolDeclarations(categorySlugs: string[]): LlmToolDeclaration[] 
     {
       name: 'search_products',
       description:
-        'Tìm sản phẩm ĐANG BÁN trên HK Shop. Dùng mỗi khi cần gợi ý hàng. Mỗi sản phẩm trả về kèm mã ngắn (ref) để nhắc trong câu trả lời. Có thể gọi nhiều lần với điều kiện khác (ví dụ nới giá) nếu kết quả chưa hợp.',
+        'Tìm sản phẩm ĐANG BÁN trên sàn. Dùng mỗi khi cần gợi ý hàng. Mỗi sản phẩm trả về kèm mã ngắn (ref) để nhắc trong câu trả lời. Có thể gọi nhiều lần với điều kiện khác (ví dụ nới giá) nếu kết quả chưa hợp.',
       parameters: {
         type: 'object',
         properties: {
@@ -115,7 +115,7 @@ export function toolDeclarations(categorySlugs: string[]): LlmToolDeclaration[] 
     {
       name: 'get_policies',
       description:
-        'Chính sách đang áp dụng của HK Shop: thanh toán, giao hàng, hoàn tất đơn, trả hàng và hoàn tiền, Flash Sale, voucher sàn đang chạy (kể cả mã miễn phí vận chuyển).',
+        'Chính sách đang áp dụng của sàn: thanh toán, giao hàng, hoàn tất đơn, trả hàng và hoàn tiền, Flash Sale, voucher sàn đang chạy (kể cả mã miễn phí vận chuyển).',
       parameters: { type: 'object', properties: {} },
     },
     {

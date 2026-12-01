@@ -66,9 +66,9 @@ const SLOTS: Array<{
   },
   {
     slot: 'LAPTOP',
-    title: 'Ô quảng cáo laptop',
+    title: 'Ảnh ô quảng cáo',
     limit: 1,
-    description: 'Ảnh nền ô bên trái khu laptop, hiện 1 ảnh; chữ trên ô giữ nguyên.',
+    description: 'Dùng cho khối Ô quảng cáo kèm sản phẩm khi khối chưa có ảnh riêng, lấy 1 ảnh.',
     aspect: 'aspect-[4/3]',
   },
 ];
@@ -79,7 +79,7 @@ type Editing = { slot: BannerSlot; banner: AdminBanner | null } | null;
 
 /**
  * Quản trị › Banner trang chủ (ADM-03, bộ quyền SYSTEM): thêm, sửa, ẩn, xóa banner theo vị trí. Vị trí chưa có
- * banner nào đang hiện thì trang chủ dùng ảnh HK Shop có sẵn.
+ * banner nào đang hiện thì trang chủ dùng ảnh có sẵn.
  */
 export function BannersPage() {
   const queryClient = useQueryClient();
@@ -109,7 +109,7 @@ export function BannersPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader
-        crumbs={[{ label: 'Hệ thống' }, { label: 'Banner trang chủ' }]}
+        crumbs={[{ label: 'Nội dung sàn' }, { label: 'Banner' }]}
         title="Banner trang chủ"
         description="Vị trí chưa có banner thì trang chủ dùng ảnh HK Shop có sẵn."
       />
@@ -145,7 +145,7 @@ export function BannersPage() {
                   </div>
                 ) : items.length === 0 ? (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <IconPhoto className="size-5 shrink-0" /> Chưa có banner, đang dùng ảnh HK Shop.
+                    <IconPhoto className="size-5 shrink-0" /> Chưa có banner, đang dùng ảnh có sẵn.
                   </p>
                 ) : (
                   <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

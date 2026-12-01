@@ -11,6 +11,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { useTitle } from '@/hooks/use-site';
 import { AffiliateLinkButton } from '@/components/affiliate/affiliate-link-button';
 import {
   useBrowseState,
@@ -518,6 +519,7 @@ export function ShopPage() {
     queryKey: ['public-shop', shopId],
     queryFn: () => api<PublicShop>(`${API.market}/shops/${shopId}`),
   });
+  useTitle(shop.data?.name);
 
   // Đổi tab khi đang ở giữa trang (ví dụ bấm "Xem tất cả" ở cuối Trang chủ shop): đưa thanh tab lên đầu
   const navRef = useRef<HTMLDivElement>(null);

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module';
 import { CategoriesModule } from '../categories/categories.module';
 import { ReviewsModule } from '../reviews/reviews.module';
+import { SiteModule } from '../site/site.module';
 import { VouchersModule } from '../vouchers/vouchers.module';
 import { AdminAssistantController, AssistantController } from './assistant.controller';
 import { AssistantService } from './assistant.service';
@@ -14,7 +15,7 @@ import { LlmProvider } from './llm/llm.types';
  * OrdersService lấy từ OrdersModule (Global).
  */
 @Module({
-  imports: [CatalogModule, CategoriesModule, ReviewsModule, VouchersModule],
+  imports: [CatalogModule, CategoriesModule, ReviewsModule, VouchersModule, SiteModule],
   controllers: [AssistantController, AdminAssistantController],
   providers: [AssistantService, AssistantTools, { provide: LlmProvider, useClass: GeminiProvider }],
 })

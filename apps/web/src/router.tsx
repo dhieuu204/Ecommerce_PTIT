@@ -38,6 +38,10 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       {
+        path: 'trang/:slug',
+        lazy: () => import('@/pages/content-page').then((m) => ({ Component: m.ContentPage })),
+      },
+      {
         path: 'dang-nhap',
         lazy: () => import('@/pages/auth/login').then((m) => ({ Component: m.LoginPage })),
       },
@@ -611,6 +615,27 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission any={['SYSTEM']} />,
                 children: [
+                  {
+                    path: 'trang-chu',
+                    lazy: () =>
+                      import('@/pages/admin/home-builder').then((m) => ({
+                        Component: m.HomeBuilderPage,
+                      })),
+                  },
+                  {
+                    path: 'trang-noi-dung',
+                    lazy: () =>
+                      import('@/pages/admin/content-pages').then((m) => ({
+                        Component: m.ContentPagesPage,
+                      })),
+                  },
+                  {
+                    path: 'thong-tin-san',
+                    lazy: () =>
+                      import('@/pages/admin/site-info').then((m) => ({
+                        Component: m.SiteInfoPage,
+                      })),
+                  },
                   {
                     path: 'banner',
                     lazy: () =>

@@ -197,7 +197,7 @@ const PLATFORM_SLOTS = 2;
  * trước, còn lại là voucher shop sắp hết hạn nhất của các shop bán chạy (GET /shops/{id}/vouchers), tổng tối
  * đa 4 vé. Có mã miễn phí vận chuyển (VCH-04) thì dành một vé cho mã giảm nhiều nhất.
  */
-function VoucherStrip() {
+function VoucherStrip({ title }: { title: string | null }) {
   const platform = useQuery({
     queryKey: ['platform-vouchers'],
     queryFn: () => api<Voucher[]>(`${API.market}/vouchers/platform`),
@@ -240,7 +240,7 @@ function VoucherStrip() {
     <div className="rounded-2xl bg-card p-4 md:p-5">
       <h2 className="mb-3.5 flex items-center gap-2.5 text-base font-bold tracking-tight text-charcoal">
         <span aria-hidden className="h-[3px] w-5 shrink-0 rounded-full bg-navy" />
-        Mã giảm giá
+        {title ?? 'Mã giảm giá'}
       </h2>
       <div className={cn('grid gap-3 sm:grid-cols-2', four ? 'xl:grid-cols-4' : 'lg:grid-cols-3')}>
         {loading
@@ -252,10 +252,10 @@ function VoucherStrip() {
 }
 
 /** Hàng dưới đầu trang: khối mã giảm giá (2 banner nhỏ đã lên cột phải của đầu trang) */
-export function HomePromos() {
+export function HomePromos({ title }: { title: string | null }) {
   return (
     <section className="mx-auto max-w-7xl px-4 pt-4">
-      <VoucherStrip />
+      <VoucherStrip title={title} />
     </section>
   );
 }

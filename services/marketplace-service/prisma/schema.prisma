@@ -122,6 +122,8 @@ model Shop {
   followers     ShopFollow[]
   conversations Conversation[]
 
+  pageSections PageSection[]
+
   @@map("shops")
 }
 
@@ -1212,6 +1214,73 @@ model Banner {
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("banners")
+}
+
+/// Loại khối của trang dạng khối
+enum SectionType {
+  /// Banner trượt và 2 ô nhỏ (bảng banners)
+  HERO
+  /// Mã giảm giá của sàn và shop
+  VOUCHERS
+  /// Ô danh mục cấp 1
+  CATEGORIES
+  /// Dải gian hàng
+  SHOPS
+  /// Shop nổi bật kèm hàng của shop
+  FEATURED_SHOPS
+  FLASH_SALE
+  /// Một sản phẩm tiêu điểm
+  SPOTLIGHT
+  /// Hàng thẻ sản phẩm
+  PRODUCTS
+  /// Ô quảng cáo lớn kèm 4 sản phẩm
+  PROMO_PRODUCTS
+  /// 1–4 ảnh quảng cáo có link
+  IMAGES
+  /// Chữ định dạng đơn giản
+  TEXT
+}
+
+/// Khối của trang dạng khối (ADM-04). shop_id trống = trang chủ; chưa có khối nào = dùng bố cục mặc định
+model PageSection {
+  id        String      @id @default(uuid()) @db.Uuid
+  shopId    String?     @map("shop_id") @db.Uuid
+  type      SectionType
+  title     String?     @db.VarChar(100)
+  /// Cấu hình theo loại khối (src/sections/section-config.ts)
+  config    Json        @default("{}")
+  sort      Int         @default(0)
+  hidden    Boolean     @default(false)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  shop Shop? @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, sort])
+  @@map("page_sections")
+}
+
+/// Trang nội dung do admin soạn (ADM-05): điều khoản, chính sách…
+model Page {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// Đường dẫn /trang/<slug>
+  slug      String   @unique @db.VarChar(80)
+  title     String   @db.VarChar(120)
+  /// Định dạng đơn giản: # tiêu đề, - danh sách, **đậm**, [chữ](link)
+  content   String
+  hidden    Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("pages")
+}
+
+/// Thông tin sàn admin đã đặt (ADM-06): brand, contact, footer, theme. Chưa có dòng = dùng mặc định
+model SiteContent {
+  key       String   @id @db.VarChar(40)
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("site_contents")
 }
 
 /// Sự kiện chờ gửi lên RabbitMQ. Ghi cùng lúc (cùng giao dịch) với dữ liệu nghiệp vụ, tiến trình riêng gửi đi.

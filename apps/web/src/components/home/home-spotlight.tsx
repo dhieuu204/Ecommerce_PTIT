@@ -38,12 +38,6 @@ import {
 } from '@/lib/variants';
 import { HOME_BEST_SELLING } from './home-sections';
 
-/**
- * Sản phẩm đặt ở khối tiêu điểm (chủ đồ án chọn 02/11/2026). Không tìm thấy (shop gỡ, hết hàng) thì lấy sản
- * phẩm bán chạy nhất có nhiều màu.
- */
-const SPOTLIGHT_NAME = 'Điện thoại iPhone 18 Pro Max';
-
 /** Nhóm thông số nổi bật hiện ở khối tiêu điểm: chọn dòng theo nhãn, mỗi nhóm một icon */
 const SPEC_GROUPS = [
   { match: /chip|cpu/i, icon: IconCpu },
@@ -83,6 +77,14 @@ function imagesFor(product: ProductDetail, color: string | null): string[] {
   return common.length ? common : product.images.map((i) => i.url);
 }
 
+function useSpotlightProduct(id: string | null) {
+  return useQuery({
+    queryKey: ['product', id],
+    queryFn: () => api<ProductDetail>(`${API.market}/products/${id!}`),
+    enabled: !!id,
+  });
+}
+
 /** Ảnh nghiêng nhẹ theo con trỏ (tắt khi người dùng chọn giảm chuyển động) */
 function useTilt() {
   const ref = useRef<HTMLDivElement>(null);
@@ -110,31 +112,25 @@ function useTilt() {
  * hàng cam kết. Chọn phân loại thì ảnh, giá, tình trạng đổi theo dữ liệu thật; khách chưa đăng nhập bấm mua
  * thì sang trang đăng nhập rồi quay lại.
  */
-export function ProductSpotlight() {
-  const featured = useProductSearch({ q: SPOTLIGHT_NAME, pageSize: 5 });
-  const list = useProductSearch(HOME_BEST_SELLING);
-  const chosen = featured.data?.items.find(
-    // So đúng tên đầy đủ: phụ kiện (ốp lưng "...iPhone 18 Pro Max...") cũng khớp từ khóa tìm kiếm
-    (p) => p.inStock && p.name.trim().toLowerCase() === SPOTLIGHT_NAME.toLowerCase(),
-  );
-  const fallback = list.data?.items.find(
+export function ProductSpotlight({ productId }: { productId: string | null }) {
+  // Admin chưa chọn, hoặc sản phẩm đã chọn không còn bán: lấy hàng bán chạy có nhiều màu
+  const chosen = useSpotlightProduct(productId);
+  const useBestSeller = !productId || chosen.isError;
+  const list = useProductSearch(HOME_BEST_SELLING, useBestSeller);
+  const pick = list.data?.items.find(
     (p) =>
       p.inStock && p.option1Values.length >= 2 && isColorOption(p.option1Name, p.option1Values),
   );
-  const pick = featured.data ? (chosen ?? fallback) : undefined;
-  const detail = useQuery({
-    queryKey: ['product', pick?.id],
-    queryFn: () => api<ProductDetail>(`${API.market}/products/${pick!.id}`),
-    enabled: !!pick,
-  });
+  const fallback = useSpotlightProduct(useBestSeller ? (pick?.id ?? null) : null);
+  const detail = useBestSeller ? fallback : chosen;
 
-  if (featured.data && list.data && !pick) return null;
+  if (useBestSeller && (list.isError || (list.data && !pick))) return null;
   if (detail.isError) return null;
 
   return (
     <section className="mx-auto max-w-7xl px-4 pt-8 md:pt-10">
       {detail.data ? (
-        <SpotlightCard product={detail.data} createdAt={pick!.createdAt} />
+        <SpotlightCard key={detail.data.id} product={detail.data} />
       ) : (
         <Skeleton className="h-[38rem] rounded-3xl" />
       )}
@@ -142,10 +138,10 @@ export function ProductSpotlight() {
   );
 }
 
-/** Đăng trong khoảng này thì gắn nhãn "Mới ra mắt" */
+/** Đăng bán trong khoảng này thì gắn nhãn "Mới đăng bán" */
 const NEW_DAYS = 45;
 
-function SpotlightCard({ product, createdAt }: { product: ProductDetail; createdAt: string }) {
+function SpotlightCard({ product }: { product: ProductDetail }) {
   const returnDays = useMarketConfig()?.settings.complete_days;
   const [sel, setSel] = useState<Selection>(() => initialSelection(product.variants));
   const [imageIndex, setImageIndex] = useState(0);
@@ -167,7 +163,7 @@ function SpotlightCard({ product, createdAt }: { product: ProductDetail; created
   );
   // Nền khung ảnh ửng theo màu máy đang chọn
   const tint = (sel.o1 && swatchColor(sel.o1)) || null;
-  const isNew = Date.now() - new Date(createdAt).getTime() < NEW_DAYS * 24 * 60 * 60 * 1000;
+  const isNew = Date.now() - new Date(product.createdAt).getTime() < NEW_DAYS * 24 * 60 * 60 * 1000;
 
   return (
     <div className="grid overflow-hidden rounded-3xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)] lg:grid-cols-[1.08fr_1fr]">
@@ -189,7 +185,7 @@ function SpotlightCard({ product, createdAt }: { product: ProductDetail; created
         <div className="absolute top-5 left-5 flex flex-wrap gap-2">
           {isNew && (
             <span className="rounded-lg bg-navy px-2.5 py-1 text-xs font-bold text-white">
-              Mới ra mắt
+              Mới đăng bán
             </span>
           )}
           <span className="inline-flex items-center gap-1 rounded-lg bg-card/90 px-2.5 py-1 text-xs font-semibold text-charcoal shadow-sm">

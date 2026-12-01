@@ -25,6 +25,9 @@ import { ChatModule } from './chat/chat.module';
 import { AffiliatesModule } from './affiliates/affiliates.module';
 import { FlashSalesModule } from './flash-sales/flash-sales.module';
 import { PublicConfigController } from './public-config/public-config.controller';
+import { PagesModule } from './pages/pages.module';
+import { SectionsModule } from './sections/sections.module';
+import { SiteModule } from './site/site.module';
 import { BannersModule } from './banners/banners.module';
 import { AssistantModule } from './assistant/assistant.module';
 
@@ -61,6 +64,10 @@ import { AssistantModule } from './assistant/assistant.module';
     CategoriesModule,
     // Banner trang chủ (ADM-03)
     BannersModule,
+    // Trang chủ dạng khối, trang nội dung, thông tin sàn (ADM-04..06)
+    SectionsModule,
+    PagesModule,
+    SiteModule,
     ProductsModule,
     ReportsModule,
     // Sau ShopsModule: GET /shops/{shopId} (công khai) không được che GET /shops/me

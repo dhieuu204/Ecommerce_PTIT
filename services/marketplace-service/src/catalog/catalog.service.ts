@@ -114,6 +114,7 @@ export interface ProductDetail {
   status: 'ACTIVE';
   weight: number;
   soldCount: number;
+  createdAt: Date;
   minPrice: number;
   maxPrice: number;
   option1Name: string | null;
@@ -334,6 +335,7 @@ export class CatalogService {
       status: 'ACTIVE',
       weight: p.weight,
       soldCount: p.soldCount,
+      createdAt: p.createdAt,
       minPrice: p.minPrice,
       maxPrice: p.maxPrice,
       option1Name: p.option1Name,
@@ -420,9 +422,9 @@ export class CatalogService {
   /**
    * Shop đang bán (có ít nhất 1 sản phẩm đang bán). Có từ khóa: shop khớp tên hoặc có sản phẩm khớp; shop khớp
    * tên lên đầu, sau đó theo số đã bán của các sản phẩm khớp. Lọc nơi bán, nhãn "Chính hãng"; sắp xếp bán
-   * chạy, sao cao, mới tham gia. Kèm số đếm để lọc và (tùy chọn) vài sản phẩm bán chạy của mỗi shop.
+   * chạy, sao cao, mới tham gia. `ids`: chỉ các shop này (khối trang chủ admin tự chọn). Kèm số đếm để lọc và (tùy chọn) vài sản phẩm bán chạy của mỗi shop.
    */
-  async shops(q: ShopListQuery): Promise<ShopListPage> {
+  async shops(q: ShopListQuery & { ids?: string[] }): Promise<ShopListPage> {
     const tsq = toPrefixQuery(q.q);
     // Sản phẩm khớp theo bộ tìm kiếm (hiểu viết tắt, sửa chính tả, tính cả dung lượng, màu, giá);
     // tên shop khớp theo chữ khách gõ
@@ -445,7 +447,7 @@ export class CatalogService {
         coalesce(sum(p.sold_count) FILTER (WHERE ${productMatch}), 0)::bigint AS matched_sold,
         (${nameMatch}) AS name_hit
       FROM shops s JOIN products p ON p.shop_id = s.id AND p.status = 'ACTIVE'
-      WHERE s.status = 'ACTIVE'
+      WHERE s.status = 'ACTIVE' AND ${q.ids ? Prisma.sql`s.id::text = ANY(${q.ids}::text[])` : Prisma.sql`TRUE`}
       GROUP BY s.id
       HAVING count(*) FILTER (WHERE ${productMatch}) > 0 OR ${nameMatch}`;
 

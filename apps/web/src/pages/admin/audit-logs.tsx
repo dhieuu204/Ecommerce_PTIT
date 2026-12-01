@@ -84,6 +84,17 @@ export const AUDIT_ACTIONS: Record<string, { label: string; source: SourceKey }>
   CREATE_BANNER: { label: 'Thêm banner', source: 'market' },
   UPDATE_BANNER: { label: 'Sửa banner', source: 'market' },
   DELETE_BANNER: { label: 'Xóa banner', source: 'market' },
+  CUSTOMIZE_HOME: { label: 'Tùy chỉnh trang chủ', source: 'market' },
+  RESET_HOME: { label: 'Đưa trang chủ về mặc định', source: 'market' },
+  CREATE_SECTION: { label: 'Thêm khối trang chủ', source: 'market' },
+  UPDATE_SECTION: { label: 'Sửa khối trang chủ', source: 'market' },
+  DELETE_SECTION: { label: 'Xóa khối trang chủ', source: 'market' },
+  REORDER_SECTIONS: { label: 'Xếp lại trang chủ', source: 'market' },
+  CREATE_PAGE: { label: 'Thêm trang nội dung', source: 'market' },
+  UPDATE_PAGE: { label: 'Sửa trang nội dung', source: 'market' },
+  DELETE_PAGE: { label: 'Xóa trang nội dung', source: 'market' },
+  UPDATE_SITE: { label: 'Sửa thông tin sàn', source: 'market' },
+  RESET_SITE: { label: 'Đưa thông tin sàn về mặc định', source: 'market' },
   CREATE_VOUCHER: { label: 'Tạo voucher sàn', source: 'market' },
   UPDATE_VOUCHER: { label: 'Sửa voucher sàn', source: 'market' },
   END_VOUCHER: { label: 'Kết thúc voucher sàn', source: 'market' },
@@ -110,6 +121,9 @@ const TARGET_TYPES: Record<string, string> = {
   CATEGORY: 'Danh mục',
   VOUCHER: 'Voucher',
   BANNER: 'Banner trang chủ',
+  PAGE_SECTION: 'Khối trang chủ',
+  PAGE: 'Trang nội dung',
+  SITE: 'Thông tin sàn',
 };
 
 /** Trang xem đối tượng (có trang riêng thì mở được từ nhật ký) */

@@ -190,6 +190,7 @@ export interface ProductDetail {
   status: 'ACTIVE';
   weight: number;
   soldCount: number;
+  createdAt: string;
   minPrice: number;
   maxPrice: number;
   option1Name: string | null;

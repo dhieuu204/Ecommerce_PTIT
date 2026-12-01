@@ -50,3 +50,15 @@ Chủ đồ án chốt ngày 01/12/2026 qua bảng câu hỏi, sau khi bản cô
 | 6 | Admin (mục 14–16) |
 
 Đã cho phép: sửa `packages/nest-common`; thêm bảng và cột (trình danh sách bảng đầu mỗi đợt); tắt tài liệu API trên production (`SWAGGER_ENABLED=true` để mở); commit từng đợt ở nhánh riêng. **Đẩy `main` hỏi từng lần.** Chặn theo IP (A6) làm cùng Cloudflare.
+
+Kiểm thử: mỗi đợt có test tự động riêng. **Sheet test cho người test viết một lần sau khi code xong cả 6 đợt** (chủ đồ án chốt 01/12/2026), gồm cả phần production (đợt 1) và banner (ADM-03).
+
+## 6. Điểm Claude tự quyết khi code đợt 2 (chủ đồ án có thể đổi)
+
+1. Bố cục mặc định của trang chủ tính theo danh mục: khu nổi bật là 2 danh mục cấp 1 đứng đầu (trước đây gắn cứng điện thoại và laptop). Muốn khác thì bấm Bắt đầu tùy chỉnh.
+2. Các trang nội dung mặc định (7 trang) tạo một lần khi marketplace chạy lần đầu, nội dung theo các quyết định đã chốt; admin xóa thì không tự về.
+3. Logo vẽ sẵn có chữ HK nên chỉ hiện khi sàn còn tên "HK Shop"; đổi tên mà chưa tải logo thì hiện chữ tên sàn.
+4. Màu chủ đạo: web tự tính các sắc đậm nhạt; màu vàng của sao và màu xanh Free Ship giữ nguyên.
+5. Nhãn "Mới ra mắt" ở sản phẩm tiêu điểm đổi thành "Mới đăng bán", vì sàn chỉ biết ngày đăng.
+6. Vị trí banner `LAPTOP` thành ảnh mặc định cho khối Ô quảng cáo kèm sản phẩm khi khối chưa có ảnh riêng.
+7. Test web chạy bằng bộ test có sẵn của Node (`pnpm --filter @san/web test`), không thêm thư viện.

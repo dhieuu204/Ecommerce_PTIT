@@ -161,8 +161,23 @@ export function RegisterPage() {
                   className="mt-0.5 size-5 rounded-[5px] data-[state=checked]:border-navy data-[state=checked]:bg-navy"
                 />
                 <span>
-                  Tôi đồng ý với <span className="font-medium text-navy">Điều khoản sử dụng</span>{' '}
-                  và <span className="font-medium text-navy">Chính sách bảo mật</span> của sàn.
+                  Tôi đồng ý với{' '}
+                  <Link
+                    to="/trang/dieu-khoan-su-dung"
+                    target="_blank"
+                    className="font-medium text-navy hover:underline"
+                  >
+                    Điều khoản sử dụng
+                  </Link>{' '}
+                  và{' '}
+                  <Link
+                    to="/trang/chinh-sach-bao-mat"
+                    target="_blank"
+                    className="font-medium text-navy hover:underline"
+                  >
+                    Chính sách bảo mật
+                  </Link>{' '}
+                  của sàn.
                 </span>
               </label>
               {fieldState.error && (

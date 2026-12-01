@@ -1,5 +1,6 @@
 import { IconBulb, IconSearchOff, IconSparkles } from '@tabler/icons-react';
 import { Link } from 'react-router';
+import { useTitle } from '@/hooks/use-site';
 import { useBrowseState, useProductSearch } from '@/components/catalog/browse-query';
 import {
   Breadcrumb,
@@ -91,6 +92,7 @@ export function SearchPage() {
   const tree = categories.data ?? [];
   const browse = useBrowseState();
   const q = (browse.params.get('q') ?? '').trim();
+  useTitle(q ? `Tìm "${q}"` : 'Tìm kiếm');
   const categorySlug = browse.params.get('category') ?? '';
   const found = categorySlug ? findCategory(categories.data, categorySlug) : null;
   const selected = found ? (found.child ?? found.parent) : null;

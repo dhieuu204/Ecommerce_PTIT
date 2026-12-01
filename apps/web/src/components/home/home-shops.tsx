@@ -246,7 +246,7 @@ function ShopCard({ shop, products }: { shop: PublicShop; products: ProductCardD
  * Shop nổi bật: các shop có hàng bán chạy nhất (tối đa 3). Shop phải được sàn duyệt mới bán được nên shop nào
  * cũng có nhãn "đã kiểm duyệt".
  */
-export function FeaturedShops() {
+export function FeaturedShops({ title }: { title: string | null }) {
   const q = useProductSearch(HOME_BEST_SELLING);
   const products = q.data?.items ?? [];
   const shopIds = [...new Set(products.map((p) => p.shop.id))].slice(0, 3);
@@ -265,7 +265,7 @@ export function FeaturedShops() {
 
   return (
     <section className="mx-auto max-w-7xl px-4 pt-8 md:pt-10">
-      <SectionTitle title="Shop nổi bật" />
+      <SectionTitle title={title ?? 'Shop nổi bật'} />
       <div className={cn('grid gap-4 md:grid-cols-2', n >= 3 && 'lg:grid-cols-3')}>
         {loading
           ? Array.from({ length: n }, (_, i) => (

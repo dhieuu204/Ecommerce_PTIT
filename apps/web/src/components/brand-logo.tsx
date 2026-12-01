@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { useSite } from '@/hooks/use-site';
 import { BRAND } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 
@@ -32,7 +33,10 @@ export function BrandMark({ className, tone = 'dark' }: { className?: string; to
   );
 }
 
-/** Logo đầy đủ: biểu tượng + chữ "HK Shop", bấm về trang chủ. */
+/**
+ * Logo đầy đủ, bấm về trang chủ: ảnh admin tải lên (ADM-06); chưa có thì biểu tượng vẽ sẵn + tên sàn. Biểu tượng
+ * vẽ sẵn có chữ HK nên chỉ dùng khi sàn còn tên mặc định.
+ */
 export function BrandLogo({
   className,
   to = '/',
@@ -42,24 +46,39 @@ export function BrandLogo({
   to?: string;
   tone?: Tone;
 }) {
+  const { name, logoUrl } = useSite().brand;
+  const [first, ...rest] = name.split(' ');
   return (
     <Link
       to={to}
-      aria-label={`${BRAND} - trang chủ`}
+      aria-label={`${name} - trang chủ`}
       className={cn(
         'group inline-flex shrink-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-champagne',
         className,
       )}
     >
-      <BrandMark
-        tone={tone}
-        // Nhích lên: quai túi làm thân túi (chỗ chữ HK) thấp hơn tâm khung, nhích để thân túi thẳng hàng với chữ
-        className="size-8 -translate-y-[3px] transition-transform duration-300 group-hover:-rotate-6 md:size-10 md:-translate-y-1"
-      />
-      <span className="text-lg leading-none font-bold tracking-tight whitespace-nowrap md:text-[1.4rem]">
-        <span className={tone === 'light' ? 'text-white' : 'text-navy'}>HK</span>{' '}
-        <span className={tone === 'dark' ? 'text-charcoal' : 'text-white'}>Shop</span>
-      </span>
+      {logoUrl ? (
+        <img src={logoUrl} alt={name} className="h-9 w-auto max-w-40 object-contain md:h-11" />
+      ) : (
+        <>
+          {name === BRAND && (
+            <BrandMark
+              tone={tone}
+              // Nhích lên: quai túi làm thân túi (chỗ chữ HK) thấp hơn tâm khung, nhích để thân túi thẳng hàng với chữ
+              className="size-8 -translate-y-[3px] transition-transform duration-300 group-hover:-rotate-6 md:size-10 md:-translate-y-1"
+            />
+          )}
+          <span className="text-lg leading-none font-bold tracking-tight whitespace-nowrap md:text-[1.4rem]">
+            <span className={tone === 'light' ? 'text-white' : 'text-navy'}>{first}</span>
+            {rest.length > 0 && (
+              <span className={tone === 'dark' ? 'text-charcoal' : 'text-white'}>
+                {' '}
+                {rest.join(' ')}
+              </span>
+            )}
+          </span>
+        </>
+      )}
     </Link>
   );
 }

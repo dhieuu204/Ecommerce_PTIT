@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { Navigate } from 'react-router';
+import { useSite } from '@/hooks/use-site';
 import { toast } from 'sonner';
 import { BankAccountFields, bankRules } from '@/components/bank-account-fields';
 import {
@@ -74,6 +75,7 @@ const STEPS = [
 
 /** Đăng ký cộng tác viên (P7, AFF-01): lần đầu, chờ duyệt, hoặc sửa và nộp lại sau khi bị từ chối */
 export function AffiliateApplyPage() {
+  const { brand } = useSite();
   const me = useMyAffiliate();
   if (me.isPending) {
     return (
@@ -90,7 +92,7 @@ export function AffiliateApplyPage() {
     <div className="mx-auto max-w-3xl px-4 py-6">
       <section className={cn(CARD, 'p-5 md:p-7')}>
         <h1 className="text-xl font-bold tracking-tight text-charcoal md:text-2xl">
-          Cộng tác viên HK Shop
+          Cộng tác viên {brand.name}
         </h1>
         <p className="mt-1 text-sm text-ink/60">
           Giới thiệu sản phẩm điện tử của các shop trên sàn và nhận hoa hồng do shop trả.

@@ -5,6 +5,7 @@ import type { ProductCard } from '../catalog/catalog.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
+import { SiteService } from '../site/site.service';
 import { MarketSetting } from '../settings';
 import { refsNote, systemPrompt } from './assistant.prompt';
 import {
@@ -113,7 +114,7 @@ const FAILED_ANSWER =
   'Xin lỗi, trợ lý đang bận nên chưa trả lời được. Bạn thử lại sau ít phút nhé.';
 const EMPTY_ANSWER = 'Xin lỗi, mình chưa trả lời được câu này. Bạn thử hỏi lại cụ thể hơn nhé.';
 const BLOCKED_ANSWER =
-  'Xin lỗi, mình không trả lời được câu này. Bạn hỏi câu khác về sản phẩm trên HK Shop nhé.';
+  'Xin lỗi, mình không trả lời được câu này. Bạn hỏi câu khác về sản phẩm trên sàn nhé.';
 const STOP_TOOLS_NOTE = 'Đã đủ dữ liệu. Không gọi thêm công cụ, hãy trả lời khách ngay.';
 /** Chờ bao lâu trước khi thử lại model vừa báo hết lượt trong phút (429) */
 const RATE_LIMIT_WAIT_MS = 1500;
@@ -122,7 +123,7 @@ const viewingNote = (ref: string, name: string) =>
   `\n\n(Ghi chú hệ thống, khách không thấy: khách đang xem trang sản phẩm [[${ref}]] = ${name}. "Máy này", "sản phẩm này", "cái này" là nói về sản phẩm đó; cần thông số, phân loại, đánh giá thì gọi get_product với mã ${ref}, so giá các shop thì gọi get_offers. Câu hỏi không liên quan tới sản phẩm đó thì bỏ qua ghi chú này.)`;
 /** Nhắc khi mô hình gợi ý sản phẩm / nhắc đơn mà chưa tra dữ liệu (khách không thấy câu này) */
 const GROUNDING_NOTE =
-  '[Nhắc từ hệ thống, khách không thấy] Câu trả lời vừa rồi nhắc sản phẩm hoặc đơn hàng nhưng chưa tra bằng công cụ, nên có thể không có trên HK Shop. Hãy gọi công cụ phù hợp (search_products, get_product, get_my_orders…) rồi viết lại câu trả lời từ đầu, chỉ dùng sản phẩm và mã ngắn mà công cụ trả về.';
+  '[Nhắc từ hệ thống, khách không thấy] Câu trả lời vừa rồi nhắc sản phẩm hoặc đơn hàng nhưng chưa tra bằng công cụ, nên có thể không có trên sàn. Hãy gọi công cụ phù hợp (search_products, get_product, get_my_orders…) rồi viết lại câu trả lời từ đầu, chỉ dùng sản phẩm và mã ngắn mà công cụ trả về.';
 
 const asMessages = (v: Prisma.JsonValue): StoredMessage[] =>
   Array.isArray(v) ? (v as unknown as StoredMessage[]) : [];
@@ -144,6 +145,7 @@ export class AssistantService {
     private readonly llm: LlmProvider,
     private readonly tools: AssistantTools,
     private readonly catalog: CatalogService,
+    private readonly site: SiteService,
   ) {}
 
   // ----- trạng thái, cuộc trò chuyện -----
@@ -282,7 +284,8 @@ export class AssistantService {
     const refs = new RefBook(p.refs);
     const history = this.history(p.messages, refs);
     const tree = await this.tools.categoryTree();
-    const system = systemPrompt(tree);
+    const { brand } = await this.site.get();
+    const system = systemPrompt(tree, new Date(), brand.name);
     const declarations = toolDeclarations(
       tree.flatMap((c) => [c.slug, ...c.children.map((x) => x.slug)]),
     );

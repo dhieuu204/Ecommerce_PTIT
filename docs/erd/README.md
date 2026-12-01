@@ -158,6 +158,14 @@ Bảng cũ đổi: `order_items` thêm `flash_sale_item_id` → flash_sale_items
 | --- | --- | --- | --- |
 | `banners` | Sau P7 | id<br>slot (HERO, SIDE, LAPTOP)<br>image_url, alt, link<br>sort, hidden<br>created_at | Banner trang chủ do admin đổi (ADM-03). Vị trí chưa có banner thì web dùng ảnh HK Shop có sẵn. |
 
+### Nội dung sàn (sau P7)
+
+| Bảng | Phase | Cột chính | Ghi chú |
+| --- | --- | --- | --- |
+| `page_sections` | Sau P7 | id<br>shop_id → shops (trống = trang chủ)<br>type, title, config (JSON theo loại khối)<br>sort, hidden, created_at | Khối của trang dạng khối (ADM-04). Chưa có khối nào = bố cục mặc định. |
+| `pages` | Sau P7 | id, slug (không trùng), title, content, hidden<br>created_at, updated_at | Trang nội dung admin soạn (ADM-05). |
+| `site_contents` | Sau P7 | key, value (JSON), updated_at | Thông tin sàn đã đặt: brand, contact, footer, theme (ADM-06); `default_pages` đánh dấu đã tạo trang mặc định. |
+
 Voucher Free Ship (VCH-04): `vouchers.discount_type` thêm `SHIPPING` (chỉ voucher sàn, `value` = giảm phí ship tối đa); `orders` thêm `shipping_voucher_id`, `shipping_voucher_code`, `shipping_discount`; `shop_orders` thêm `shipping_discount`.
 
 Bảng cũ đổi ở P7: `products` thêm `commission_rate` (phần vạn, trống = không bật); `order_items` thêm `commission_rate`, `commission` (chụp lúc đặt); `shop_orders` thêm `affiliate_id` → affiliates, `affiliate_click_id`, `commission`.

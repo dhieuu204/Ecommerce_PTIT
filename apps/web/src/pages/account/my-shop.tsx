@@ -21,8 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMyShop } from '@/hooks/use-my-shop';
 import { usePaymentConfig } from '@/hooks/use-public-config';
+import { useSite } from '@/hooks/use-site';
 import { ratePercent } from '@/lib/affiliate-types';
-import { BRAND } from '@/lib/brand';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { MyShop } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -176,6 +176,7 @@ function StatusPanel({
 const primaryBtn = 'h-10 rounded-lg bg-navy px-5 text-white hover:bg-navy-800';
 
 function InviteCard() {
+  const { brand } = useSite();
   const fee = usePaymentConfig()?.settings.platform_fee_percent_x100;
   const perks = [
     {
@@ -204,7 +205,7 @@ function InviteCard() {
             <span className="inline-flex items-center gap-2 rounded-lg bg-white/20 px-3 py-1 text-xs text-white">
               <IconBuildingStore className="size-3.5" /> Bạn chưa có shop
             </span>
-            <h1 className="mt-4 text-2xl font-semibold md:text-3xl">Mở shop trên {BRAND}</h1>
+            <h1 className="mt-4 text-2xl font-semibold md:text-3xl">Mở shop trên {brand.name}</h1>
             <p className="mt-3 text-sm text-white/90 md:text-base">
               Nộp một hồ sơ duy nhất. Admin duyệt xong là bạn vào Kênh người bán, đăng sản phẩm và
               nhận đơn.

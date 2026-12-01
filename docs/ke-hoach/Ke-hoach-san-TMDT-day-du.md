@@ -191,6 +191,9 @@ Mỗi ID là đầu mục backlog để liên kết với sơ đồ và test. C�
 | ADM-01 | Cấu hình chính sách | Admin đúng quyền | U/M/P/A | P1–P5 | Mỗi cấu hình có chủ sở hữu rõ ở service tương ứng; phiên bản mới không sửa ngược đơn đã chốt. |
 | ADM-02 | Nhật ký thao tác | Admin đúng quyền | U/M/P/A | P1–P6 | Mỗi service ghi ai/làm gì/đối tượng/lý do/thời điểm và mã liên kết; admin xem được theo quyền. |
 | ADM-03 | Banner trang chủ | Admin `SYSTEM` | M, web | Sau P7 | Thêm, sửa, ẩn, xóa, xếp thứ tự banner theo vị trí; ảnh tải lên MinIO; đường dẫn chỉ trong sàn; có nhật ký; chưa có banner thì dùng ảnh HK Shop. |
+| ADM-04 | Trang chủ dạng khối | Admin `SYSTEM` | M, web | Sau P7 | Thêm, sửa, xếp, ẩn, xóa khối; tự chọn sản phẩm, shop, ảnh; chưa tùy chỉnh thì theo thứ tự danh mục; hàng ngừng bán tự ẩn; về mặc định được. |
+| ADM-05 | Trang nội dung | Admin `SYSTEM` | M, web | Sau P7 | Tạo trang tùy ý, định dạng đơn giản có xem trước; con số chính sách tự theo cấu hình; trang mà form bắt đồng ý không mất được. |
+| ADM-06 | Thông tin sàn | Admin `SYSTEM` | M, U, web | Sau P7 | Đổi tên, logo, màu, liên hệ, chân trang; cả web và email theo; màu khó đọc và link nguy hiểm bị chặn. |
 | RPT-01 | Báo cáo vận hành shop/sàn | Seller/Admin | M | P6 | Thống kê đơn, bán hàng, tỷ lệ hủy/hoàn và hiệu quả voucher có định nghĩa thống nhất. |
 | RPT-02 | Báo cáo tài chính | Seller/Admin tài chính | P | P6 | Phân biệt giá trị đơn, tiền thực thu, khoản hoàn, trợ giá, phí và khoản phải trả seller. |
 

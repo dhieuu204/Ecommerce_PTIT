@@ -15,6 +15,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useTitle } from '@/hooks/use-site';
 import { AffiliateLinkButton } from '@/components/affiliate/affiliate-link-button';
 import { useAffiliateLanding } from '@/hooks/use-my-affiliate';
 import { toast } from 'sonner';
@@ -93,6 +94,7 @@ export function ProductPage() {
  * hàng sản phẩm liên quan. Điện thoại có thanh mua cố định ở đáy màn hình.
  */
 function ProductView({ product }: { product: ProductDetail }) {
+  useTitle(product.name);
   const { variants } = product;
   const hasGroup1 = !!product.option1Name && variants.some((v) => v.option1Value);
   const hasGroup2 = !!product.option2Name && variants.some((v) => v.option2Value);

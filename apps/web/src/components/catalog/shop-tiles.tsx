@@ -57,13 +57,16 @@ export function ShopTiles({
   q,
   limit,
   more,
+  shops: chosen,
   className,
 }: {
   title: React.ReactNode;
   q?: string;
-  limit: 4 | 10;
+  limit: number;
   /** Đường dẫn "Xem tất cả" cạnh tiêu đề */
   more?: string;
+  /** Shop đã chọn sẵn (khối trang chủ admin tự chọn): không tải danh sách bán chạy */
+  shops?: ShopSummary[];
   className?: string;
 }) {
   const params = { q: q || undefined, pageSize: limit };
@@ -71,9 +74,11 @@ export function ShopTiles({
     queryKey: ['shops', params],
     queryFn: () => api<ShopListPage>(`${API.market}/shops`, { query: params }),
     staleTime: 60_000,
+    enabled: !chosen,
   });
-  const items = shops.data?.items ?? [];
-  if (shops.isError || (shops.isSuccess && items.length === 0)) return null;
+  const items = chosen ?? shops.data?.items ?? [];
+  const loading = !chosen && shops.isPending;
+  if (items.length === 0 && !loading) return null;
   const cell = 'w-[72%] shrink-0 snap-start sm:w-[40%] lg:w-auto';
 
   return (
@@ -85,7 +90,7 @@ export function ShopTiles({
           limit === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5',
         )}
       >
-        {shops.isPending
+        {loading
           ? Array.from({ length: limit }, (_, i) => (
               <Skeleton key={i} className={cn('h-[5.25rem] rounded-2xl', cell)} />
             ))

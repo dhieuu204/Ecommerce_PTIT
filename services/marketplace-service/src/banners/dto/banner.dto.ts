@@ -13,11 +13,7 @@ import {
   Min,
 } from 'class-validator';
 import { BannerSlot } from '../../../generated/prisma';
-
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
-
-/** Chỉ đường dẫn trong sàn: một dấu / ở đầu (không phải //trang-khac), không khoảng trắng, không dấu \ */
-const INTERNAL_PATH = /^\/(?!\/)[^\s\\]*$/;
+import { INTERNAL_PATH, INTERNAL_PATH_MESSAGE, trim } from '../../common/content-rules';
 
 /** Thêm banner (ADM-03) */
 export class CreateBannerDto {
@@ -41,9 +37,7 @@ export class CreateBannerDto {
   /** Trang mở khi bấm, chỉ trong sàn, ví dụ /danh-muc/laptop */
   @Transform(trim)
   @IsString()
-  @Matches(INTERNAL_PATH, {
-    message: 'Đường dẫn phải là trang trong sàn, bắt đầu bằng một dấu /, ví dụ /danh-muc/laptop.',
-  })
+  @Matches(INTERNAL_PATH, { message: INTERNAL_PATH_MESSAGE })
   @MaxLength(300, { message: 'Đường dẫn tối đa 300 ký tự.' })
   link!: string;
 

@@ -9,6 +9,7 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { useSite } from '@/hooks/use-site';
 import { Breadcrumb, FacetRow, chipClass } from '@/components/catalog/browse-parts';
 import { OfficialBadge } from '@/components/catalog/official-badge';
 import { formatSold } from '@/components/catalog/product-card';
@@ -167,6 +168,7 @@ function CardSkeleton() {
  * đường dẫn để bấm quay lại hay gửi link vẫn đúng.
  */
 export function ShopsDirectoryPage() {
+  const { brand } = useSite();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const location = params.get('location') ?? undefined;
@@ -224,7 +226,7 @@ export function ShopsDirectoryPage() {
       <Breadcrumb items={[{ label: 'Gian hàng' }]} />
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
         <h1 className="text-xl font-bold tracking-tight text-charcoal md:text-2xl">
-          Gian hàng trên HK Shop
+          Gian hàng trên {brand.name}
         </h1>
         {data && (
           <span className="text-sm text-ink/55" aria-live="polite">

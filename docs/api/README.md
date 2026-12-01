@@ -843,3 +843,22 @@ Chủ đồ án duyệt 01/12/2026 (thêm bảng `banners`). Vị trí: `HERO` (
 POST `/auth/register` (user, bổ sung): cả sàn đã gửi đủ `CODES_PER_HOUR_MAX` mã trong một giờ → 429 `TOO_MANY_REQUESTS`. `/auth/resend-verification`, `/auth/forgot-password` vẫn trả 202 nhưng không gửi thêm.
 
 Tài liệu API tự sinh (mục 8) tắt ở production, `SWAGGER_ENABLED=true` để mở.
+
+## 14. Nội dung sàn do admin đặt (ADM-04..06)
+
+Quyết định ở `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md`. Tất cả ở marketplace-service, API sửa cần bộ quyền `SYSTEM` và ghi nhật ký. Ảnh tải bằng POST `/uploads/banner-image`; ảnh không tải từ đó → 400 `INVALID_BANNER_IMAGE`.
+
+| API | Ai gọi | Mã | Quy tắc |
+| --- | --- | --- | --- |
+| GET `/home-sections` | Mọi người | ADM-04 | Các khối đang hiện theo thứ tự: `{ key, type, title, config, products?, shops? }`. Khối tự chọn kèm sẵn thẻ sản phẩm/shop còn đang bán. Chưa tùy chỉnh: bố cục mặc định, khu nổi bật theo 2 danh mục cấp 1 đứng đầu. |
+| GET `/admin/home-sections` | Admin `SYSTEM` | ADM-04 | `{ customized, sections }`, cả khối ẩn. |
+| POST `/admin/home-sections/customize` | Admin `SYSTEM` | ADM-04 | Chép bố cục mặc định thành dữ liệu. Đã tùy chỉnh → 409 `ALREADY_CUSTOMIZED`. |
+| POST `/admin/home-sections/reset` | Admin `SYSTEM` | ADM-04 | Bỏ mọi tùy chỉnh, nhật ký giữ bố cục vừa bỏ. |
+| POST/PATCH/DELETE `/admin/home-sections[/{id}]` | Admin `SYSTEM` | ADM-04 | Cấu hình kiểm theo loại khối (`src/sections/section-config.ts`), sai → 400 `VALIDATION_ERROR` với ô `config.…`. 409: `NOT_CUSTOMIZED`, `SECTION_EXISTS` (khối chỉ có một), `TOO_MANY_SECTIONS` (30), `LAST_SECTION`. |
+| PUT `/admin/home-sections/order` | Admin `SYSTEM` | ADM-04 | `{ ids }` đủ mọi khối; thiếu hoặc thừa → 409 `SECTIONS_CHANGED`. |
+| GET `/pages`, `/pages/{slug}` | Mọi người | ADM-05 | Trang đang hiện; ẩn hoặc không có → 404. |
+| GET/POST/PATCH/DELETE `/admin/pages[/{id}]` | Admin `SYSTEM` | ADM-05 | Trùng đường dẫn → 409 `SLUG_TAKEN`. Trang mà form đăng ký, mở shop bắt đồng ý: không xóa, ẩn, đổi đường dẫn (409 `PAGE_REQUIRED`). Nội dung định dạng đơn giản, `{{biến}}` web thay bằng con số đang dùng. |
+| GET `/site` | Mọi người | ADM-06 | `{ brand, contact, footer, theme }`, mục chưa đặt là mặc định. |
+| PUT `/admin/site/{brand\|contact\|footer\|theme}`, DELETE `/admin/site/{key}` | Admin `SYSTEM` | ADM-06 | Đặt / về mặc định. Link chân trang chỉ nhận trang trong sàn hoặc `https://`; màu có độ tương phản với chữ trắng dưới 3 → 400. |
+
+GET `/products/{id}` (bổ sung): thêm `createdAt`. user-service lấy tên sàn từ GET `/site` (nhớ 10 phút) làm tên người gửi email; không lấy được thì dùng `MAIL_FROM`.

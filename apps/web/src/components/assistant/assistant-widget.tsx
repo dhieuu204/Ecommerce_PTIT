@@ -160,7 +160,7 @@ export function AssistantWidget() {
           </span>
           <div className="min-w-0 flex-1">
             <div className="font-semibold text-charcoal">Trợ lý HK</div>
-            <div className="truncate text-xs text-ink/55">Tư vấn chọn đồ điện tử trên HK Shop</div>
+            <div className="truncate text-xs text-ink/55">Tư vấn chọn đồ điện tử</div>
           </div>
           {a.signedIn && messages.length > 0 && (
             <Button

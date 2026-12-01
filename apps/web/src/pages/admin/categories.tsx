@@ -44,24 +44,11 @@ import { CATEGORIES_KEY } from '@/hooks/use-catalog';
 import { API, api, ApiError } from '@/lib/api';
 import type { AdminCategory } from '@/lib/catalog-types';
 import { showApiError } from '@/lib/form';
+import { slugify } from '@/lib/slug';
 import { cn } from '@/lib/utils';
 
 const ADMIN_CATEGORIES_KEY = ['admin', 'categories'] as const;
 const PATH = `${API.market}/admin/categories`;
-
-/** "Điện thoại & Phụ kiện" → "dien-thoai-phu-kien" (bỏ dấu tiếng Việt, gạch nối) */
-function slugify(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80)
-    .replace(/-+$/, '');
-}
 
 /** Cửa sổ đang mở: thêm cấp 1, thêm con của một cấp 1, hoặc sửa */
 type Editing =

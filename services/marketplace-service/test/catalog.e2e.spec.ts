@@ -267,6 +267,7 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
         status: 'ACTIVE',
         weight: 400,
         soldCount: 0,
+        createdAt: '2026-10-01T00:00:00.000Z',
         minPrice: 25000000,
         maxPrice: 28000000,
         option1Name: 'Màu sắc',

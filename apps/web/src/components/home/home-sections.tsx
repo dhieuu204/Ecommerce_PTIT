@@ -10,7 +10,9 @@ import {
 } from '@/components/catalog/product-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBanners } from '@/hooks/use-banners';
+import { findCategoryById, useCategories } from '@/hooks/use-catalog';
 import type { CategoryNode, ProductCardData } from '@/lib/catalog-types';
+import type { PublicSection } from '@/lib/section-types';
 import { cn } from '@/lib/utils';
 
 /**
@@ -172,12 +174,20 @@ const SHOWCASE_COLS: Record<number, string> = {
  * đồ điện tử, tối đa 8), ảnh sản phẩm thật trên nền trắng (mọi ảnh cùng cỡ vật thể nhờ normalize-demo-images)
  * và tên danh mục bên dưới. Số cột theo số danh mục để hàng luôn kín. Màn nhỏ: cuộn ngang.
  */
-export function CategoryShowcase({ tree, loading }: { tree: CategoryNode[]; loading: boolean }) {
+export function CategoryShowcase({
+  title,
+  tree,
+  loading,
+}: {
+  title: string | null;
+  tree: CategoryNode[];
+  loading: boolean;
+}) {
   const items = tree.slice(0, SHOWCASE_MAX);
   const cols = SHOWCASE_COLS[loading ? 7 : items.length] ?? 'md:grid-cols-8';
   return (
     <section className="mx-auto max-w-7xl px-4 pt-8 md:pt-10">
-      <SectionTitle title="Mua theo danh mục" />
+      <SectionTitle title={title ?? 'Mua theo danh mục'} />
       <div
         className={cn(
           '-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:gap-4 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden',
@@ -281,71 +291,81 @@ export function ProductRow({
   );
 }
 
-// ----- Laptop nổi bật -----
+// ----- Ô quảng cáo kèm sản phẩm -----
 
 /**
- * Laptop nổi bật (thiết kế 09-featured-laptops): ô quảng cáo lớn bên trái (rộng bằng 2 thẻ) + 4 thẻ
- * laptop bán chạy. Không có hàng thì ẩn cả khu.
+ * Ô quảng cáo lớn bên trái (rộng bằng 2 thẻ) + 4 thẻ sản phẩm: theo danh mục (bán chạy) hoặc admin tự chọn.
+ * Không có hàng thì ẩn cả khu.
  */
-export function FeaturedLaptops({ category }: { category: CategoryNode }) {
-  const q = useProductSearch({ categoryId: category.id, sort: 'best_selling', pageSize: 4 });
-  if (q.data && q.data.items.length === 0) return null;
-  if (q.isError) return null;
+export function PromoProducts({ section: s }: { section: PublicSection }) {
+  const { categoryId, productIds } = s.config;
+  const manual = !!productIds?.length;
+  const category = findCategoryById(useCategories().data, categoryId);
+  const q = useProductSearch(
+    { categoryId: categoryId ?? undefined, sort: 'best_selling', pageSize: 4 },
+    !manual,
+  );
+  const items = manual ? (s.products ?? []) : (q.data?.items ?? []);
+  const loading = !manual && q.isPending;
+  if (!loading && items.length === 0) return null;
+  const more = category ? `/danh-muc/${category.slug}?sort=best_selling` : '/tim-kiem';
 
   return (
     <section className="mx-auto max-w-7xl px-4 pt-8 md:pt-10">
-      <SectionTitle
-        title={`${category.name} nổi bật`}
-        more={`/danh-muc/${category.slug}?sort=best_selling`}
-      />
+      <SectionTitle title={s.title ?? ''} more={more} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-6">
-        <LaptopPromoTile to={`/danh-muc/${category.slug}`} />
-        {q.isPending
+        <PromoTile
+          imageUrl={s.config.imageUrl ?? null}
+          heading={s.config.heading ?? category?.name ?? s.title ?? ''}
+          text={s.config.text ?? null}
+          to={s.config.link ?? (category ? `/danh-muc/${category.slug}` : '/tim-kiem')}
+        />
+        {loading
           ? Array.from({ length: 4 }, (_, i) => <ProductCardSkeleton key={i} variant="wide" />)
-          : q.data.items.map((p, i) => <StaggerCard key={p.id} product={p} index={i + 1} />)}
+          : items.slice(0, 4).map((p, i) => <StaggerCard key={p.id} product={p} index={i + 1} />)}
       </div>
     </section>
   );
 }
 
 /**
- * Ô quảng cáo bên trái khu laptop (rộng bằng 2 thẻ), kiểu ô quảng cáo của apple.com / CellphoneS: ảnh phủ kín
- * ô (admin đặt ở /quan-tri/banner, chưa có thì nền tối + ảnh MacBook đã cắt nền), lớp tối dần từ góc dưới trái
- * để chữ trắng nổi, nhãn kính mờ, tiêu đề lớn, nút trắng "Khám phá ngay". Rê chuột thì ảnh phóng nhẹ.
+ * Ô quảng cáo (rộng bằng 2 thẻ), kiểu ô quảng cáo của apple.com / CellphoneS: ảnh phủ kín ô, lớp tối dần từ góc
+ * dưới trái để chữ trắng nổi. Khối chưa có ảnh thì dùng banner vị trí LAPTOP, chưa có nữa thì nền than chuyển
+ * sắc. Rê chuột thì ảnh phóng nhẹ.
  */
-function LaptopPromoTile({ to }: { to: string }) {
-  const [photoFailed, setPhotoFailed] = useState(false);
+function PromoTile({
+  imageUrl,
+  heading,
+  text,
+  to,
+}: {
+  imageUrl: string | null;
+  heading: string;
+  text: string | null;
+  to: string;
+}) {
+  const [failed, setFailed] = useState(false);
   const banner = useBanners().data?.find((b) => b.slot === 'LAPTOP');
+  const src = imageUrl ?? banner?.imageUrl ?? null;
   return (
     <Link
-      to={banner?.link ?? to}
+      to={to}
       className="group relative isolate col-span-2 flex min-h-72 flex-col justify-end overflow-hidden rounded-2xl bg-charcoal p-6 text-white focus-visible:ring-2 focus-visible:ring-champagne focus-visible:outline-none md:col-span-4 md:min-h-80 md:p-7 lg:col-span-2"
     >
-      {!banner || photoFailed ? (
-        <>
-          {/* Không có ảnh thật: nền than chuyển sắc, quầng sáng xanh, MacBook đã cắt nền */}
-          <div
-            aria-hidden
-            className="absolute inset-0 -z-20 bg-[radial-gradient(70%_60%_at_70%_30%,rgba(125,170,220,0.45),transparent_70%)]"
-          />
-          <img
-            src="/home/cut/macbook-air-m5.webp"
-            alt=""
-            aria-hidden
-            loading="lazy"
-            decoding="async"
-            className="absolute top-[8%] right-[-8%] -z-10 w-[78%] object-contain transition duration-700 ease-out group-hover:scale-[1.05] md:w-[46%] lg:w-[80%]"
-          />
-        </>
-      ) : (
+      {src && !failed ? (
         <img
-          src={banner.imageUrl}
+          src={src}
           alt=""
           aria-hidden
           loading="lazy"
           decoding="async"
-          onError={() => setPhotoFailed(true)}
+          onError={() => setFailed(true)}
           className="absolute inset-0 -z-20 size-full object-cover object-[62%_center] transition duration-700 ease-out group-hover:scale-[1.05]"
+        />
+      ) : (
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-20 bg-[radial-gradient(70%_60%_at_70%_30%,rgba(125,170,220,0.45),transparent_70%)]"
         />
       )}
       {/* Lớp tối dần để chữ đọc rõ trên mọi ảnh */}
@@ -353,25 +373,18 @@ function LaptopPromoTile({ to }: { to: string }) {
         aria-hidden
         className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/30 to-transparent"
       />
-
-      <span className="w-fit rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold tracking-wide uppercase ring-1 ring-white/25 backdrop-blur-md">
-        Mỏng nhẹ. Mạnh mẽ.
-      </span>
-      <h3 className="mt-3 text-2xl leading-tight font-bold tracking-tight md:text-[1.75rem]">
-        Làm việc ở bất cứ đâu.
+      <h3 className="text-2xl leading-tight font-bold tracking-tight md:text-[1.75rem]">
+        {heading}
       </h3>
-      <p className="mt-1.5 max-w-xs text-sm text-white/80">
-        MacBook, Asus và nhiều mẫu laptop chính hãng từ các shop đã được sàn kiểm duyệt.
-      </p>
+      {text && <p className="mt-1.5 max-w-xs text-sm text-white/80">{text}</p>}
       <span className="mt-4 inline-flex h-10 w-fit items-center gap-1.5 rounded-lg bg-white px-4 text-sm font-semibold text-charcoal transition group-hover:bg-champagne-50">
-        Khám phá ngay
+        Xem hàng
         <IconArrowRight className="size-4 [stroke-width:2] transition group-hover:translate-x-0.5" />
       </span>
     </Link>
   );
 }
 
-/** Thẻ laptop hiện lần lượt (ô giới thiệu tính là phần tử đầu) */
 function StaggerCard({ product, index }: { product: ProductCardData; index: number }) {
   const s = useStagger()(index);
   return (

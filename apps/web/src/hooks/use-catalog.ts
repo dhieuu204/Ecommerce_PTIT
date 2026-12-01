@@ -13,6 +13,15 @@ export function useCategories() {
   });
 }
 
+/** Tìm danh mục (cấp 1 hoặc cấp 2) theo mã */
+export function findCategoryById(
+  tree: CategoryNode[] | undefined,
+  id: string | null | undefined,
+): { id: string; name: string; slug: string } | null {
+  if (!id) return null;
+  return (tree ?? []).flatMap((c) => [c, ...(c.children ?? [])]).find((c) => c.id === id) ?? null;
+}
+
 /** Tìm danh mục theo slug trong cây: trả cấp 1 và (nếu là cấp 2) mục con */
 export function findCategory(
   tree: CategoryNode[] | undefined,

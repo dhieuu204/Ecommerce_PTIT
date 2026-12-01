@@ -7,6 +7,7 @@ import {
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { useSite } from '@/hooks/use-site';
 import { toast } from 'sonner';
 import {
   EMAIL_PATTERN,
@@ -54,6 +55,7 @@ interface LoginForm {
 
 /** Đăng nhập bằng email + mật khẩu hoặc Google (ACC-02). Màn hình E, docs/so-do/07. */
 export function LoginPage() {
+  const { contact } = useSite();
   const [params] = useSearchParams();
   const session = useSession();
   const navigate = useNavigate();
@@ -172,7 +174,12 @@ export function LoginPage() {
         )}
         {problem?.kind === 'locked' && (
           <Notice tone="danger" icon={<IconShieldExclamation />}>
-            {problem.message}
+            <p>{problem.message}</p>
+            {(contact.hotline || contact.email) && (
+              <p className="mt-1 font-medium">
+                {[contact.hotline, contact.email].filter(Boolean).join(' · ')}
+              </p>
+            )}
           </Notice>
         )}
         {problem?.kind === 'unverified' && (

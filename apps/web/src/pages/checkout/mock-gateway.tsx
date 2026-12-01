@@ -8,6 +8,7 @@ import {
 } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
+import { useSite } from '@/hooks/use-site';
 import { toast } from 'sonner';
 import { LoadError } from '@/components/console/empty-state';
 import { useCountdown } from '@/components/orders/order-parts';
@@ -61,6 +62,7 @@ const CHOICES: Array<{
  * tình huống thành công, thất bại, mất tin báo mà không cần tài khoản VNPay.
  */
 export function MockGatewayPage() {
+  const { brand } = useSite();
   const [params] = useSearchParams();
   const ref = params.get('ref') ?? '';
   const navigate = useNavigate();
@@ -93,7 +95,7 @@ export function MockGatewayPage() {
         <div className="overflow-hidden rounded-3xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]">
           <div className="bg-gradient-to-r from-header-from to-header-to px-6 py-5 text-white">
             <div className="text-xs tracking-widest text-white/80 uppercase">
-              HK Shop · Thanh toán
+              {brand.name} · Thanh toán
             </div>
             {info.data ? (
               <>

@@ -1,125 +1,57 @@
-import { type ProductSearchParams, useProductSearch } from '@/components/catalog/browse-query';
-import type { ProductCardVariant } from '@/components/catalog/product-card';
+import { useQuery } from '@tanstack/react-query';
 import { LoadError } from '@/components/console/empty-state';
-import { FlashSaleSection } from '@/components/home/home-flash-sale';
-import { ShopTiles } from '@/components/catalog/shop-tiles';
-import { FeaturedShops } from '@/components/home/home-shops';
+import { HomeBlock } from '@/components/home/home-blocks';
 import { BackToTop, SideRail } from '@/components/home/home-floating';
-import { HomeHero } from '@/components/home/home-hero';
-import { HomePromos } from '@/components/home/home-promos';
-import { ProductSpotlight } from '@/components/home/home-spotlight';
-import {
-  CategoryShowcase,
-  FeaturedLaptops,
-  ProductRow,
-  Reveal,
-  SectionTitle,
-} from '@/components/home/home-sections';
-import { useCategories } from '@/hooks/use-catalog';
+import { Reveal } from '@/components/home/home-sections';
+import { Skeleton } from '@/components/ui/skeleton';
+import { API, api } from '@/lib/api';
+import type { PublicSection } from '@/lib/section-types';
 
-/** Một khu sản phẩm theo tham số tìm kiếm; không có hàng thì ẩn hẳn */
-function ProductSection({
-  title,
-  subtitle,
-  kicker,
-  more,
-  params,
-  variant,
-  rows = 1,
-}: {
-  title: string;
-  subtitle?: string;
-  kicker?: string;
-  more: string;
-  params: ProductSearchParams;
-  variant?: ProductCardVariant;
-  rows?: 1 | 2;
-}) {
-  const q = useProductSearch({ pageSize: rows * 5, ...params });
-  if (q.data && q.data.items.length === 0) return null;
+export const HOME_SECTIONS_KEY = ['home-sections'] as const;
 
-  return (
-    <section className="mx-auto max-w-7xl px-4 pt-8 md:pt-10">
-      <SectionTitle title={title} subtitle={subtitle} kicker={kicker} more={more} />
-      {q.isError ? (
-        <div className="rounded-2xl bg-card">
-          <LoadError message={q.error.message} onRetry={() => void q.refetch()} />
-        </div>
-      ) : (
-        <ProductRow
-          items={q.data?.items ?? []}
-          loading={q.isPending}
-          variant={variant}
-          rows={rows}
-        />
-      )}
-    </section>
-  );
-}
+/** Khối đầu trang hiện ngay, không chờ cuộn */
+const INSTANT = new Set(['HERO', 'VOUCHERS']);
 
 /**
- * Trang chủ khu mua hàng theo thiết kế trang chủ đã chốt 27/10/2026: banner chính, 2 thẻ ưu đãi +
- * voucher, cam kết, mua theo danh mục, gian hàng trên sàn, điện thoại nổi bật, đang giảm giá, sản phẩm tiêu điểm, laptop nổi bật, shop nổi bật,
- * hàng mới về. Các khu hiện dần khi cuộn tới.
+ * Trang chủ khu mua hàng: các khối theo thứ tự admin xếp (ADM-04). Chưa tùy chỉnh thì máy chủ trả bố cục mặc
+ * định (thiết kế trang chủ đã chốt 27/10/2026). Các khối hiện dần khi cuộn tới.
  */
 export function HomePage() {
-  const categories = useCategories();
-  const tree = categories.data ?? [];
+  const sections = useQuery({
+    queryKey: HOME_SECTIONS_KEY,
+    queryFn: () => api<PublicSection[]>(`${API.market}/home-sections`),
+    staleTime: 60_000,
+  });
 
-  // Khu "nổi bật" theo danh mục (không có thì bỏ qua)
-  const phones = tree.find((c) => c.slug === 'dien-thoai') ?? tree[0];
-  const laptops = tree.find((c) => c.slug === 'laptop');
-
+  if (sections.isPending) {
+    return (
+      <div className="mx-auto max-w-7xl space-y-8 px-4 pt-4 md:pt-5">
+        <Skeleton className="aspect-[23/10] rounded-3xl lg:aspect-[23/7]" />
+        <Skeleton className="h-40 rounded-2xl" />
+        <Skeleton className="h-72 rounded-2xl" />
+      </div>
+    );
+  }
+  if (sections.isError) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 pt-8">
+        <div className="rounded-2xl bg-card">
+          <LoadError message={sections.error.message} onRetry={() => void sections.refetch()} />
+        </div>
+      </div>
+    );
+  }
   return (
     <>
-      <HomeHero />
-      <HomePromos />
-
-      <Reveal>
-        <CategoryShowcase tree={tree} loading={categories.isPending} />
-      </Reveal>
-      <Reveal>
-        <ShopTiles
-          title="Gian hàng trên HK Shop"
-          more="/gian-hang"
-          limit={10}
-          className="mx-auto max-w-7xl px-4 pt-8 md:pt-10"
-        />
-      </Reveal>
-      {phones && (
-        <Reveal>
-          <ProductSection
-            kicker="Lựa chọn nổi bật"
-            title={`${phones.name} nổi bật`}
-            more={`/danh-muc/${phones.slug}?sort=best_selling`}
-            params={{ categoryId: phones.id, sort: 'best_selling' }}
-          />
-        </Reveal>
+      {sections.data.map((s) =>
+        INSTANT.has(s.type) ? (
+          <HomeBlock key={s.key} section={s} />
+        ) : (
+          <Reveal key={s.key}>
+            <HomeBlock section={s} />
+          </Reveal>
+        ),
       )}
-      <Reveal>
-        <FlashSaleSection />
-      </Reveal>
-      <Reveal>
-        <ProductSpotlight />
-      </Reveal>
-      {laptops && laptops.id !== phones?.id && (
-        <Reveal>
-          <FeaturedLaptops category={laptops} />
-        </Reveal>
-      )}
-      <Reveal>
-        <FeaturedShops />
-      </Reveal>
-      <Reveal>
-        <ProductSection
-          title="Hàng mới về"
-          more="/tim-kiem?sort=newest"
-          params={{ sort: 'newest' }}
-          variant="compact"
-          rows={2}
-        />
-      </Reveal>
-
       <SideRail />
       <BackToTop />
     </>

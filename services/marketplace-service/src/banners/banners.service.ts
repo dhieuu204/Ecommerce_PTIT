@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { AppError, writeAudit, type AuthUser } from '@san/nest-common';
 import type { Banner, BannerSlot, Prisma } from '../../generated/prisma';
+import { assertUploadedImage } from '../common/content-rules';
 import { PrismaService } from '../prisma.service';
 import { StorageService } from '../uploads/storage.service';
-import { BANNER_IMAGE_PREFIX } from '../uploads/uploads.controller';
 import type { CreateBannerDto, UpdateBannerDto } from './dto/banner.dto';
 
 /** Banner trên trang chủ */
@@ -54,7 +54,7 @@ export class BannersService {
   }
 
   async create(admin: AuthUser, dto: CreateBannerDto): Promise<AdminBannerView> {
-    this.checkImage(dto.imageUrl);
+    assertUploadedImage(this.storage, dto.imageUrl);
     const created = await this.prisma.$transaction(async (tx) => {
       const banner = await tx.banner.create({
         data: {
@@ -79,7 +79,7 @@ export class BannersService {
   }
 
   async update(admin: AuthUser, id: string, dto: UpdateBannerDto): Promise<AdminBannerView> {
-    if (dto.imageUrl != null) this.checkImage(dto.imageUrl);
+    if (dto.imageUrl != null) assertUploadedImage(this.storage, dto.imageUrl);
     const updated = await this.prisma.$transaction(async (tx) => {
       const before = await tx.banner.findUnique({ where: { id } });
       if (!before) throw notFound();
@@ -126,14 +126,6 @@ export class BannersService {
         before: this.auditFields(banner),
       });
     });
-  }
-
-  /** Chỉ nhận ảnh đã tải qua POST /uploads/banner-image, không nhận ảnh trang khác */
-  private checkImage(url: string): void {
-    const prefix = this.storage.publicUrl(BANNER_IMAGE_PREFIX);
-    if (!url.startsWith(prefix) || !/^[\w-]+\.\w+$/.test(url.slice(prefix.length))) {
-      throw new AppError(400, 'INVALID_BANNER_IMAGE', 'Ảnh banner phải được tải lên từ trang này.');
-    }
   }
 
   private auditFields(b: Banner) {
