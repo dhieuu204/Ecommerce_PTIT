@@ -211,3 +211,12 @@ await this.jobs.run('sync-locations'); // chạy ngay một lần
 - Tắt service: `main.ts` gọi `app.enableShutdownHooks()`. Thứ tự: `beforeApplicationShutdown` (ngừng job, sự kiện, ngắt websocket) → đóng cổng HTTP → `onApplicationShutdown` (đóng Prisma). Kết nối giữ lâu như websocket phải ngắt ở bước đầu, nếu không cổng HTTP chờ mãi.
 - IP người gọi: `trust proxy` chỉ tin địa chỉ mạng nội bộ, nên `@Ip()` là IP khách do Traefik/NGINX ghi.
 - `SettingDefinition.public: true`: con số được trả ở `GET /public-config` (`SettingsService.publicValues()`).
+
+## 9. Sức khỏe hệ thống
+
+Mỗi service đã có sẵn (tài liệu `docs/phan-tich/22-quyet-dinh-suc-khoe-he-thong.md`, bộ quyền `SYSTEM`), không phải viết thêm:
+
+- `GET /admin/system/health`: database (`SELECT 1`), RabbitMQ (đếm hàng chính, `.retry`, `.dlq` của từng sự kiện đã `subscribe`), outbox chưa gửi, job pg-boss đã `define` (đọc bảng `pgboss.job`, `pgboss.archive`), tên pod, phiên bản (`APP_VERSION`, CI truyền mã commit), RAM, thời gian chạy.
+- `POST /admin/system/failed-events/replay`: đưa tin trong `.dlq` về hàng chính (`EventBus.replayFailed(type?)`), ghi nhật ký `REPLAY_FAILED_EVENTS`.
+
+PrismaService của service phải có `$queryRawUnsafe` (Prisma có sẵn). Test: `src/system/system-health.spec.ts`.

@@ -736,6 +736,13 @@ export const router = createBrowserRouter([
                       })),
                   },
                   {
+                    path: 'suc-khoe-he-thong',
+                    lazy: () =>
+                      import('@/pages/admin/system-health').then((m) => ({
+                        Component: m.SystemHealthPage,
+                      })),
+                  },
+                  {
                     path: 'tro-ly-ai',
                     lazy: () =>
                       import('@/pages/admin/assistant').then((m) => ({

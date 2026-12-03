@@ -7,6 +7,8 @@ import { AllExceptionsFilter } from './errors/all-exceptions.filter';
 import { createValidationPipe } from './errors/validation';
 import { EventBus } from './events/event-bus';
 import { JobService } from './jobs/job.service';
+import { SystemHealthController } from './system/system-health.controller';
+import { SystemHealthService } from './system/system-health.service';
 import { JWT_SIGNING_KEY, SAN_OPTIONS, SAN_PRISMA, type SanCommonOptions } from './options';
 
 /** JWKS mặc định khi chạy trên máy (user-service ở cổng 3001) */
@@ -27,8 +29,8 @@ export class SanCommonModule {
     const signingKey = options.jwtPrivateKey ? loadPrivateKey(options.jwtPrivateKey) : undefined;
     return {
       module: SanCommonModule,
-      // GET /admin/audit-logs có sẵn ở mọi service
-      controllers: [AuditLogController],
+      // GET /admin/audit-logs, /admin/system/health có sẵn ở mọi service
+      controllers: [AuditLogController, SystemHealthController],
       providers: [
         { provide: SAN_OPTIONS, useValue: options },
         options.prisma,
@@ -43,6 +45,7 @@ export class SanCommonModule {
         },
         EventBus,
         JobService,
+        SystemHealthService,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
         { provide: APP_PIPE, useFactory: createValidationPipe },

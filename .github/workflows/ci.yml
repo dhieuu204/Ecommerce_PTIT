@@ -82,7 +82,11 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
-          build-args: SERVICE=${{ matrix.name }}
+          # APP_VERSION (service) và VITE_APP_VERSION (web): mã commit hiện ở trang Sức khỏe hệ thống
+          build-args: |
+            SERVICE=${{ matrix.name }}
+            APP_VERSION=${{ steps.meta.outputs.sha }}
+            VITE_APP_VERSION=${{ steps.meta.outputs.sha }}
           push: true
           tags: |
             ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha }}

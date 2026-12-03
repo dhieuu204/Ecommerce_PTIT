@@ -85,3 +85,42 @@ export interface AuditLogRow {
   after: unknown;
   createdAt: string;
 }
+
+/** GET <service>/admin/system/health: tình trạng bản service đã trả lời (tài liệu 22) */
+export interface SystemHealth {
+  service: string;
+  /** Tên bản (tên pod trên Kubernetes) */
+  instance: string;
+  /** Mã commit của image; null khi chạy dev */
+  version: string | null;
+  startedAt: string;
+  uptimeSeconds: number;
+  memoryMb: number;
+  checkedAt: string;
+  database: { ok: boolean; latencyMs: number | null; error: string | null };
+  rabbitmq: {
+    connected: boolean;
+    queues: Array<{
+      event: string;
+      ready: number;
+      consumers: number;
+      retry: number;
+      failed: number;
+    }>;
+    error: string | null;
+  };
+  /** null khi database lỗi */
+  outbox: { pending: number; oldestPendingAt: string | null } | null;
+  jobs: {
+    running: boolean;
+    items: Array<{
+      name: string;
+      cron: string | null;
+      lastCompletedAt: string | null;
+      failed24h: number;
+      waiting: number;
+      active: number;
+    }>;
+    error: string | null;
+  };
+}

@@ -7,6 +7,9 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/web apps/web
 RUN pnpm install --frozen-lockfile --filter "@san/web..."
+# Mã commit, hiện ở trang Sức khỏe hệ thống (CI truyền vào)
+ARG VITE_APP_VERSION=""
+ENV VITE_APP_VERSION=${VITE_APP_VERSION}
 RUN pnpm --filter @san/web build
 
 FROM nginx:1.27-alpine
