@@ -323,3 +323,10 @@ Mẫu một mục:
 - CI cho `dc9c5c9` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `7a22b48` sang `dc9c5c9`. Lần cập nhật tới gồm banner, cả 6 đợt và đợt rà soát giao diện (bộ lọc cột trái, tên trợ lý do admin đặt, người bán tìm đơn theo tên).
 - Đổi luôn tag của Job nạp dữ liệu demo (`infra/k8s/jobs/kustomization.yaml`) từ `40e9fcd` sang `dc9c5c9`: image cũ chưa có bộ voucher mới của đợt 5 và Flash Sale theo khung giờ hiện tại, chạy lại seed bằng image cũ sẽ không ra mã mới.
 - Không có migration mới so với `7a22b48`, không có khóa Secret mới. Tên trợ lý lưu trong bảng `site_contents` có sẵn.
+
+### 04/12/2026: Đổi tag sang `cb3c389` (thử tải Flash Sale, tài liệu 20)
+
+- CI cho `cb3c389` xanh, đủ 5 image. Đổi `newTag` từ `dc9c5c9` sang `cb3c389` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
+- Mới trong `kubectl apply -k infra/k8s`: `apps/autoscaling.yaml` (HPA marketplace 2 → 4 bản theo CPU 60%, PDB mỗi service). Deployment marketplace-service bỏ dòng `replicas`: lần apply đầu Kubernetes có thể hạ còn 1 bản vài giây rồi HPA nâng lại 2.
+- Apply riêng, sau khi cụm lên bản mới: bộ theo dõi `infra/k8s/monitoring` (chạy `setup.sh` trước để tạo Secret và tài khoản database chỉ đọc), Job chuẩn bị thử tải `infra/k8s/load-test`. Các bước ở `load-test/README.md`.
+- Thay đổi code đáng chú ý: giao dịch đặt hàng giành suất (tồn, suất Flash, voucher, số đã bán) ở cuối và đọc cấu hình trước khi mở giao dịch; nghiệp vụ không đổi. Không có migration mới, không có khóa Secret mới cho sàn.
