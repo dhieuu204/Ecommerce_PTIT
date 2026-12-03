@@ -5,4 +5,4 @@ namespace: san
 resources:
   - loadtest-verify.yaml
 images:
-  - { name: ghcr.io/dhieuu204/hkshop-marketplace-service, newTag: cb3c389 }
+  - { name: ghcr.io/dhieuu204/hkshop-marketplace-service, newTag: 3a8078b }

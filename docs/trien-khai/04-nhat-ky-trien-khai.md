@@ -338,3 +338,11 @@ Mẫu một mục:
 - **Thứ tự khi cụm bật lại** (các bước ở `infra/k8s/README.md`, mục Chuyển cụm đang chạy sang PostgreSQL 2 bản): (1) ở commit `52d1f27` apply bản `cb3c389` trên PostgreSQL cũ, nạp lại dữ liệu demo, kiểm web; (2) sao lưu, `git checkout main && git pull`, cài operator, `bash infra/k8s/data/pg-ha.sh migrate` (sàn dừng 2–5 phút); (3) `bash infra/k8s/monitoring/setup.sh && kubectl apply -k infra/k8s/monitoring`.
 - Sửa lỗi chưa lộ trên cụm thật: Prometheus, kube-state-metrics, Grafana thiếu quyền chạy trên `san-master` (taint `CriticalAddonsOnly`), apply bản `52d1f27` thì 3 pod này đứng ở Pending.
 - Đã thử trên cụm k3s `v1.37.2+k3s1` dựng trong Docker giống cụm thật: chuyển 4 database khớp từng bảng; giết bản chính thì ghi lại sau khoảng 22 giây, không mất dòng nào; tắt một worker thì pod dựng lại sau 86 giây; `drill.sh verify` bắt được đơn thiếu bản ghi. Chi tiết: tài liệu 21 mục 5.
+
+### 04/12/2026: Đổi tag sang `3a8078b` (trang Sức khỏe hệ thống, tài liệu 22)
+
+- CI cho `3a8078b` xanh, đủ 5 image. Đổi `newTag` từ `cb3c389` sang `3a8078b` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
+- Mới: Quản trị › Hệ thống › Sức khỏe hệ thống (`/quan-tri/suc-khoe-he-thong`, bộ quyền `SYSTEM`). Cả 4 service có thêm `GET /admin/system/health` và `POST /admin/system/failed-events/replay` (gói chung). Image mang mã commit (`APP_VERSION`, `VITE_APP_VERSION`), trang hiện phiên bản từng phần.
+- Không có migration mới, không có khóa Secret mới, không đổi file nào khác trong `infra/k8s`. Trang đọc bảng `pgboss` bằng chính tài khoản database của service (chủ schema đó), không cần cấp quyền thêm.
+- Thứ tự khi cụm bật lại giữ nguyên như mục trên: bước (1) vẫn ở commit `52d1f27`; bước (2) `git checkout main && git pull` sẽ lên luôn `3a8078b` khi `pg-ha.sh migrate` chạy `kubectl apply -k infra/k8s`.
+- Đã thử với 4 service chạy local (database, RabbitMQ, pg-boss thật): cả 4 trả lời đủ; gửi lại tin lỗi với RabbitMQ thật chuyển đúng 1 tin (lần thử đầu lộ lỗi tin không đọc được bị chuyển vòng tới 1.000 lần, đã sửa và có test).
