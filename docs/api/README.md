@@ -967,3 +967,12 @@ API cũ bổ sung:
 - GET `/me/reviews`: thêm `removedReason`; sửa đánh giá đã gỡ → 409 `REVIEW_REMOVED`. Danh sách công khai và của shop không có đánh giá đã gỡ.
 - GET `/shops/me/flash-sales`: thêm `removedReason`; đăng ký lại sản phẩm đã gỡ vào khung đó → 409 `FLASH_SALE_REMOVED`.
 - Realtime: thêm `notification:refresh` (thông báo gửi nhóm hoặc thu hồi), web tải lại hộp thông báo.
+
+## 19. Thử tải Flash Sale (tài liệu 20)
+
+| API | Ai gọi | Quy tắc |
+| --- | --- | --- |
+| GET `/admin/flash-sales/monitor?startAt` | `SYSTEM`, `MODERATION` | Phòng theo dõi: các suất của một khung (bỏ trống = mọi suất đang chạy lúc này), mỗi suất có `quantity`, `sold`, `activeLines` (số món trong đơn giá Flash còn hiệu lực), `normalOrders` (đơn giá thường cùng phân loại trong khung); `totals`; `consistent` = đã bán không vượt số suất và khớp số món trong đơn. |
+
+- Realtime: thêm `flash:changed` (đơn giá Flash vừa được đặt hoặc hủy), chỉ gửi tới phòng `flash-monitor`. Trình duyệt gửi `flash-monitor:join` để vào phòng (chỉ admin `SYSTEM` hoặc `MODERATION` được nhận vào), `flash-monitor:leave` để rời.
+- Phí GHN (SHIP-01): giá GHN nhớ theo tuyến (nơi gửi, nơi nhận, cân nặng) 5 phút trong từng bản service; phí dự phòng khi GHN lỗi không nhớ.

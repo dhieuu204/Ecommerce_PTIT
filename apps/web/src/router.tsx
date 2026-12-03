@@ -439,6 +439,13 @@ export const router = createBrowserRouter([
                         Component: m.AdminFlashSalesPage,
                       })),
                   },
+                  {
+                    path: 'flash-sale/theo-doi',
+                    lazy: () =>
+                      import('@/pages/admin/flash-monitor').then((m) => ({
+                        Component: m.FlashMonitorPage,
+                      })),
+                  },
                 ],
               },
               {

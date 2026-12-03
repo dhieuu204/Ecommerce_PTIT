@@ -16,7 +16,9 @@
     "seed:categories": "nest build && node dist/scripts/seed-categories.js",
     "seed:demo": "nest build && node dist/scripts/seed-demo.js",
     "seed:refresh-images": "nest build && node dist/scripts/refresh-demo-images.js",
-    "eval:assistant": "nest build && node dist/scripts/eval-assistant.js"
+    "eval:assistant": "nest build && node dist/scripts/eval-assistant.js",
+    "loadtest:prepare": "nest build && node dist/scripts/loadtest.js prepare",
+    "loadtest:verify": "nest build && node dist/scripts/loadtest.js verify"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

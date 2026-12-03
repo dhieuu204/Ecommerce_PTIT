@@ -84,6 +84,17 @@ Sửa khóa trong `secrets/*.env`: chạy lại `create-secrets.sh` rồi `kubec
 - Mở tài liệu API: đổi `SWAGGER_ENABLED` trong `apps/config.yaml` thành `'true'`, `kubectl apply -k infra/k8s` rồi `kubectl -n san rollout restart deployment user-service marketplace-service payment-service approval-service`. Xong đổi lại.
 - Flash Sale demo chỉ có tới hết ngày kế ngày nạp: chạy lại Job nạp dữ liệu sáng hôm bảo vệ (`kubectl -n san delete job seed-demo` rồi làm lại bước 5; không tạo trùng).
 
+## Thử tải Flash Sale và bộ theo dõi
+
+Tài liệu 20. `apps/autoscaling.yaml` (HPA marketplace 2 → 4 bản, PDB mỗi service) nằm trong `kubectl apply -k infra/k8s`. Bộ theo dõi (Prometheus, kube-state-metrics, Grafana ở `https://hktech.space/grafana/`) và Job chuẩn bị thử tải apply riêng; các bước ở `load-test/README.md`:
+
+```bash
+bash infra/k8s/monitoring/setup.sh && kubectl apply -k infra/k8s/monitoring   # lần đầu
+kubectl kustomize infra/k8s/load-test | kubectl -n san apply -f -          # trước mỗi lần thử
+```
+
+Tag image của `load-test/` và `load-test/verify/` đổi cùng lúc với `kustomization.yaml`.
+
 ## Đổi tên miền
 
 Đường dẫn ảnh lưu kèm tên miền trong database. Đổi tên miền: sửa `apps/config.yaml`, `ingress.yaml`, sao lưu, rồi thay tiền tố `https://hktech.space/san-public/` ở các cột `shops.logo_url`, `shops.cover_url`, `product_images.url`, `reviews.images`, `banners.image_url` (và ảnh chụp trong đơn, chat).

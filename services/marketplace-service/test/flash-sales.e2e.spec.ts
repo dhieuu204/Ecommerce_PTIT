@@ -285,6 +285,29 @@ describeDb('Flash Sale (FLS-01..03)', () => {
       ).toBe(0);
     });
 
+    it('phòng theo dõi (tài liệu 20): đếm suất, đơn giá Flash, đơn giá thường; báo khớp; chỉ admin xem', async () => {
+      await running(white, { flashPrice: 1_600_000, quantity: 1 });
+      const other = makeUser('Người Mua 2');
+      const { orderId } = await buy(white.id, 1);
+      // Hết suất: người sau mua giá thường
+      await buy(white.id, 1, other);
+      const admin = makeUser('Quản Trị', ['SYSTEM']);
+      const view = async () =>
+        (await t.http().get(`${API}/admin/flash-sales/monitor`).set(auth(admin)).expect(200)).body;
+      const v = await view();
+      expect(v.slot.running).toBe(true);
+      expect(v.items[0]).toMatchObject({ quantity: 1, sold: 1, activeLines: 1, normalOrders: 1 });
+      expect(v.totals).toMatchObject({ quantity: 1, sold: 1, activeLines: 1, normalOrders: 1 });
+      expect(v.consistent).toBe(true);
+      // Hủy đơn giá Flash: suất trả lại, vẫn khớp
+      await t.prisma.$transaction((tx) =>
+        t.app.get(OrderLifecycle).cancel(tx, orderId, 'ALL', SYSTEM, 'Hủy thử'),
+      );
+      expect((await view()).items[0]).toMatchObject({ sold: 0, activeLines: 0 });
+      expect((await view()).consistent).toBe(true);
+      await t.http().get(`${API}/admin/flash-sales/monitor`).set(auth(buyer)).expect(403);
+    });
+
     it('shop hạ giá bán xuống dưới giá Flash: bán giá bán, không trừ suất', async () => {
       const item = await running(black, { flashPrice: 800_000, quantity: 5 });
       await t.prisma.productVariant.update({ where: { id: black.id }, data: { price: 700_000 } });

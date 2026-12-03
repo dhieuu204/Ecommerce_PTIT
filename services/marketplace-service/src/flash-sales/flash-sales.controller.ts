@@ -18,6 +18,7 @@ import {
   SetFlashHoursDto,
 } from './dto/flash-sale.dto';
 import { FlashHoursService, type FlashHoursView } from './flash-hours.service';
+import { FlashMonitorService, type FlashMonitorView } from './flash-monitor.service';
 import {
   FlashSalesService,
   type AdminFlashProduct,
@@ -116,7 +117,14 @@ export class AdminFlashSalesController {
   constructor(
     private readonly flash: FlashSalesService,
     private readonly hours: FlashHoursService,
+    private readonly monitor: FlashMonitorService,
   ) {}
+
+  /** Phòng theo dõi (tài liệu 20): suất, đã bán, đơn giá Flash còn hiệu lực, kiểm "không bán lố"; trống = khung đang chạy */
+  @Get('monitor')
+  monitorView(@Query() q: FlashSlotQuery): Promise<FlashMonitorView> {
+    return this.monitor.view(q.startAt);
+  }
 
   /** Giờ đang dùng, lần đổi đang chờ, giờ mặc định */
   @Get('hours')

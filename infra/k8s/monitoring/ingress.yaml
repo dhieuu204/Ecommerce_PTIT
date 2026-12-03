@@ -1,0 +1,71 @@
+# Đường vào của bộ theo dõi trên hktech.space (Traefik, chứng chỉ cert-manager như ingress của sàn):
+#   /grafana/              → Grafana (Grafana tự bắt đăng nhập)
+#   /prom/api/v1/write     → Prometheus nhận số liệu k6, có Basic Auth (Secret prom-write-auth, tạo bằng setup.sh).
+#                            Chỉ mở đúng đường ghi này; trang và API đọc của Prometheus không ra ngoài.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: prom-write-auth
+spec:
+  basicAuth:
+    secret: prom-write-auth
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: prom-strip
+spec:
+  stripPrefix:
+    prefixes: [/prom]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    traefik.ingress.kubernetes.io/router.middlewares: monitoring-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [hktech.space]
+      secretName: hktech-space-tls-monitoring
+  rules:
+    - host: hktech.space
+      http:
+        paths:
+          - path: /grafana
+            pathType: Prefix
+            backend:
+              service: { name: grafana, port: { number: 3000 } }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: prom-write
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    traefik.ingress.kubernetes.io/router.middlewares: >-
+      monitoring-redirect-https@kubernetescrd,monitoring-prom-write-auth@kubernetescrd,monitoring-prom-strip@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [hktech.space]
+      secretName: hktech-space-tls-monitoring
+  rules:
+    - host: hktech.space
+      http:
+        paths:
+          - path: /prom/api/v1/write
+            pathType: Exact
+            backend:
+              service: { name: prometheus, port: { number: 9090 } }
