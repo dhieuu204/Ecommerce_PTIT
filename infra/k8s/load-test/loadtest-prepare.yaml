@@ -27,7 +27,7 @@ spec:
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: postgres, key: user-svc-password } }
             - name: DATABASE_URL
-              value: postgresql://user_svc:$(DB_PASSWORD)@postgres:5432/user_db?schema=public
+              value: postgresql://user_svc:$(DB_PASSWORD)@pg-rw:5432/user_db?schema=public
             - name: DEMO_PASSWORD
               valueFrom: { secretKeyRef: { name: demo-account, key: password } }
       containers:
@@ -41,7 +41,7 @@ spec:
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: postgres, key: marketplace-svc-password } }
             - name: DATABASE_URL
-              value: postgresql://marketplace_svc:$(DB_PASSWORD)@postgres:5432/market_db?schema=public
+              value: postgresql://marketplace_svc:$(DB_PASSWORD)@pg-rw:5432/market_db?schema=public
             - name: MINIO_ACCESS_KEY
               valueFrom: { secretKeyRef: { name: minio, key: access-key } }
             - name: MINIO_SECRET_KEY

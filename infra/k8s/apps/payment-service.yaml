@@ -23,6 +23,20 @@ spec:
     spec:
       nodeSelector:
         hkshop/role: app
+      # Máy chết thì sau 30 giây dựng lại bản ở máy khác (mặc định 5 phút), tài liệu 21
+      tolerations:
+        - {
+            key: node.kubernetes.io/not-ready,
+            operator: Exists,
+            effect: NoExecute,
+            tolerationSeconds: 30,
+          }
+        - {
+            key: node.kubernetes.io/unreachable,
+            operator: Exists,
+            effect: NoExecute,
+            tolerationSeconds: 30,
+          }
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -44,7 +58,7 @@ spec:
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: postgres, key: payment-svc-password } }
             - name: DATABASE_URL
-              value: postgresql://payment_svc:$(DB_PASSWORD)@postgres:5432/payment_db?schema=public
+              value: postgresql://payment_svc:$(DB_PASSWORD)@pg-rw:5432/payment_db?schema=public
             - name: MQ_USER
               valueFrom: { secretKeyRef: { name: rabbitmq, key: username } }
             - name: MQ_PASSWORD

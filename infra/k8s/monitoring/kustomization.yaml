@@ -1,4 +1,4 @@
-# Bộ theo dõi khi thử tải (tài liệu 20): Prometheus, kube-state-metrics, Grafana, đường vào /grafana và /prom.
+# Bộ theo dõi khi thử tải (tài liệu 20) và diễn tập sự cố (tài liệu 21): Prometheus, kube-state-metrics, Grafana, đường vào /grafana và /prom.
 # Apply riêng, không nằm trong ../kustomization.yaml của sàn:
 #   bash infra/k8s/monitoring/setup.sh      (lần đầu: Secret, tài khoản database chỉ đọc)
 #   kubectl apply -k infra/k8s/monitoring
@@ -15,5 +15,6 @@ configMapGenerator:
   - name: grafana-dashboards
     files:
       - dashboards/flash-sale.json
+      - dashboards/drill.json
 generatorOptions:
   disableNameSuffixHash: true

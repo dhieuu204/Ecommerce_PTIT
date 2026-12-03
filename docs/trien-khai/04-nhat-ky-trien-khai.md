@@ -330,3 +330,11 @@ Mẫu một mục:
 - Mới trong `kubectl apply -k infra/k8s`: `apps/autoscaling.yaml` (HPA marketplace 2 → 4 bản theo CPU 60%, PDB mỗi service). Deployment marketplace-service bỏ dòng `replicas`: lần apply đầu Kubernetes có thể hạ còn 1 bản vài giây rồi HPA nâng lại 2.
 - Apply riêng, sau khi cụm lên bản mới: bộ theo dõi `infra/k8s/monitoring` (chạy `setup.sh` trước để tạo Secret và tài khoản database chỉ đọc), Job chuẩn bị thử tải `infra/k8s/load-test`. Các bước ở `load-test/README.md`.
 - Thay đổi code đáng chú ý: giao dịch đặt hàng giành suất (tồn, suất Flash, voucher, số đã bán) ở cuối và đọc cấu hình trước khi mở giao dịch; nghiệp vụ không đổi. Không có migration mới, không có khóa Secret mới cho sàn.
+
+### 04/12/2026: PostgreSQL 2 bản (CloudNativePG) và diễn tập sự cố (tài liệu 21), chưa apply
+
+- Chủ đồ án duyệt: PostgreSQL chạy 2 bản bằng CloudNativePG 1.30.2 (bản chính `san-data`, bản phụ `san-worker-1`, sao chép đồng bộ); 4 kịch bản diễn tập; pod ứng dụng dựng lại sau 30 giây khi máy chết; ô outbox Grafana đếm 4 service. Image không đổi (vẫn `cb3c389`): chỉ đổi file trong `infra/k8s`, `load-test/`.
+- Đổi địa chỉ database ở mọi nơi từ `postgres` sang `pg-rw`. `data/postgres.yaml` (bản cũ) ra khỏi `kustomization.yaml` nhưng `postgres-0` vẫn chạy để chép dữ liệu và quay lui.
+- **Thứ tự khi cụm bật lại** (các bước ở `infra/k8s/README.md`, mục Chuyển cụm đang chạy sang PostgreSQL 2 bản): (1) ở commit `52d1f27` apply bản `cb3c389` trên PostgreSQL cũ, nạp lại dữ liệu demo, kiểm web; (2) sao lưu, `git checkout main && git pull`, cài operator, `bash infra/k8s/data/pg-ha.sh migrate` (sàn dừng 2–5 phút); (3) `bash infra/k8s/monitoring/setup.sh && kubectl apply -k infra/k8s/monitoring`.
+- Sửa lỗi chưa lộ trên cụm thật: Prometheus, kube-state-metrics, Grafana thiếu quyền chạy trên `san-master` (taint `CriticalAddonsOnly`), apply bản `52d1f27` thì 3 pod này đứng ở Pending.
+- Đã thử trên cụm k3s `v1.37.2+k3s1` dựng trong Docker giống cụm thật: chuyển 4 database khớp từng bảng; giết bản chính thì ghi lại sau khoảng 22 giây, không mất dòng nào; tắt một worker thì pod dựng lại sau 86 giây; `drill.sh verify` bắt được đơn thiếu bản ghi. Chi tiết: tài liệu 21 mục 5.

@@ -59,3 +59,19 @@ Dọn đơn thử. **Chạy ở: Cloud Shell hoặc laptop**: `k6 run -e BASE_UR
 | Grafana `https://hktech.space/grafana/`                            | Số bản marketplace tự tăng, CPU từng pod, suất còn lại, đơn mỗi phút, sự kiện chờ gửi, pod trên từng máy |
 | Phòng theo dõi `https://hktech.space/quan-tri/flash-sale/theo-doi` | Suất còn lại 10 → 0, đơn giá Flash, đơn giá thường, ô "Không bán lố"                                     |
 | `kubectl -n san get pods -w`                                       | Pod marketplace mới được dựng                                                                            |
+
+## Tải đều khi diễn tập sự cố (tài liệu 21)
+
+`drill.js` tạo tải nhẹ và đều suốt 15 phút: 20 người xem hàng, 6 đơn COD mỗi phút luân phiên 20 tài khoản thử. Cần đã chạy Job `loadtest-prepare` (tài khoản thử, `VARIANT_ID`). Trong lúc chạy, làm các kịch bản bằng `infra/k8s/drill/drill.sh` (xem `infra/k8s/README.md`, mục Diễn tập sự cố).
+
+**Chạy ở: Cloud Shell hoặc laptop**:
+
+```bash
+read -rsp 'Mat khau demo: ' P && echo; read -rsp 'Mat khau k6: ' K && echo
+K6_PROMETHEUS_RW_SERVER_URL=https://hktech.space/prom/api/v1/write \
+K6_PROMETHEUS_RW_USERNAME=k6 K6_PROMETHEUS_RW_PASSWORD="$K" \
+k6 run -o experimental-prometheus-rw -e BASE_URL=https://hktech.space -e PASSWORD="$P" -e VARIANT_ID=<mã> load-test/drill.js
+k6 run -e BASE_URL=https://hktech.space -e PASSWORD="$P" -e BUYERS=20 load-test/cleanup.js   # dọn đơn thử sau khi verify
+```
+
+Cuối bài k6 in `drill_orders` (đơn đặt được) và `drill_failed_orders` (đơn hỏng giữa chừng, thường rơi vào vài giây lúc đổi bản chính PostgreSQL hoặc lúc cụm chưa biết máy đã tắt). Xem trên Grafana bảng "HK Shop: diễn tập sự cố".

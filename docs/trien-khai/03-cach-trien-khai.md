@@ -17,7 +17,7 @@ Mã việc: **DEPLOY-01**. Lệnh tạo máy trên Google Cloud ở `05-tao-may-
 | Mô tả hệ thống | File YAML Kubernetes trong `infra/k8s/`, gom bằng **Kustomize** (có sẵn trong `kubectl`) | Không cần cài thêm công cụ như Helm |
 | Cửa vào | **Traefik** có sẵn trong k3s, 2 bản chạy trên 2 worker; bộ cân bằng tải có sẵn của k3s (ServiceLB) chỉ mở cổng 80/443 trên `san-master` (máy duy nhất có IP công khai) rồi chuyển vào Traefik | Ingress NGINX (stack chốt ban đầu) đã ngừng phát triển từ 3/2026, không còn vá lỗi bảo mật; Traefik được k3s cài sẵn, vẫn phát triển, hỗ trợ Ingress và cert-manager. Chủ đồ án đổi ngày 26/11/2026 |
 | HTTPS | **cert-manager + Let's Encrypt**: tự xin và gia hạn chứng chỉ miễn phí cho tên miền riêng của chủ đồ án | VNPay, GHN và Google bắt buộc gọi về bằng HTTPS |
-| Dữ liệu | PostgreSQL, RabbitMQ, Redis, MinIO chạy trong cụm, **ghim vào máy `san-data`**, lưu ở ổ riêng `/data` | Dữ liệu nằm riêng một máy, tắt máy ứng dụng không mất dữ liệu |
+| Dữ liệu | PostgreSQL, RabbitMQ, Redis, MinIO chạy trong cụm, **ghim vào máy `san-data`**, lưu ở ổ riêng `/data`. Từ 04/12/2026 PostgreSQL chạy **2 bản bằng CloudNativePG** (bản phụ ở `san-worker-1`, sao chép đồng bộ, tự đổi bản chính; tài liệu `docs/phan-tich/21-quyet-dinh-dien-tap-va-ha-database.md`) | Dữ liệu nằm riêng một máy, tắt máy ứng dụng không mất dữ liệu; bản chính PostgreSQL chết thì bản phụ lên thay sau khoảng 20–30 giây |
 | Ứng dụng | Mỗi service và web chạy **2 bản**, chia ra `san-worker-1` và `san-worker-2` | Tắt một máy, bản ở máy kia vẫn phục vụ; Kubernetes tự dựng lại bản bị mất |
 | Cập nhật database | Mỗi service tự chạy `prisma migrate deploy` lúc khởi động (đã có trong Dockerfile; Prisma có khóa nên 2 bản chạy cùng lúc vẫn an toàn) | Không thêm bước tay |
 | Dữ liệu demo | Một **Job** Kubernetes chạy `seed:demo` | Có sẵn shop, sản phẩm, voucher, Flash Sale để trình diễn |
@@ -33,9 +33,9 @@ Tài khoản dùng thử chỉ cho chạy **tối đa 8 vCPU cùng lúc**, nên 
 | Tên máy | Loại máy | vCPU | RAM | Ổ | IP nội bộ | Chạy gì |
 | --- | --- | --- | --- | --- | --- | --- |
 | `san-master` | e2-medium | 2 | 4 GB | 30 GB | 10.10.0.10 + **IP công khai tĩnh** | Bộ điều khiển k3s, nhận cổng 80/443 từ Internet chuyển vào Traefik |
-| `san-worker-1` | e2-standard-2 | 2 | 8 GB | 40 GB | 10.10.0.11 | 4 service + web (mỗi cái 1 bản) |
+| `san-worker-1` | e2-standard-2 | 2 | 8 GB | 40 GB | 10.10.0.11 | 4 service + web (mỗi cái 1 bản), bản phụ PostgreSQL |
 | `san-worker-2` | e2-standard-2 | 2 | 8 GB | 40 GB | 10.10.0.12 | Như `san-worker-1` |
-| `san-data` | e2-standard-2 | 2 | 8 GB | 30 GB + **ổ dữ liệu 50 GB** | 10.10.0.20 | PostgreSQL (4 database), RabbitMQ, Redis, MinIO |
+| `san-data` | e2-standard-2 | 2 | 8 GB | 30 GB + **ổ dữ liệu 50 GB** | 10.10.0.20 | Bản chính PostgreSQL (4 database), RabbitMQ, Redis, MinIO |
 
 Tổng: 8 vCPU, 28 GB RAM, 190 GB ổ. Đo trên máy dev (26/11/2026): 4 service dùng tổng khoảng 520 MB RAM, PostgreSQL 540 MB, RabbitMQ 185 MB, MinIO 105 MB, nên mỗi máy dùng dưới một phần tư RAM khi demo. RabbitMQ được cấu hình tắt chế độ "chờ bận" của Erlang để không giành CPU trên máy 2 vCPU.
 
@@ -48,7 +48,7 @@ Tổng: 8 vCPU, 28 GB RAM, 190 GB ổ. Đo trên máy dev (26/11/2026): 4 servic
 
 **Giữ chi phí:** đặt cảnh báo ngân sách trong Billing; khi không dùng thì **tắt (stop) 4 máy**, chỉ tốn tiền ổ đĩa và IP tĩnh. Bật lại thì k3s và dữ liệu vẫn còn.
 
-**Chịu lỗi khi demo:** tắt `san-worker-1` thì sàn vẫn phục vụ từ `san-worker-2`, Kubernetes dựng lại bản bị mất. Tắt `san-master` thì người ngoài không vào được (cửa vào nằm ở máy này), đây là giới hạn của việc chỉ có 8 vCPU. Tắt `san-data` thì sàn dừng tới khi máy bật lại, dữ liệu không mất.
+**Chịu lỗi khi demo:** tắt một worker thì sàn vẫn phục vụ từ worker kia, sau khoảng 1,5 phút Kubernetes dựng lại bản bị mất (chờ 30 giây thay vì 5 phút mặc định). Tắt `san-master` thì người ngoài không vào được (cửa vào nằm ở máy này), đây là giới hạn của việc chỉ có 8 vCPU. Tắt `san-data` thì bản phụ PostgreSQL lên thay nhưng RabbitMQ, Redis, MinIO dừng tới khi máy bật lại, dữ liệu không mất. Kịch bản diễn tập và kết quả đo: tài liệu 21, script `infra/k8s/drill/drill.sh`.
 
 ## 3. Các bước
 

@@ -129,7 +129,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Sự kiện chờ gửi (outbox)",
+      "title": "Sự kiện chờ gửi (outbox, 4 service)",
       "gridPos": {
         "x": 12,
         "y": 0,
@@ -137,8 +137,8 @@
         "h": 5
       },
       "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "market-db"
+        "type": "datasource",
+        "uid": "-- Mixed --"
       },
       "targets": [
         {
@@ -146,10 +146,43 @@
             "type": "grafana-postgresql-datasource",
             "uid": "market-db"
           },
-          "rawSql": "SELECT count(*) AS \"Chờ gửi\" FROM outbox_events WHERE sent_at IS NULL",
+          "rawSql": "SELECT count(*) AS \"A\" FROM outbox_events WHERE sent_at IS NULL",
           "format": "table",
           "editorMode": "code",
           "refId": "A",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "user-db"
+          },
+          "rawSql": "SELECT count(*) AS \"B\" FROM outbox_events WHERE sent_at IS NULL",
+          "format": "table",
+          "editorMode": "code",
+          "refId": "B",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "payment-db"
+          },
+          "rawSql": "SELECT count(*) AS \"C\" FROM outbox_events WHERE sent_at IS NULL",
+          "format": "table",
+          "editorMode": "code",
+          "refId": "C",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "approval-db"
+          },
+          "rawSql": "SELECT count(*) AS \"D\" FROM outbox_events WHERE sent_at IS NULL",
+          "format": "table",
+          "editorMode": "code",
+          "refId": "D",
           "rawQuery": true
         }
       ],
@@ -189,7 +222,20 @@
           }
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "reduceRow",
+            "reduce": {
+              "reducer": "sum"
+            },
+            "alias": "Chờ gửi",
+            "replaceFields": true
+          }
+        }
+      ]
     },
     {
       "id": 5,

@@ -1,5 +1,5 @@
 # Prometheus gọn (tài liệu 20, việc 1): đo CPU từng pod (cAdvisor qua máy chủ API), số bản Deployment và HPA
-# (kube-state-metrics), và nhận số liệu k6 gửi tới (remote write). Giữ 2 ngày, dữ liệu trong emptyDir (mất khi pod
+# (kube-state-metrics), bản chính/bản phụ của PostgreSQL (tài liệu 21) và nhận số liệu k6 gửi tới (remote write). Giữ 2 ngày, dữ liệu trong emptyDir (mất khi pod
 # chạy lại là chấp nhận được: chỉ dùng lúc thử tải và demo). Chạy trên san-master để không tranh CPU với worker.
 apiVersion: v1
 kind: ServiceAccount
@@ -12,7 +12,7 @@ metadata:
   name: hkshop-prometheus
 rules:
   - apiGroups: ['']
-    resources: [nodes, nodes/proxy, nodes/metrics]
+    resources: [nodes, nodes/proxy, nodes/metrics, pods]
     verbs: [get, list, watch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -36,6 +36,19 @@ data:
       scrape_interval: 10s
       evaluation_interval: 10s
     scrape_configs:
+      # PostgreSQL 2 bản (CloudNativePG, tài liệu 21): bản nào là bản chính, bản phụ chậm bao nhiêu
+      - job_name: postgres
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: { names: [san] }
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster, __meta_kubernetes_pod_container_port_name]
+            regex: pg;metrics
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
       # Số bản Deployment, HPA, pod nằm trên máy nào
       - job_name: kube-state-metrics
         static_configs:
@@ -78,6 +91,9 @@ spec:
       serviceAccountName: prometheus
       nodeSelector:
         node-role.kubernetes.io/control-plane: 'true'
+      # san-master có taint CriticalAddonsOnly (không nhận pod ứng dụng); bộ theo dõi được phép chạy ở đây
+      tolerations:
+        - { key: CriticalAddonsOnly, operator: Exists }
       containers:
         - name: prometheus
           image: prom/prometheus:v2.55.1
@@ -159,6 +175,9 @@ spec:
       serviceAccountName: kube-state-metrics
       nodeSelector:
         node-role.kubernetes.io/control-plane: 'true'
+      # san-master có taint CriticalAddonsOnly (không nhận pod ứng dụng); bộ theo dõi được phép chạy ở đây
+      tolerations:
+        - { key: CriticalAddonsOnly, operator: Exists }
       containers:
         - name: kube-state-metrics
           image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.13.0

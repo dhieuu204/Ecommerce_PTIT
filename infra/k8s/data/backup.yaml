@@ -28,7 +28,7 @@ spec:
                 - |
                   set -e
                   f="/backups/san-$(date -u +%Y%m%d-%H%M).sql.gz"
-                  pg_dumpall -h postgres -U postgres | gzip > "$f"
+                  pg_dumpall -h pg-rw -U postgres | gzip > "$f"
                   echo "Đã sao lưu: $f ($(du -h "$f" | cut -f1))"
                   find /backups -name 'san-*.sql.gz' -mtime +7 -delete
               env:

@@ -4,20 +4,24 @@ Dùng khi chạy thử và demo (DEPLOY-01); khi code hằng ngày dùng `infra/
 
 ## Gồm những gì
 
-| File                                                       | Nội dung                                                                                                   |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `kustomization.yaml`                                       | Gom mọi file, đổi tag image một chỗ (`kubectl apply -k infra/k8s`)                                         |
-| `namespace.yaml`                                           | Không gian tên `san`                                                                                       |
-| `data/postgres.yaml`                                       | PostgreSQL 16 (4 database, mỗi service một tài khoản, extension `unaccent`, `pg_trgm`)                     |
-| `data/rabbitmq.yaml`, `data/redis.yaml`, `data/minio.yaml` | RabbitMQ (tắt chờ bận của Erlang), Redis (cầu nối Socket.IO), MinIO (ảnh, bằng chứng, biên lai)            |
-| `data/backup.yaml`                                         | Sao lưu PostgreSQL hằng ngày 3 giờ sáng ra `/data/backups`, giữ 7 ngày                                     |
-| `apps/*.yaml`                                              | 4 service + web, mỗi cái 2 bản chia ra 2 worker, kiểm tra sống bằng `/health`, giới hạn RAM                |
-| `apps/config.yaml`                                         | Cấu hình chung: tên miền, địa chỉ các service gọi nhau trong cụm                                           |
-| `ingress.yaml`                                             | `https://hktech.space`: `/` vào web, `/san-public/` vào MinIO (ảnh công khai); HTTP tự chuyển HTTPS        |
-| `jobs/seed-demo.yaml`                                      | Nạp dữ liệu demo, chạy tay một lần                                                                         |
-| `secrets/create-secrets.sh`                                | Tạo Secret: tự sinh mật khẩu database, RabbitMQ, MinIO, khóa ký JWT; đọc khóa bên ngoài từ `secrets/*.env` |
+| File                                                       | Nội dung                                                                                                                                                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `kustomization.yaml`                                       | Gom mọi file, đổi tag image một chỗ (`kubectl apply -k infra/k8s`)                                                                                                                                     |
+| `namespace.yaml`                                           | Không gian tên `san`                                                                                                                                                                                   |
+| `data/postgres-ha.yaml`                                    | PostgreSQL 16 chạy 2 bản bằng CloudNativePG (bản chính `san-data`, bản phụ `san-worker-1`, sao chép đồng bộ, tự đổi bản chính), 4 database, mỗi service một tài khoản, extension `unaccent`, `pg_trgm` |
+| `data/pg-ha.sh`                                            | Tạo Secret và thư mục dữ liệu cho cụm pg, chuyển dữ liệu từ bản cũ, xem bản nào đang là bản chính                                                                                                      |
+| `data/postgres.yaml`                                       | Bản cũ (một bản), không còn trong `kustomization.yaml`; giữ để quay lui                                                                                                                                |
+| `data/rabbitmq.yaml`, `data/redis.yaml`, `data/minio.yaml` | RabbitMQ (tắt chờ bận của Erlang), Redis (cầu nối Socket.IO), MinIO (ảnh, bằng chứng, biên lai)                                                                                                        |
+| `data/backup.yaml`                                         | Sao lưu PostgreSQL hằng ngày 3 giờ sáng ra `/data/backups`, giữ 7 ngày                                                                                                                                 |
+| `apps/*.yaml`                                              | 4 service + web, mỗi cái 2 bản chia ra 2 worker, kiểm tra sống bằng `/health`, giới hạn RAM                                                                                                            |
+| `apps/config.yaml`                                         | Cấu hình chung: tên miền, địa chỉ các service gọi nhau trong cụm                                                                                                                                       |
+| `ingress.yaml`                                             | `https://hktech.space`: `/` vào web, `/san-public/` vào MinIO (ảnh công khai); HTTP tự chuyển HTTPS                                                                                                    |
+| `jobs/seed-demo.yaml`                                      | Nạp dữ liệu demo, chạy tay một lần                                                                                                                                                                     |
+| `secrets/create-secrets.sh`                                | Tạo Secret: tự sinh mật khẩu database, RabbitMQ, MinIO, khóa ký JWT; đọc khóa bên ngoài từ `secrets/*.env`                                                                                             |
+| `monitoring/`, `load-test/`                                | Prometheus, Grafana (2 bảng: thử tải Flash Sale, diễn tập sự cố), Job chuẩn bị thử tải; apply riêng                                                                                                    |
+| `drill/drill.sh`                                           | Diễn tập sự cố: xóa pod, tắt RabbitMQ, tắt máy, giết bản chính PostgreSQL, rồi kiểm không mất đơn                                                                                                      |
 
-Bố trí: dữ liệu ghim vào máy `san-data` (nhãn `hkshop/role=data`, lưu ở ổ `/data` riêng); ứng dụng chạy trên 2 worker (nhãn `hkshop/role=app`); `san-master` chỉ điều khiển và nhận cổng 80/443. Không có mật khẩu hay khóa nào trong các file YAML: tất cả nằm trong Secret tạo trên `san-master`.
+Bố trí: dữ liệu ghim vào máy `san-data` (nhãn `hkshop/role=data`, lưu ở ổ `/data` riêng), riêng PostgreSQL có thêm bản phụ ở `san-worker-1`; ứng dụng chạy trên 2 worker (nhãn `hkshop/role=app`); `san-master` chỉ điều khiển và nhận cổng 80/443. Không có mật khẩu hay khóa nào trong các file YAML: tất cả nằm trong Secret tạo trên `san-master`.
 
 Image do GitHub Actions build khi code vào `main` (job `images` trong `.github/workflows/ci.yml`), tag là 7 ký tự đầu mã commit. Image công khai trên ghcr (theo repo công khai, không chứa khóa hay mật khẩu) nên cụm kéo không cần token.
 
@@ -40,10 +44,13 @@ Image do GitHub Actions build khi code vào `main` (job `images` trong `.github/
    cd ../../..
    ```
 
-3. Tạo Secret:
+3. Cài operator CloudNativePG (một lần cho cả cụm, quản lý PostgreSQL 2 bản), tạo Secret và thư mục dữ liệu:
 
    ```bash
+   kubectl apply --server-side -f https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-1.30/releases/cnpg-1.30.2.yaml
+   kubectl -n cnpg-system rollout status deployment cnpg-controller-manager
    sh infra/k8s/secrets/create-secrets.sh
+   bash infra/k8s/data/pg-ha.sh dirs
    ```
 
 4. Dựng cả hệ thống, theo dõi tới khi mọi pod `Running` và `READY`:
@@ -51,6 +58,8 @@ Image do GitHub Actions build khi code vào `main` (job `images` trong `.github/
    ```bash
    kubectl apply -k infra/k8s
    kubectl -n san get pods -o wide -w
+   bash infra/k8s/data/pg-ha.sh status    # 2 bản, có một bản chính
+   bash infra/k8s/data/pg-ha.sh harden    # mỗi database chỉ chủ của nó vào được
    ```
 
 5. Nạp dữ liệu demo (một lần). Đặt mật khẩu riêng cho các tài khoản demo trước (gõ không hiện chữ, ít nhất 8 ký tự; `demo12345` ghi công khai trong repo nên Job từ chối):
@@ -95,6 +104,38 @@ kubectl kustomize infra/k8s/load-test | kubectl -n san apply -f -          # tr�
 
 Tag image của `load-test/` và `load-test/verify/` đổi cùng lúc với `kustomization.yaml`.
 
+## Chuyển cụm đang chạy sang PostgreSQL 2 bản
+
+Tài liệu 21. Làm một lần, sàn dừng khoảng 2–5 phút. Làm hai đợt để nếu có lỗi thì biết lỗi ở đâu:
+
+1. **Cập nhật image trên PostgreSQL cũ trước** (bản cuối còn dùng `postgres-0` là commit `52d1f27`): sao lưu, `git fetch && git checkout 52d1f27`, `kubectl apply -k infra/k8s`, nạp lại dữ liệu demo nếu cần, mở web kiểm tra.
+2. **Chuyển database:**
+
+   ```bash
+   kubectl -n san create job --from=cronjob/postgres-backup truoc-ha     # sao lưu bản cũ
+   git checkout main && git pull
+   kubectl apply --server-side -f https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-1.30/releases/cnpg-1.30.2.yaml
+   kubectl -n cnpg-system rollout status deployment cnpg-controller-manager
+   bash infra/k8s/data/pg-ha.sh migrate   # tạo cụm pg, tắt 4 service, chép 4 database, so số dòng, bật sàn lại
+   bash infra/k8s/monitoring/setup.sh     # cấp lại quyền đọc cho Grafana trên cụm pg (nếu đã dựng bộ theo dõi)
+   ```
+
+   Script dừng ngay nếu số dòng một bảng nào đó lệch, khi đó sàn vẫn tắt và chưa trỏ sang bản mới; quay lui bằng lệnh nó in ra (bật lại 4 service trên `postgres-0`). Chạy ổn vài ngày thì tắt bản cũ: `bash infra/k8s/data/pg-ha.sh retire`.
+
+## Diễn tập sự cố
+
+Tài liệu 21. Chạy trên `san-master`, song song mở bảng Grafana "HK Shop: diễn tập sự cố" và chạy bài tải `load-test/drill.js` (Cloud Shell hoặc laptop, xem `load-test/README.md`). Thứ tự nên làm: A → B → D → C (C tắt máy nên làm cuối).
+
+```bash
+bash infra/k8s/drill/drill.sh start    # mốc bắt đầu
+bash infra/k8s/drill/drill.sh a        # xóa một pod marketplace
+bash infra/k8s/drill/drill.sh b        # tắt RabbitMQ 2 phút rồi bật lại
+bash infra/k8s/drill/drill.sh d        # giết bản chính PostgreSQL
+bash infra/k8s/drill/drill.sh c        # tắt máy san-worker-2 (lệnh gcloud gõ ở Cloud Shell)
+bash infra/k8s/drill/drill.sh rebalance
+bash infra/k8s/drill/drill.sh verify   # ĐẠT: không sự kiện kẹt, mọi đơn đã sang approval và payment
+```
+
 ## Đổi tên miền
 
 Đường dẫn ảnh lưu kèm tên miền trong database. Đổi tên miền: sửa `apps/config.yaml`, `ingress.yaml`, sao lưu, rồi thay tiền tố `https://hktech.space/san-public/` ở các cột `shops.logo_url`, `shops.cover_url`, `product_images.url`, `reviews.images`, `banners.image_url` (và ảnh chụp trong đơn, chat).
@@ -108,4 +149,4 @@ kubectl -n san describe pod <tên-pod>           # vì sao pod chưa chạy
 kubectl -n san create job --from=cronjob/postgres-backup backup-tay   # sao lưu ngay
 ```
 
-Khôi phục từ bản sao lưu (trên `san-data`, file ở `/data/backups`): `gunzip -c <file> | kubectl -n san exec -i postgres-0 -- psql -U postgres`.
+Khôi phục từ bản sao lưu (trên `san-data`, file ở `/data/backups`): `gunzip -c <file> | kubectl -n san exec -i $(kubectl -n san get pod -l cnpg.io/cluster=pg,cnpg.io/instanceRole=primary -o name) -c postgres -- psql -U postgres` (luôn ghi vào bản chính; bản phụ tự chép theo).
