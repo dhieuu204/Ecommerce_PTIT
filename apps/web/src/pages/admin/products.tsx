@@ -76,11 +76,7 @@ export function AdminProductsPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader
-        crumbs={[{ label: 'Kiểm duyệt' }, { label: 'Sản phẩm' }]}
-        title="Sản phẩm"
-        description="Mọi sản phẩm trên sàn. Gỡ sản phẩm vi phạm kèm lý do, không cần chờ báo cáo."
-      />
+      <PageHeader crumbs={[{ label: 'Kiểm duyệt' }, { label: 'Sản phẩm' }]} title="Sản phẩm" />
       <div className={PANEL}>
         <div className="flex flex-col gap-3 border-b px-4 pt-2 md:flex-row md:items-end md:justify-between md:px-5">
           <FilterTabs

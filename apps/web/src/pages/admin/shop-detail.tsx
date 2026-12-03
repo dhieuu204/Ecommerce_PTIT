@@ -443,7 +443,7 @@ function InfoCard({ shop: s }: { shop: AdminShopDetail }) {
     { icon: IconCalendarCheck, label: 'Ngày duyệt', value: formatDateTime(s.approvedAt) || '—' },
   ];
   return (
-    <SectionCard title="Thông tin shop" description="Thông tin shop đang dùng trên sàn.">
+    <SectionCard title="Thông tin shop">
       <dl className="divide-y">
         {rows.map(({ icon: Icon, label, value }) => (
           <div

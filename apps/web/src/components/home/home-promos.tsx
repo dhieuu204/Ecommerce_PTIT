@@ -234,7 +234,14 @@ function VoucherStrip({ title }: { title: string | null }) {
         <span aria-hidden className="h-[3px] w-5 shrink-0 rounded-full bg-navy" />
         {title ?? 'Mã giảm giá'}
       </h2>
-      <div className={cn('grid gap-3 sm:grid-cols-2', four ? 'xl:grid-cols-4' : 'lg:grid-cols-3')}>
+      {/* Điện thoại: một hàng cuộn ngang như Shopee; từ màn vừa trở lên thành lưới */}
+      <div
+        className={cn(
+          '-mx-4 flex snap-x gap-3 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden',
+          '[&>*]:w-[85%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-auto',
+          four ? 'xl:grid-cols-4' : 'lg:grid-cols-3',
+        )}
+      >
         {loading
           ? Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)
           : vouchers.map(({ v, shop }) => <VoucherCard key={v.id} v={v} shop={shop} />)}

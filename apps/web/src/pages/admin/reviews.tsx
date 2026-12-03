@@ -67,11 +67,7 @@ export function AdminReviewsPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader
-        crumbs={[{ label: 'Kiểm duyệt' }, { label: 'Đánh giá' }]}
-        title="Đánh giá"
-        description="Mọi đánh giá trên sàn. Gỡ đánh giá vi phạm kèm lý do, sao của sản phẩm và shop tự tính lại."
-      />
+      <PageHeader crumbs={[{ label: 'Kiểm duyệt' }, { label: 'Đánh giá' }]} title="Đánh giá" />
       <div className={PANEL}>
         <div className="flex flex-col gap-3 border-b px-4 pt-2 lg:flex-row lg:items-end lg:justify-between md:px-5">
           <FilterTabs

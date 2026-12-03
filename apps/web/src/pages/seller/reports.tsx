@@ -35,11 +35,7 @@ export function SellerReportsPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader
-        crumbs={[{ label: 'Báo cáo' }]}
-        title="Báo cáo"
-        description="Số liệu bán hàng và tiền của shop theo khoảng ngày, giờ Việt Nam."
-      />
+      <PageHeader crumbs={[{ label: 'Báo cáo' }]} title="Báo cáo" />
       <ReportTabs
         tabs={[
           { value: 'van-hanh', label: 'Vận hành', icon: IconChartLine },

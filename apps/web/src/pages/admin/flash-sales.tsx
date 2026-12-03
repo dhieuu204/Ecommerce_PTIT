@@ -48,7 +48,6 @@ export function AdminFlashSalesPage() {
       <PageHeader
         crumbs={[{ label: 'Nội dung sàn' }, { label: 'Flash Sale' }]}
         title="Flash Sale"
-        description="Khung giờ trong ngày và sản phẩm các shop đã đăng ký."
       />
       <HoursCard canEdit={hasAnyPermission(me?.permissions, ['SYSTEM'])} />
       <SlotItems canModerate={hasAnyPermission(me?.permissions, ['MODERATION'])} meId={me?.id} />

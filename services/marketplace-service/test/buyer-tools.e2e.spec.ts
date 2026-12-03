@@ -357,6 +357,24 @@ describeDb('Công cụ người mua (đợt 5: ACC-06, VCH-05, ORD-06..08)', () 
     });
   });
 
+  describe('người bán tìm đơn (UX-12)', () => {
+    it('theo mã đơn, tên người mua, tên sản phẩm (không dấu cũng được); không lẫn đơn shop khác', async () => {
+      const { code } = await placeOrder();
+      const find = (q: string, u: User = seller) =>
+        t.http().get(`${API}/shops/me/orders`).query({ q }).set(auth(u)).expect(200);
+      expect((await find(code.slice(0, 8))).body.total).toBe(1);
+      expect((await find(`${code}-1`)).body.total).toBe(1);
+      expect((await find('nguoi mua')).body.total).toBe(1);
+      expect((await find('Galaxy A55')).body.total).toBe(1);
+      expect((await find('tai nghe')).body.total).toBe(0);
+      expect((await find('%')).body.total).toBe(0);
+      // Shop khác không thấy
+      const other = makeUser('Shop Khác');
+      await makeShop(t.prisma, other.id, { name: 'Shop Khác' });
+      expect((await find('nguoi mua', other)).body.total).toBe(0);
+    });
+  });
+
   describe('ảnh đại diện (ACC-06)', () => {
     it('tải ảnh vào thư mục của chính mình', async () => {
       const res = await t

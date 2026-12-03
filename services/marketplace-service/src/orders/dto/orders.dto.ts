@@ -77,11 +77,11 @@ export class ShopOrdersQuery extends PageQuery {
   @IsIn(SHOP_ORDER_STATUSES, { message: 'Trạng thái không hợp lệ.' })
   status?: (typeof SHOP_ORDER_STATUSES)[number];
 
-  /** Mã đơn con hoặc mã đơn tổng */
+  /** Mã đơn, mã vận đơn GHN (phần đầu); tên người mua, người nhận, sản phẩm (không phân biệt dấu) */
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(30)
+  @MaxLength(100, { message: 'Từ khóa tối đa 100 ký tự.' })
   q?: string;
 }
 

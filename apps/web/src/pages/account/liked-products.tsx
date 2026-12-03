@@ -11,11 +11,13 @@ import { API, api } from '@/lib/api';
 import type { LikedProduct } from '@/lib/engagement-types';
 import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useTitle } from '@/hooks/use-site';
 
 const PAGE_SIZE = 12;
 
 /** Tài khoản › Sản phẩm yêu thích (ENG-03): thẻ như trang tìm kiếm, hàng không còn bán vẫn hiện để bỏ tim */
 export function LikedProductsPage() {
+  useTitle('Sản phẩm yêu thích');
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get('page')) || 1);
   const qc = useQueryClient();
@@ -42,9 +44,6 @@ export function LikedProductsPage() {
     <div className="space-y-4">
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)] px-4 py-4 md:px-5">
         <h1 className="text-lg font-semibold text-charcoal">Sản phẩm yêu thích</h1>
-        <p className="mt-1 text-sm text-ink/60">
-          Bấm “Yêu thích” ở trang sản phẩm để lưu lại; mới thả tim hiện trước.
-        </p>
       </div>
 
       {list.isPending ? (
@@ -64,7 +63,6 @@ export function LikedProductsPage() {
           className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]"
           icon={IconHeart}
           title="Chưa có sản phẩm yêu thích"
-          text="Thả tim sản phẩm bạn thích để xem lại và mua sau."
           action={
             <Button asChild variant="outline" className="rounded-lg px-5">
               <Link to="/tim-kiem">Khám phá sản phẩm</Link>

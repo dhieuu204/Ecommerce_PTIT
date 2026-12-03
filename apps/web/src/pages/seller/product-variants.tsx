@@ -377,7 +377,6 @@ export function VariantTable({
         </Button>
       </div>
 
-      <p className="text-xs text-muted-foreground md:hidden">Vuốt ngang bảng để xem đủ các cột.</p>
       <div className="overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[640px] text-sm">
           <thead>

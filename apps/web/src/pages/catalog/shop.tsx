@@ -20,7 +20,7 @@ import {
 } from '@/components/catalog/browse-query';
 import {
   Breadcrumb,
-  CatalogToolbar,
+  CatalogBrowse,
   ChipRow,
   chipClass,
   NoProducts,
@@ -541,7 +541,8 @@ function ShopProducts({ shop }: { shop: PublicShop }) {
             ))}
           </ChipRow>
         )}
-        <CatalogToolbar
+        <CatalogBrowse
+          sidebar={false}
           sort={state.sort}
           sorts={SORTS}
           onSort={browse.setSort}
@@ -551,28 +552,35 @@ function ShopProducts({ shop }: { shop: PublicShop }) {
           minRating={state.minRating}
           onRating={browse.setRating}
           total={products.data?.total}
+          onClearAll={() =>
+            browse.update({ minPrice: undefined, maxPrice: undefined, minRating: undefined })
+          }
+          results={
+            <ProductResults
+              query={products}
+              onPage={browse.setPage}
+              gridClassName={sidebar ? 'xl:grid-cols-4' : undefined}
+              skeletonCount={sidebar ? 8 : 10}
+              empty={
+                <NoProducts
+                  filtered={filtered}
+                  onClear={() =>
+                    browse.update({
+                      minPrice: undefined,
+                      maxPrice: undefined,
+                      minRating: undefined,
+                    })
+                  }
+                  text={
+                    filtered
+                      ? 'Shop không có sản phẩm nào hợp bộ lọc giá và đánh giá này.'
+                      : 'Shop chưa đăng sản phẩm nào. Bạn quay lại sau nhé.'
+                  }
+                />
+              }
+            />
+          }
         />
-        <div className="mt-4">
-          <ProductResults
-            query={products}
-            onPage={browse.setPage}
-            gridClassName={sidebar ? 'xl:grid-cols-4' : undefined}
-            skeletonCount={sidebar ? 8 : 10}
-            empty={
-              <NoProducts
-                filtered={filtered}
-                onClear={() =>
-                  browse.update({ minPrice: undefined, maxPrice: undefined, minRating: undefined })
-                }
-                text={
-                  filtered
-                    ? 'Shop không có sản phẩm nào hợp bộ lọc giá và đánh giá này.'
-                    : 'Shop chưa đăng sản phẩm nào. Bạn quay lại sau nhé.'
-                }
-              />
-            }
-          />
-        </div>
       </div>
     </div>
   );

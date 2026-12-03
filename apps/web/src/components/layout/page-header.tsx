@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { useTitle } from '@/hooks/use-site';
 
 interface PageHeaderProps {
   /** Đường dẫn: [{ label, to? }] */
@@ -11,6 +12,7 @@ interface PageHeaderProps {
 
 /** Đầu trang trong Kênh người bán / Quản trị: đường dẫn + tiêu đề + nút chính */
 export function PageHeader({ crumbs, title, description, actions }: PageHeaderProps) {
+  useTitle(typeof title === 'string' ? title : undefined);
   return (
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>

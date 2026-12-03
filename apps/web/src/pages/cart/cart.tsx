@@ -42,6 +42,7 @@ import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useCartBulkActions, useCartItemActions } from './cart-actions';
 import { VariantSwitcher } from './variant-switcher';
+import { useTitle } from '@/hooks/use-site';
 
 /** Bóng nhẹ chung của các thẻ trắng (giống trang chủ, trang sản phẩm) */
 const CARD = 'rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]';
@@ -66,6 +67,7 @@ function compactMoney(n: number): string {
  * khi cuộn với nút Mua hàng; điện thoại có thanh tổng cố định ở đáy. Dưới cùng gợi ý sản phẩm bán chạy.
  */
 export function CartPage() {
+  useTitle('Giỏ hàng');
   const cart = useCart();
 
   return (
@@ -269,11 +271,6 @@ function CartView({ cart }: { cart: Cart }) {
               </p>
             )}
           </div>
-
-          <p className="mt-4 flex items-start gap-2 rounded-xl bg-page px-3 py-2.5 text-xs leading-relaxed text-ink/60">
-            <IconTicket className="mt-px size-4 shrink-0 text-navy [stroke-width:1.75]" />
-            Voucher shop và voucher sàn được chọn tự động ở bước đặt hàng, bạn có thể đổi mã khác.
-          </p>
 
           {blocked > 0 && (
             <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-champagne-600">
@@ -651,9 +648,6 @@ function EmptyCart() {
         <IconShoppingBag className="size-11 [stroke-width:1.25]" />
       </span>
       <h1 className="mt-6 text-xl font-bold text-charcoal">Giỏ hàng của bạn đang trống</h1>
-      <p className="mt-2 max-w-sm text-sm text-ink/60">
-        Thêm điện thoại, laptop hay phụ kiện bạn thích vào giỏ để đặt hàng.
-      </p>
       <Link
         to="/"
         className="mt-7 inline-flex h-12 items-center gap-2 rounded-lg bg-gradient-to-r from-header-from to-header-to px-8 text-[15px] font-bold text-white shadow-[0_12px_24px_-12px_rgba(238,77,45,0.7)] transition hover:brightness-105"

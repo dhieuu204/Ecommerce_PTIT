@@ -1,11 +1,12 @@
 import { IconBulb, IconSearchOff, IconSparkles } from '@tabler/icons-react';
 import { Link } from 'react-router';
-import { useTitle } from '@/hooks/use-site';
+import { useSite, useTitle } from '@/hooks/use-site';
 import { useBrowseState, useProductSearch } from '@/components/catalog/browse-query';
 import {
   Breadcrumb,
-  CatalogToolbar,
+  CatalogBrowse,
   ChipRow,
+  SIDEBAR_GRID,
   NoProducts,
   ProductResults,
   chipClass,
@@ -44,6 +45,7 @@ function CategorySuggestions({ tree }: { tree: CategoryNode[] }) {
 
 function NoMatch({ q, tree }: { q: string; tree: CategoryNode[] }) {
   const assistant = useAssistantStatus();
+  const assistantName = useSite().assistant.name;
   return (
     <div className="px-5 py-12 text-center sm:px-10">
       <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-champagne-50 text-navy">
@@ -55,24 +57,20 @@ function NoMatch({ q, tree }: { q: string; tree: CategoryNode[] }) {
           <IconBulb className="mt-0.5 size-4 shrink-0 text-navy [stroke-width:1.75]" />
           Kiểm tra lại chính tả, hoặc gõ ngắn hơn (ví dụ “ip” thay vì “iphone 16 pro max 256”).
         </li>
-        <li className="flex gap-2">
-          <IconBulb className="mt-0.5 size-4 shrink-0 text-navy [stroke-width:1.75]" />
-          Gõ có dấu hay không dấu đều được: “điện thoại” và “dien thoai” cho cùng kết quả.
-        </li>
       </ul>
       {/* AI-01: tìm không ra thì mời mô tả nhu cầu cho Trợ lý HK, điền sẵn câu khách vừa gõ */}
       {assistant.data?.enabled && assistant.data.configured && (
         <div className="mx-auto mt-6 flex max-w-md flex-col items-center gap-3 rounded-xl bg-champagne-50 p-4 text-left sm:flex-row">
           <IconSparkles className="size-6 shrink-0 text-navy" />
           <p className="flex-1 text-sm text-charcoal">
-            Không chắc gõ tên gì? Kể nhu cầu và tầm giá, Trợ lý HK tìm hàng phù hợp trên sàn cho
-            bạn.
+            Không chắc gõ tên gì? Kể nhu cầu và tầm giá, {assistantName} tìm hàng phù hợp trên sàn
+            cho bạn.
           </p>
           <Button
             className="shrink-0 rounded-lg"
             onClick={() => openAssistant(`Tìm giúp mình: ${q}`)}
           >
-            Hỏi Trợ lý HK
+            Hỏi {assistantName}
           </Button>
         </div>
       )}
@@ -137,6 +135,18 @@ export function SearchPage() {
   const total = products.data?.total;
   const meta = q ? products.data?.search : undefined;
   const setCategory = (slug?: string) => browse.update({ category: slug });
+  const clearFilters = () =>
+    browse.update({
+      category: undefined,
+      minPrice: undefined,
+      maxPrice: undefined,
+      minRating: undefined,
+      brand: undefined,
+      location: undefined,
+      condition: undefined,
+      inStock: undefined,
+      official: undefined,
+    });
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-12">
@@ -155,7 +165,8 @@ export function SearchPage() {
 
       {tree.length > 0 && (
         <section className="mt-4" aria-label="Lọc theo danh mục">
-          <ChipRow>
+          {/* Một hàng cuộn ngang, không rớt danh mục cuối xuống dòng */}
+          <ChipRow className="sm:flex-nowrap sm:overflow-auto">
             <button type="button" className={chipClass(!selected)} onClick={() => setCategory()}>
               Tất cả danh mục
             </button>
@@ -207,65 +218,55 @@ export function SearchPage() {
         />
       )}
 
-      {!(total === 0 && !filtered) && (
-        <CatalogToolbar
-          className="mt-4"
-          sort={sort}
-          sorts={sorts}
-          onSort={(s) => browse.update({ sort: s === defaultSort ? undefined : s })}
-          minPrice={browse.state.minPrice}
-          maxPrice={browse.state.maxPrice}
-          onPrice={browse.setPrice}
-          priceRanges={selected?.priceRanges}
-          minRating={browse.state.minRating}
-          onRating={browse.setRating}
-          total={total}
-        >
-          {q && (
-            <SearchFacetRows
-              meta={meta}
-              value={{ brand, location, condition, inStock, official }}
-              onChange={browse.update}
-            />
-          )}
-        </CatalogToolbar>
-      )}
-
-      <div className="mt-4">
-        <ProductResults
-          query={products}
-          onPage={browse.setPage}
-          empty={
-            filtered ? (
-              <NoProducts
-                filtered
-                onClear={() =>
-                  browse.update({
-                    category: undefined,
-                    minPrice: undefined,
-                    maxPrice: undefined,
-                    minRating: undefined,
-                    brand: undefined,
-                    location: undefined,
-                    condition: undefined,
-                    inStock: undefined,
-                    official: undefined,
-                  })
-                }
-                text={
-                  q
-                    ? `Không có sản phẩm nào cho “${q}” hợp bộ lọc đang chọn. Bạn thử bỏ bớt bộ lọc nhé.`
-                    : undefined
-                }
-              />
-            ) : q ? (
-              <NoMatch q={q} tree={tree} />
-            ) : (
-              <NoProducts filtered={false} onClear={() => undefined} />
-            )
-          }
-        />
-      </div>
+      <CatalogBrowse
+        className="mt-4"
+        sort={sort}
+        sorts={sorts}
+        onSort={(s) => browse.update({ sort: s === defaultSort ? undefined : s })}
+        minPrice={browse.state.minPrice}
+        maxPrice={browse.state.maxPrice}
+        onPrice={browse.setPrice}
+        priceRanges={selected?.priceRanges}
+        minRating={browse.state.minRating}
+        onRating={browse.setRating}
+        total={total}
+        extraActive={[brand, location, condition, inStock, official].filter(Boolean).length}
+        onClearAll={clearFilters}
+        sidebar={!(total === 0 && !filtered)}
+        results={
+          <ProductResults
+            query={products}
+            onPage={browse.setPage}
+            gridClassName={total === 0 && !filtered ? undefined : SIDEBAR_GRID}
+            skeletonCount={8}
+            empty={
+              filtered ? (
+                <NoProducts
+                  filtered
+                  onClear={clearFilters}
+                  text={
+                    q
+                      ? `Không có sản phẩm nào cho “${q}” hợp bộ lọc đang chọn. Bạn thử bỏ bớt bộ lọc nhé.`
+                      : undefined
+                  }
+                />
+              ) : q ? (
+                <NoMatch q={q} tree={tree} />
+              ) : (
+                <NoProducts filtered={false} onClear={() => undefined} />
+              )
+            }
+          />
+        }
+      >
+        {q && (
+          <SearchFacetRows
+            meta={meta}
+            value={{ brand, location, condition, inStock, official }}
+            onChange={browse.update}
+          />
+        )}
+      </CatalogBrowse>
     </div>
   );
 }

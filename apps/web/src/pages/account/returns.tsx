@@ -11,6 +11,7 @@ import type { ReturnRequest, ReturnStatus } from '@/lib/after-sales-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useTitle } from '@/hooks/use-site';
 
 export const returnsKey = ['returns'] as const;
 const PAGE_SIZE = 10;
@@ -26,6 +27,7 @@ const FILTERS: Array<{ value: ReturnStatus | 'ALL'; label: string }> = [
 
 /** Tài khoản › Trả hàng/Hoàn tiền (RET-01..04): các yêu cầu của tôi, mới nhất trước */
 export function ReturnsPage() {
+  useTitle('Trả hàng / hoàn tiền');
   const [params, setParams] = useSearchParams();
   const status = (params.get('status') ?? 'ALL') as ReturnStatus | 'ALL';
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -51,9 +53,6 @@ export function ReturnsPage() {
     <div className="space-y-4">
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)] px-4 py-4 md:px-5">
         <h1 className="text-lg font-semibold text-charcoal">Trả hàng / Hoàn tiền</h1>
-        <p className="mt-1 text-sm text-ink/60">
-          Gửi yêu cầu từ trang chi tiết đơn đã giao, trong hạn trước khi đơn tự hoàn tất.
-        </p>
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="radiogroup">
           {FILTERS.map((f) => (
             <button

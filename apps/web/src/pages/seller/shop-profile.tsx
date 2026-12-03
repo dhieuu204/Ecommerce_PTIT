@@ -102,11 +102,7 @@ export function ShopProfilePage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader
-        crumbs={[{ label: 'Shop' }, { label: 'Hồ sơ shop' }]}
-        title="Hồ sơ shop"
-        description="Thông tin người mua nhìn thấy và dùng khi giao hàng, nhận tiền."
-      />
+      <PageHeader crumbs={[{ label: 'Shop' }, { label: 'Hồ sơ shop' }]} title="Hồ sơ shop" />
       <ShopHero shop={current} />
       <ChangeRequestBanner data={data} />
       <EditNowCard shop={current} suspended={suspended} />

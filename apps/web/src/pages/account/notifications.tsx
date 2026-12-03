@@ -12,11 +12,13 @@ import {
   useUnreadNotifications,
 } from '@/hooks/use-notifications';
 import { cn } from '@/lib/utils';
+import { useTitle } from '@/hooks/use-site';
 
 const PAGE_SIZE = 20;
 
 /** Tài khoản › Thông báo (MSG-02): mọi thông báo của tôi, mới nhất trước, lọc chưa đọc */
 export function NotificationsPage() {
+  useTitle('Thông báo');
   const [params, setParams] = useSearchParams();
   const unreadOnly = params.get('loc') === 'chua-doc';
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -41,10 +43,6 @@ export function NotificationsPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-lg font-semibold text-charcoal">Thông báo</h1>
-            <p className="mt-1 text-sm text-ink/60">
-              Cập nhật về đơn hàng, trả hàng, shop và tin nhắn. Thông báo quan trọng cũng được gửi
-              qua email.
-            </p>
           </div>
           <Button
             variant="outline"

@@ -21,6 +21,7 @@ import type { Order, OrderPayment } from '@/lib/order-types';
 import { cn } from '@/lib/utils';
 import { openPayUrl, startPayment } from './checkout';
 import { CARD, PRIMARY_BUTTON } from './checkout-parts';
+import { useTitle } from '@/hooks/use-site';
 
 /** Số ảnh sản phẩm tối đa hiện trong biên nhận */
 const MAX_THUMBS = 5;
@@ -30,6 +31,7 @@ const MAX_THUMBS = 5;
  * payment-service kiểm chữ ký + tra cứu, rồi đọc trạng thái thật của đơn.
  */
 export function PaymentResultPage() {
+  useTitle('Kết quả thanh toán');
   const checkHours = useApprovalConfig()?.settings.review_timeout_hours;
   const [params] = useSearchParams();
   const all = Object.fromEntries(params.entries());

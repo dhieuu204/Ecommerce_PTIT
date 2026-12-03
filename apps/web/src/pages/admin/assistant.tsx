@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { API, api } from '@/lib/api';
 import type { AssistantStats } from '@/lib/assistant-types';
 import { formatDateTime } from '@/lib/format';
+import { AssistantSettingsCard } from './assistant-settings';
 
 const CARD = 'rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]';
 
@@ -29,8 +30,9 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 /**
- * Quản trị › Trợ lý AI (AI-05, bộ quyền SYSTEM): số câu hỏi, tỉ lệ hữu ích, thời gian trả lời, các câu trả lời
- * người dùng chê để chỉnh lời dặn. Bật / tắt và giới hạn lượt ở trang Cấu hình chính sách.
+ * Quản trị › Trợ lý AI (AI-05, bộ quyền SYSTEM): tên và câu hỏi gợi ý của trợ lý (HC-01, HC-02); số câu hỏi,
+ * tỉ lệ hữu ích, thời gian trả lời, các câu trả lời người dùng chê để chỉnh lời dặn. Bật / tắt và giới hạn lượt ở
+ * trang Cấu hình chính sách.
  */
 export function AssistantStatsPage() {
   const stats = useQuery({
@@ -45,7 +47,7 @@ export function AssistantStatsPage() {
       <PageHeader
         crumbs={[{ label: 'Hệ thống' }, { label: 'Trợ lý AI' }]}
         title="Trợ lý AI"
-        description="Trợ lý tư vấn mua hàng dùng Google Gemini. Bật / tắt và giới hạn số câu hỏi ở trang Cấu hình chính sách."
+        description="Bật, tắt và giới hạn số câu hỏi ở trang Cấu hình chính sách."
         actions={
           <div className="flex gap-2">
             <Button asChild variant="outline" className="rounded-lg">
@@ -62,6 +64,8 @@ export function AssistantStatsPage() {
           </div>
         }
       />
+
+      <AssistantSettingsCard className="mb-5" />
 
       {stats.isPending ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

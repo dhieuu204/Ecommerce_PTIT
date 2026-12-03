@@ -7,7 +7,6 @@ import {
   IconMapPin,
   IconPhotoOff,
   IconRosetteDiscountCheckFilled,
-  IconShieldCheck,
   IconShoppingBag,
   IconTicket,
   IconTruck,
@@ -60,6 +59,7 @@ import {
   TicketStub,
   VoucherDialog,
 } from './checkout-parts';
+import { useTitle } from '@/hooks/use-site';
 
 /** Lựa chọn của buyer gửi lên bản xem trước. undefined = để máy chủ tự chọn voucher tốt nhất */
 interface Choices {
@@ -134,6 +134,7 @@ export function openPayUrl(payUrl: string, backTo?: string) {
  * cuộn. Bấm Đặt hàng → tạo đơn → sang cổng thanh toán (VNPay) hoặc tới trang đơn (COD).
  */
 export function CheckoutPage() {
+  useTitle('Đặt hàng');
   const [params, setParams] = useSearchParams();
   const itemIds = (params.get('items') ?? '').split(',').filter(Boolean);
   const [choices, setChoices] = useState<Choices>({});
@@ -292,9 +293,7 @@ export function CheckoutPage() {
     }
     void qc.invalidateQueries({ queryKey: CART_KEY });
     if (data.paymentMethod === 'COD') {
-      toast.success('Đặt hàng thành công!', {
-        description: 'Bạn thanh toán bằng tiền mặt khi nhận hàng.',
-      });
+      toast.success('Đặt hàng thành công!');
       navigate(`/tai-khoan/don-mua/${order.orderId}`, { replace: true });
       return;
     }
@@ -305,6 +304,7 @@ export function CheckoutPage() {
     } catch (e) {
       toast.error('Đã đặt hàng nhưng chưa mở được trang thanh toán.', {
         description: `${e instanceof Error ? e.message : ''} Bạn thanh toán lại trong Đơn mua.`,
+        duration: 6000,
       });
       navigate(`/tai-khoan/don-mua/${order.orderId}`, { replace: true });
     }
@@ -592,10 +592,6 @@ export function CheckoutPage() {
             onClick={place}
             className="mt-4 hidden h-12 w-full lg:flex"
           />
-          <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink/55">
-            <IconShieldCheck className="size-4 shrink-0 text-ship [stroke-width:1.75]" />
-            Đơn giá trị lớn có thể cần sàn kiểm tra trước khi shop xử lý.
-          </p>
         </aside>
       </div>
 

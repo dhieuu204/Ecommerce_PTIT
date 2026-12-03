@@ -36,6 +36,7 @@ import { cn } from '@/lib/utils';
 import { Notice } from '../auth/auth-parts';
 import { AccountCard, SectionTitle } from './account-parts';
 import { toCardName } from './shop-parts';
+import { useTitle } from '@/hooks/use-site';
 
 interface ApplyForm {
   name: string;
@@ -83,6 +84,7 @@ const SECTIONS = [
 
 /** Đăng ký mở shop (SHP-01, màn hình H): một trang dài 3 phần đánh số. */
 export function ShopApplyPage() {
+  useTitle('Đăng ký mở shop');
   const shop = useMyShop();
   if (shop.isPending) {
     return (
@@ -193,10 +195,7 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
   const active = useActiveSection();
 
   return (
-    <AccountCard
-      title={resubmit ? 'Sửa hồ sơ mở shop' : 'Đăng ký mở shop'}
-      description="Điền đủ 3 phần rồi nộp. Admin duyệt xong là bạn bán được hàng."
-    >
+    <AccountCard title={resubmit ? 'Sửa hồ sơ mở shop' : 'Đăng ký mở shop'}>
       <nav className="sticky top-[6.5rem] z-10 -mx-5 mb-6 border-b bg-card/95 px-5 py-3 backdrop-blur md:top-20 md:-mx-7 md:px-7">
         <ol className="grid grid-cols-3 gap-2">
           {SECTIONS.map((s, i) => (
@@ -469,9 +468,6 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
               {!isSubmitting && <IconSend className="size-4" />}
               {isSubmitting ? 'Đang nộp hồ sơ…' : 'Nộp hồ sơ'}
             </SubmitButton>
-            <p className="text-xs text-muted-foreground">
-              Nộp xong bạn theo dõi kết quả ở mục Shop của tôi.
-            </p>
           </div>
         </div>
       </form>

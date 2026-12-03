@@ -130,6 +130,10 @@ function ProductView({ product }: { product: ProductDetail }) {
   const quantity = Math.min(qty, available);
   // Giá Flash Sale khi khung đang chạy và phân loại còn suất (FLS-03)
   const shown = effectivePrice(variant, product.flashSale);
+  /** Giá đang áp của một phân loại (giá Flash nếu có), để ô phân loại khớp giá lớn */
+  const optionPrice = (v: (typeof variants)[number]) => effectivePrice(v, product.flashSale);
+  const lowestPrice = (list: typeof variants) =>
+    list.length ? list.map(optionPrice).reduce((a, b) => (b.price < a.price ? b : a)) : null;
   const percent = discountPercent(shown.price, shown.originalPrice);
   const category = product.category;
 
@@ -208,7 +212,9 @@ function ProductView({ product }: { product: ProductDetail }) {
                     const same = hasGroup2
                       ? findVariant(variants, { o1: c.value, o2: sel.o2 })
                       : null;
-                    const price = same?.price ?? c.price;
+                    const price = same
+                      ? optionPrice(same)
+                      : lowestPrice(variants.filter((v) => v.option1Value === c.value));
                     return (
                       <OptionBox
                         key={c.value}
@@ -219,7 +225,13 @@ function ProductView({ product }: { product: ProductDetail }) {
                       >
                         <span className="block truncate text-[13px] font-semibold">{c.value}</span>
                         <span className="mt-0.5 block text-xs text-ink/55">
-                          {c.disabled ? 'Hết hàng' : price !== null ? formatMoney(price) : ''}
+                          {c.disabled ? (
+                            'Hết hàng'
+                          ) : price !== null ? (
+                            <OptionPrice {...price} />
+                          ) : (
+                            ''
+                          )}
                         </span>
                       </OptionBox>
                     );
@@ -245,7 +257,7 @@ function ProductView({ product }: { product: ProductDetail }) {
                       >
                         <span className="block text-sm font-bold">{c.value}</span>
                         <span className="mt-0.5 block text-xs text-ink/55">
-                          {c.disabled ? 'Hết hàng' : v ? formatMoney(v.price) : ''}
+                          {c.disabled ? 'Hết hàng' : v ? <OptionPrice {...optionPrice(v)} /> : ''}
                         </span>
                       </OptionBox>
                     );
@@ -284,11 +296,6 @@ function ProductView({ product }: { product: ProductDetail }) {
                       ? 'Shop đang tạm nghỉ'
                       : 'Phân loại này đã hết hàng'}
                 </span>
-                {canBuy && (
-                  <span className="text-xs leading-tight opacity-90">
-                    Giao tận nơi hoặc nhận hàng rồi trả tiền
-                  </span>
-                )}
               </button>
               <button
                 type="button"
@@ -1030,5 +1037,28 @@ function ProductSkeleton() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Giá trong ô phân loại: giá Flash tô màu kèm giá thường gạch ngang */
+function OptionPrice({
+  price,
+  originalPrice,
+  flash,
+}: {
+  price: number;
+  originalPrice: number | null;
+  flash: boolean;
+}) {
+  if (!flash) return <>{formatMoney(price)}</>;
+  return (
+    <>
+      <span className="font-semibold text-navy">{formatMoney(price)}</span>
+      {originalPrice !== null && (
+        <span className="ml-1 text-[11px] text-ink/40 line-through">
+          {formatMoney(originalPrice)}
+        </span>
+      )}
+    </>
   );
 }

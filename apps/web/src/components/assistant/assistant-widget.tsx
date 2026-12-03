@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useAssistant, useAssistantOpener, useAssistantStatus } from '@/hooks/use-assistant';
+import { useSite } from '@/hooks/use-site';
 import type { AssistantMessage } from '@/lib/assistant-types';
 import { cn } from '@/lib/utils';
 import { AssistantContent } from './assistant-content';
@@ -23,19 +24,6 @@ const HIDDEN =
 /** Trang có thanh Mua ngay / Đặt hàng dính đáy trên điện thoại: nâng nút lên */
 const STICKY_BAR = /^\/(san-pham\/|gio-hang)/;
 
-const SAMPLES = [
-  'Điện thoại dưới 10 triệu chụp ảnh đẹp',
-  'Laptop cho sinh viên IT tầm 20 triệu',
-  'Tai nghe chống ồn nào đáng mua?',
-  'Đơn hàng của tôi tới đâu rồi?',
-];
-/** Câu mẫu khi đang ở trang sản phẩm: trợ lý hiểu "máy này" là sản phẩm đang xem */
-const PRODUCT_SAMPLES = [
-  'Máy này có đáng mua không?',
-  'Máy này có những phiên bản nào?',
-  'Shop nào bán máy này rẻ nhất?',
-  'Có máy nào tương tự mà rẻ hơn không?',
-];
 /** Trang sản phẩm: /san-pham/<mã> */
 const PRODUCT_PAGE = /^\/san-pham\/([0-9a-f-]{36})/i;
 
@@ -58,6 +46,9 @@ export function AssistantWidget() {
 
   const hidden = HIDDEN.test(pathname);
   const productId = PRODUCT_PAGE.exec(pathname)?.[1];
+  const tucked = useTuckOnScroll();
+  // Tên và câu gợi ý do admin đặt ở Quản trị › Trợ lý AI
+  const { name, samples, productSamples } = useSite().assistant;
 
   // Chỗ khác (trang tìm kiếm rỗng…) mở trợ lý kèm câu điền sẵn
   useAssistantOpener((text) => {
@@ -130,21 +121,23 @@ export function AssistantWidget() {
       <button
         type="button"
         onClick={openPanel}
-        aria-label="Mở Trợ lý HK"
+        aria-label={`Mở ${name}`}
         className={cn(
           'fixed right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-navy pr-4 pl-3.5 text-sm font-semibold text-white shadow-[0_12px_28px_-10px_rgba(238,77,45,0.7)] transition hover:bg-navy-900 md:right-6 md:bottom-6',
           STICKY_BAR.test(pathname) ? 'bottom-24 lg:bottom-6' : 'bottom-5',
+          // Điện thoại: cuộn xuống thì nút lùi ra mép để không che nội dung, cuộn lên thì hiện lại
+          tucked && 'max-md:pointer-events-none max-md:translate-x-24 max-md:opacity-0',
           open && 'pointer-events-none scale-90 opacity-0',
         )}
       >
         <IconSparkles className="size-5" />
-        <span className="hidden sm:inline">Trợ lý HK</span>
+        <span className="hidden sm:inline">{name}</span>
       </button>
 
       {/* Khung trợ lý */}
       <section
         role="dialog"
-        aria-label="Trợ lý HK"
+        aria-label={name}
         aria-hidden={!open}
         inert={!open}
         className={cn(
@@ -159,7 +152,7 @@ export function AssistantWidget() {
             <IconSparkles className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="font-semibold text-charcoal">Trợ lý HK</div>
+            <div className="font-semibold text-charcoal">{name}</div>
             <div className="truncate text-xs text-ink/55">Tư vấn chọn đồ điện tử</div>
           </div>
           {a.signedIn && messages.length > 0 && (
@@ -189,7 +182,7 @@ export function AssistantWidget() {
         {/* Nội dung */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
           {!a.signedIn ? (
-            <Welcome>
+            <Welcome name={name}>
               <p className="mt-3 text-sm text-ink/70">
                 Đăng nhập để hỏi trợ lý và lưu lại cuộc trò chuyện.
               </p>
@@ -216,9 +209,9 @@ export function AssistantWidget() {
               <IconLoader2 className="size-6 animate-spin text-navy" />
             </div>
           ) : messages.length === 0 && !a.asking ? (
-            <Welcome>
+            <Welcome name={name}>
               <div className="mt-5 grid gap-2">
-                {(productId ? PRODUCT_SAMPLES : SAMPLES).map((s) => (
+                {(productId ? productSamples : samples).map((s) => (
                   <button
                     key={s}
                     type="button"
@@ -381,13 +374,13 @@ export function AssistantWidget() {
   );
 }
 
-function Welcome({ children }: { children: React.ReactNode }) {
+function Welcome({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <div className="pt-4 text-center">
       <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-champagne-50 text-navy">
         <IconSparkles className="size-6" />
       </span>
-      <h2 className="mt-3 font-semibold text-charcoal">Xin chào, mình là Trợ lý HK</h2>
+      <h2 className="mt-3 font-semibold text-charcoal">Xin chào, mình là {name}</h2>
       <p className="mx-auto mt-1 max-w-xs text-sm text-ink/60">
         Mình giúp bạn chọn điện thoại, laptop, phụ kiện theo nhu cầu và túi tiền, so sánh máy, tìm
         shop bán rẻ và xem đơn hàng.
@@ -466,4 +459,21 @@ function AnswerBlock({
       </div>
     </div>
   );
+}
+
+/** Đang cuộn xuống (đã qua đầu trang) thì true; cuộn lên hoặc ở đầu trang thì false */
+function useTuckOnScroll(): boolean {
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 8) return;
+      setTucked(y > last && y > 160);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  return tucked;
 }

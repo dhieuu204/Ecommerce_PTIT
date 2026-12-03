@@ -194,7 +194,6 @@ export function SellerOrdersPage() {
           <EmptyState
             icon={IconClipboardList}
             title={q ? 'Không có đơn khớp mã này' : 'Chưa có đơn nào ở mục này'}
-            text="Đơn mới sẽ hiện ở tab Chờ xác nhận khi người mua đã thanh toán hoặc chọn COD."
           />
         ) : (
           <>

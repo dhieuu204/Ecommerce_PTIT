@@ -33,6 +33,7 @@ import type { Address } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Notice } from '../auth/auth-parts';
 import { AccountCard } from './account-parts';
+import { useTitle } from '@/hooks/use-site';
 
 const ADDRESSES_KEY = ['addresses'] as const;
 
@@ -41,6 +42,7 @@ const placeText = (a: Address) => [a.wardName, a.districtName, a.provinceName].j
 
 /** Sổ địa chỉ (ACC-04, màn hình G): tối đa 10, địa chỉ đầu tiên tự thành mặc định. */
 export function AddressesPage() {
+  useTitle('Sổ địa chỉ');
   const user = useCurrentUser();
   const queryClient = useQueryClient();
   const key = [...ADDRESSES_KEY, user?.id];
@@ -125,9 +127,6 @@ export function AddressesPage() {
             <IconMapPin className="size-7" />
           </span>
           <h2 className="mt-4 font-semibold text-charcoal">Chưa có địa chỉ nào</h2>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Thêm địa chỉ nhận hàng để đặt hàng nhanh hơn. Địa chỉ đầu tiên sẽ là địa chỉ mặc định.
-          </p>
           <Button
             onClick={() => setEditing('new')}
             className="mt-5 rounded-lg bg-navy px-6 text-white hover:bg-navy-800"
@@ -353,12 +352,14 @@ function AddressDialog({
 
   return (
     <Dialog open={editing !== null} onOpenChange={(o) => !o && !isSubmitting && onClose()}>
-      <DialogContent className="max-h-[92vh] gap-0 overflow-y-auto rounded-2xl bg-card p-0 sm:max-w-lg">
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[92vh] gap-0 overflow-y-auto rounded-2xl bg-card p-0 sm:max-w-lg"
+      >
         <DialogHeader className="border-b px-6 py-4 text-left">
           <DialogTitle className="text-charcoal">
             {current ? 'Sửa địa chỉ' : 'Thêm địa chỉ'}
           </DialogTitle>
-          <DialogDescription>Shipper GHN sẽ giao tới địa chỉ này.</DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} noValidate className="space-y-4 px-6 py-5">
           {formError && (

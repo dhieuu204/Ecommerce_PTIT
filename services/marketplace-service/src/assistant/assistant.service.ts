@@ -284,8 +284,8 @@ export class AssistantService {
     const refs = new RefBook(p.refs);
     const history = this.history(p.messages, refs);
     const tree = await this.tools.categoryTree();
-    const { brand } = await this.site.get();
-    const system = systemPrompt(tree, new Date(), brand.name);
+    const { brand, assistant } = await this.site.get();
+    const system = systemPrompt(tree, new Date(), brand.name, assistant.name);
     const declarations = toolDeclarations(
       tree.flatMap((c) => [c.slug, ...c.children.map((x) => x.slug)]),
     );

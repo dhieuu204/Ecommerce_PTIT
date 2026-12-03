@@ -16,6 +16,7 @@ import { formatDateTime } from '@/lib/format';
 import type { Report } from '@/lib/moderation-types';
 import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useTitle } from '@/hooks/use-site';
 
 const PAGE_SIZE = 10;
 
@@ -24,6 +25,7 @@ const PAGE_SIZE = 10;
  * và ghi chú của sàn khi đã xử lý (approval không gửi thông báo nên người báo cáo xem ở đây).
  */
 export function MyViolationReportsPage() {
+  useTitle('Báo cáo vi phạm');
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get('page')) || 1);
   const list = useQuery({
@@ -56,7 +58,6 @@ export function MyViolationReportsPage() {
           className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]"
           icon={IconFlag}
           title="Bạn chưa gửi báo cáo nào"
-          text="Thấy hàng giả, lừa đảo hay thông tin sai sự thật? Hãy báo cho sàn để được xem xét."
         />
       ) : (
         <div className={cn('space-y-3 transition-opacity', list.isFetching && 'opacity-70')}>

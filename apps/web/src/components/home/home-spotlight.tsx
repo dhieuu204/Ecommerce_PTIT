@@ -393,11 +393,6 @@ function SpotlightCard({ product }: { product: ProductDetail }) {
               <span className="text-[15px] leading-tight font-bold">
                 {available > 0 ? 'Mua ngay' : 'Tạm hết hàng'}
               </span>
-              {available > 0 && (
-                <span className="text-[11px] leading-tight opacity-90">
-                  Giao tận nơi hoặc nhận hàng rồi trả tiền
-                </span>
-              )}
             </button>
             <button
               type="button"

@@ -8,7 +8,7 @@ import {
 } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
-import { useSite } from '@/hooks/use-site';
+import { useSite, useTitle } from '@/hooks/use-site';
 import { toast } from 'sonner';
 import { LoadError } from '@/components/console/empty-state';
 import { useCountdown } from '@/components/orders/order-parts';
@@ -62,6 +62,7 @@ const CHOICES: Array<{
  * tình huống thành công, thất bại, mất tin báo mà không cần tài khoản VNPay.
  */
 export function MockGatewayPage() {
+  useTitle('Thanh toán');
   const { brand } = useSite();
   const [params] = useSearchParams();
   const ref = params.get('ref') ?? '';

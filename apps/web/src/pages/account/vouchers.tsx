@@ -15,6 +15,7 @@ import type { WalletPage, WalletTab, WalletVoucher } from '@/lib/catalog-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { AccountCard } from './account-parts';
+import { useTitle } from '@/hooks/use-site';
 
 const PAGE_SIZE = 12;
 const TABS: Array<{ value: WalletTab; label: string }> = [
@@ -28,6 +29,7 @@ const TABS: Array<{ value: WalletTab; label: string }> = [
  * lưu giảm nhiều nhất.
  */
 export function VouchersPage() {
+  useTitle('Kho voucher');
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') ?? 'USABLE') as WalletTab;
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -93,10 +95,7 @@ export function VouchersPage() {
 
   const counts = list.data?.counts;
   return (
-    <AccountCard
-      title="Kho voucher"
-      description="Mã đã lưu được tự áp khi thanh toán đơn đủ điều kiện."
-    >
+    <AccountCard title="Kho voucher">
       <div className="px-5 py-5 md:px-7">
         <form onSubmit={save} className="flex flex-col gap-2 sm:flex-row sm:items-start">
           <div className="min-w-0 flex-1 sm:max-w-sm">

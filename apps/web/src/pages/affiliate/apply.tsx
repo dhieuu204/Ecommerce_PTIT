@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { Navigate } from 'react-router';
-import { useSite } from '@/hooks/use-site';
+import { useSite, useTitle } from '@/hooks/use-site';
 import { toast } from 'sonner';
 import { BankAccountFields, bankRules } from '@/components/bank-account-fields';
 import {
@@ -75,6 +75,7 @@ const STEPS = [
 
 /** Đăng ký cộng tác viên (P7, AFF-01): lần đầu, chờ duyệt, hoặc sửa và nộp lại sau khi bị từ chối */
 export function AffiliateApplyPage() {
+  useTitle('Đăng ký cộng tác viên');
   const { brand } = useSite();
   const me = useMyAffiliate();
   if (me.isPending) {

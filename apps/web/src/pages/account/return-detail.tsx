@@ -30,12 +30,14 @@ import type { ReturnRequest } from '@/lib/after-sales-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { ordersKey } from './orders';
 import { returnsKey } from './returns';
+import { useTitle } from '@/hooks/use-site';
 
 /**
  * Tài khoản › Trả hàng › Chi tiết (RET-01..04, DIS-01): tình hình xử lý, hủy yêu cầu, khiếu nại khi shop từ
  * chối, tạo lại vận đơn trả, theo dõi kiện trả, tiền hoàn
  */
 export function ReturnDetailPage() {
+  useTitle('Yêu cầu trả hàng');
   const { returnId = '' } = useParams();
   const qc = useQueryClient();
   const key = [...returnsKey, 'detail', returnId];

@@ -10,7 +10,6 @@ export function HomeBuilderPage() {
         crumbs={[{ label: 'Nội dung sàn' }, { label: 'Trang chủ' }]}
         title="Trang chủ"
         texts={{
-          customized: 'Các khối hiện trên trang chủ theo thứ tự dưới đây.',
           original: 'Đang dùng bố cục mặc định. Khu nổi bật theo hai danh mục đứng đầu.',
         }}
         viewTo="/"

@@ -136,7 +136,6 @@ export function BrandsPage() {
       <PageHeader
         crumbs={[{ label: 'Kiểm duyệt' }, { label: 'Thương hiệu' }]}
         title="Thương hiệu"
-        description="Người bán chọn thương hiệu khi đăng hàng, người mua lọc và tìm theo thương hiệu."
         actions={
           <Button className="h-10 rounded-lg px-5" onClick={() => setEditing({ brand: null })}>
             <IconPlus /> Thêm thương hiệu

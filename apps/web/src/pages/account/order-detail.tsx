@@ -51,6 +51,7 @@ import { cn } from '@/lib/utils';
 import { openPayUrl, startPayment } from '@/pages/checkout/checkout';
 import { CARD, CardTitle, PRIMARY_BUTTON } from '@/pages/checkout/checkout-parts';
 import { ordersKey } from './orders';
+import { useTitle } from '@/hooks/use-site';
 
 /** Nút viền nhạt của các thao tác phụ */
 const OUTLINE =
@@ -62,6 +63,7 @@ const OUTLINE =
  * từng shop có thanh tiến trình, cột phải địa chỉ và chi tiết tiền.
  */
 export function OrderDetailPage() {
+  useTitle('Chi tiết đơn hàng');
   const cancelReasons = useReasonLabels('BUYER_CANCEL');
   const { orderId = '' } = useParams();
   const qc = useQueryClient();

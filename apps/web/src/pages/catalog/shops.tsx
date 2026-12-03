@@ -9,7 +9,7 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useSite } from '@/hooks/use-site';
+import { useSite, useTitle } from '@/hooks/use-site';
 import { Breadcrumb, FacetRow, chipClass } from '@/components/catalog/browse-parts';
 import { OfficialBadge } from '@/components/catalog/official-badge';
 import { formatSold } from '@/components/catalog/product-card';
@@ -168,6 +168,7 @@ function CardSkeleton() {
  * đường dẫn để bấm quay lại hay gửi link vẫn đúng.
  */
 export function ShopsDirectoryPage() {
+  useTitle('Gian hàng');
   const { brand } = useSite();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';

@@ -3,8 +3,7 @@ import type { FacetValue, SearchMeta } from '@/lib/catalog-types';
 import { FacetChips, FacetRow, chipClass } from './browse-parts';
 
 /**
- * Dòng giải thích của bộ tìm kiếm: đã sửa chính tả (kèm nút tìm đúng chữ đã gõ), đã nới điều kiện,
- * và đã hiểu những gì từ câu tìm.
+ * Dòng giải thích của bộ tìm kiếm: đã sửa chính tả (kèm nút tìm đúng chữ đã gõ), đã nới điều kiện.
  */
 export function SearchNotice({
   q,
@@ -15,7 +14,7 @@ export function SearchNotice({
   meta: SearchMeta | undefined;
   onExact: () => void;
 }) {
-  if (!meta || (!meta.corrected && !meta.relaxed && meta.understood.length === 0)) return null;
+  if (!meta || (!meta.corrected && !meta.relaxed)) return null;
   return (
     <div className="mt-3 space-y-1.5 text-sm text-ink/70">
       {meta.corrected && (
@@ -38,19 +37,6 @@ export function SearchNotice({
           <IconInfoCircle className="mt-0.5 size-4 shrink-0 text-champagne-600" />
           {meta.relaxed}
         </p>
-      )}
-      {meta.understood.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[13px] text-ink/55">Đã hiểu:</span>
-          {meta.understood.map((u) => (
-            <span
-              key={`${u.kind}-${u.label}`}
-              className="rounded-lg bg-champagne-50 px-2 py-0.5 text-xs font-medium text-navy"
-            >
-              {u.label}
-            </span>
-          ))}
-        </div>
       )}
     </div>
   );
@@ -78,8 +64,7 @@ export function SearchFacetRows({
   const { brands, locations, conditions, inStock, official } = meta.facets;
   const shows = (values: FacetValue[], active?: string) => values.length > 1 || !!active;
   return (
-    // Màn lớn xếp 2 cột để thanh lọc không đẩy sản phẩm xuống quá sâu
-    <div className="grid divide-y divide-ink/[0.06] lg:grid-cols-2 lg:gap-x-6 lg:divide-y-0">
+    <div className="divide-y divide-ink/[0.06]">
       {shows(brands, value.brand) && (
         <FacetRow label="Hãng">
           <FacetChips

@@ -1,4 +1,5 @@
-import { IconShieldExclamation } from '@tabler/icons-react';
+import { IconExternalLink, IconShieldExclamation } from '@tabler/icons-react';
+import { Link } from 'react-router';
 import { SellerChatBadge } from '@/components/chat/chat-badges';
 import { useMyShop } from '@/hooks/use-my-shop';
 import { ConsoleLayout, type ConsoleMenuGroup } from './console-layout';
@@ -92,7 +93,19 @@ export function SellerLayout() {
       area="Kênh người bán"
       tone="seller"
       menu={MENU}
-      headerInfo={shop.data?.shop?.name && <>Shop: {shop.data.shop.name}</>}
+      headerInfo={
+        shop.data?.shop && (
+          // Mở trang shop trên sàn để xem như người mua
+          <Link
+            to={`/shop/${shop.data.shop.id}`}
+            target="_blank"
+            className="inline-flex items-center gap-1 hover:text-navy"
+          >
+            Shop: {shop.data.shop.name}
+            <IconExternalLink className="size-3.5" />
+          </Link>
+        )
+      }
       notice={suspended && <SuspendedBanner reason={shop.data?.shop?.suspendReason ?? null} />}
     />
   );

@@ -86,7 +86,6 @@ export function UsersPage() {
       <PageHeader
         crumbs={[{ label: 'Hệ thống' }, { label: 'Người dùng và quyền' }]}
         title="Người dùng và quyền"
-        description="Cấp bộ quyền quản trị, khóa hoặc mở khóa tài khoản. Mọi thay đổi cần lý do và được ghi nhật ký."
       />
 
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]">

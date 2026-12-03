@@ -8,8 +8,9 @@ import {
 } from '@/components/catalog/browse-query';
 import {
   Breadcrumb,
-  CatalogToolbar,
+  CatalogBrowse,
   CategoryFilterRows,
+  SIDEBAR_GRID,
   ChipRow,
   NoProducts,
   NotFoundBlock,
@@ -75,6 +76,14 @@ export function CategoryPage() {
   }
 
   const { parent, child } = found;
+  const clearFilters = () =>
+    browse.update({
+      minPrice: undefined,
+      maxPrice: undefined,
+      minRating: undefined,
+      brand: undefined,
+      specs: undefined,
+    });
   const chips = parent.children ?? [];
   // Giữ sắp xếp và lọc giá khi chuyển qua lại giữa các danh mục con; hãng và thông số mỗi danh mục một khác
   const keep = new URLSearchParams(browse.params);
@@ -116,7 +125,7 @@ export function CategoryPage() {
         </ChipRow>
       )}
 
-      <CatalogToolbar
+      <CatalogBrowse
         className="mt-4"
         sort={state.sort}
         sorts={SORTS}
@@ -128,6 +137,27 @@ export function CategoryPage() {
         minRating={state.minRating}
         onRating={browse.setRating}
         total={products.data?.total}
+        extraActive={(brand ? 1 : 0) + Object.values(selection).reduce((n, v) => n + v.length, 0)}
+        onClearAll={clearFilters}
+        results={
+          <ProductResults
+            query={products}
+            onPage={browse.setPage}
+            gridClassName={SIDEBAR_GRID}
+            skeletonCount={8}
+            empty={
+              <NoProducts
+                filtered={filtered}
+                onClear={clearFilters}
+                text={
+                  filtered
+                    ? 'Không có sản phẩm nào hợp bộ lọc này. Bạn thử bỏ bớt bộ lọc nhé.'
+                    : `Chưa có sản phẩm nào trong danh mục ${current.name}. Bạn quay lại sau nhé.`
+                }
+              />
+            }
+          />
+        }
       >
         <CategoryFilterRows
           key={current.id}
@@ -137,32 +167,7 @@ export function CategoryPage() {
           onBrand={(slug) => browse.update({ brand: slug })}
           onSpecs={(next) => browse.update({ specs: writeSpecSelection(next) })}
         />
-      </CatalogToolbar>
-      <div className="mt-4">
-        <ProductResults
-          query={products}
-          onPage={browse.setPage}
-          empty={
-            <NoProducts
-              filtered={filtered}
-              onClear={() =>
-                browse.update({
-                  minPrice: undefined,
-                  maxPrice: undefined,
-                  minRating: undefined,
-                  brand: undefined,
-                  specs: undefined,
-                })
-              }
-              text={
-                filtered
-                  ? 'Không có sản phẩm nào hợp bộ lọc này. Bạn thử bỏ bớt bộ lọc nhé.'
-                  : `Chưa có sản phẩm nào trong danh mục ${current.name}. Bạn quay lại sau nhé.`
-              }
-            />
-          }
-        />
-      </div>
+      </CatalogBrowse>
     </div>
   );
 }

@@ -241,7 +241,8 @@ export function HomeHero() {
         ) : (
           <Skeleton className="aspect-[23/10] rounded-3xl" />
         )}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:grid-rows-2 lg:gap-4">
+        {/* 2 ô nhỏ ẩn trên điện thoại: chữ trong ảnh quá nhỏ để đọc */}
+        <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-1 lg:grid-rows-2 lg:gap-4">
           {side
             ? side.map((b) => <SideBanner key={b.src} banner={b} />)
             : SIDE_BANNERS.map((b) => (

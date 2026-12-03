@@ -145,7 +145,6 @@ export function ShopsPage() {
       <PageHeader
         crumbs={[{ label: 'Kiểm duyệt' }, { label: 'Quản lý shop' }]}
         title="Quản lý shop"
-        description="Shop đã được duyệt. Đình chỉ shop vi phạm: hàng của shop tạm ẩn khỏi sàn cho tới khi khôi phục."
       />
 
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]">

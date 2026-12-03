@@ -1,4 +1,4 @@
-import { IconInfoCircle, IconShieldCheck } from '@tabler/icons-react';
+import { IconInfoCircle } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
@@ -15,6 +15,7 @@ import { API, api, ApiError } from '@/lib/api';
 import { showApiError } from '@/lib/form';
 import { Notice } from '../auth/auth-parts';
 import { AccountCard, PROFILE_KEY, useProfile } from './account-parts';
+import { useTitle } from '@/hooks/use-site';
 
 interface PasswordForm {
   currentPassword: string;
@@ -27,6 +28,7 @@ interface PasswordForm {
  * Tài khoản chỉ đăng nhập bằng Google (hasPassword = false): ẩn ô mật khẩu hiện tại, đây là lần đặt đầu tiên.
  */
 export function PasswordPage() {
+  useTitle('Đổi mật khẩu');
   const profile = useProfile();
   const queryClient = useQueryClient();
   const hasPassword = profile.data?.hasPassword ?? true;
@@ -81,7 +83,7 @@ export function PasswordPage() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,28rem)_1fr]">
+        <div className="max-w-md">
           <form onSubmit={onSubmit} noValidate className="space-y-5">
             {!hasPassword && (
               <Notice tone="info" icon={<IconInfoCircle />}>
@@ -143,16 +145,6 @@ export function PasswordPage() {
               {title}
             </SubmitButton>
           </form>
-          <aside className="hidden self-start rounded-2xl border border-champagne/30 bg-champagne-50/60 p-5 lg:block">
-            <IconShieldCheck className="size-8 text-navy" />
-            <h2 className="mt-3 font-semibold text-charcoal">Gợi ý mật khẩu an toàn</h2>
-            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm text-ink/80">
-              <li>Từ 8 đến 72 ký tự; càng dài càng khó đoán.</li>
-              <li>Trộn chữ hoa, chữ thường, chữ số và ký hiệu.</li>
-              <li>Không dùng lại mật khẩu của trang khác.</li>
-              <li>Đổi xong, các thiết bị khác sẽ phải đăng nhập lại.</li>
-            </ul>
-          </aside>
         </div>
       )}
     </AccountCard>

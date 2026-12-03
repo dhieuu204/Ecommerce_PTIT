@@ -157,7 +157,6 @@ export function ProductsPage() {
       <PageHeader
         crumbs={[{ label: 'Sản phẩm' }, { label: 'Tất cả sản phẩm' }]}
         title="Sản phẩm của shop"
-        description="Đăng là bán ngay. Tồn kho đổi bằng nút Điều chỉnh tồn, mỗi lần đều ghi lịch sử."
         actions={
           <>
             <Button

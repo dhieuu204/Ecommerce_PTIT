@@ -105,6 +105,37 @@ describeDb('Thông tin sàn (ADM-06)', () => {
 
   it('thông tin sàn công khai không lẫn dữ liệu nội bộ', async () => {
     await t.prisma.siteContent.create({ data: { key: 'default_pages', value: { done: true } } });
-    expect(Object.keys(await site()).sort()).toEqual(['brand', 'contact', 'footer', 'theme']);
+    expect(Object.keys(await site()).sort()).toEqual([
+      'assistant',
+      'brand',
+      'contact',
+      'footer',
+      'theme',
+    ]);
+  });
+
+  it('tên trợ lý và câu gợi ý (HC-01, HC-02): đặt, kiểm tra, về mặc định', async () => {
+    expect((await site()).assistant.name).toBe('Trợ lý HK');
+    const body = {
+      name: ' Trợ lý Mua Sắm ',
+      samples: [' Laptop đồ họa tầm 30 triệu '],
+      productSamples: [],
+    };
+    await put('assistant', body, makeUser('Khách')).expect(403);
+    await put('assistant', body).expect(200);
+    expect((await site()).assistant).toEqual({
+      name: 'Trợ lý Mua Sắm',
+      samples: ['Laptop đồ họa tầm 30 triệu'],
+      productSamples: [],
+    });
+    await put('assistant', { ...body, name: 'A' }).expect(400);
+    await put('assistant', { ...body, samples: ['ngắn'] }).expect(400);
+    await put('assistant', {
+      ...body,
+      samples: Array.from({ length: 7 }, (_, i) => `Câu hỏi số ${i}`),
+    }).expect(400);
+    await put('assistant', { ...body, samples: ['Câu trùng nhau', 'Câu trùng nhau'] }).expect(400);
+    await t.http().delete(`${API}/admin/site/assistant`).set(auth(admin)).expect(200);
+    expect((await site()).assistant.name).toBe('Trợ lý HK');
   });
 });

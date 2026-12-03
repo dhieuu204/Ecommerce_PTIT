@@ -111,7 +111,7 @@ export function BannersPage() {
       <PageHeader
         crumbs={[{ label: 'Nội dung sàn' }, { label: 'Banner' }]}
         title="Banner trang chủ"
-        description="Vị trí chưa có banner thì trang chủ dùng ảnh HK Shop có sẵn."
+        description="Vị trí chưa có banner thì trang chủ dùng ảnh có sẵn."
       />
 
       {list.isError ? (

@@ -47,10 +47,15 @@ export function ReorderButton({
         .map((n) => `${n.productName}${n.variantName ? ` (${n.variantName})` : ''}: ${n.message}`)
         .join('\n');
       if (r.itemIds.length === 0) {
-        toast.error('Các sản phẩm của đơn này hiện chưa mua lại được.', { description: lines });
+        toast.error('Các sản phẩm của đơn này hiện chưa mua lại được.', {
+          description: lines,
+          duration: 6000,
+        });
         return;
       }
-      if (lines) toast.warning('Có sản phẩm chưa thêm đủ vào giỏ', { description: lines });
+      if (lines) {
+        toast.warning('Có sản phẩm chưa thêm đủ vào giỏ', { description: lines, duration: 6000 });
+      }
       navigate('/gio-hang');
     },
     onError: (e) => toast.error(e.message),

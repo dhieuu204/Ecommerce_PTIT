@@ -23,6 +23,7 @@ import type { Profile } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AccountCard, PROFILE_KEY, useProfile } from './account-parts';
 import { EmailChangeDialog } from './email-change';
+import { useTitle } from '@/hooks/use-site';
 
 interface ProfileForm {
   fullName: string;
@@ -52,6 +53,7 @@ const todayVN = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/H
  * đăng nhập có xác minh email cũ và mới (ACC-07).
  */
 export function ProfilePage() {
+  useTitle('Hồ sơ của tôi');
   const profile = useProfile();
   const queryClient = useQueryClient();
   const [emailDialog, setEmailDialog] = useState<null | 'new' | 'resume'>(null);

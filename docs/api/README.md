@@ -330,7 +330,7 @@ Mỗi service có cùng 3 API (code chung `SettingsModule` trong `packages/nest-
 
 | Phương thức, đường dẫn | Ai gọi | Mã | Quy tắc chính |
 | --- | --- | --- | --- |
-| GET `/shops/me/orders` | Chủ shop | ORD-02 | Lọc `status` (`PENDING`, `TO_CONFIRM`, `CONFIRMED`, `CANCEL_REQUESTED`, `CANCELLED`), `q` (mã đơn), phân trang. Đơn `TO_CONFIRM` sắp hết hạn lên đầu. Kèm số đơn theo từng trạng thái (cho tab). |
+| GET `/shops/me/orders` | Chủ shop | ORD-02 | Lọc `status` (`PENDING`, `TO_CONFIRM`, `CONFIRMED`, `CANCEL_REQUESTED`, `CANCELLED`), `q` (mã đơn con, mã đơn tổng, mã vận đơn GHN theo phần đầu; tên người mua, người nhận, sản phẩm không phân biệt dấu, UX-12), phân trang. Đơn `TO_CONFIRM` sắp hết hạn lên đầu. Kèm số đơn theo từng trạng thái (cho tab). |
 | GET `/shops/me/orders/{shopOrderId}` | Chủ shop | ORD-02 | Dòng hàng, địa chỉ nhận, tiền (tiền hàng, voucher shop, **dự kiến nhận** sau phí sàn khi đã trả), hạn xác nhận, lịch sử. Không hiện voucher sàn như khoản trừ của shop (sàn chịu). Đơn shop khác → 404. |
 | POST `/shops/me/orders/{shopOrderId}/confirm` | Chủ shop | ORD-03 | `TO_CONFIRM` → `CONFIRMED`. Trạng thái khác → 409 `ORDER_NOT_CONFIRMABLE` (cập nhật có điều kiện nên đua với job hết hạn chỉ một bên thắng). |
 | POST `/shops/me/orders/{shopOrderId}/cancel` | Chủ shop | ORD-03, ORD-05 | `{ reason }`. Hủy khi `TO_CONFIRM`, `CONFIRMED`, `CANCEL_REQUESTED`; hoàn tiền, cộng lại tồn. Khác → 409 `ORDER_NOT_CANCELLABLE`. |
@@ -858,8 +858,8 @@ Quyết định ở `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md`. Tất c
 | PUT `/admin/home-sections/order` | Admin `SYSTEM` | ADM-04 | `{ ids }` đủ mọi khối; thiếu hoặc thừa → 409 `SECTIONS_CHANGED`. |
 | GET `/pages`, `/pages/{slug}` | Mọi người | ADM-05 | Trang đang hiện; ẩn hoặc không có → 404. |
 | GET/POST/PATCH/DELETE `/admin/pages[/{id}]` | Admin `SYSTEM` | ADM-05 | Trùng đường dẫn → 409 `SLUG_TAKEN`. Trang mà form đăng ký, mở shop bắt đồng ý: không xóa, ẩn, đổi đường dẫn (409 `PAGE_REQUIRED`). Nội dung định dạng đơn giản, `{{biến}}` web thay bằng con số đang dùng. |
-| GET `/site` | Mọi người | ADM-06 | `{ brand, contact, footer, theme }`, mục chưa đặt là mặc định. |
-| PUT `/admin/site/{brand\|contact\|footer\|theme}`, DELETE `/admin/site/{key}` | Admin `SYSTEM` | ADM-06 | Đặt / về mặc định. Link chân trang chỉ nhận trang trong sàn hoặc `https://`; màu có độ tương phản với chữ trắng dưới 3 → 400. |
+| GET `/site` | Mọi người | ADM-06 | `{ brand, contact, footer, theme, assistant }`, mục chưa đặt là mặc định. |
+| PUT `/admin/site/{brand\|contact\|footer\|theme\|assistant}`, DELETE `/admin/site/{key}` | Admin `SYSTEM` | ADM-06 | Đặt / về mặc định. Link chân trang chỉ nhận trang trong sàn hoặc `https://`; màu có độ tương phản với chữ trắng dưới 3 → 400. `assistant` (HC-01, HC-02): `{ name (2–30), samples, productSamples }`, mỗi danh sách tối đa 6 câu 5–80 ký tự, không trùng; trợ lý và lời dặn cho mô hình dùng tên này. |
 
 GET `/products/{id}` (bổ sung): thêm `createdAt`. user-service lấy tên sàn từ GET `/site` (nhớ 10 phút) làm tên người gửi email; không lấy được thì dùng `MAIL_FROM`.
 

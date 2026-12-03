@@ -24,6 +24,7 @@ import type { Order } from '@/lib/order-types';
 import { cn } from '@/lib/utils';
 import { ordersKey } from './orders';
 import { returnsKey } from './returns';
+import { useTitle } from '@/hooks/use-site';
 
 /** Lý do chia theo lỗi của hàng hay lỗi của shop (quyết định P5 số 1) */
 const RETURN_KINDS = [
@@ -36,6 +37,7 @@ const RETURN_KINDS = [
  * 1–6 ảnh bằng chứng; đơn COD nhập thêm tài khoản nhận tiền hoàn
  */
 export function ReturnRequestPage() {
+  useTitle('Trả hàng / hoàn tiền');
   const { orderId = '', shopOrderId = '' } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();

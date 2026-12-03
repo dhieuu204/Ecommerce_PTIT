@@ -27,6 +27,7 @@ import type { MyReview, PendingReviewItem } from '@/lib/engagement-types';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useTitle } from '@/hooks/use-site';
 
 const PAGE_SIZE = 10;
 type Tab = 'PENDING' | 'DONE';
@@ -36,6 +37,7 @@ type Tab = 'PENDING' | 'DONE';
  * (sửa được một lần trong hạn, xem câu trả lời của shop).
  */
 export function MyReviewsPage() {
+  useTitle('Đánh giá của tôi');
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'da-danh-gia' ? 'DONE' : 'PENDING';
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -72,10 +74,6 @@ export function MyReviewsPage() {
     <div className="space-y-4">
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)] px-4 pt-4 md:px-5">
         <h1 className="text-lg font-semibold text-charcoal">Đánh giá của tôi</h1>
-        <p className="mt-1 text-sm text-ink/60">
-          Đánh giá các món của đơn đã hoàn tất, trong hạn kể từ lúc đơn hoàn tất. Mỗi đánh giá sửa
-          được một lần.
-        </p>
         <nav className="mt-3 flex gap-1" role="tablist">
           {(
             [
@@ -123,7 +121,7 @@ export function MyReviewsPage() {
           text={
             tab === 'PENDING'
               ? 'Khi đơn hoàn tất, các món trong đơn sẽ hiện ở đây để bạn đánh giá.'
-              : 'Đánh giá của bạn giúp người mua khác chọn hàng tốt hơn.'
+              : undefined
           }
           action={
             <Button asChild variant="outline" className="rounded-lg px-5">

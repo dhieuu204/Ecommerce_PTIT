@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AppError, CurrentUser, Public, RequirePermissions, type AuthUser } from '@san/nest-common';
-import { BrandDto, ContactDto, FooterDto, ThemeDto } from './dto/site.dto';
+import { AssistantDto, BrandDto, ContactDto, FooterDto, ThemeDto } from './dto/site.dto';
 import { SITE_KEYS, type SiteContents, type SiteKey } from './site-defaults';
 import { SiteService } from './site.service';
 
@@ -54,7 +54,13 @@ export class AdminSiteController {
     return this.site.set(admin, 'theme', dto);
   }
 
-  /** Về mặc định một mục: brand, contact, footer, theme */
+  /** Tên trợ lý AI và câu hỏi gợi ý */
+  @Put('assistant')
+  assistant(@CurrentUser() admin: AuthUser, @Body() dto: AssistantDto): Promise<SiteContents> {
+    return this.site.set(admin, 'assistant', dto);
+  }
+
+  /** Về mặc định một mục: brand, contact, footer, theme, assistant */
   @Delete(':key')
   @ApiResponse({ status: 404, description: 'NOT_FOUND: không có mục này' })
   reset(@CurrentUser() admin: AuthUser, @Param('key') key: string): Promise<SiteContents> {

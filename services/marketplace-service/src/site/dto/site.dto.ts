@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayUnique,
   IsArray,
   IsEmail,
   IsNotEmpty,
@@ -119,4 +120,38 @@ export class ThemeDto {
   )
   @Matches(/^#[0-9a-f]{6}$/, { message: 'Màu có dạng #rrggbb, ví dụ #ee4d2d.' })
   primary!: string;
+}
+
+/** Tên trợ lý AI và câu hỏi gợi ý (HC-01, HC-02) */
+export class AssistantDto {
+  @Transform(trim)
+  @IsString()
+  @MinLength(2, { message: 'Tên trợ lý từ 2 đến 30 ký tự.' })
+  @MaxLength(30, { message: 'Tên trợ lý từ 2 đến 30 ký tự.' })
+  @Matches(/^[^<>"\r\n]+$/, { message: 'Tên trợ lý không được có ký tự < > ".' })
+  name!: string;
+
+  /** Câu gợi ý khi mở trợ lý; trống thì không hiện câu nào */
+  @Transform(({ value }: { value: unknown }) =>
+    Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value,
+  )
+  @IsArray({ message: 'Danh sách câu gợi ý không hợp lệ.' })
+  @ArrayMaxSize(6, { message: 'Tối đa 6 câu gợi ý.' })
+  @ArrayUnique({ message: 'Câu gợi ý bị trùng.' })
+  @IsString({ each: true })
+  @MinLength(5, { each: true, message: 'Mỗi câu gợi ý từ 5 đến 80 ký tự.' })
+  @MaxLength(80, { each: true, message: 'Mỗi câu gợi ý từ 5 đến 80 ký tự.' })
+  samples!: string[];
+
+  /** Câu gợi ý khi đang xem một sản phẩm ("máy này") */
+  @Transform(({ value }: { value: unknown }) =>
+    Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value,
+  )
+  @IsArray({ message: 'Danh sách câu gợi ý không hợp lệ.' })
+  @ArrayMaxSize(6, { message: 'Tối đa 6 câu gợi ý.' })
+  @ArrayUnique({ message: 'Câu gợi ý bị trùng.' })
+  @IsString({ each: true })
+  @MinLength(5, { each: true, message: 'Mỗi câu gợi ý từ 5 đến 80 ký tự.' })
+  @MaxLength(80, { each: true, message: 'Mỗi câu gợi ý từ 5 đến 80 ký tự.' })
+  productSamples!: string[];
 }

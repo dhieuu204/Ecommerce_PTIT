@@ -90,7 +90,6 @@ export function RegisterPage() {
           </Link>
         </p>
       }
-      footer="Số điện thoại, ngày sinh bạn điền sau ở mục Hồ sơ của tôi."
     >
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         <Field id="fullName" label="Họ tên" error={errors.fullName?.message}>

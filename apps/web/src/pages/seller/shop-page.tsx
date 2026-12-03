@@ -76,7 +76,6 @@ export function ShopPageBuilder() {
           crumbs={[{ label: 'Shop' }, { label: 'Trang shop' }]}
           title="Trang shop"
           texts={{
-            customized: 'Các khối hiện ở trang shop theo thứ tự dưới đây.',
             original: 'Đang dùng bố cục mặc định, tự theo hàng ghim và nhóm hàng của bạn.',
           }}
           viewTo={`/shop/${shopId}`}

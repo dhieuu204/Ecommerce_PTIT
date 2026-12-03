@@ -309,7 +309,6 @@ export function AuditLogsPage() {
       <PageHeader
         crumbs={[{ label: 'Hệ thống' }, { label: 'Nhật ký thao tác' }]}
         title="Nhật ký thao tác"
-        description="Ai đã làm gì, lúc nào, với đối tượng nào và vì sao. Gộp từ nhật ký của các service, mới nhất trước."
       />
 
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]">
@@ -407,11 +406,7 @@ export function AuditLogsPage() {
           </div>
         ) : query.isError || allFailed ? (
           <LoadError
-            message={
-              query.error?.message ??
-              merged.failed.user ??
-              'Không service nào trả lời. Bạn kiểm tra các service đã chạy chưa.'
-            }
+            message={query.error?.message ?? merged.failed.user ?? 'Chưa tải được nhật ký.'}
             onRetry={() => void query.refetch()}
           />
         ) : merged.visible.length === 0 ? (

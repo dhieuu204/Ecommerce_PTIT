@@ -20,6 +20,7 @@ import type { BuyerTab, Order } from '@/lib/order-types';
 import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { CARD, PRIMARY_BUTTON } from '@/pages/checkout/checkout-parts';
+import { useTitle } from '@/hooks/use-site';
 
 const PAGE_SIZE = 10;
 const TABS: Array<{ value: BuyerTab; label: string }> = [
@@ -39,6 +40,7 @@ export const ordersKey = ['orders'] as const;
  * tên shop, tên sản phẩm (ORD-08); đơn con đã xong có nút "Mua lại" (ORD-06).
  */
 export function OrdersPage() {
+  useTitle('Đơn mua');
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') ?? 'ALL') as BuyerTab;
   const page = Math.max(1, Number(params.get('page')) || 1);

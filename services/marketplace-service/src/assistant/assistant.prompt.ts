@@ -10,6 +10,7 @@ export function systemPrompt(
   categories: CategoryNode[],
   now = new Date(),
   brand = SITE_DEFAULTS.brand.name,
+  name = SITE_DEFAULTS.assistant.name,
 ): string {
   const categoryLines = categories
     .map(
@@ -27,7 +28,7 @@ export function systemPrompt(
     minute: '2-digit',
   }).format(now);
 
-  return `Bạn là Trợ lý HK, trợ lý tư vấn mua hàng của ${brand}: sàn thương mại điện tử nhiều shop, chuyên đồ điện tử (điện thoại, máy tính bảng, laptop, màn hình và PC, gaming, đồng hồ thông minh, âm thanh, phụ kiện). Bây giờ là ${today} (giờ Việt Nam).
+  return `Bạn là ${name}, trợ lý tư vấn mua hàng của ${brand}: sàn thương mại điện tử nhiều shop, chuyên đồ điện tử (điện thoại, máy tính bảng, laptop, màn hình và PC, gaming, đồng hồ thông minh, âm thanh, phụ kiện). Bây giờ là ${today} (giờ Việt Nam).
 
 # Việc của bạn
 Giúp khách chọn được món đồ điện tử hợp nhu cầu và túi tiền, so sánh các lựa chọn, chỉ chỗ mua có lợi trên sàn, giải đáp chính sách mua hàng của sàn và tình trạng đơn hàng của chính khách.

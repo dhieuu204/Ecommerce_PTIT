@@ -2,12 +2,12 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import {
   IconArrowsSort,
   IconChevronDown,
+  IconFilter,
   IconChevronRight,
   IconHome,
   IconPackages,
   IconSearchOff,
   IconStarFilled,
-  IconX,
 } from '@tabler/icons-react';
 import { Popover } from 'radix-ui';
 import { useState } from 'react';
@@ -16,6 +16,15 @@ import type { Page } from '@san/shared';
 import { EmptyState, LoadError } from '@/components/console/empty-state';
 import { Pager } from '@/components/console/pager';
 import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import {
   Select,
   SelectContent,
@@ -247,42 +256,233 @@ function CustomPrice({
 
 // ----- Thanh công cụ: sắp xếp + mức giá -----
 
-const FILTER_LABEL = 'hidden w-24 shrink-0 text-[13px] leading-snug text-ink/55 md:block';
-const FILTER_ROW =
-  '-mx-4 flex flex-1 items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden';
+/** Lưới thẻ sản phẩm bên cạnh cột bộ lọc: hẹp hơn nên ít cột hơn */
+export const SIDEBAR_GRID = 'lg:grid-cols-3 xl:grid-cols-4';
 
-export function CatalogToolbar({
+/** Tên một nhóm lọc: nằm trên các chip */
+const FILTER_TITLE = 'mb-2 text-[13px] font-semibold text-charcoal';
+const FILTER_CHIPS = 'flex flex-wrap gap-2';
+
+interface SortBarProps {
+  sort: ProductSort;
+  /** Các cách sắp xếp cho chọn (trang tìm kiếm có thêm "Liên quan") */
+  sorts: ProductSort[];
+  onSort: (s: ProductSort) => void;
+  /** Số kết quả; undefined khi đang tải lần đầu */
+  total?: number;
+}
+
+interface FilterPanelProps {
+  minPrice?: number;
+  maxPrice?: number;
+  onPrice: (min?: number, max?: number) => void;
+  /** Mức giá lọc nhanh admin đặt cho danh mục (CAT-06); trống thì dùng mức chung */
+  priceRanges?: PriceRange[];
+  /** P6: lọc theo sao (có onRating mới hiện nhóm "Đánh giá") */
+  minRating?: number;
+  onRating?: (min?: number) => void;
+  /** Các nhóm lọc thêm (hãng, thông số, nơi bán, tình trạng) */
+  children?: React.ReactNode;
+}
+
+/**
+ * Khung duyệt sản phẩm (UX-04) như Shopee, Lazada, Tiki: máy tính có cột bộ lọc bên trái, sản phẩm hiện ngay bên
+ * phải; điện thoại có nút "Lọc" mở bảng trượt. `sidebar = false` (trang shop đã có cột danh mục riêng): bộ lọc
+ * nằm ngang trên đầu danh sách ở máy tính.
+ */
+export function CatalogBrowse({
+  sidebar = true,
+  extraActive = 0,
+  onClearAll,
+  results,
+  className,
+  ...props
+}: SortBarProps &
+  FilterPanelProps & {
+    sidebar?: boolean;
+    /** Số bộ lọc đang chọn ngoài giá và sao (hãng, thông số…) */
+    extraActive?: number;
+    /** Bỏ mọi bộ lọc */
+    onClearAll: () => void;
+    results: React.ReactNode;
+    className?: string;
+  }) {
+  const { sort, sorts, onSort, total, ...filters } = props;
+  const active =
+    (filters.minPrice !== undefined || filters.maxPrice !== undefined ? 1 : 0) +
+    (filters.minRating !== undefined ? 1 : 0) +
+    extraActive;
+  return (
+    <div
+      className={cn(
+        sidebar && 'lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start lg:gap-4',
+        className,
+      )}
+    >
+      {sidebar && (
+        <aside
+          aria-label="Bộ lọc"
+          className="hidden rounded-2xl bg-card px-4 shadow-[0_1px_2px_rgba(15,26,61,0.04)] lg:sticky lg:top-[4.5rem] lg:block lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto"
+        >
+          <div className="flex items-center justify-between border-b border-ink/[0.06] py-3">
+            <h2 className="flex items-center gap-1.5 text-sm font-bold text-charcoal">
+              <IconFilter className="size-4 text-navy [stroke-width:2]" /> Bộ lọc
+            </h2>
+            {active > 0 && (
+              <button
+                type="button"
+                onClick={onClearAll}
+                className="text-[13px] font-medium text-navy hover:text-navy-900"
+              >
+                Xóa tất cả
+              </button>
+            )}
+          </div>
+          <FilterPanel {...filters} />
+        </aside>
+      )}
+      <div className="min-w-0">
+        {!sidebar && (
+          <div className="mb-4 hidden rounded-2xl bg-card px-4 shadow-[0_1px_2px_rgba(15,26,61,0.04)] lg:block">
+            <FilterPanel {...filters} horizontal />
+          </div>
+        )}
+        <SortBar
+          sort={sort}
+          sorts={sorts}
+          onSort={onSort}
+          total={total}
+          filterButton={
+            <MobileFilters active={active} total={total} onClearAll={onClearAll}>
+              <FilterPanel {...filters} />
+            </MobileFilters>
+          }
+        />
+        <div className="mt-4">{results}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Thanh sắp xếp trên đầu danh sách: chip ở máy tính, ô chọn kèm nút "Lọc" ở điện thoại */
+function SortBar({
   sort,
   sorts,
   onSort,
+  total,
+  filterButton,
+}: SortBarProps & { filterButton: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 rounded-2xl bg-card px-4 py-3 shadow-[0_1px_2px_rgba(15,26,61,0.04)]">
+      <span className="hidden shrink-0 text-[13px] text-ink/55 md:inline">Sắp xếp theo</span>
+      <div className="hidden flex-wrap gap-2 md:flex" role="radiogroup" aria-label="Sắp xếp">
+        {sorts.map((s) => (
+          <button
+            key={s}
+            type="button"
+            role="radio"
+            aria-checked={s === sort}
+            onClick={() => onSort(s)}
+            className={chipClass(s === sort, 'sm')}
+          >
+            {SORT_LABELS[s]}
+          </button>
+        ))}
+      </div>
+      <div className="md:hidden">
+        <Select value={sort} onValueChange={(v) => onSort(v as ProductSort)}>
+          <SelectTrigger size="sm" className="h-9 rounded-lg pl-3" aria-label="Sắp xếp">
+            <IconArrowsSort className="size-3.5 text-navy [stroke-width:2]" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {sorts.map((s) => (
+              <SelectItem key={s} value={s}>
+                {SORT_LABELS[s]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {filterButton}
+      <span className="ml-auto shrink-0 text-[13px] text-ink/55" aria-live="polite">
+        {total !== undefined && (
+          <>
+            <b className="font-semibold text-charcoal">{total.toLocaleString('vi-VN')}</b> sản phẩm
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Nút "Lọc" ở điện thoại và máy tính bảng: mở bảng trượt chứa đủ bộ lọc, chọn là áp ngay */
+function MobileFilters({
+  active,
+  total,
+  onClearAll,
+  children,
+}: {
+  active: number;
+  total?: number;
+  onClearAll: () => void;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        className={cn(
+          'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition lg:hidden',
+          active > 0 ? 'border-navy bg-champagne-50 text-navy' : 'border-ink/15 text-ink',
+        )}
+      >
+        <IconFilter className="size-4 [stroke-width:1.75]" />
+        Lọc
+        {active > 0 && (
+          <span className="flex size-5 items-center justify-center rounded-full bg-navy text-[11px] font-bold text-white">
+            {active}
+          </span>
+        )}
+      </SheetTrigger>
+      <SheetContent side="right" className="w-[88%] gap-0 bg-card p-0 sm:max-w-sm">
+        <SheetHeader className="border-b border-ink/[0.06] px-4 py-3.5">
+          <SheetTitle className="text-charcoal">Bộ lọc</SheetTitle>
+          <SheetDescription className="sr-only">
+            Chọn bộ lọc, danh sách cập nhật ngay.
+          </SheetDescription>
+        </SheetHeader>
+        <div className="flex-1 overflow-y-auto px-4">{children}</div>
+        <SheetFooter className="flex-row gap-2 border-t border-ink/[0.06] p-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 flex-1 rounded-lg"
+            disabled={active === 0}
+            onClick={onClearAll}
+          >
+            Đặt lại
+          </Button>
+          <Button type="button" className="h-10 flex-1 rounded-lg" onClick={() => setOpen(false)}>
+            {total !== undefined ? `Xem ${total.toLocaleString('vi-VN')} sản phẩm` : 'Xong'}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** Các nhóm lọc xếp dọc (cột trái, bảng trượt); `horizontal`: xếp ngang thành một hàng (trang shop) */
+function FilterPanel({
   minPrice,
   maxPrice,
   onPrice,
   priceRanges,
   minRating,
   onRating,
-  total,
-  className,
   children,
-}: {
-  /** Các hàng lọc thêm (trang tìm kiếm: hãng, nơi bán, tình trạng) */
-  children?: React.ReactNode;
-  sort: ProductSort;
-  /** Các cách sắp xếp cho chọn (trang tìm kiếm có thêm "Liên quan") */
-  sorts: ProductSort[];
-  onSort: (s: ProductSort) => void;
-  minPrice?: number;
-  maxPrice?: number;
-  onPrice: (min?: number, max?: number) => void;
-  /** Mức giá lọc nhanh admin đặt cho danh mục (CAT-06); trống thì dùng mức chung */
-  priceRanges?: PriceRange[];
-  /** P6: lọc theo sao (có onRating mới hiện hàng "Đánh giá") */
-  minRating?: number;
-  onRating?: (min?: number) => void;
-  /** Số kết quả; undefined khi đang tải lần đầu */
-  total?: number;
-  className?: string;
-}) {
+  horizontal,
+}: FilterPanelProps & { horizontal?: boolean }) {
   const hasPrice = minPrice !== undefined || maxPrice !== undefined;
   const ranges = priceRanges?.length ? priceRanges : DEFAULT_PRICE_RANGES;
   const presetIndex = hasPrice
@@ -293,103 +493,45 @@ export function CatalogToolbar({
   return (
     <div
       className={cn(
-        'rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)] divide-y divide-ink/[0.06] px-4',
-        className,
+        horizontal
+          ? 'flex flex-wrap gap-x-8 [&>*]:min-w-0 [&>*]:flex-1'
+          : 'divide-y divide-ink/[0.06]',
       )}
     >
-      <div className="flex items-center gap-3 py-3">
-        <span className={FILTER_LABEL}>Sắp xếp</span>
-        <div className="hidden flex-wrap gap-2 md:flex" role="radiogroup" aria-label="Sắp xếp">
-          {sorts.map((s) => (
-            <button
-              key={s}
-              type="button"
-              role="radio"
-              aria-checked={s === sort}
-              onClick={() => onSort(s)}
-              className={chipClass(s === sort, 'sm')}
-            >
-              {SORT_LABELS[s]}
-            </button>
-          ))}
-        </div>
-        <div className="md:hidden">
-          <Select value={sort} onValueChange={(v) => onSort(v as ProductSort)}>
-            <SelectTrigger size="sm" className="h-9 rounded-lg pl-3" aria-label="Sắp xếp">
-              <IconArrowsSort className="size-3.5 text-navy [stroke-width:2]" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {sorts.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {SORT_LABELS[s]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <span className="ml-auto shrink-0 text-[13px] text-ink/55" aria-live="polite">
-          {total !== undefined && (
-            <>
-              <b className="font-semibold text-charcoal">{total.toLocaleString('vi-VN')}</b> sản
-              phẩm
-            </>
-          )}
-        </span>
-      </div>
-
-      <div className="flex items-center gap-3 py-3">
-        <span className={FILTER_LABEL}>Mức giá</span>
-        <div className={FILTER_ROW}>
-          <button type="button" className={chipClass(!hasPrice, 'sm')} onClick={() => onPrice()}>
-            Tất cả
+      <FacetRow label="Mức giá">
+        <button type="button" className={chipClass(!hasPrice, 'sm')} onClick={() => onPrice()}>
+          Tất cả
+        </button>
+        {ranges.map((p, i) => (
+          <button
+            key={`${p.min ?? ''}-${p.max ?? ''}`}
+            type="button"
+            aria-pressed={i === presetIndex}
+            className={chipClass(i === presetIndex, 'sm')}
+            onClick={() => onPrice(p.min, p.max)}
+          >
+            {priceRangeLabel(p)}
           </button>
-          {ranges.map((p, i) => (
-            <button
-              key={`${p.min ?? ''}-${p.max ?? ''}`}
-              type="button"
-              aria-pressed={i === presetIndex}
-              className={chipClass(i === presetIndex, 'sm')}
-              onClick={() => onPrice(p.min, p.max)}
-            >
-              {priceRangeLabel(p)}
-            </button>
-          ))}
-          <CustomPrice
-            minPrice={minPrice}
-            maxPrice={maxPrice}
-            active={customActive}
-            onApply={onPrice}
-          />
-          {hasPrice && (
-            <button
-              type="button"
-              onClick={() => onPrice()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-medium text-navy transition hover:text-navy-900"
-            >
-              <IconX className="size-3.5 [stroke-width:2]" />
-              Bỏ lọc giá
-            </button>
-          )}
-        </div>
-      </div>
-
+        ))}
+        <CustomPrice
+          minPrice={minPrice}
+          maxPrice={maxPrice}
+          active={customActive}
+          onApply={onPrice}
+        />
+      </FacetRow>
       {onRating && <RatingFilterRow value={minRating} onChange={onRating} />}
       {children}
     </div>
   );
 }
 
-/** Một hàng lọc trong thanh công cụ: nhãn bên trái, các chip bên phải */
+/** Một nhóm lọc: tên ở trên, các chip xuống dòng bên dưới */
 export function FacetRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 py-3" role="group" aria-label={label}>
-      <span className={FILTER_LABEL}>{label}</span>
-      <div className={FILTER_ROW}>
-        {/* Điện thoại không có cột nhãn: tên bộ lọc đứng đầu hàng chip */}
-        <span className="shrink-0 text-[13px] text-ink/55 md:hidden">{label}</span>
-        {children}
-      </div>
+    <div className="py-3.5" role="group" aria-label={label}>
+      <p className={FILTER_TITLE}>{label}</p>
+      <div className={FILTER_CHIPS}>{children}</div>
     </div>
   );
 }
@@ -497,9 +639,9 @@ function RatingFilterRow({
   onChange: (min?: number) => void;
 }) {
   return (
-    <div className="flex items-center gap-3 py-3">
-      <span className={FILTER_LABEL}>Đánh giá</span>
-      <div className={FILTER_ROW}>
+    <div className="py-3.5" role="group" aria-label="Đánh giá">
+      <p className={FILTER_TITLE}>Đánh giá</p>
+      <div className={FILTER_CHIPS}>
         <button
           type="button"
           className={chipClass(value === undefined, 'sm')}

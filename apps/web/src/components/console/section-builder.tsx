@@ -97,7 +97,7 @@ export function SectionBuilder({
   crumbs: Array<{ label: string; to?: string }>;
   title: string;
   /** Câu dưới tiêu đề khi đã / chưa tùy chỉnh */
-  texts: { customized: string; original: string };
+  texts: { customized?: string; original: string };
   /** Trang công khai để mở xem */
   viewTo: string;
   /** Khóa dữ liệu của trang công khai, tải lại sau khi sửa */

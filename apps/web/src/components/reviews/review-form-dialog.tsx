@@ -120,11 +120,11 @@ export function ReviewFormDialog({
           <DialogTitle className="text-charcoal">
             {target?.mode === 'edit' ? 'Sửa đánh giá' : 'Đánh giá sản phẩm'}
           </DialogTitle>
-          <DialogDescription>
-            {target?.mode === 'edit'
-              ? 'Mỗi đánh giá chỉ sửa được một lần. Sau khi lưu, bạn không sửa thêm được nữa.'
-              : 'Chia sẻ cảm nhận để giúp người mua khác. Đánh giá hiện ngay trên trang sản phẩm.'}
-          </DialogDescription>
+          {target?.mode === 'edit' && (
+            <DialogDescription>
+              Mỗi đánh giá chỉ sửa được một lần. Sau khi lưu, bạn không sửa thêm được nữa.
+            </DialogDescription>
+          )}
         </DialogHeader>
 
         {info && (

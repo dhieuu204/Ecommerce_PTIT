@@ -42,11 +42,7 @@ export function AdminReportsPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader
-        crumbs={[{ label: 'Báo cáo' }]}
-        title="Báo cáo của sàn"
-        description="Vận hành và tài chính của toàn sàn theo khoảng ngày, giờ Việt Nam."
-      />
+      <PageHeader crumbs={[{ label: 'Báo cáo' }]} title="Báo cáo của sàn" />
       <ReportTabs
         tabs={[
           { value: 'van-hanh' as const, label: 'Vận hành', icon: IconChartLine },

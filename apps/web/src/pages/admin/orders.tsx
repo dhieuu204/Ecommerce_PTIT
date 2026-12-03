@@ -81,11 +81,7 @@ export function AdminOrdersPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader
-        crumbs={[{ label: 'Hỗ trợ' }, { label: 'Đơn hàng' }]}
-        title="Đơn hàng"
-        description="Tra cứu đơn của mọi người mua. Hủy đơn khi được người mua/shop nhờ (bắt buộc ghi lý do)."
-      />
+      <PageHeader crumbs={[{ label: 'Hỗ trợ' }, { label: 'Đơn hàng' }]} title="Đơn hàng" />
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]">
         <div className="flex flex-col gap-3 border-b px-4 pt-2 md:flex-row md:items-end md:justify-between md:px-5">
           <nav className="-mb-px flex gap-1 overflow-x-auto">

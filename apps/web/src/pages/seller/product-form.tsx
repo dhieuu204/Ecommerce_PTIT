@@ -588,11 +588,6 @@ function ProductEditor({
           { label: isEdit ? 'Sửa sản phẩm' : 'Thêm sản phẩm' },
         ]}
         title={isEdit ? 'Sửa sản phẩm' : 'Thêm sản phẩm mới'}
-        description={
-          isEdit
-            ? 'Sửa xong bấm Lưu. Tồn kho của biến thể đã có đổi bằng nút Điều chỉnh.'
-            : 'Điền đủ các mục có dấu *. Đăng xong là hàng lên sàn ngay.'
-        }
         actions={
           isEdit &&
           live && <EditActions product={live} shopActive={shop.data?.status === 'ACTIVE'} />

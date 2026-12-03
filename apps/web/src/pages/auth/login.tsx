@@ -150,7 +150,6 @@ export function LoginPage() {
           </Link>
         </>
       }
-      footer="Email Google trùng với tài khoản đã có thì hai cách đăng nhập được gộp làm một."
     >
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {lockLeft > 0 && (

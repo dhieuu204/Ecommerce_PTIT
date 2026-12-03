@@ -15,6 +15,8 @@ export interface SiteContents {
   };
   footer: { columns: Array<{ title: string; items: Array<{ label: string; link: string }> }> };
   theme: { primary: string };
+  /** Tên trợ lý AI và câu hỏi gợi ý (HC-01, HC-02) */
+  assistant: { name: string; samples: string[]; productSamples: string[] };
 }
 
 /** Dùng trong lúc chưa tải được lần nào */
@@ -23,6 +25,7 @@ const FALLBACK: SiteContents = {
   contact: { hotline: null, email: null, address: null, hours: null, socials: [] },
   footer: { columns: [] },
   theme: { primary: DEFAULT_PRIMARY },
+  assistant: { name: 'Trợ lý HK', samples: [], productSamples: [] },
 };
 
 export const SITE_KEY = ['site'] as const;
@@ -41,7 +44,9 @@ function remembered(): SiteContents | undefined {
 export function useSite(): SiteContents {
   const q = useQuery({
     queryKey: SITE_KEY,
-    queryFn: () => api<SiteContents>(`${API.market}/site`),
+    // Máy chủ bản cũ thiếu mục mới (ví dụ assistant) thì lấy giá trị dự phòng, không vỡ trang
+    queryFn: () =>
+      api<Partial<SiteContents>>(`${API.market}/site`).then((site) => ({ ...FALLBACK, ...site })),
     staleTime: 5 * 60_000,
     initialData: remembered,
     // Bản nhớ lần trước luôn được tải lại

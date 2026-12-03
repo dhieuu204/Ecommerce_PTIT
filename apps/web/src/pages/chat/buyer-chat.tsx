@@ -1,7 +1,9 @@
 import { ChatScreen } from '@/components/chat/chat-screen';
+import { useTitle } from '@/hooks/use-site';
 
 /** /tin-nhan, /tin-nhan/:conversationId: người mua chat với các shop (MSG-01) */
 export function BuyerChatPage() {
+  useTitle('Tin nhắn');
   return (
     <div className="mx-auto max-w-7xl px-0 py-0 sm:px-4 sm:py-6">
       <ChatScreen

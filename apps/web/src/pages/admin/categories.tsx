@@ -114,7 +114,6 @@ export function CategoriesPage() {
       <PageHeader
         crumbs={[{ label: 'Kiểm duyệt' }, { label: 'Danh mục' }]}
         title="Danh mục sản phẩm"
-        description="Cây 2 cấp: sản phẩm gắn vào danh mục cấp 2. Số nhỏ ở cột Thứ tự đứng trước."
         actions={
           <Button
             className="h-10 rounded-lg px-5"

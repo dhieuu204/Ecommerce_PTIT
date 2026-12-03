@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { useTitle } from '@/hooks/use-site';
 
 /** Chỉ cho quay về đường dẫn trong web (bắt đầu bằng "/", không phải "//"), giống user-service */
 export function safeReturnTo(value: string | null | undefined): string {
@@ -27,6 +28,7 @@ export function AuthCard({
   footer?: React.ReactNode;
   wide?: boolean;
 }) {
+  useTitle(title);
   return (
     <div className="px-4 py-8 md:py-14">
       <div

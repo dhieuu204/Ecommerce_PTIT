@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMyShop } from '@/hooks/use-my-shop';
 import { usePaymentConfig } from '@/hooks/use-public-config';
-import { useSite } from '@/hooks/use-site';
+import { useSite, useTitle } from '@/hooks/use-site';
 import { ratePercent } from '@/lib/affiliate-types';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { MyShop } from '@/lib/types';
@@ -35,6 +35,7 @@ import { describeChange, ShopLogo, ShopSummary } from './shop-parts';
  * SUSPENDED: admin đình chỉ (P2): lý do + vẫn vào Kênh người bán để sửa hàng.
  */
 export function MyShopPage() {
+  useTitle('Shop của tôi');
   const shop = useMyShop();
 
   if (shop.isPending) {
@@ -231,10 +232,7 @@ function InviteCard() {
           ))}
         </div>
       </section>
-      <AccountCard
-        title="Chuẩn bị trước khi nộp"
-        description="Hồ sơ gồm 3 phần, điền trên một trang."
-      >
+      <AccountCard title="Chuẩn bị trước khi nộp">
         <ul className="grid gap-3 sm:grid-cols-2">
           {prepare.map((t) => (
             <li key={t} className="flex items-start gap-3 text-sm text-ink">
@@ -255,7 +253,7 @@ function PendingCard({ data }: { data: MyShop }) {
   const app = data.application;
   return (
     <div className="space-y-6">
-      <AccountCard title="Shop của tôi" description="Theo dõi hồ sơ mở shop của bạn.">
+      <AccountCard title="Shop của tôi">
         <div className="space-y-7">
           <Progress current={1} />
           <StatusPanel
@@ -285,7 +283,6 @@ function PendingCard({ data }: { data: MyShop }) {
                 Phiên bản {app.version} · nộp lúc {formatDateTime(app.submittedAt)}
               </p>
             )}
-            <p>Kết quả hiện ngay tại trang này.</p>
           </StatusPanel>
         </div>
       </AccountCard>
@@ -302,7 +299,7 @@ function RejectedCard({ data }: { data: MyShop }) {
   const app = data.application;
   return (
     <div className="space-y-6">
-      <AccountCard title="Shop của tôi" description="Theo dõi hồ sơ mở shop của bạn.">
+      <AccountCard title="Shop của tôi">
         <div className="space-y-7">
           <Progress current={1} failed />
           <StatusPanel

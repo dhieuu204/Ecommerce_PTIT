@@ -102,7 +102,6 @@ export function AnnouncementsPage() {
       <PageHeader
         crumbs={[{ label: 'Hệ thống' }, { label: 'Thông báo gửi nhóm' }]}
         title="Thông báo gửi nhóm"
-        description="Tin hiện ở chuông thông báo của người nhận."
       />
       <form
         noValidate

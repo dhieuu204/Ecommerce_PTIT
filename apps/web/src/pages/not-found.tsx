@@ -1,7 +1,9 @@
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { useTitle } from '@/hooks/use-site';
 
 export function NotFoundPage() {
+  useTitle('Không tìm thấy trang');
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center px-4 py-24 text-center">
       <div className="text-6xl font-bold text-navy">404</div>

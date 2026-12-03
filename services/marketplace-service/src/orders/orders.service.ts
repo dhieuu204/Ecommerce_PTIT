@@ -318,6 +318,33 @@ export class OrdersService {
    * Tìm đơn của người mua (ORD-08): mã đơn tổng/đơn con (bắt đầu bằng), tên shop hoặc tên sản phẩm (chứa,
    * không phân biệt dấu). Trả tối đa 1.000 đơn khớp, phân trang ở bước sau.
    */
+  /**
+   * Tìm đơn của shop (UX-12): mã đơn con, mã đơn tổng, mã vận đơn GHN theo phần đầu; tên người mua, tên người
+   * nhận, tên sản phẩm theo chữ có trong tên, không phân biệt dấu.
+   */
+  private async searchShopOrders(shopId: string, text: string): Promise<string[]> {
+    const esc = (s: string) => s.replace(/[\\%_]/g, '\\$&');
+    const code = `${esc(text.toUpperCase())}%`;
+    const words = `%${esc(text.toLowerCase())}%`;
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT so.id FROM shop_orders so
+      JOIN orders o ON o.id = so.order_id
+      WHERE so.shop_id = ${shopId}::uuid AND (
+        so.code LIKE ${code} OR o.code LIKE ${code}
+        OR f_unaccent(lower(o.buyer_name)) LIKE f_unaccent(${words})
+        OR f_unaccent(lower(o.receiver_name)) LIKE f_unaccent(${words})
+        OR EXISTS (
+          SELECT 1 FROM order_items oi
+          WHERE oi.shop_order_id = so.id AND f_unaccent(lower(oi.product_name)) LIKE f_unaccent(${words})
+        )
+        OR EXISTS (
+          SELECT 1 FROM shipments s WHERE s.shop_order_id = so.id AND upper(s.ghn_code) LIKE ${code}
+        )
+      )
+      LIMIT 1000`;
+    return rows.map((r) => r.id);
+  }
+
   private async searchBuyerOrders(userId: string, text: string): Promise<string[]> {
     const esc = (s: string) => s.replace(/[\\%_]/g, '\\$&');
     const code = `${esc(text.toUpperCase())}%`;
@@ -485,7 +512,7 @@ export class OrdersService {
     const shop = await requireSellerShop(this.prisma, userId);
     const where: Prisma.ShopOrderWhereInput = { shopId: shop.id };
     if (q.status) where.status = q.status;
-    if (q.q) where.OR = [{ code: { startsWith: q.q.toUpperCase() } }];
+    if (q.q) where.id = { in: await this.searchShopOrders(shop.id, q.q) };
     const [rows, total, grouped] = await Promise.all([
       this.prisma.shopOrder.findMany({
         where,

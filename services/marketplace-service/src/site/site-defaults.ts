@@ -1,4 +1,4 @@
-import type { BrandDto, ContactDto, FooterDto, ThemeDto } from './dto/site.dto';
+import type { AssistantDto, BrandDto, ContactDto, FooterDto, ThemeDto } from './dto/site.dto';
 
 export interface SiteContents {
   brand: { name: string; logoUrl: string | null };
@@ -11,11 +11,13 @@ export interface SiteContents {
   };
   footer: { columns: Array<{ title: string; items: Array<{ label: string; link: string }> }> };
   theme: { primary: string };
+  /** Tên trợ lý AI và câu hỏi gợi ý (chung và khi đang xem một sản phẩm) */
+  assistant: { name: string; samples: string[]; productSamples: string[] };
 }
 
 export type SiteKey = keyof SiteContents;
-export const SITE_KEYS: SiteKey[] = ['brand', 'contact', 'footer', 'theme'];
-export type SiteDto = BrandDto | ContactDto | FooterDto | ThemeDto;
+export const SITE_KEYS: SiteKey[] = ['brand', 'contact', 'footer', 'theme', 'assistant'];
+export type SiteDto = BrandDto | ContactDto | FooterDto | ThemeDto | AssistantDto;
 
 /** Thông tin sàn khi admin chưa đặt */
 export const SITE_DEFAULTS: SiteContents = {
@@ -38,7 +40,7 @@ export const SITE_DEFAULTS: SiteContents = {
           { label: 'Tài khoản của tôi', link: '/tai-khoan/ho-so' },
           { label: 'Đơn mua', link: '/tai-khoan/don-mua' },
           { label: 'Giỏ hàng', link: '/gio-hang' },
-          { label: 'Quên mật khẩu', link: '/quen-mat-khau' },
+          { label: 'Kho voucher', link: '/tai-khoan/kho-voucher' },
         ],
       },
       {
@@ -60,6 +62,21 @@ export const SITE_DEFAULTS: SiteContents = {
     ],
   },
   theme: { primary: '#ee4d2d' },
+  assistant: {
+    name: 'Trợ lý HK',
+    samples: [
+      'Điện thoại dưới 10 triệu chụp ảnh đẹp',
+      'Laptop cho sinh viên IT tầm 20 triệu',
+      'Tai nghe chống ồn nào đáng mua?',
+      'Đơn hàng của tôi tới đâu rồi?',
+    ],
+    productSamples: [
+      'Máy này có đáng mua không?',
+      'Máy này có những phiên bản nào?',
+      'Shop nào bán máy này rẻ nhất?',
+      'Có máy nào tương tự mà rẻ hơn không?',
+    ],
+  },
 };
 
 /** Độ tương phản giữa một màu và chữ trắng (WCAG); chữ trên nền màu chủ đạo là chữ trắng */

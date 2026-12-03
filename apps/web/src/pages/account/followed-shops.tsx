@@ -13,11 +13,13 @@ import { API, api } from '@/lib/api';
 import type { FollowedShop } from '@/lib/engagement-types';
 import { formatDate } from '@/lib/format';
 import type { Page } from '@/lib/types';
+import { useTitle } from '@/hooks/use-site';
 
 const PAGE_SIZE = 12;
 
 /** Tài khoản › Shop đang theo dõi (ENG-03): mới theo dõi trước, bỏ theo dõi ngay tại đây */
 export function FollowedShopsPage() {
+  useTitle('Shop đang theo dõi');
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get('page')) || 1);
   const qc = useQueryClient();
@@ -44,9 +46,6 @@ export function FollowedShopsPage() {
     <div className="space-y-4">
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)] px-4 py-4 md:px-5">
         <h1 className="text-lg font-semibold text-charcoal">Shop đang theo dõi</h1>
-        <p className="mt-1 text-sm text-ink/60">
-          Theo dõi shop ở trang shop để quay lại nhanh khi cần mua tiếp.
-        </p>
       </div>
 
       {list.isPending ? (

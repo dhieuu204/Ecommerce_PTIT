@@ -427,9 +427,10 @@ function MobileDrawer({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label="Tất cả danh mục"
-        className="flex w-16 shrink-0 flex-col items-center gap-1 text-[11px] font-medium text-navy outline-none"
+        className="group flex w-16 shrink-0 flex-col items-center gap-1 text-[11px] font-medium text-ink outline-none data-[state=open]:text-navy"
       >
-        <span className="flex size-10 items-center justify-center rounded-2xl bg-navy text-white">
+        {/* Màu trung tính, chỉ cam khi bảng danh mục đang mở, để không lẫn với danh mục đang xem */}
+        <span className="flex size-10 items-center justify-center rounded-2xl bg-mist text-ink transition group-data-[state=open]:bg-navy group-data-[state=open]:text-white">
           <IconList className="size-5" />
         </span>
         Tất cả
