@@ -5,6 +5,6 @@ namespace: san
 resources:
   - seed-demo.yaml
 images:
-  - { name: ghcr.io/dhieuu204/hkshop-user-service, newTag: 40e9fcd }
-  - { name: ghcr.io/dhieuu204/hkshop-approval-service, newTag: 40e9fcd }
-  - { name: ghcr.io/dhieuu204/hkshop-marketplace-service, newTag: 40e9fcd }
+  - { name: ghcr.io/dhieuu204/hkshop-user-service, newTag: dc9c5c9 }
+  - { name: ghcr.io/dhieuu204/hkshop-approval-service, newTag: dc9c5c9 }
+  - { name: ghcr.io/dhieuu204/hkshop-marketplace-service, newTag: dc9c5c9 }

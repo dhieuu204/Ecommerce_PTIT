@@ -317,3 +317,9 @@ Mẫu một mục:
 - Khác các đợt trước: `add_admin_tools` đổi kiểu cột `returns.reason` và thêm cột bắt buộc `reason_label`. Trong lúc thay pod, pod marketplace bản cũ không tạo được yêu cầu trả hàng (vài chục giây). Quay lại image cũ thì chức năng này cũng hỏng, phải khôi phục database từ bản sao lưu.
 - approval-service bản mới gọi `GET /reasons` và `/admin/products` của marketplace, nên để marketplace cập nhật xong trước hoặc cùng lúc.
 - Không có khóa Secret mới. `MARKETPLACE_API_URL` và `USER_API_URL` đã có trong ConfigMap `app-config`.
+
+### 03/12/2026: Đổi tag sang `dc9c5c9` (rà soát trải nghiệm, tài liệu 19)
+
+- CI cho `dc9c5c9` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `7a22b48` sang `dc9c5c9`. Lần cập nhật tới gồm banner, cả 6 đợt và đợt rà soát giao diện (bộ lọc cột trái, tên trợ lý do admin đặt, người bán tìm đơn theo tên).
+- Đổi luôn tag của Job nạp dữ liệu demo (`infra/k8s/jobs/kustomization.yaml`) từ `40e9fcd` sang `dc9c5c9`: image cũ chưa có bộ voucher mới của đợt 5 và Flash Sale theo khung giờ hiện tại, chạy lại seed bằng image cũ sẽ không ra mã mới.
+- Không có migration mới so với `7a22b48`, không có khóa Secret mới. Tên trợ lý lưu trong bảng `site_contents` có sẵn.
