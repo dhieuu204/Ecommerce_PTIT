@@ -1,0 +1,63 @@
+/**
+ * Kiểm quyền giao diện (giống apps/web/src/components/guards.tsx). Chỉ để ẩn màn hình;
+ * backend vẫn tự kiểm quyền từng API.
+ */
+import { router } from 'expo-router';
+import type { ReactNode } from 'react';
+import { useMyShop } from '@/hooks/use-my-shop';
+import { hasAnyPermission, useSession } from '@/lib/auth';
+import type { Permission } from '@/lib/types';
+import { Button, EmptyState, Loading } from './ui';
+
+/** Màn hình cần đăng nhập: chưa đăng nhập thì hiện lời mời đăng nhập */
+export function RequireAuth({ children }: { children: ReactNode }) {
+  const session = useSession();
+  if (session.status === 'loading') return <Loading />;
+  if (session.status === 'guest') {
+    return (
+      <EmptyState
+        icon="person-circle-outline"
+        title="Bạn chưa đăng nhập"
+        description="Đăng nhập để dùng chức năng này."
+        action={<Button title="Đăng nhập" onPress={() => router.push('/login')} />}
+      />
+    );
+  }
+  return <>{children}</>;
+}
+
+/** Kênh người bán: chỉ khi shop đang hoạt động hoặc bị đình chỉ (vẫn vào sửa hàng được, quyết định P2) */
+export function RequireActiveShop({ children }: { children: ReactNode }) {
+  const shop = useMyShop();
+  if (shop.isPending) return <Loading />;
+  const status = shop.data?.status;
+  if (status !== 'ACTIVE' && status !== 'SUSPENDED') {
+    return (
+      <EmptyState
+        icon="storefront-outline"
+        title="Bạn chưa có shop đang hoạt động"
+        description="Đăng ký mở shop và chờ quản trị viên duyệt để vào Kênh người bán."
+        action={<Button title="Shop của tôi" onPress={() => router.replace('/account/my-shop')} />}
+      />
+    );
+  }
+  return <>{children}</>;
+}
+
+/** Khu quản trị: cần ít nhất một bộ quyền trong `any` (mặc định: là admin) */
+export function RequirePermission({ any, children }: { any?: Permission[]; children: ReactNode }) {
+  const session = useSession();
+  if (session.status === 'loading') return <Loading />;
+  const perms = session.status === 'user' ? session.user.permissions : [];
+  const ok = any ? hasAnyPermission(perms, any) : perms.length > 0;
+  if (!ok) {
+    return (
+      <EmptyState
+        icon="lock-closed-outline"
+        title="Bạn không có quyền xem mục này"
+        action={<Button title="Về trang chủ" variant="outline" onPress={() => router.replace('/')} />}
+      />
+    );
+  }
+  return <>{children}</>;
+}

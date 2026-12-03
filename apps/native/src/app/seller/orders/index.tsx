@@ -1,0 +1,162 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { FlatList, View } from 'react-native';
+import { Badge, Card, EmptyState, ErrorState, Field, Ionicons, Loading, Row, T, Tabs } from '@/components/ui';
+import {
+  ProductThumb,
+  RefundBadge,
+  SELLER_ORDERS_KEY,
+  ShopOrderStatusBadge,
+  timeLeft,
+} from '@/features/seller/shared';
+import { API } from '@/lib/api';
+import { formatDateTime, formatMoney } from '@/lib/format';
+import type { SellerOrder, SellerOrderPage, ShopOrderStatus } from '@/lib/order-types';
+import { usePagedList } from '@/lib/paging';
+import { colors } from '@/theme';
+
+type Tab = ShopOrderStatus | 'ALL';
+/** `rare` = chỉ hiện khi có đơn hoặc đang chọn (đỡ rối thanh tab) */
+const TABS: Array<{ value: Tab; label: string; rare?: boolean }> = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: 'TO_CONFIRM', label: 'Chờ xác nhận' },
+  { value: 'CONFIRMED', label: 'Chờ lấy hàng' },
+  { value: 'CANCEL_REQUESTED', label: 'Yêu cầu hủy', rare: true },
+  { value: 'SHIPPING', label: 'Đang giao' },
+  { value: 'DELIVERED', label: 'Đã giao' },
+  { value: 'COMPLETED', label: 'Hoàn tất' },
+  { value: 'RETURNING', label: 'Đang hoàn', rare: true },
+  { value: 'RETURNED', label: 'Chờ nhận hàng hoàn', rare: true },
+  { value: 'FAILED', label: 'Giao thất bại', rare: true },
+  { value: 'INCIDENT', label: 'Sự cố', rare: true },
+  { value: 'INCIDENT_RESOLVED', label: 'Đã xử lý sự cố', rare: true },
+  { value: 'PENDING', label: 'Chờ thanh toán / duyệt' },
+  { value: 'CANCELLED', label: 'Đã hủy' },
+];
+
+/** Việc shop cần làm ở đơn này */
+const NEXT_ACTION: Partial<Record<ShopOrderStatus, string>> = {
+  TO_CONFIRM: 'Xác nhận đơn',
+  CANCEL_REQUESTED: 'Trả lời yêu cầu',
+  RETURNED: 'Nhận hàng hoàn',
+};
+
+/** Kênh người bán › Đơn hàng (ORD-02, ORD-03): đơn con của shop theo trạng thái */
+export default function SellerOrdersScreen() {
+  // ?status= mở sẵn một trạng thái (ô "Việc cần làm" ở trang đầu Kênh người bán)
+  const params = useLocalSearchParams<{ status?: Tab }>();
+  const [status, setStatus] = useState<Tab>(
+    TABS.some((t) => t.value === params.status) ? (params.status as Tab) : 'ALL',
+  );
+  const [search, setSearch] = useState('');
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setQ(search.trim()), 400);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const list = usePagedList<SellerOrder>([...SELLER_ORDERS_KEY, 'list'], `${API.market}/shops/me/orders`, {
+    status: status === 'ALL' ? undefined : status,
+    q,
+  });
+  const counts = (list.data?.pages[0] as SellerOrderPage | undefined)?.counts;
+  const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined;
+  const tabs = TABS.filter((t) => !t.rare || t.value === status || !!counts?.[t.value as ShopOrderStatus]).map(
+    (t) => ({ value: t.value, label: t.label, count: t.value === 'ALL' ? total : counts?.[t.value] }),
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Stack.Screen options={{ title: 'Đơn hàng' }} />
+      <Tabs value={status} onChange={setStatus} options={tabs} />
+      <View style={{ padding: 12, backgroundColor: '#fff' }}>
+        <Field placeholder="Tìm mã đơn…" value={search} onChangeText={setSearch} autoCapitalize="characters" />
+      </View>
+      {list.isPending ? (
+        <Loading />
+      ) : list.isError ? (
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+      ) : (
+        <FlatList
+          data={list.items}
+          keyExtractor={(o) => o.id}
+          contentContainerStyle={{ padding: 12, gap: 10, flexGrow: 1 }}
+          onEndReached={list.loadMore}
+          refreshing={list.isRefetching && !list.isFetchingNextPage}
+          onRefresh={() => void list.refetch()}
+          ListEmptyComponent={
+            <EmptyState
+              icon="clipboard-outline"
+              title={q ? 'Không có đơn khớp mã này' : 'Chưa có đơn nào ở mục này'}
+              description="Đơn mới sẽ hiện ở tab Chờ xác nhận khi người mua đã thanh toán hoặc chọn COD."
+            />
+          }
+          renderItem={({ item }) => <OrderCard order={item} />}
+        />
+      )}
+    </View>
+  );
+}
+
+function OrderCard({ order }: { order: SellerOrder }) {
+  const first = order.items[0];
+  const more = order.items.length - 1;
+  // Hạn đang đếm: xác nhận (Chờ xác nhận) hoặc bàn giao cho GHN (Chờ lấy hàng)
+  const deadline =
+    order.status === 'TO_CONFIRM' ? order.confirmBefore : order.status === 'CONFIRMED' ? order.handoverBefore : null;
+  const hoursLeft = deadline ? (new Date(deadline).getTime() - Date.now()) / 3_600_000 : null;
+  const action = NEXT_ACTION[order.status];
+  return (
+    <Card onPress={() => router.push(`/seller/orders/${order.id}`)} style={{ gap: 10 }}>
+      <Row between wrap gap={6}>
+        <T variant="caption" style={{ flex: 1 }} numberOfLines={1}>
+          <T variant="caption" bold color={colors.text}>
+            {order.code}
+          </T>{' '}
+          · {order.buyerName} · {formatDateTime(order.createdAt)}
+        </T>
+        {order.paymentMethod === 'COD' ? <Badge label="COD" tone="warning" /> : null}
+      </Row>
+      {deadline && hoursLeft !== null ? (
+        <Row gap={4}>
+          <Ionicons name="time-outline" size={14} color={hoursLeft < 6 ? colors.danger : colors.muted} />
+          <T variant="caption" bold={hoursLeft < 6} color={hoursLeft < 6 ? colors.danger : undefined}>
+            Còn {hoursLeft <= 0 ? '0 giờ' : timeLeft(deadline)}
+          </T>
+        </Row>
+      ) : null}
+      <Row gap={10}>
+        <ProductThumb url={first?.image ?? null} size={60} />
+        <View style={{ flex: 1 }}>
+          <T numberOfLines={2}>{first?.productName}</T>
+          <T variant="caption">
+            {first?.variantName ? `${first.variantName} · ` : ''}Số lượng: {first?.quantity}
+            {more > 0 ? ` · và ${more} sản phẩm khác` : ''}
+          </T>
+        </View>
+      </Row>
+      <Row between>
+        <T variant="caption">Tiền hàng</T>
+        <T>{formatMoney(order.subtotal - order.shopDiscount)}</T>
+      </Row>
+      <Row between>
+        <T variant="caption">Dự kiến nhận</T>
+        <T bold color={colors.primary}>
+          {order.sellerAmount !== null ? formatMoney(order.sellerAmount) : '—'}
+        </T>
+      </Row>
+      <Row between wrap gap={6}>
+        <Row gap={6} wrap>
+          <ShopOrderStatusBadge status={order.status} paid={order.paymentStatus !== 'UNPAID'} />
+          <RefundBadge status={order.refundStatus} />
+        </Row>
+        <Row gap={2}>
+          <T bold={!!action} color={action ? colors.primary : colors.muted}>
+            {action ?? 'Xem chi tiết'}
+          </T>
+          <Ionicons name="chevron-forward" size={16} color={action ? colors.primary : colors.muted} />
+        </Row>
+      </Row>
+    </Card>
+  );
+}
