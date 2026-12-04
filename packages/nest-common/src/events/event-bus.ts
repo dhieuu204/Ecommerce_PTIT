@@ -35,6 +35,21 @@ export type EventHandler<T extends EventType, Tx> = (
 /** Thử lại sau 10 giây, 1 phút, 5 phút; vẫn lỗi thì chuyển vào hàng đợi lỗi (.dlq). */
 const RETRY_DELAYS_MS = [10_000, 60_000, 300_000];
 const RETRY_HEADER = 'x-san-retry';
+/** Gửi lại tối đa bấy nhiêu tin hàng lỗi mỗi lần bấm */
+const MAX_REPLAY = 1000;
+
+/** Số tin trong 3 hàng của một loại sự kiện service nhận */
+export interface QueueStatus {
+  event: string;
+  /** Chờ xử lý */
+  ready: number;
+  /** Số bản service đang nhận hàng này */
+  consumers: number;
+  /** Lỗi, đang chờ thử lại (10 giây, 1 phút, 5 phút) */
+  retry: number;
+  /** Thử 3 lần vẫn lỗi, nằm ở hàng lỗi .dlq chờ người xử lý */
+  failed: number;
+}
 
 type BusDb = OutboxRelayDb & TransactionRunner<InboxDb>;
 
@@ -181,6 +196,87 @@ export class EventBus implements OnApplicationBootstrap, BeforeApplicationShutdo
       this.logger.error(`Gửi outbox lỗi: ${(e as Error).message}`);
     } finally {
       this.relayRunning = false;
+    }
+  }
+
+  // ----- Tình trạng và gửi lại hàng lỗi (trang Sức khỏe hệ thống, tài liệu 22) -----
+
+  /** Đang kết nối RabbitMQ (có kênh để gửi và nhận) */
+  get connected(): boolean {
+    return Boolean(this.channel);
+  }
+
+  /** Các loại sự kiện service này nhận */
+  get subscribedTypes(): string[] {
+    return [...this.handlers.keys()].sort();
+  }
+
+  /**
+   * Số tin đang nằm trong 3 hàng của mỗi loại sự kiện service này nhận: chờ xử lý, chờ thử lại, hàng lỗi.
+   * Dùng kênh riêng mở rồi đóng ngay, để lỗi (nếu có) không làm đứt kênh đang nhận tin.
+   */
+  async queueStatus(): Promise<QueueStatus[]> {
+    const connection = this.connection;
+    if (!connection) throw new Error('Chưa kết nối RabbitMQ.');
+    const channel = await connection.createChannel();
+    channel.on('error', () => undefined);
+    try {
+      const rows: QueueStatus[] = [];
+      for (const type of this.subscribedTypes) {
+        const queue = `${this.service}.${type}`;
+        const [main, retry, failed] = await Promise.all(
+          [queue, `${queue}.retry`, `${queue}.dlq`].map((q) => channel.checkQueue(q)),
+        );
+        rows.push({
+          event: type,
+          ready: main!.messageCount,
+          consumers: main!.consumerCount,
+          retry: retry!.messageCount,
+          failed: failed!.messageCount,
+        });
+      }
+      return rows;
+    } finally {
+      await channel.close().catch(() => undefined);
+    }
+  }
+
+  /**
+   * Đưa tin trong hàng lỗi (.dlq) về hàng chính để xử lý lại (sau khi đã sửa nguyên nhân). Bỏ đếm số lần thử
+   * để tin được thử lại đủ 3 lần. An toàn khi bấm nhiều lần: inbox bỏ qua sự kiện đã xử lý xong.
+   * `type` bỏ trống = mọi loại sự kiện. Mỗi lần tối đa MAX_REPLAY tin.
+   * Chỉ chuyển số tin có trong hàng lỗi lúc bắt đầu: tin vẫn lỗi (nhất là tin không đọc được, quay lại .dlq
+   * ngay) không bị chuyển vòng vòng tới hết giới hạn.
+   */
+  async replayFailed(type?: string): Promise<number> {
+    const connection = this.connection;
+    if (!connection) throw new Error('Chưa kết nối RabbitMQ.');
+    const types = type ? this.subscribedTypes.filter((t) => t === type) : this.subscribedTypes;
+    const channel = await connection.createConfirmChannel();
+    channel.on('error', () => undefined);
+    let replayed = 0;
+    try {
+      for (const t of types) {
+        const queue = `${this.service}.${t}`;
+        const { messageCount } = await channel.checkQueue(`${queue}.dlq`);
+        const limit = Math.min(MAX_REPLAY, replayed + messageCount);
+        while (replayed < limit) {
+          const msg = await channel.get(`${queue}.dlq`, { noAck: false });
+          if (!msg) break;
+          channel.sendToQueue(queue, msg.content, {
+            persistent: true,
+            contentType: msg.properties.contentType as string | undefined,
+            messageId: msg.properties.messageId as string | undefined,
+          });
+          await channel.waitForConfirms();
+          channel.ack(msg);
+          replayed++;
+        }
+      }
+      if (replayed > 0) this.logger.log(`Đã gửi lại ${replayed} tin từ hàng lỗi.`);
+      return replayed;
+    } finally {
+      await channel.close().catch(() => undefined);
     }
   }
 

@@ -1,0 +1,60 @@
+# Giới hạn số yêu cầu theo IP cho các đường nhạy cảm của tài khoản (tài liệu 24). Các trang khác không giới hạn.
+# IP thật của khách lấy từ header CF-Connecting-IP do Cloudflare gắn (ServiceLB đổi IP nguồn nên Traefik không
+# tự thấy IP khách). Tường lửa Google Cloud chỉ nhận cổng 80/443 từ Cloudflare, nên không ai giả được header này
+# và mọi yêu cầu đều có nó.
+#
+# Chỉ áp cho yêu cầu CÓ header CF-Connecting-IP: trước khi bật Cloudflare, mọi khách sẽ chung một bộ đếm (Traefik
+# gom các yêu cầu thiếu header vào một nhóm) nên chưa giới hạn gì, sàn chạy như cũ.
+# Quá mức: Traefik trả 429, web hiện "Bạn thao tác quá nhanh...".
+#
+#   Đăng nhập: mỗi IP 20 lần/phút, dồn tối đa 300 (bài thử tải đăng nhập 200 tài khoản từ một máy).
+#   Đăng ký, xác minh email, gửi lại mã, quên/đặt lại mật khẩu: mỗi IP 5 lần/phút, dồn tối đa 10.
+# Mỗi bản Traefik (2 bản) đếm riêng, nên mức thật tối đa gấp đôi. Ứng dụng vẫn còn lớp riêng: khóa tài khoản
+# 15 phút sau 5 lần sai mật khẩu, giới hạn gửi mã email.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: auth-login-limit
+spec:
+  rateLimit:
+    average: 20
+    period: 1m
+    burst: 300
+    sourceCriterion:
+      requestHeaderName: CF-Connecting-IP
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: auth-strict-limit
+spec:
+  rateLimit:
+    average: 5
+    period: 1m
+    burst: 10
+    sourceCriterion:
+      requestHeaderName: CF-Connecting-IP
+---
+# Luật dài hơn nên Traefik ưu tiên hơn "/" của Ingress san; vẫn đi qua web như mọi API khác. Chỉ cổng HTTPS
+# (HTTP đã bị Ingress san chuyển sang HTTPS). Dùng lại chứng chỉ hktech-space-tls của Ingress san.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: auth-rate-limit
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`hktech.space`) && Path(`/api/user/v1/auth/login`) && HeaderRegexp(`CF-Connecting-IP`, `.+`)
+      kind: Rule
+      middlewares: [{ name: auth-login-limit }]
+      services: [{ name: web, port: 80 }]
+    - match: >-
+        Host(`hktech.space`) && HeaderRegexp(`CF-Connecting-IP`, `.+`) &&
+        (Path(`/api/user/v1/auth/register`) || Path(`/api/user/v1/auth/verify-email`) ||
+        Path(`/api/user/v1/auth/resend-verification`) || Path(`/api/user/v1/auth/forgot-password`) ||
+        Path(`/api/user/v1/auth/reset-password`))
+      kind: Rule
+      middlewares: [{ name: auth-strict-limit }]
+      services: [{ name: web, port: 80 }]
+  tls:
+    secretName: hktech-space-tls

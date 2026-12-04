@@ -1,0 +1,174 @@
+# PostgreSQL 16 chạy 2 bản bằng CloudNativePG (tài liệu 21): bản chính ưu tiên ở san-data, bản phụ ở san-worker-1,
+# sao chép đồng bộ. Bản chính chết thì operator nâng bản phụ lên làm bản chính sau khoảng 15–30 giây; Service
+# pg-rw luôn trỏ vào bản chính nên 4 service không phải đổi gì. Cài operator trước (một lần, xem README):
+#   kubectl apply --server-side -f https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-1.30/releases/cnpg-1.30.2.yaml
+# Mật khẩu: Secret pg-superuser và pg-<service> (data/pg-secrets.sh lấy từ Secret postgres có sẵn).
+#
+# Ổ dữ liệu: ổ cục bộ của từng máy (PersistentVolume khai báo sẵn bên dưới, mỗi máy một thư mục). Máy nào có ổ
+# trống thì bản Postgres mới được đặt ở máy đó; ổ ở san-worker-2 để dự phòng khi một bản phải dựng lại.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: pg-local
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pg-san-data
+spec:
+  capacity: { storage: 10Gi }
+  accessModes: [ReadWriteOnce]
+  storageClassName: pg-local
+  persistentVolumeReclaimPolicy: Retain
+  hostPath: { path: /data/pg, type: DirectoryOrCreate }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - { key: kubernetes.io/hostname, operator: In, values: [san-data] }
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pg-san-worker-1
+spec:
+  capacity: { storage: 10Gi }
+  accessModes: [ReadWriteOnce]
+  storageClassName: pg-local
+  persistentVolumeReclaimPolicy: Retain
+  hostPath: { path: /var/lib/hkshop/pg, type: DirectoryOrCreate }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - { key: kubernetes.io/hostname, operator: In, values: [san-worker-1] }
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pg-san-worker-2
+spec:
+  capacity: { storage: 10Gi }
+  accessModes: [ReadWriteOnce]
+  storageClassName: pg-local
+  persistentVolumeReclaimPolicy: Retain
+  hostPath: { path: /var/lib/hkshop/pg, type: DirectoryOrCreate }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - { key: kubernetes.io/hostname, operator: In, values: [san-worker-2] }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.16-standard-trixie
+  # Cho phép tài khoản postgres đăng nhập qua mạng (Job sao lưu dùng), mật khẩu trong Secret pg-superuser
+  enableSuperuserAccess: true
+  superuserSecret: { name: pg-superuser }
+  postgresql:
+    parameters:
+      max_connections: '200'
+      shared_buffers: 256MB
+      timezone: UTC
+    # Đồng bộ: mỗi giao dịch chờ bản phụ ghi xong mới báo thành công, nên khi đổi bản chính không mất đơn nào.
+    # preferred: bản phụ chết thì bản chính tự chạy một mình, sàn không bị treo ghi.
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
+  # 4 tài khoản của 4 service, mật khẩu giữ nguyên như bản cũ
+  managed:
+    roles:
+      - { name: user_svc, ensure: present, login: true, passwordSecret: { name: pg-user-svc } }
+      - {
+          name: marketplace_svc,
+          ensure: present,
+          login: true,
+          passwordSecret: { name: pg-marketplace-svc },
+        }
+      - {
+          name: payment_svc,
+          ensure: present,
+          login: true,
+          passwordSecret: { name: pg-payment-svc },
+        }
+      - {
+          name: approval_svc,
+          ensure: present,
+          login: true,
+          passwordSecret: { name: pg-approval-svc },
+        }
+  storage:
+    storageClass: pg-local
+    size: 10Gi
+  affinity:
+    # Hai bản không bao giờ chung một máy
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+    tolerations:
+      - { key: hkshop/role, operator: Equal, value: data, effect: NoSchedule }
+    # Ưu tiên san-data, sau đó san-worker-1 (diễn tập tắt máy dùng san-worker-2 nên không đụng database)
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [san-data] }]
+        - weight: 50
+          preference:
+            matchExpressions:
+              [{ key: kubernetes.io/hostname, operator: In, values: [san-worker-1] }]
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1536Mi }
+  # Prometheus đọc số liệu của từng bản ở cổng 9187 (bản nào đang là bản chính, độ trễ sao chép)
+  monitoring:
+    enablePodMonitor: false
+---
+# 4 database, mỗi service một database và là chủ của database đó (ARCH-01)
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: user-db
+spec:
+  cluster: { name: pg }
+  name: user_db
+  owner: user_svc
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: market-db
+spec:
+  cluster: { name: pg }
+  name: market_db
+  owner: marketplace_svc
+  # Tìm kiếm gõ không dấu và sửa lỗi chính tả (tài liệu 15)
+  extensions:
+    - { name: unaccent, ensure: present }
+    - { name: pg_trgm, ensure: present }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: payment-db
+spec:
+  cluster: { name: pg }
+  name: payment_db
+  owner: payment_svc
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: approval-db
+spec:
+  cluster: { name: pg }
+  name: approval_db
+  owner: approval_svc

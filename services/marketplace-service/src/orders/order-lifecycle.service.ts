@@ -14,6 +14,7 @@ import { buyerShippingFee } from '../checkout/pricing';
 import { Notifier } from '../notifications/notifier.service';
 import { applyReturnRefund, OPEN_RETURN_STATUSES } from '../returns/return-state';
 import { MarketSetting } from '../settings';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import type { CancelActor, Prisma, ShopOrder, ShopOrderStatus } from '../../generated/prisma';
 
 type Tx = Prisma.TransactionClient;
@@ -67,6 +68,7 @@ export class OrderLifecycle {
     private readonly events: EventBus,
     private readonly settings: SettingsService,
     private readonly notifier: Notifier,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   /** Khóa đơn tổng tới hết giao dịch */
@@ -160,6 +162,8 @@ export class OrderLifecycle {
           await tx.$executeRaw`
             UPDATE flash_sale_items SET sold = GREATEST(sold - ${item.quantity}, 0), updated_at = now()
             WHERE id = ${item.flashSaleItemId}::uuid`;
+          // Trang Phòng theo dõi tải lại sau một nhịp, lúc giao dịch này đã ghi xong
+          setTimeout(() => this.realtime.emitFlashChanged(), 500).unref();
         }
       }
       await this.returnVouchers(tx, { orderId, shopOrderId: so.id }, now);

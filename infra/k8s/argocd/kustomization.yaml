@@ -1,0 +1,49 @@
+# Argo CD (tài liệu 23): tự đồng bộ cụm theo thư mục infra/k8s trên nhánh main. Tương đương OpenShift GitOps.
+# Cài và quản lý bằng script, chạy trên san-master ở thư mục ~/hkshop:
+#   bash infra/k8s/argocd/argocd.sh install    # cài Argo CD v3.6.4, rồi tạo 2 Application: hkshop, monitoring
+#   bash infra/k8s/argocd/argocd.sh password   # đặt mật khẩu admin (giao diện ở https://hktech.space/argocd)
+# Bản gốc lấy thẳng từ GitHub của Argo CD, ghim phiên bản; file này chỉ sửa vài chỗ cho cụm 4 máy nhỏ.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
+  - ingress.yaml
+patches:
+  # Giao diện chạy dưới đường /argocd; HTTPS do Traefik lo nên Argo CD nói HTTP bên trong cụm.
+  # So khác biệt bằng server-side diff: trường do operator, HPA hay Kubernetes tự điền (CloudNativePG, PV...)
+  # không bị tính là lệch.
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cmd-params-cm
+      data:
+        server.insecure: "true"
+        server.rootpath: /argocd
+        server.basehref: /argocd
+        controller.diff.server.side: "true"
+  # Chỉ đăng nhập bằng tài khoản admin; không cần đăng nhập qua Google/GitHub (dex), gửi thông báo,
+  # hay sinh Application hàng loạt (ApplicationSet). Tắt cả ba cho đỡ RAM.
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-dex-server
+      spec:
+        replicas: 0
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-notifications-controller
+      spec:
+        replicas: 0
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-applicationset-controller
+      spec:
+        replicas: 0

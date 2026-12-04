@@ -1,0 +1,78 @@
+# Tự co giãn và giữ tối thiểu số bản (tài liệu 20, việc 1: thử tải Flash Sale)
+#
+# HPA: marketplace-service (chịu phần lớn tải: xem hàng, giỏ, đặt hàng) tự tăng từ 2 lên tối đa 4 bản khi CPU
+# trung bình vượt 60% phần CPU xin (requests 150m), vừa sức 2 worker. Bộ đo CPU (metrics-server) có sẵn trong k3s.
+# Tăng nhanh (mỗi 15 giây gấp đôi), giảm chậm (chờ 3 phút yên tải) để không tăng giảm liên tục.
+# Deployment marketplace-service không ghi `replicas` nữa: số bản do HPA quyết, apply lại không đè về 2.
+#
+# PDB: khi rút một máy để bảo trì (kubectl drain), mỗi service luôn còn ít nhất 1 bản chạy.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: marketplace-service
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: marketplace-service
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - { type: Percent, value: 100, periodSeconds: 15 }
+    scaleDown:
+      stabilizationWindowSeconds: 180
+      policies:
+        - { type: Pods, value: 1, periodSeconds: 60 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: marketplace-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: marketplace-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: user-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: user-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: payment-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: payment-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: approval-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: approval-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: web }

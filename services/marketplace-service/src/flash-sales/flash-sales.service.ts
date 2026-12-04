@@ -82,7 +82,7 @@ export interface AdminFlashProduct extends SellerFlashProduct {
   removedAt: Date | null;
 }
 
-const variantName = (v: { option1Value: string; option2Value: string }) =>
+export const variantName = (v: { option1Value: string; option2Value: string }) =>
   [v.option1Value, v.option2Value].filter(Boolean).join(', ');
 
 const invalid = (fields: Record<string, string>) =>
@@ -96,7 +96,7 @@ const SELLABLE = {
 } as const;
 
 /** Giờ bắt đầu phải đúng một khung */
-function slotOrFail(startAt: string, hours: HoursOf): Slot {
+export function slotOrFail(startAt: string, hours: HoursOf): Slot {
   const slot = slotStarting(new Date(startAt), hours);
   if (!slot) throw invalid({ startAt: 'Không có khung Flash Sale bắt đầu lúc này.' });
   return slot;

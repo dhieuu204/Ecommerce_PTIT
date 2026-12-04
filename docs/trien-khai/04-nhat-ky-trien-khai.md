@@ -323,3 +323,47 @@ Mẫu một mục:
 - CI cho `dc9c5c9` xanh, đủ 5 image trên ghcr. Đổi `newTag` trong `infra/k8s/kustomization.yaml` từ `7a22b48` sang `dc9c5c9`. Lần cập nhật tới gồm banner, cả 6 đợt và đợt rà soát giao diện (bộ lọc cột trái, tên trợ lý do admin đặt, người bán tìm đơn theo tên).
 - Đổi luôn tag của Job nạp dữ liệu demo (`infra/k8s/jobs/kustomization.yaml`) từ `40e9fcd` sang `dc9c5c9`: image cũ chưa có bộ voucher mới của đợt 5 và Flash Sale theo khung giờ hiện tại, chạy lại seed bằng image cũ sẽ không ra mã mới.
 - Không có migration mới so với `7a22b48`, không có khóa Secret mới. Tên trợ lý lưu trong bảng `site_contents` có sẵn.
+
+### 04/12/2026: Đổi tag sang `cb3c389` (thử tải Flash Sale, tài liệu 20)
+
+- CI cho `cb3c389` xanh, đủ 5 image. Đổi `newTag` từ `dc9c5c9` sang `cb3c389` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
+- Mới trong `kubectl apply -k infra/k8s`: `apps/autoscaling.yaml` (HPA marketplace 2 → 4 bản theo CPU 60%, PDB mỗi service). Deployment marketplace-service bỏ dòng `replicas`: lần apply đầu Kubernetes có thể hạ còn 1 bản vài giây rồi HPA nâng lại 2.
+- Apply riêng, sau khi cụm lên bản mới: bộ theo dõi `infra/k8s/monitoring` (chạy `setup.sh` trước để tạo Secret và tài khoản database chỉ đọc), Job chuẩn bị thử tải `infra/k8s/load-test`. Các bước ở `load-test/README.md`.
+- Thay đổi code đáng chú ý: giao dịch đặt hàng giành suất (tồn, suất Flash, voucher, số đã bán) ở cuối và đọc cấu hình trước khi mở giao dịch; nghiệp vụ không đổi. Không có migration mới, không có khóa Secret mới cho sàn.
+
+### 04/12/2026: PostgreSQL 2 bản (CloudNativePG) và diễn tập sự cố (tài liệu 21), chưa apply
+
+- Chủ đồ án duyệt: PostgreSQL chạy 2 bản bằng CloudNativePG 1.30.2 (bản chính `san-data`, bản phụ `san-worker-1`, sao chép đồng bộ); 4 kịch bản diễn tập; pod ứng dụng dựng lại sau 30 giây khi máy chết; ô outbox Grafana đếm 4 service. Image không đổi (vẫn `cb3c389`): chỉ đổi file trong `infra/k8s`, `load-test/`.
+- Đổi địa chỉ database ở mọi nơi từ `postgres` sang `pg-rw`. `data/postgres.yaml` (bản cũ) ra khỏi `kustomization.yaml` nhưng `postgres-0` vẫn chạy để chép dữ liệu và quay lui.
+- **Thứ tự khi cụm bật lại** (các bước ở `infra/k8s/README.md`, mục Chuyển cụm đang chạy sang PostgreSQL 2 bản): (1) ở commit `52d1f27` apply bản `cb3c389` trên PostgreSQL cũ, nạp lại dữ liệu demo, kiểm web; (2) sao lưu, `git checkout main && git pull`, cài operator, `bash infra/k8s/data/pg-ha.sh migrate` (sàn dừng 2–5 phút); (3) `bash infra/k8s/monitoring/setup.sh && kubectl apply -k infra/k8s/monitoring`.
+- Sửa lỗi chưa lộ trên cụm thật: Prometheus, kube-state-metrics, Grafana thiếu quyền chạy trên `san-master` (taint `CriticalAddonsOnly`), apply bản `52d1f27` thì 3 pod này đứng ở Pending.
+- Đã thử trên cụm k3s `v1.37.2+k3s1` dựng trong Docker giống cụm thật: chuyển 4 database khớp từng bảng; giết bản chính thì ghi lại sau khoảng 22 giây, không mất dòng nào; tắt một worker thì pod dựng lại sau 86 giây; `drill.sh verify` bắt được đơn thiếu bản ghi. Chi tiết: tài liệu 21 mục 5.
+
+### 04/12/2026: Đổi tag sang `3a8078b` (trang Sức khỏe hệ thống, tài liệu 22)
+
+- CI cho `3a8078b` xanh, đủ 5 image. Đổi `newTag` từ `cb3c389` sang `3a8078b` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
+- Mới: Quản trị › Hệ thống › Sức khỏe hệ thống (`/quan-tri/suc-khoe-he-thong`, bộ quyền `SYSTEM`). Cả 4 service có thêm `GET /admin/system/health` và `POST /admin/system/failed-events/replay` (gói chung). Image mang mã commit (`APP_VERSION`, `VITE_APP_VERSION`), trang hiện phiên bản từng phần.
+- Không có migration mới, không có khóa Secret mới, không đổi file nào khác trong `infra/k8s`. Trang đọc bảng `pgboss` bằng chính tài khoản database của service (chủ schema đó), không cần cấp quyền thêm.
+- Thứ tự khi cụm bật lại giữ nguyên như mục trên: bước (1) vẫn ở commit `52d1f27`; bước (2) `git checkout main && git pull` sẽ lên luôn `3a8078b` khi `pg-ha.sh migrate` chạy `kubectl apply -k infra/k8s`.
+- Đã thử với 4 service chạy local (database, RabbitMQ, pg-boss thật): cả 4 trả lời đủ; gửi lại tin lỗi với RabbitMQ thật chuyển đúng 1 tin (lần thử đầu lộ lỗi tin không đọc được bị chuyển vòng tới 1.000 lần, đã sửa và có test).
+
+### 04/12/2026: Argo CD (tài liệu 23), chưa apply
+
+- Chủ đồ án duyệt: Argo CD v3.6.4 quản lý sàn (`infra/k8s`) và bộ theo dõi (`infra/k8s/monitoring`); vẫn commit đổi tag, Argo CD tự apply; bật tự sửa, `drill.sh b` tạm tắt; giao diện `https://hktech.space/argocd`. Image không đổi (vẫn `3a8078b`).
+- `infra/k8s/kustomization.yaml` thêm nhãn `Prune=false,Delete=false` cho namespace, PV, StorageClass, cụm PostgreSQL, 4 Database, StatefulSet RabbitMQ và MinIO. Apply bằng `kubectl` như cũ không làm pod nào chạy lại.
+- **Thứ tự khi cụm bật lại:** (1) commit `52d1f27` trên PostgreSQL cũ; (2) `pg-ha.sh migrate`; (3) bộ theo dõi; (4) `bash infra/k8s/argocd/argocd.sh install`, `password`, `status`. Từ đó lên bản mới chỉ cần commit đổi tag.
+- Thêm chứng chỉ `hktech-space-tls-argocd` (cert-manager tự xin). RAM thêm khoảng 230 MB, nằm ở 2 worker.
+- Đã thử trên cụm k3s trong Docker: Synced ngay lần đầu, không pod nào bị thay, không đồng bộ lặp; `drift` đưa về sau 3 giây; `drill.sh b` đúng cả khi bị ngắt giữa chừng (lỗi trap đã sửa); `/argocd` qua Traefik và đăng nhập chạy. Chi tiết: tài liệu 23 mục 5.
+
+### 04/12/2026: Cloudflare, giới hạn theo IP, NetworkPolicy (tài liệu 24), chưa apply
+
+- Chủ đồ án duyệt: proxy qua Cloudflare (gói miễn phí) + tường lửa Google Cloud chỉ nhận 80/443 từ Cloudflare; Traefik giới hạn theo IP các đường đăng nhập, đăng ký, gửi mã, quên mật khẩu; NetworkPolicy chặn chiều vào mặc định ở `san` và `monitoring`; script kiểm `security/check.sh`. Image không đổi (vẫn `3a8078b`; web có sửa câu báo lỗi 429, lên cùng lần đổi tag sau).
+- Mới trong `kustomization.yaml`: `security/network-policies.yaml`, `security/rate-limit.yaml`; `monitoring/network-policies.yaml`. Job sao lưu, nạp dữ liệu, thử tải có thêm nhãn `app`: Job `seed-demo`, `loadtest-prepare` cũ phải xóa trước khi apply lại (mẫu pod của Job không sửa được), như hướng dẫn sẵn có.
+- **Thứ tự:** NetworkPolicy và giới hạn theo IP lên cùng lần `pg-ha.sh migrate` (hoặc Argo CD tự áp). Cloudflare làm tay sau (tài liệu 24 mục 4), rồi Cloud Shell: `bash infra/k8s/security/gcp-firewall.sh cloudflare` và `direct`; san-master: `bash infra/k8s/security/check.sh all`.
+- Đã thử trên cụm k3s trong Docker: cả sàn và bộ theo dõi chạy bình thường dưới tường lửa; `check.sh firewall` 19/19 ĐẠT; giết bản chính PostgreSQL thì đổi sau 22 giây như cũ; giới hạn theo IP đúng (giả header Cloudflare). Chưa thử được Cloudflare thật và tường lửa Google Cloud.
+
+### 04/12/2026: Đổi tag sang `104cb57` (câu báo lỗi 429 ở web)
+
+- CI cho `104cb57` xanh, đủ 5 image. Đổi `newTag` từ `3a8078b` sang `104cb57` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
+- Khác `3a8078b` chỉ ở web: Traefik chặn theo IP (429) thì hiện "Bạn thao tác quá nhanh. Đợi một phút rồi thử lại." Service không đổi code, không có migration, không có khóa Secret mới.
+- Thứ tự khi cụm bật lại giữ nguyên: `52d1f27` → `pg-ha.sh migrate` (lên luôn `104cb57` cùng NetworkPolicy) → bộ theo dõi → Argo CD → Cloudflare và tường lửa Google Cloud.

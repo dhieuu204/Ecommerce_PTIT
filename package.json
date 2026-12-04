@@ -24,7 +24,9 @@
     "app:down": "docker compose -f infra/docker-compose.yml --profile app down",
     "postinstall": "pnpm --filter \"./packages/**\" build",
     "db:migrate": "pnpm -r --filter \"./services/**\" exec prisma migrate deploy",
-    "seed:demo": "pnpm --filter @san/user-service seed:demo && pnpm --filter @san/approval-service seed:demo && pnpm --filter @san/marketplace-service seed:demo"
+    "seed:demo": "pnpm --filter @san/user-service seed:demo && pnpm --filter @san/approval-service seed:demo && pnpm --filter @san/marketplace-service seed:demo",
+    "loadtest:prepare": "pnpm --filter @san/user-service seed:loadtest && pnpm --filter @san/marketplace-service loadtest:prepare",
+    "loadtest:verify": "pnpm --filter @san/marketplace-service loadtest:verify"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

@@ -32,6 +32,7 @@ import {
   voucherDiscount,
 } from './pricing';
 import { ShippingFeeService, type ShippingQuote } from './shipping-fee.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -186,6 +187,8 @@ interface ComputeInput {
   platformVoucherCode?: string | null;
   shippingVoucherCode?: string | null;
   paymentMethod: 'VNPAY' | 'COD';
+  /** Giới hạn mỗi người của Flash Sale đọc sẵn ngoài giao dịch; trống thì tự đọc cấu hình */
+  perUserLimit?: number;
 }
 
 export interface PlacedOrder {
@@ -225,6 +228,7 @@ export class CheckoutService {
     private readonly shipping: ShippingFeeService,
     private readonly events: EventBus,
     private readonly notifier: Notifier,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   async preview(
@@ -289,7 +293,15 @@ export class CheckoutService {
     affiliateClickIds: string[] = [],
     notes: Map<string, string> = new Map(),
   ): Promise<PlacedOrder & { created: boolean }> {
-    return this.prisma.$transaction(
+    // Đọc cấu hình TRƯỚC khi mở giao dịch (tài liệu 20): cấu hình đọc bằng kết nối riêng, nếu đọc trong giao dịch
+    // thì mỗi giao dịch giữ 1 kết nối lại chờ thêm 1 kết nối nữa; giờ cao điểm hết kết nối, các giao dịch chờ nhau
+    const s = await this.settings.values([
+      MarketSetting.flashSalePerUserLimit,
+      MarketSetting.paymentMinutes,
+      MarketSetting.stockHoldMinutes,
+    ]);
+    let soldFlash = false;
+    const placed = await this.prisma.$transaction(
       async (tx) => {
         // Mọi lần đặt hàng của cùng một buyer chạy lần lượt: bấm 2 lần không tạo 2 đơn,
         // giới hạn "mỗi người dùng voucher tối đa N lần" không bị vượt
@@ -331,6 +343,7 @@ export class CheckoutService {
           platformVoucherCode: input.platformVoucherCode,
           shippingVoucherCode: input.shippingVoucherCode,
           paymentMethod: input.paymentMethod ?? 'VNPAY',
+          perUserLimit: s[MarketSetting.flashSalePerUserLimit],
         });
         const changes = diff(snapshot, fresh);
         if (changes.length > 0) {
@@ -349,13 +362,19 @@ export class CheckoutService {
           fresh,
           affiliateClickIds,
           notes,
+          s,
         );
         await tx.cartItem.deleteMany({ where: { userId: buyer.id, id: { in: input.itemIds } } });
         await tx.checkout.update({ where: { id: checkout.id }, data: { orderId: order.orderId } });
+        soldFlash = fresh.shops.some((s) => s.items.some((l) => !!l.flash?.itemId));
         return { ...order, created: true };
       },
-      { timeout: 20_000 },
+      // Giờ cao điểm (Flash Sale) nhiều người cùng đặt: chờ lấy kết nối tới 10 giây thay vì báo lỗi sau 2 giây
+      { timeout: 20_000, maxWait: 10_000 },
     );
+    // Đã ghi xong: báo trang Phòng theo dõi Flash Sale (tài liệu 20)
+    if (soldFlash) this.realtime.emitFlashChanged();
+    return placed;
   }
 
   // ----- tạo đơn trong giao dịch -----
@@ -367,11 +386,8 @@ export class CheckoutService {
     d: CheckoutData,
     affiliateClickIds: string[],
     notes: Map<string, string>,
+    s: Record<string, number>,
   ): Promise<PlacedOrder> {
-    const s = await this.settings.values([
-      MarketSetting.paymentMinutes,
-      MarketSetting.stockHoldMinutes,
-    ]);
     const now = new Date();
     const cod = d.paymentMethod === 'COD';
     // COD không có hạn thanh toán; trả trước: hạn thanh toán và hạn giữ tồn
@@ -384,68 +400,12 @@ export class CheckoutService {
     );
     const holdUntil = cod ? null : new Date(now.getTime() + holdMinutes * 60_000);
 
-    // Giữ tồn (trả trước) hoặc trừ tồn ngay (COD): một câu SQL có điều kiện cho mỗi biến thể, nên hai
-    // người tranh SKU cuối chỉ một người được
-    const needed = new Map<string, { quantity: number; name: string }>();
-    for (const line of d.shops.flatMap((x) => x.items)) {
-      const cur = needed.get(line.variantId);
-      needed.set(line.variantId, {
-        quantity: (cur?.quantity ?? 0) + line.quantity,
-        name: line.productName,
-      });
-    }
-    for (const [variantId, { quantity, name }] of needed) {
-      const ok = cod
-        ? await tx.$executeRaw`
-            UPDATE product_variants SET stock = stock - ${quantity}
-            WHERE id = ${variantId}::uuid AND active AND stock - reserved >= ${quantity}`
-        : await tx.$executeRaw`
-            UPDATE product_variants SET reserved = reserved + ${quantity}
-            WHERE id = ${variantId}::uuid AND active AND stock - reserved >= ${quantity}`;
-      if (ok === 0) {
-        throw new AppError(409, 'CHECKOUT_CHANGED', `"${name}" không còn đủ hàng.`, {
-          problems: [`"${name}" không còn đủ hàng, người khác vừa mua.`],
-        });
-      }
-    }
-
-    // Giữ suất Flash Sale (FLS-02): chỉ tăng khi còn đủ suất và khung còn chạy, nên nhiều người đặt cùng lúc
-    // không bán quá số suất
-    for (const line of d.shops.flatMap((x) => x.items)) {
-      if (!line.flash?.itemId) continue;
-      const ok = await tx.$executeRaw`
-        UPDATE flash_sale_items SET sold = sold + ${line.quantity}, updated_at = now()
-        WHERE id = ${line.flash.itemId}::uuid AND sold + ${line.quantity} <= quantity
-          AND start_at <= now() AND end_at > now() AND removed_at IS NULL`;
-      if (ok === 0) {
-        throw new AppError(
-          409,
-          'CHECKOUT_CHANGED',
-          `"${line.productName}" vừa hết suất Flash Sale.`,
-          {
-            problems: [`"${line.productName}" vừa hết suất Flash Sale hoặc khung đã kết thúc.`],
-          },
-        );
-      }
-    }
-
-    // Giữ lượt voucher: chỉ tăng khi còn lượt và voucher đang chạy
-    const vouchers = [
-      ...d.shops.flatMap((x) => (x.shopVoucher ? [x.shopVoucher] : [])),
-      ...(d.platformVoucher ? [d.platformVoucher] : []),
-      ...(d.shippingVoucher ? [d.shippingVoucher] : []),
-    ];
-    for (const v of vouchers) {
-      const ok = await tx.$executeRaw`
-        UPDATE vouchers SET used_count = used_count + 1, updated_at = now()
-        WHERE id = ${v.voucherId}::uuid AND used_count < quantity AND start_at <= now() AND end_at > now()`;
-      if (ok === 0) {
-        throw new AppError(409, 'CHECKOUT_CHANGED', `Voucher ${v.code} vừa hết lượt.`, {
-          problems: [`Voucher ${v.code} vừa hết lượt hoặc hết hạn.`],
-        });
-      }
-    }
-
+    const codLines: Array<{
+      variantId: string;
+      productId: string;
+      quantity: number;
+      shopOrderCode: string;
+    }> = [];
     const code = await this.newOrderCode(tx, now);
     const shopRows = await tx.shop.findMany({
       where: { id: { in: d.shops.map((x) => x.shop.id) } },
@@ -544,25 +504,14 @@ export class CheckoutService {
         },
       });
       if (cod) {
-        // COD: tồn đã trừ hẳn lúc đặt, ghi lịch sử tồn và số đã bán
+        // COD: tồn trừ hẳn lúc đặt; lịch sử tồn và số đã bán ghi ở bước giành suất cuối giao dịch
         for (const l of shop.items) {
-          const v = await tx.productVariant.findUniqueOrThrow({
-            where: { id: l.variantId },
-            select: { stock: true },
+          codLines.push({
+            variantId: l.variantId,
+            productId: l.productId,
+            quantity: l.quantity,
+            shopOrderCode: so.code,
           });
-          await tx.stockHistory.create({
-            data: {
-              variantId: l.variantId,
-              change: -l.quantity,
-              stockAfter: v.stock,
-              reason: `Bán đơn ${so.code} (COD)`,
-              createdBy: buyer.id,
-              orderId: order.id,
-            },
-          });
-          await tx.$executeRaw`
-            UPDATE products SET sold_count = sold_count + ${l.quantity}
-            WHERE id = ${l.productId}::uuid`;
         }
       }
       await tx.orderItem.createMany({
@@ -647,7 +596,111 @@ export class CheckoutService {
       shopOrders: placed,
       placedAt: order.createdAt.toISOString(),
     });
+    await this.claim(tx, d, cod, buyer.id, order.id, codLines);
     return { orderId: order.id, code, total: order.total, payBefore };
+  }
+
+  /**
+   * Giành tồn, suất Flash Sale, lượt voucher: mỗi thứ một câu SQL có điều kiện, nên nhiều người tranh cùng lúc không
+   * bán quá. Chạy ở CUỐI giao dịch đặt hàng (tài liệu 20): các dòng này dùng chung cho mọi người mua, khóa dòng
+   * giữ tới lúc ghi xong, nên làm sau cùng để mỗi giao dịch chỉ giữ khóa vài mili giây. Không đủ thì báo
+   * CHECKOUT_CHANGED và cả giao dịch (đơn vừa tạo) bị hủy.
+   */
+  private async claim(
+    tx: Prisma.TransactionClient,
+    d: CheckoutData,
+    cod: boolean,
+    buyerId: string,
+    orderId: string,
+    codLines: Array<{
+      variantId: string;
+      productId: string;
+      quantity: number;
+      shopOrderCode: string;
+    }>,
+  ): Promise<void> {
+    // Giữ tồn (trả trước) hoặc trừ tồn ngay (COD): một câu SQL có điều kiện cho mỗi biến thể, nên hai
+    // người tranh SKU cuối chỉ một người được
+    const needed = new Map<string, { quantity: number; name: string }>();
+    for (const line of d.shops.flatMap((x) => x.items)) {
+      const cur = needed.get(line.variantId);
+      needed.set(line.variantId, {
+        quantity: (cur?.quantity ?? 0) + line.quantity,
+        name: line.productName,
+      });
+    }
+    for (const [variantId, { quantity, name }] of needed) {
+      const ok = cod
+        ? await tx.$executeRaw`
+            UPDATE product_variants SET stock = stock - ${quantity}
+            WHERE id = ${variantId}::uuid AND active AND stock - reserved >= ${quantity}`
+        : await tx.$executeRaw`
+            UPDATE product_variants SET reserved = reserved + ${quantity}
+            WHERE id = ${variantId}::uuid AND active AND stock - reserved >= ${quantity}`;
+      if (ok === 0) {
+        throw new AppError(409, 'CHECKOUT_CHANGED', `"${name}" không còn đủ hàng.`, {
+          problems: [`"${name}" không còn đủ hàng, người khác vừa mua.`],
+        });
+      }
+    }
+
+    // Giữ suất Flash Sale (FLS-02): chỉ tăng khi còn đủ suất và khung còn chạy, nên nhiều người đặt cùng lúc
+    // không bán quá số suất
+    for (const line of d.shops.flatMap((x) => x.items)) {
+      if (!line.flash?.itemId) continue;
+      const ok = await tx.$executeRaw`
+        UPDATE flash_sale_items SET sold = sold + ${line.quantity}, updated_at = now()
+        WHERE id = ${line.flash.itemId}::uuid AND sold + ${line.quantity} <= quantity
+          AND start_at <= now() AND end_at > now() AND removed_at IS NULL`;
+      if (ok === 0) {
+        throw new AppError(
+          409,
+          'CHECKOUT_CHANGED',
+          `"${line.productName}" vừa hết suất Flash Sale.`,
+          {
+            problems: [`"${line.productName}" vừa hết suất Flash Sale hoặc khung đã kết thúc.`],
+          },
+        );
+      }
+    }
+
+    // Giữ lượt voucher: chỉ tăng khi còn lượt và voucher đang chạy
+    const vouchers = [
+      ...d.shops.flatMap((x) => (x.shopVoucher ? [x.shopVoucher] : [])),
+      ...(d.platformVoucher ? [d.platformVoucher] : []),
+      ...(d.shippingVoucher ? [d.shippingVoucher] : []),
+    ];
+    for (const v of vouchers) {
+      const ok = await tx.$executeRaw`
+        UPDATE vouchers SET used_count = used_count + 1, updated_at = now()
+        WHERE id = ${v.voucherId}::uuid AND used_count < quantity AND start_at <= now() AND end_at > now()`;
+      if (ok === 0) {
+        throw new AppError(409, 'CHECKOUT_CHANGED', `Voucher ${v.code} vừa hết lượt.`, {
+          problems: [`Voucher ${v.code} vừa hết lượt hoặc hết hạn.`],
+        });
+      }
+    }
+
+    // COD: lịch sử tồn (tồn sau khi trừ) và số đã bán
+    for (const l of codLines) {
+      const v = await tx.productVariant.findUniqueOrThrow({
+        where: { id: l.variantId },
+        select: { stock: true },
+      });
+      await tx.stockHistory.create({
+        data: {
+          variantId: l.variantId,
+          change: -l.quantity,
+          stockAfter: v.stock,
+          reason: `Bán đơn ${l.shopOrderCode} (COD)`,
+          createdBy: buyerId,
+          orderId,
+        },
+      });
+      await tx.$executeRaw`
+        UPDATE products SET sold_count = sold_count + ${l.quantity}
+        WHERE id = ${l.productId}::uuid`;
+    }
   }
 
   /**
@@ -810,7 +863,7 @@ export class CheckoutService {
         buyerId,
         [...offers.values()].map((o) => o.itemId),
       ),
-      this.settings.get(MarketSetting.flashSalePerUserLimit),
+      input.perUserLimit ?? this.settings.get(MarketSetting.flashSalePerUserLimit),
     ]);
 
     const problems: CheckoutProblem[] = [];

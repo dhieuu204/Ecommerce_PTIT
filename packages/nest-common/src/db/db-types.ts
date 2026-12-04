@@ -85,6 +85,11 @@ export interface AuditReadDb {
   };
 }
 
+/** Câu SQL viết tay (trang Sức khỏe hệ thống đọc outbox và bảng của pg-boss) */
+export interface RawQueryDb {
+  $queryRawUnsafe<T = unknown>(query: string, ...values: unknown[]): PromiseLike<T>;
+}
+
 /** Chạy nhiều lệnh trong một giao dịch: prisma.$transaction(async (tx) => { ... }) */
 export interface TransactionRunner<Tx> {
   $transaction<R>(fn: (tx: Tx) => Promise<R>): Promise<R>;
@@ -95,6 +100,7 @@ export interface TransactionRunner<Tx> {
  * nên nếu ai sửa 3 bảng kỹ thuật lệch đi thì build báo lỗi ngay.
  */
 export type SanPrismaDb = OutboxRelayDb &
+  RawQueryDb &
   AuditDb &
   AuditReadDb &
   TransactionRunner<OutboxDb & InboxDb & AuditDb>;

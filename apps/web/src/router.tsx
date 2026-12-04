@@ -439,6 +439,13 @@ export const router = createBrowserRouter([
                         Component: m.AdminFlashSalesPage,
                       })),
                   },
+                  {
+                    path: 'flash-sale/theo-doi',
+                    lazy: () =>
+                      import('@/pages/admin/flash-monitor').then((m) => ({
+                        Component: m.FlashMonitorPage,
+                      })),
+                  },
                 ],
               },
               {
@@ -726,6 +733,13 @@ export const router = createBrowserRouter([
                     lazy: () =>
                       import('@/pages/admin/audit-logs').then((m) => ({
                         Component: m.AuditLogsPage,
+                      })),
+                  },
+                  {
+                    path: 'suc-khoe-he-thong',
+                    lazy: () =>
+                      import('@/pages/admin/system-health').then((m) => ({
+                        Component: m.SystemHealthPage,
                       })),
                   },
                   {

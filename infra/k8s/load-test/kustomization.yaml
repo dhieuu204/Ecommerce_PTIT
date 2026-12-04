@@ -1,0 +1,9 @@
+# Job chuẩn bị thử tải (tài liệu 20). Tag image đổi cùng lúc với ../kustomization.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: san
+resources:
+  - loadtest-prepare.yaml
+images:
+  - { name: ghcr.io/dhieuu204/hkshop-user-service, newTag: 104cb57 }
+  - { name: ghcr.io/dhieuu204/hkshop-marketplace-service, newTag: 104cb57 }

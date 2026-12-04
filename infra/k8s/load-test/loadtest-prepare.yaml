@@ -1,0 +1,50 @@
+# Chuẩn bị thử tải Flash Sale (tài liệu 20): tạo 200 tài khoản loadtest… (user-service) rồi đặt 10 suất vào khung
+# Flash Sale đang chạy (marketplace-service). KHÔNG nằm trong kustomization của sàn; chạy tay trước mỗi lần thử:
+#   kubectl -n san delete job loadtest-prepare --ignore-not-found
+#   kubectl kustomize infra/k8s/load-test | kubectl -n san apply -f -
+#   kubectl -n san logs -f job/loadtest-prepare --all-containers      # chép dòng VARIANT_ID=…
+# Mật khẩu tài khoản thử = mật khẩu demo (Secret demo-account). Image theo đúng tag đang chạy.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: loadtest-prepare
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: { app: loadtest-prepare } # nhãn app: NetworkPolicy (security/network-policies.yaml) cho vào database theo nhãn này
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        hkshop/role: app
+      initContainers:
+        - name: users
+          image: ghcr.io/dhieuu204/hkshop-user-service:main
+          command: ['node', 'dist/scripts/seed-loadtest.js']
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: user-service }
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: user-svc-password } }
+            - name: DATABASE_URL
+              value: postgresql://user_svc:$(DB_PASSWORD)@pg-rw:5432/user_db?schema=public
+            - name: DEMO_PASSWORD
+              valueFrom: { secretKeyRef: { name: demo-account, key: password } }
+      containers:
+        - name: flash
+          image: ghcr.io/dhieuu204/hkshop-marketplace-service:main
+          command: ['node', 'dist/scripts/loadtest.js', 'prepare']
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: marketplace-service }
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: marketplace-svc-password } }
+            - name: DATABASE_URL
+              value: postgresql://marketplace_svc:$(DB_PASSWORD)@pg-rw:5432/market_db?schema=public
+            - name: MINIO_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: minio, key: access-key } }
+            - name: MINIO_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: minio, key: secret-key } }

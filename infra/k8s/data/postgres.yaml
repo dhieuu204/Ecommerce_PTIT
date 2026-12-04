@@ -1,3 +1,6 @@
+# BẢN CŨ (một bản), không còn trong kustomization từ tài liệu 21: sàn dùng cụm 2 bản ở postgres-ha.yaml.
+# Giữ file này để quay lui và để data/pg-ha.sh migrate chép dữ liệu từ postgres-0; tắt bằng pg-ha.sh retire.
+#
 # PostgreSQL 16: một máy chủ, 4 database, mỗi service một tài khoản (ARCH-01). Ghim vào máy san-data,
 # dữ liệu ở ổ /data/postgres (xóa pod hay cài lại k3s không mất). Mật khẩu lấy từ Secret "postgres"
 # (secrets/create-secrets.sh tự sinh), không có mật khẩu nào trong file này.

@@ -52,6 +52,18 @@ export class JobService implements OnApplicationBootstrap, BeforeApplicationShut
     this.jobs.set(name, { name, cron: opts.cron, handler });
   }
 
+  /** Các job đã khai báo và lịch chạy (trang Sức khỏe hệ thống) */
+  definitions(): Array<{ name: string; cron: string | null }> {
+    return [...this.jobs.values()]
+      .map((j) => ({ name: j.name, cron: j.cron ?? null }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** pg-boss đã bật và đang nhận job */
+  get running(): boolean {
+    return Boolean(this.boss);
+  }
+
   /** Đưa job vào hàng đợi để chạy ngay (đang có một lần chạy chờ thì không thêm). */
   async run(name: string, data: Record<string, unknown> = {}): Promise<void> {
     if (!this.boss) {

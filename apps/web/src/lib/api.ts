@@ -16,13 +16,21 @@ export const API = {
 
 /** Lỗi API theo dạng chung { code, message, details } (docs/api/README.md mục Lỗi) */
 export class ApiError extends Error {
+  // Khai báo trường tường minh (không dùng "readonly" trong constructor) để node --test chạy được file này
+  readonly status: number;
+  readonly code: string;
+  readonly details: Record<string, unknown>;
+
   constructor(
-    readonly status: number,
-    readonly code: string,
+    status: number,
+    code: string,
     message: string,
-    readonly details: Record<string, unknown> = {},
+    details: Record<string, unknown> = {},
   ) {
     super(message);
+    this.status = status;
+    this.code = code;
+    this.details = details;
   }
 
   /** Lỗi từng ô của form (details.fields), ví dụ { email: 'Email không hợp lệ.' } */
@@ -167,6 +175,10 @@ export async function api<T>(
     if (await refreshSession()) return api<T>(path, options, true);
   }
   if (res.status === 401 && accessToken) clearSession();
+  // Traefik chặn theo IP (tài liệu 24) trả 429 không có thân JSON
+  if (res.status === 429 && !body.code) {
+    throw new ApiError(429, 'RATE_LIMITED', 'Bạn thao tác quá nhanh. Đợi một phút rồi thử lại.');
+  }
   throw new ApiError(
     res.status,
     body.code ?? 'INTERNAL_ERROR',

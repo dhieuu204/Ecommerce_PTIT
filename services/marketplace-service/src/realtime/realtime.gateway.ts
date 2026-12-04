@@ -28,7 +28,12 @@ export interface ServerEvents {
   'notification:refresh': Record<string, never>;
   'chat:message': { conversationId: string; message: unknown };
   'chat:read': { conversationId: string; role: 'BUYER' | 'SHOP' };
+  /** Số đã bán của Flash Sale vừa đổi (đặt hoặc hủy đơn có giá Flash): trang Phòng theo dõi tải lại */
+  'flash:changed': Record<string, never>;
 }
+
+/** Phòng của trang Phòng theo dõi Flash Sale (Quản trị, tài liệu 20) */
+export const FLASH_MONITOR_ROOM = 'flash-monitor';
 
 /** Lỗi trả cho trình duyệt khi từ chối kết nối (`connect_error`) */
 export class SocketAuthError extends Error {
@@ -80,6 +85,16 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
         (e: Error) => next(e),
       );
     });
+    // Admin Hệ thống hoặc Kiểm duyệt mở trang Phòng theo dõi Flash Sale thì vào phòng riêng
+    io.on('connection', (socket) => {
+      socket.on('flash-monitor:join', () => {
+        const permissions = (socket.data as { permissions?: string[] }).permissions ?? [];
+        if (permissions.some((p) => p === 'SYSTEM' || p === 'MODERATION')) {
+          void socket.join(FLASH_MONITOR_ROOM);
+        }
+      });
+      socket.on('flash-monitor:leave', () => void socket.leave(FLASH_MONITOR_ROOM));
+    });
     this.io = io;
   }
 
@@ -100,8 +115,9 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
     const token = typeof raw === 'string' ? raw.replace(/^Bearer /, '') : '';
     if (!token) throw new SocketAuthError('UNAUTHENTICATED', 'Bạn cần đăng nhập.');
     let userId: string;
+    let permissions: string[];
     try {
-      userId = (await this.verifier.verify(token)).id;
+      ({ id: userId, permissions } = await this.verifier.verify(token));
     } catch (e) {
       if (e instanceof TokenError && e.expired) {
         throw new SocketAuthError('TOKEN_EXPIRED', 'Phiên đăng nhập đã hết hạn.');
@@ -111,7 +127,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
       }
       throw new SocketAuthError('UNAUTHENTICATED', 'Bạn cần đăng nhập.');
     }
-    (socket.data as { userId?: string }).userId = userId;
+    Object.assign(socket.data as object, { userId, permissions });
     await socket.join(userRoom(userId));
     return userId;
   }
@@ -119,6 +135,11 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   /** Đẩy một sự kiện tới mọi kết nối của một người (qua Redis adapter nếu chạy nhiều bản) */
   emitToUser<E extends keyof ServerEvents>(userId: string, event: E, data: ServerEvents[E]): void {
     this.io?.to(userRoom(userId)).emit(event, data);
+  }
+
+  /** Báo trang Phòng theo dõi Flash Sale tải lại số liệu */
+  emitFlashChanged(): void {
+    this.io?.to(FLASH_MONITOR_ROOM).emit('flash:changed', {});
   }
 
   /** Đẩy cùng một sự kiện tới nhiều người, theo từng nhóm 500 phòng */

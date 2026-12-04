@@ -100,7 +100,7 @@ API tạo hồ sơ (nộp hồ sơ shop, yêu cầu đổi thông tin) nhận he
 
 ### Nhật ký thao tác admin
 
-Mỗi service tự lưu nhật ký thao tác admin của mình (bảng `audit_log`, cùng các cột ở cả 4 service) và có `GET /admin/audit-logs` (bộ quyền `SYSTEM`, lọc `from`, `to`, `actorId`, `action`). Trang admin của web gọi cả các service rồi gộp theo thời gian.
+Mỗi service tự lưu nhật ký thao tác admin của mình (bảng `audit_log`, cùng các cột ở cả 4 service) và có `GET /admin/audit-logs` (bộ quyền `SYSTEM`, lọc `from`, `to`, `actorId`, `action`). Trang admin của web gọi cả các service rồi gộp theo thời gian. Tương tự, mỗi service có sẵn `GET /admin/system/health` (mục 20).
 
 ## 2. Danh sách API P1
 
@@ -967,3 +967,21 @@ API cũ bổ sung:
 - GET `/me/reviews`: thêm `removedReason`; sửa đánh giá đã gỡ → 409 `REVIEW_REMOVED`. Danh sách công khai và của shop không có đánh giá đã gỡ.
 - GET `/shops/me/flash-sales`: thêm `removedReason`; đăng ký lại sản phẩm đã gỡ vào khung đó → 409 `FLASH_SALE_REMOVED`.
 - Realtime: thêm `notification:refresh` (thông báo gửi nhóm hoặc thu hồi), web tải lại hộp thông báo.
+
+## 19. Thử tải Flash Sale (tài liệu 20)
+
+| API | Ai gọi | Quy tắc |
+| --- | --- | --- |
+| GET `/admin/flash-sales/monitor?startAt` | `SYSTEM`, `MODERATION` | Phòng theo dõi: các suất của một khung (bỏ trống = mọi suất đang chạy lúc này), mỗi suất có `quantity`, `sold`, `activeLines` (số món trong đơn giá Flash còn hiệu lực), `normalOrders` (đơn giá thường cùng phân loại trong khung); `totals`; `consistent` = đã bán không vượt số suất và khớp số món trong đơn. |
+
+- Realtime: thêm `flash:changed` (đơn giá Flash vừa được đặt hoặc hủy), chỉ gửi tới phòng `flash-monitor`. Trình duyệt gửi `flash-monitor:join` để vào phòng (chỉ admin `SYSTEM` hoặc `MODERATION` được nhận vào), `flash-monitor:leave` để rời.
+- Phí GHN (SHIP-01): giá GHN nhớ theo tuyến (nơi gửi, nơi nhận, cân nặng) 5 phút trong từng bản service; phí dự phòng khi GHN lỗi không nhớ.
+
+## 20. Sức khỏe hệ thống (tài liệu 22)
+
+Có sẵn ở **cả 4 service** (gói chung `packages/nest-common`, như `/admin/audit-logs`). Trang `/quan-tri/suc-khoe-he-thong` gọi thẳng từng service mỗi 5 giây.
+
+| API | Ai gọi | Quy tắc |
+| --- | --- | --- |
+| GET `/admin/system/health` | Admin `SYSTEM` | Tình trạng **bản service đã trả lời**: `service`, `instance` (tên pod), `version` (mã commit, `null` khi dev), `startedAt`, `uptimeSeconds`, `memoryMb`, `checkedAt`; `database` `{ ok, latencyMs, error }`; `rabbitmq` `{ connected, queues: [{ event, ready, consumers, retry, failed }], error }` (mỗi loại sự kiện service nhận: hàng chính, `.retry`, `.dlq`); `outbox` `{ pending, oldestPendingAt }` (`null` khi database lỗi); `jobs` `{ running, items: [{ name, cron, lastCompletedAt, failed24h, waiting, active }], error }`. Mỗi phần kiểm tối đa 3 giây; phần nào lỗi thì ghi `error` của phần đó, vẫn trả 200. |
+| POST `/admin/system/failed-events/replay` | Admin `SYSTEM` | `{ reason, event? }` (`reason` 5–500 ký tự; `event` bỏ trống = mọi loại). Chuyển tin trong hàng lỗi `.dlq` về hàng chính, bỏ đếm số lần thử; mỗi tin chờ RabbitMQ xác nhận rồi mới xóa khỏi `.dlq`; tối đa 1.000 tin mỗi lần. Trả `{ replayed }`. Chưa kết nối RabbitMQ → 503 `RABBITMQ_UNAVAILABLE`. Ghi nhật ký `REPLAY_FAILED_EVENTS` (đối tượng `QUEUE`, mã là tên sự kiện hoặc `ALL`). |

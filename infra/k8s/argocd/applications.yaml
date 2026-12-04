@@ -1,0 +1,60 @@
+# Hai Application (tài liệu 23). argocd.sh install apply file này sau khi Argo CD chạy xong (cần CRD Application).
+#   hkshop      ← infra/k8s             (sàn: database, RabbitMQ, Redis, MinIO, 4 service, web, cửa vào)
+#   monitoring  ← infra/k8s/monitoring  (Prometheus, kube-state-metrics, Grafana)
+# Không quản lý: Secret (tạo bằng script, không nằm trong Git), operator CloudNativePG, cert-manager, các Job chạy
+# một lần (jobs/, load-test/).
+#
+# Tự đồng bộ: main đổi (commit đổi newTag, sửa file) thì khoảng 3 phút sau cụm tự theo, không cần kubectl apply.
+# Tự sửa (selfHeal): ai sửa tay trên cụm thì Argo CD đưa về đúng Git. Diễn tập B tạm tắt bằng argocd.sh selfheal off.
+# Xóa thứ đã bỏ khỏi Git (prune), trừ namespace, database, ổ dữ liệu (đã gắn Prune=false trong infra/k8s).
+#
+# Không có finalizer: xóa Application chỉ ngừng đồng bộ, KHÔNG xóa sàn đang chạy.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hkshop
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dhieuu204/Ecommerce_PTIT.git
+    targetRevision: main
+    path: infra/k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: san
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Áp dụng phía máy chủ: ConfigMap bảng Grafana lớn, tài nguyên CloudNativePG do operator điền thêm trường
+      - ServerSideApply=true
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dhieuu204/Ecommerce_PTIT.git
+    targetRevision: main
+    path: infra/k8s/monitoring
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

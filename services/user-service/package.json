@@ -14,7 +14,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "create-admin": "nest build && node dist/scripts/create-admin.js",
-    "seed:demo": "nest build && node dist/scripts/seed-demo.js"
+    "seed:demo": "nest build && node dist/scripts/seed-demo.js",
+    "seed:loadtest": "nest build && node dist/scripts/seed-loadtest.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.6",

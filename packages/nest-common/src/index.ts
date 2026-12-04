@@ -16,6 +16,8 @@ export * from './options';
 export * from './runtime';
 export * from './san-common.module';
 export * from './setup-app';
+export * from './system/system-health.controller';
+export * from './system/system-health.service';
 export * from './settings/settings.controller';
 export * from './settings/settings.module';
 export * from './settings/settings.service';

@@ -47,5 +47,8 @@ FROM node:22-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=prod /app /app
+# Mã commit của image, hiện ở trang Sức khỏe hệ thống (CI truyền vào; để cuối để giữ bộ nhớ đệm các lớp trên)
+ARG APP_VERSION=""
+ENV APP_VERSION=${APP_VERSION}
 USER node
 CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/main.js"]

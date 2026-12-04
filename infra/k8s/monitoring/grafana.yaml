@@ -1,0 +1,143 @@
+# Grafana (tài liệu 20): mở ở https://hktech.space/grafana/, phải đăng nhập (mật khẩu admin trong Secret `grafana`,
+# tạo bằng setup.sh), không cho xem ẩn danh, không cho tự đăng ký. Hai nguồn số liệu:
+#   Prometheus: CPU từng pod, số bản marketplace và HPA, số liệu k6.
+#   PostgreSQL bằng tài khoản chỉ đọc grafana_ro: market_db (suất Flash còn lại, đơn mỗi phút) và bảng outbox_events
+#   của cả 4 database (sự kiện chờ gửi lên RabbitMQ, dùng khi diễn tập sự cố, tài liệu 21).
+# Hai bảng nạp sẵn: "HK Shop: thử tải Flash Sale" (dashboards/flash-sale.json) và "HK Shop: diễn tập sự cố"
+# (dashboards/drill.json).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus:9090
+        isDefault: true
+      - name: Sàn (market_db, chỉ đọc)
+        uid: market-db
+        type: grafana-postgresql-datasource
+        url: pg-rw.san.svc:5432
+        user: grafana_ro
+        jsonData:
+          database: market_db
+          sslmode: disable
+          postgresVersion: 1600
+        secureJsonData:
+          password: $GRAFANA_DB_PASSWORD
+      - name: Người dùng (user_db, chỉ outbox)
+        uid: user-db
+        type: grafana-postgresql-datasource
+        url: pg-rw.san.svc:5432
+        user: grafana_ro
+        jsonData:
+          database: user_db
+          sslmode: disable
+          postgresVersion: 1600
+        secureJsonData:
+          password: $GRAFANA_DB_PASSWORD
+      - name: Thanh toán (payment_db, chỉ outbox)
+        uid: payment-db
+        type: grafana-postgresql-datasource
+        url: pg-rw.san.svc:5432
+        user: grafana_ro
+        jsonData:
+          database: payment_db
+          sslmode: disable
+          postgresVersion: 1600
+        secureJsonData:
+          password: $GRAFANA_DB_PASSWORD
+      - name: Duyệt (approval_db, chỉ outbox)
+        uid: approval-db
+        type: grafana-postgresql-datasource
+        url: pg-rw.san.svc:5432
+        user: grafana_ro
+        jsonData:
+          database: approval_db
+          sslmode: disable
+          postgresVersion: 1600
+        secureJsonData:
+          password: $GRAFANA_DB_PASSWORD
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: hkshop
+        folder: HK Shop
+        type: file
+        disableDeletion: true
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: grafana }
+  template:
+    metadata:
+      labels: { app: grafana }
+    spec:
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: 'true'
+      # san-master có taint CriticalAddonsOnly (không nhận pod ứng dụng); bộ theo dõi được phép chạy ở đây
+      tolerations:
+        - { key: CriticalAddonsOnly, operator: Exists }
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.3.0
+          ports:
+            - containerPort: 3000
+          env:
+            - { name: GF_SERVER_ROOT_URL, value: 'https://hktech.space/grafana/' }
+            - { name: GF_SERVER_SERVE_FROM_SUB_PATH, value: 'true' }
+            - { name: GF_AUTH_ANONYMOUS_ENABLED, value: 'false' }
+            - { name: GF_USERS_ALLOW_SIGN_UP, value: 'false' }
+            - { name: GF_ANALYTICS_REPORTING_ENABLED, value: 'false' }
+            - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: 'false' }
+            - { name: GF_DEFAULT_LOCALE, value: 'vi-VN' }
+            - {
+                name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH,
+                value: /var/lib/grafana/dashboards/flash-sale.json,
+              }
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: grafana, key: admin-password } }
+            - name: GRAFANA_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: grafana, key: db-password } }
+          readinessProbe:
+            httpGet: { path: /api/health, port: 3000 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          volumeMounts:
+            - {
+                name: provisioning,
+                mountPath: /etc/grafana/provisioning/datasources/datasources.yaml,
+                subPath: datasources.yaml,
+              }
+            - {
+                name: provisioning,
+                mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml,
+                subPath: dashboards.yaml,
+              }
+            - { name: dashboards, mountPath: /var/lib/grafana/dashboards }
+      volumes:
+        - name: provisioning
+          configMap: { name: grafana-provisioning }
+        - name: dashboards
+          configMap: { name: grafana-dashboards }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+spec:
+  selector: { app: grafana }
+  ports:
+    - port: 3000

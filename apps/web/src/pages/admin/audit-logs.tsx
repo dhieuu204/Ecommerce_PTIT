@@ -42,7 +42,9 @@ const CHUNK = 30;
  * Tên hành động tiếng Việt. Gom từ các lệnh writeAudit(...) trong services/*; hành động mới chưa có
  * ở đây thì hiện mã gốc.
  */
-export const AUDIT_ACTIONS: Record<string, { label: string; source: SourceKey }> = {
+/** `source`: service ghi hành động; không có = cả 4 service đều có thể ghi */
+export const AUDIT_ACTIONS: Record<string, { label: string; source?: SourceKey }> = {
+  REPLAY_FAILED_EVENTS: { label: 'Gửi lại tin lỗi (hàng đợi)' },
   SET_PERMISSIONS: { label: 'Cấp / đổi bộ quyền', source: 'user' },
   LOCK_USER: { label: 'Khóa tài khoản', source: 'user' },
   UNLOCK_USER: { label: 'Mở khóa tài khoản', source: 'user' },
@@ -148,6 +150,7 @@ const TARGET_TYPES: Record<string, string> = {
 /** Trang xem đối tượng (có trang riêng thì mở được từ nhật ký) */
 const TARGET_LINKS: Record<string, (id: string) => string> = {
   USER: (id) => `/quan-tri/nguoi-dung?u=${id}`,
+  QUEUE: () => '/quan-tri/suc-khoe-he-thong',
   SHOP: (id) => `/quan-tri/shop/${id}`,
   ORDER: (id) => `/quan-tri/don-hang/${id}`,
   RETURN: (id) => `/quan-tri/tra-hang/${id}`,

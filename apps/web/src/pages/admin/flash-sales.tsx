@@ -1,4 +1,4 @@
-import { IconBolt, IconCalendarTime, IconPhotoOff } from '@tabler/icons-react';
+import { IconActivity, IconBolt, IconCalendarTime, IconPhotoOff } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -48,6 +48,13 @@ export function AdminFlashSalesPage() {
       <PageHeader
         crumbs={[{ label: 'Nội dung sàn' }, { label: 'Flash Sale' }]}
         title="Flash Sale"
+        actions={
+          <Button asChild variant="outline" className="rounded-lg">
+            <Link to="/quan-tri/flash-sale/theo-doi">
+              <IconActivity /> Phòng theo dõi
+            </Link>
+          </Button>
+        }
       />
       <HoursCard canEdit={hasAnyPermission(me?.permissions, ['SYSTEM'])} />
       <SlotItems canModerate={hasAnyPermission(me?.permissions, ['MODERATION'])} meId={me?.id} />

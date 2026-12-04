@@ -25,6 +25,8 @@ if exists postgres; then echo "postgres: đã có, giữ nguyên"; else
     --from-literal=approval-svc-password="$(rand)"
   echo "postgres: đã tạo (mật khẩu ngẫu nhiên)"
 fi
+# Cụm PostgreSQL 2 bản (CloudNativePG) đọc mật khẩu từ Secret dạng basic-auth, lấy đúng mật khẩu ở Secret postgres
+bash "$DIR/../data/pg-ha.sh" secrets
 
 if exists rabbitmq; then echo "rabbitmq: đã có, giữ nguyên"; else
   kubectl -n "$NS" create secret generic rabbitmq --from-literal=username=san --from-literal=password="$(rand)"
