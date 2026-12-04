@@ -373,3 +373,14 @@ Mẫu một mục:
 - CI cho `1db28ad` xanh, đủ 5 image. Đổi `newTag` từ `104cb57` sang `1db28ad` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
 - Sửa: sản phẩm chỉ có ảnh theo màu lưu được (DM-04); bộ lọc thông số một giá trị vẫn hiện khi thu hẹp được; lọc nhiều hãng (DM-01); sửa chính tả kiểu đảo 2 ký tự (DM-14); ảnh đại diện ở đầu trang (NM-01); danh sách lý do báo đúng dòng sai (QT-14); máy chủ lỗi tạm không đăng xuất người dùng, yêu cầu đọc treo quá 30 giây báo lỗi (PR-09).
 - Chỉ marketplace-service và web đổi code. Không có migration, không có khóa Secret mới. Thứ tự khi cụm bật lại giữ nguyên.
+
+### 05/12/2026: Bước 1 của đợt cập nhật xong: cụm lên `cb3c389` trên PostgreSQL cũ
+
+- Bật lại 4 máy: 4 máy Ready, không pod lỗi. Cụm trước đó chạy `1f3d636`. Secret đủ khóa VNPay, GHN cho bản mới; khóa Google OAuth đang trống (không bắt buộc, nút đăng nhập Google tự ẩn; khai ở giai đoạn 7).
+- Sao lưu trước khi cập nhật: Job `truoc-capnhat-0512` → `/backups/san-20261204-1825.sql.gz` (1,2 MB) trên `san-data`.
+- `~/hkshop` là bản tải rút gọn (`--depth 1`): lấy commit `52d1f27` bằng `git fetch --depth=1 origin <mã đủ 40 ký tự>` rồi `git checkout --detach FETCH_HEAD`.
+- `kubectl diff` trước khi apply: 5 Deployment đổi image `1f3d636` → `cb3c389`, ConfigMap `app-config`, thêm HPA marketplace và 5 PDB; không đụng PostgreSQL, RabbitMQ, MinIO, Ingress.
+- `kubectl apply -k infra/k8s`: 5 Deployment thay pod xong; web `/`, `/api/market/v1/home-sections`, JWKS trả 200; HPA `cpu: 4%/60%`.
+- Migration: đếm trong bảng `_prisma_migrations` market 20, user 2, payment 7, approval 8, khớp số thư mục migration của `cb3c389`. Lưu ý: `kubectl logs deploy/<tên>` ngay sau khi thay pod có thể đọc trúng pod cũ đang tắt, nên kiểm migration bằng database chứ không bằng log.
+- Nạp lại dữ liệu demo (Job `seed-demo` image `cb3c389`): không tạo trùng; lưu 4 voucher mới cho `buyer@example.com`; Flash Sale 211 phân loại vào các khung tới hết ngày mai.
+- Tạm dừng trước bước chuyển PostgreSQL 2 bản: chủ đồ án quyết định nâng tài khoản Google Cloud và làm "mức 2" (thêm máy, cửa vào qua Load Balancer, k3s nhiều máy điều khiển) trước, để chuyển database thẳng sang bố trí cuối cùng.
