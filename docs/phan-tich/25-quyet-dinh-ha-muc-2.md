@@ -1,0 +1,71 @@
+# Quyết định: hạ tầng "mức 2", chịu được mất một máy bất kỳ
+
+Chủ đồ án chốt ngày 05/12/2026 qua bảng câu hỏi, sau khi quyết định nâng tài khoản Google Cloud (bỏ giới hạn 8 vCPU của bản dùng thử). Trước đó cụm có 2 điểm chết: `san-master` giữ IP công khai (máy chết là khách không vào được) và `san-data` giữ RabbitMQ, MinIO, Redis và bản chính PostgreSQL. Mục tiêu: **mất một máy bất kỳ, sàn vẫn đủ chức năng**.
+
+Tài liệu này thay phần bố trí máy của `docs/trien-khai/03-cach-trien-khai.md` mục 2 và phần PostgreSQL 2 bản của tài liệu 21 (thành 3 bản). Thứ tự làm và cách quay lui ở mục 5, 6.
+
+## 1. Đã chốt
+
+| # | Câu hỏi | Chốt |
+| --- | --- | --- |
+| 1 | Bố trí máy | **8 máy**: 3 máy điều khiển riêng (không chạy ứng dụng), 2 worker, 3 máy dữ liệu. 16 vCPU, 52 GB RAM. |
+| 2 | Ảnh (MinIO) | **MinIO phân tán 3 máy dữ liệu × 1 ổ**. Ban đầu chọn 2 máy × 2 ổ; Claude báo lại 4 ổ chia 2 máy thì mất 1 máy chỉ còn đọc, không ghi được (MinIO cần 3/4 ổ để ghi), chủ đồ án chọn thêm `san-data-3`. |
+| 3 | RabbitMQ | **3 bản + hàng đợi quorum** (đổi trong gói chung `nest-common`, ảnh hưởng 4 service). |
+| 4 | Cửa vào | **Network Load Balancer (passthrough, tầng TCP) của Google** trỏ vào Traefik ở 2 worker; HTTPS vẫn do Traefik + cert-manager. |
+
+## 2. Bố trí
+
+| Máy | Loại | IP nội bộ | Vai trò | Chạy gì |
+| --- | --- | --- | --- | --- |
+| `san-master` | e2-medium | 10.10.0.10 | điều khiển | k3s server + etcd, Prometheus, Grafana |
+| `san-master-2` | e2-medium | 10.10.0.13 | điều khiển | k3s server + etcd |
+| `san-master-3` | e2-medium | 10.10.0.14 | điều khiển | k3s server + etcd |
+| `san-worker-1` | e2-standard-2 | 10.10.0.11 | ứng dụng | 4 service, web, Traefik, Argo CD |
+| `san-worker-2` | e2-standard-2 | 10.10.0.12 | ứng dụng | như trên |
+| `san-data` | e2-standard-2 | 10.10.0.20 | dữ liệu | PostgreSQL, RabbitMQ, MinIO (mỗi thứ 1 bản), Redis |
+| `san-data-2` | e2-standard-2 | 10.10.0.21 | dữ liệu | PostgreSQL, RabbitMQ, MinIO |
+| `san-data-3` | e2-standard-2 | 10.10.0.22 | dữ liệu | PostgreSQL, RabbitMQ, MinIO |
+| Load Balancer | (Google) | IP tĩnh `san-ip` | cửa vào | chuyển 80/443 tới Traefik ở 2 worker còn sống |
+
+Máy dữ liệu mới có ổ dữ liệu riêng 30 GB gắn vào `/data` như `san-data` (dữ liệu demo dưới 2 GB).
+
+## 3. Mỗi thành phần chịu lỗi thế nào
+
+| Thành phần | Cách làm | Mất 1 máy |
+| --- | --- | --- |
+| Bộ điều khiển k3s | 3 server, **etcd nhúng** (đa số 2/3). `san-master` đổi từ SQLite sang etcd bằng `--cluster-init`. | `kubectl`, lập lịch pod, tự dựng lại pod vẫn chạy. Agent k3s tự biết danh sách 3 server. |
+| Cửa vào | Network LB giữ IP; kiểm sức khỏe cổng 443 của 2 worker; ServiceLB của k3s mở 80/443 trên 2 worker thay vì `san-master`. | Mất một worker: LB bỏ máy đó sau vài giây. Mất `san-master`: không ảnh hưởng khách. |
+| PostgreSQL | CloudNativePG **3 bản** trên 3 máy dữ liệu, sao chép đồng bộ **bắt buộc** (`dataDurability: required`, 1 trên 2 bản phụ xác nhận). | Bản chính chết: nâng bản phụ (~20–60 giây). Không mất giao dịch đã báo thành công, kể cả khi đang thiếu một bản phụ. |
+| RabbitMQ | 3 nút một cụm (StatefulSet, tìm nhau qua DNS); **hàng đợi quorum** (Raft, đa số 2/3). | Vẫn nhận và giao tin; service tự kết nối lại nút khác qua Service `rabbitmq`. |
+| MinIO | 3 nút × 1 ổ, erasure coding 2 dữ liệu + 1 dự phòng. | Vẫn đọc và ghi (cần 2/3 ổ). |
+| Redis | **Giữ 1 bản** trên `san-data` (Claude tự quyết: chỉ là cầu nối Socket.IO giữa các pod, không giữ dữ liệu). | Mất `san-data`: chat và thông báo tức thời chỉ tới người cùng pod marketplace cho tới khi Redis được dựng lại ở máy dữ liệu khác (~1–2 phút). |
+
+## 4. Thay đổi code
+
+- **`packages/nest-common` (EventBus):** hàng chính, `.retry`, `.dlq` khai báo `x-queue-type: quorum`. Hàng đợi cổ điển có sẵn (máy dev, cụm cũ) gặp lỗi khác kiểu (`PRECONDITION_FAILED`): nếu hàng trống thì tự xóa và tạo lại kiểu quorum; còn tin thì giữ hàng cũ, ghi log lỗi để người xử lý (không bao giờ tự xóa tin). Báo cả nhóm vì ảnh hưởng 4 service.
+- **`infra/k8s/data`:** PostgreSQL 3 bản; RabbitMQ 3 nút (Service không đầu để tìm nhau, khóa Erlang chung trong Secret, ổ riêng mỗi máy); MinIO 3 nút. RabbitMQ và MinIO mới dùng thư mục dữ liệu mới (`/data/rabbitmq-ha`, `/data/minio-ha`) nên bản cũ còn nguyên để quay lui.
+- **NetworkPolicy:** mở thêm đường giữa các nút RabbitMQ (4369, 25672) và giữa các nút MinIO (9000).
+- **Script mới:** tạo máy và Load Balancer (Cloud Shell), cho máy vào cụm và đổi sang etcd (`san-master`), chuyển dữ liệu RabbitMQ/MinIO/PostgreSQL trong một lần bảo trì.
+- **Diễn tập:** thêm kịch bản **E** (tắt `san-data`) và **F** (tắt `san-master`).
+
+## 5. Thứ tự trên cụm thật
+
+1. **Chủ đồ án:** nâng tài khoản, đặt cảnh báo ngân sách, xin giới hạn vCPU vùng `asia-southeast1` ≥ 16 (nên 24).
+2. **Tạo 4 máy mới** (Cloud Shell). Sàn không bị ảnh hưởng.
+3. **Bộ điều khiển 3 máy** (`san-master`): đổi sang etcd (k3s khởi động lại, `kubectl` gián đoạn ~1 phút, pod ứng dụng vẫn chạy), cho `san-master-2`, `san-master-3` vào làm server, `san-data-2`, `san-data-3` vào làm agent, gắn nhãn/taint.
+4. **Cửa vào qua Load Balancer** (Cloud Shell + `san-master`): ServiceLB chuyển sang 2 worker, tạo LB, chuyển IP tĩnh từ `san-master` sang LB. Khách gián đoạn **1–2 phút** lúc chuyển IP. Cloudflare không phải đổi (cùng IP).
+5. **Một lần bảo trì cho tầng dữ liệu** (~10–15 phút sàn dừng): tắt 4 service → kiểm hàng đợi RabbitMQ trống → dựng RabbitMQ 3 nút, MinIO 3 nút, PostgreSQL 3 bản → chép ảnh (rclone, so số file từng bucket), chép database (so số dòng từng bảng như tài liệu 21) → apply `main` → bật service. Lệch bất kỳ chỗ nào: dừng, sàn trỏ về bản cũ.
+6. Bộ theo dõi, Argo CD, Cloudflare + khóa tường lửa (theo tài liệu 23, 24; tường lửa trỏ vào Load Balancer).
+7. Diễn tập A → F, `verify`.
+
+## 6. Quay lui
+
+| Bước | Quay lui |
+| --- | --- |
+| 3. etcd | etcd tự chụp bản lưu 12 giờ/lần (`/var/lib/rancher/k3s/server/db/snapshots`); chụp tay một bản ngay trước khi đổi. Máy server mới có thể gỡ bằng `k3s-uninstall.sh`. |
+| 4. Cửa vào | Xóa forwarding rule, gắn lại `san-ip` vào `san-master`, bật lại ServiceLB trên `san-master`. |
+| 5. Dữ liệu | RabbitMQ, MinIO, PostgreSQL cũ (`rabbitmq-0`, `minio-0`, `postgres-0`) giữ nguyên, chỉ tắt; trỏ service về lại bằng commit trước bước 5. |
+
+## 7. Chi phí
+
+8 máy (5 × e2-standard-2 ≈ 0,083 USD/giờ, 3 × e2-medium ≈ 0,041 USD/giờ, giá bên thứ ba 01/2026) ≈ **13,5 USD/ngày** máy + ổ, IP, Load Balancer ≈ **15 USD/ngày** nếu bật 24/7 (~450 USD/tháng). Chỉ bật khi làm và khi demo; tắt máy vẫn tính tiền ổ, IP, Load Balancer (~1,5 USD/ngày).
