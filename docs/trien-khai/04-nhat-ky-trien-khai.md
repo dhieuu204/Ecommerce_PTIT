@@ -346,3 +346,11 @@ Mẫu một mục:
 - Không có migration mới, không có khóa Secret mới, không đổi file nào khác trong `infra/k8s`. Trang đọc bảng `pgboss` bằng chính tài khoản database của service (chủ schema đó), không cần cấp quyền thêm.
 - Thứ tự khi cụm bật lại giữ nguyên như mục trên: bước (1) vẫn ở commit `52d1f27`; bước (2) `git checkout main && git pull` sẽ lên luôn `3a8078b` khi `pg-ha.sh migrate` chạy `kubectl apply -k infra/k8s`.
 - Đã thử với 4 service chạy local (database, RabbitMQ, pg-boss thật): cả 4 trả lời đủ; gửi lại tin lỗi với RabbitMQ thật chuyển đúng 1 tin (lần thử đầu lộ lỗi tin không đọc được bị chuyển vòng tới 1.000 lần, đã sửa và có test).
+
+### 04/12/2026: Argo CD (tài liệu 23), chưa apply
+
+- Chủ đồ án duyệt: Argo CD v3.6.4 quản lý sàn (`infra/k8s`) và bộ theo dõi (`infra/k8s/monitoring`); vẫn commit đổi tag, Argo CD tự apply; bật tự sửa, `drill.sh b` tạm tắt; giao diện `https://hktech.space/argocd`. Image không đổi (vẫn `3a8078b`).
+- `infra/k8s/kustomization.yaml` thêm nhãn `Prune=false,Delete=false` cho namespace, PV, StorageClass, cụm PostgreSQL, 4 Database, StatefulSet RabbitMQ và MinIO. Apply bằng `kubectl` như cũ không làm pod nào chạy lại.
+- **Thứ tự khi cụm bật lại:** (1) commit `52d1f27` trên PostgreSQL cũ; (2) `pg-ha.sh migrate`; (3) bộ theo dõi; (4) `bash infra/k8s/argocd/argocd.sh install`, `password`, `status`. Từ đó lên bản mới chỉ cần commit đổi tag.
+- Thêm chứng chỉ `hktech-space-tls-argocd` (cert-manager tự xin). RAM thêm khoảng 230 MB, nằm ở 2 worker.
+- Đã thử trên cụm k3s trong Docker: Synced ngay lần đầu, không pod nào bị thay, không đồng bộ lặp; `drift` đưa về sau 3 giây; `drill.sh b` đúng cả khi bị ngắt giữa chừng (lỗi trap đã sửa); `/argocd` qua Traefik và đăng nhập chạy. Chi tiết: tài liệu 23 mục 5.

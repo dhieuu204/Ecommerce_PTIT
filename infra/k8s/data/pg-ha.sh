@@ -102,6 +102,10 @@ cmd_migrate() {
   kubectl get crd clusters.postgresql.cnpg.io >/dev/null 2>&1 || die 'chưa cài operator CloudNativePG (xem đầu file data/postgres-ha.yaml)'
   k get pod postgres-0 >/dev/null 2>&1 || die 'không thấy postgres-0 (bản cũ) để chép dữ liệu'
   grep -q 'pg-rw:5432' infra/k8s/apps/user-service.yaml || die 'thư mục hiện tại chưa phải bản có cụm pg (chạy ở ~/hkshop sau git pull)'
+  # Thứ tự đúng là chuyển database trước rồi mới cài Argo CD; đã cài thì Argo CD sẽ bật lại 4 service đang cố tắt
+  if kubectl -n argocd get application hkshop >/dev/null 2>&1; then
+    die 'Argo CD đang quản lý sàn: chạy bash infra/k8s/argocd/argocd.sh selfheal off trước, xong migrate thì selfheal on'
+  fi
   cmd_secrets
   cmd_dirs
   k apply -f infra/k8s/data/postgres-ha.yaml >/dev/null

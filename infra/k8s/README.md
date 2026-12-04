@@ -20,6 +20,7 @@ Dùng khi chạy thử và demo (DEPLOY-01); khi code hằng ngày dùng `infra/
 | `secrets/create-secrets.sh`                                | Tạo Secret: tự sinh mật khẩu database, RabbitMQ, MinIO, khóa ký JWT; đọc khóa bên ngoài từ `secrets/*.env`                                                                                             |
 | `monitoring/`, `load-test/`                                | Prometheus, Grafana (2 bảng: thử tải Flash Sale, diễn tập sự cố), Job chuẩn bị thử tải; apply riêng                                                                                                    |
 | `drill/drill.sh`                                           | Diễn tập sự cố: xóa pod, tắt RabbitMQ, tắt máy, giết bản chính PostgreSQL, rồi kiểm không mất đơn                                                                                                      |
+| `argocd/`                                                  | Argo CD: cụm tự đồng bộ theo `main` (Application `hkshop`, `monitoring`), giao diện `https://hktech.space/argocd`, script `argocd.sh`                                                                  |
 
 Bố trí: dữ liệu ghim vào máy `san-data` (nhãn `hkshop/role=data`, lưu ở ổ `/data` riêng), riêng PostgreSQL có thêm bản phụ ở `san-worker-1`; ứng dụng chạy trên 2 worker (nhãn `hkshop/role=app`); `san-master` chỉ điều khiển và nhận cổng 80/443. Không có mật khẩu hay khóa nào trong các file YAML: tất cả nằm trong Secret tạo trên `san-master`.
 
@@ -79,18 +80,21 @@ Image do GitHub Actions build khi code vào `main` (job `images` trong `.github/
 
 ## Cập nhật bản mới
 
-Code vào `main` → GitHub Actions kiểm tra rồi build image. Đổi `newTag` trong `kustomization.yaml` (và `jobs/kustomization.yaml`) thành mã commit mới, rồi:
+Code vào `main` → GitHub Actions kiểm tra rồi build image. Đổi `newTag` trong `kustomization.yaml` (và `jobs/`, `load-test/`, `load-test/verify/`) thành mã commit mới, commit lên `main`.
 
-```bash
-git pull && kubectl apply -k infra/k8s
-kubectl -n san rollout status deployment/marketplace-service
-```
+- **Đã cài Argo CD** (mục Argo CD bên dưới): khoảng 3 phút sau cụm tự lên bản mới, không gõ lệnh nào. Muốn ngay: `bash infra/k8s/argocd/argocd.sh refresh`. Không dùng `kubectl apply -k infra/k8s` hay sửa tay tài nguyên của sàn nữa: Argo CD đưa mọi sửa tay về đúng Git.
+- **Chưa cài Argo CD:**
+
+  ```bash
+  git pull && kubectl apply -k infra/k8s
+  kubectl -n san rollout status deployment/marketplace-service
+  ```
 
 Sửa khóa trong `secrets/*.env`: chạy lại `create-secrets.sh` rồi `kubectl -n san rollout restart deployment <tên>`.
 
 ## Trước buổi bảo vệ
 
-- Mở tài liệu API: đổi `SWAGGER_ENABLED` trong `apps/config.yaml` thành `'true'`, `kubectl apply -k infra/k8s` rồi `kubectl -n san rollout restart deployment user-service marketplace-service payment-service approval-service`. Xong đổi lại.
+- Mở tài liệu API: đổi `SWAGGER_ENABLED` trong `apps/config.yaml` thành `'true'` và commit lên `main` (chưa cài Argo CD thì `kubectl apply -k infra/k8s`), đợi đồng bộ rồi `kubectl -n san rollout restart deployment user-service marketplace-service payment-service approval-service`. Xong commit đổi lại.
 - Flash Sale demo chỉ có tới hết ngày kế ngày nạp: chạy lại Job nạp dữ liệu sáng hôm bảo vệ (`kubectl -n san delete job seed-demo` rồi làm lại bước 5; không tạo trùng).
 
 ## Thử tải Flash Sale và bộ theo dõi
@@ -135,6 +139,31 @@ bash infra/k8s/drill/drill.sh c        # tắt máy san-worker-2 (lệnh gcloud 
 bash infra/k8s/drill/drill.sh rebalance
 bash infra/k8s/drill/drill.sh verify   # ĐẠT: không sự kiện kẹt, mọi đơn đã sang approval và payment
 ```
+
+Đã cài Argo CD thì `drill.sh b` tự tạm tắt tự sửa (để Argo CD không bật lại RabbitMQ giữa chừng) rồi bật lại, kể cả khi bị ngắt giữa chừng.
+
+## Argo CD
+
+Tài liệu 23. Cụm tự đồng bộ theo thư mục `infra/k8s` và `infra/k8s/monitoring` trên nhánh `main`; ai sửa tay trên cụm thì Argo CD đưa về đúng Git. Không đụng tới Secret, operator, các Job chạy tay. Namespace, database, ổ dữ liệu không bao giờ bị Argo CD xóa.
+
+**Cài sau khi đã chuyển sang PostgreSQL 2 bản** (mục trên; `pg-ha.sh migrate` tự dừng nếu thấy Argo CD). Chạy trên `san-master`, ở `~/hkshop`:
+
+```bash
+git pull
+bash infra/k8s/argocd/argocd.sh install    # Argo CD v3.6.4 + Application hkshop, monitoring (khoảng 2–5 phút)
+bash infra/k8s/argocd/argocd.sh password   # đặt mật khẩu admin (gõ ẩn)
+bash infra/k8s/argocd/argocd.sh status     # cả hai Synced, cùng commit với main
+```
+
+Rồi mở `https://hktech.space/argocd`, đăng nhập `admin`. Lệnh khác:
+
+```bash
+bash infra/k8s/argocd/argocd.sh refresh        # đọc lại Git ngay sau khi commit
+bash infra/k8s/argocd/argocd.sh selfheal off   # tạm cho sửa tay (nhớ: selfheal on)
+bash infra/k8s/argocd/argocd.sh drift          # diễn: hạ tay approval-service, Argo CD đưa về
+```
+
+Gỡ Argo CD (sàn vẫn chạy nguyên): `kubectl -n argocd delete application hkshop monitoring && kubectl delete -k infra/k8s/argocd`.
 
 ## Đổi tên miền
 

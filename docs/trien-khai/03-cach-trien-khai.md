@@ -108,7 +108,7 @@ Ký hiệu: **[Bạn]** chủ đồ án làm, **[Claude]** viết file, đưa l�
 ### Giai đoạn 9: vận hành
 
 28. Sao lưu PostgreSQL hằng ngày bằng **CronJob** (`pg_dump` vào `/data/backup`, giữ 7 bản).
-29. Cập nhật bản mới: đưa code vào `main` → GitHub Actions tự kiểm tra và build image tag theo mã commit → đổi tag trong `kustomization.yaml` rồi `kubectl apply -k` (thay dần từng bản, không gián đoạn).
+29. Cập nhật bản mới: đưa code vào `main` → GitHub Actions tự kiểm tra và build image tag theo mã commit → commit đổi tag trong `kustomization.yaml` → **Argo CD** tự đưa cụm theo `main` (tài liệu 23; thay dần từng bản, không gián đoạn). Trước khi cài Argo CD thì `kubectl apply -k`.
 30. Không dùng thì tắt 4 máy để giữ tiền dùng thử; trước buổi demo bật lại và chạy lại Job seed cho Flash Sale có khung giờ mới.
 
 ## 4. File sẽ có trong `infra/k8s/`
@@ -122,6 +122,7 @@ Ký hiệu: **[Bạn]** chủ đồ án làm, **[Claude]** viết file, đưa l�
 | `ingress.yaml` | Đường vào theo tên miền và tiền tố API, HTTPS |
 | `jobs/seed-demo.yaml` | Nạp dữ liệu demo |
 | `secrets/create-secrets.sh`, `secrets/*.env.example` | Tạo Secret: tự sinh mật khẩu và khóa JWT, đọc khóa bên ngoài từ file `.env` không commit |
+| `argocd/` | Argo CD: cụm tự đồng bộ theo `main` (tài liệu 23) |
 | `README.md` | Các bước triển khai lần đầu, cập nhật bản mới, lệnh hay dùng |
 
 Lệnh cài k3s cho từng máy đã ghi trong `04-nhat-ky-trien-khai.md` (giai đoạn 2, 3).

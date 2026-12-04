@@ -1,7 +1,8 @@
 # Toàn bộ sàn trên k3s: kubectl apply -k infra/k8s (chạy trên san-master, sau khi cài operator CloudNativePG,
 # tạo Secret: secrets/create-secrets.sh và thư mục dữ liệu: data/pg-ha.sh dirs; xem README)
 # Cập nhật bản mới: đổi newTag thành 7 ký tự đầu mã commit mà GitHub Actions đã build (tab Actions / Packages),
-# rồi apply lại; Kubernetes thay dần từng bản, không dừng sàn.
+# commit lên main. Đã cài Argo CD (argocd/, tài liệu 23) thì khoảng 3 phút sau cụm tự theo; chưa cài thì apply lại.
+# Kubernetes thay dần từng bản, không dừng sàn.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: san
@@ -26,3 +27,15 @@ images:
   - { name: ghcr.io/dhieuu204/hkshop-payment-service, newTag: 3a8078b }
   - { name: ghcr.io/dhieuu204/hkshop-approval-service, newTag: 3a8078b }
   - { name: ghcr.io/dhieuu204/hkshop-web, newTag: 3a8078b }
+# Argo CD không bao giờ tự xóa namespace, database, ổ dữ liệu, kể cả khi lỡ bỏ chúng khỏi file này
+# (Prune=false) hay khi xóa Application (Delete=false). Muốn xóa thật thì làm tay bằng kubectl.
+patches:
+  - target:
+      kind: Namespace|PersistentVolume|StorageClass|Cluster|Database|StatefulSet
+    patch: |-
+      apiVersion: v1
+      kind: Any
+      metadata:
+        name: any
+        annotations:
+          argocd.argoproj.io/sync-options: Prune=false,Delete=false

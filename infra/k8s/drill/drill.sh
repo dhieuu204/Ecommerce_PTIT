@@ -18,6 +18,9 @@ MARK="$HOME/.hkshop-drill-start"
 DBS="market_db user_db payment_db approval_db"
 k() { kubectl -n "$NS" "$@"; }
 say() { printf '\n== %s\n' "$*"; }
+# Argo CD (tài liệu 23) đưa mọi sửa tay về đúng Git; kịch bản B tắt RabbitMQ bằng tay nên tạm tắt tự sửa
+ARGO="$(cd "$(dirname "$0")" && pwd)/../argocd/argocd.sh"
+argo_installed() { kubectl -n argocd get application hkshop >/dev/null 2>&1; }
 now() { date +%H:%M:%S; }
 
 primary() { k get pod -l cnpg.io/cluster=pg,cnpg.io/instanceRole=primary -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true; }
@@ -57,6 +60,13 @@ cmd_b() {
   local secs=${1:-120} t0 total
   say "B. Tắt RabbitMQ trong $secs giây, lúc $(now)"
   echo 'Kỳ vọng: khách vẫn đặt được hàng; sự kiện nằm chờ trong bảng outbox; đơn COD đứng ở "Chờ kiểm tra".'
+  if argo_installed; then
+    bash "$ARGO" selfheal off
+    # Dừng giữa chừng (Ctrl+C, mất SSH, lỗi) vẫn bật lại tự sửa; Argo CD sẽ tự bật lại RabbitMQ.
+    # Bash không chạy trap EXIT khi bị tín hiệu giết, nên đổi tín hiệu thành exit thường.
+    trap 'bash "$ARGO" selfheal on' EXIT
+    trap 'exit 130' INT TERM HUP
+  fi
   k scale statefulset rabbitmq --replicas=0
   t0=$(date +%s)
   while [ $(($(date +%s) - t0)) -lt "$secs" ]; do
@@ -66,6 +76,10 @@ cmd_b() {
   say "Bật lại RabbitMQ lúc $(now)"
   k scale statefulset rabbitmq --replicas=1
   k rollout status statefulset rabbitmq --timeout=180s
+  if argo_installed; then
+    trap - EXIT INT TERM HUP
+    bash "$ARGO" selfheal on
+  fi
   echo 'Các service tự kết nối lại sau tối đa 5 giây, đẩy hết outbox (mỗi giây một lượt).'
   t0=$(date +%s)
   for _ in $(seq 1 36); do
