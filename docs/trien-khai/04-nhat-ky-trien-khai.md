@@ -367,3 +367,9 @@ Mẫu một mục:
 - CI cho `104cb57` xanh, đủ 5 image. Đổi `newTag` từ `3a8078b` sang `104cb57` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
 - Khác `3a8078b` chỉ ở web: Traefik chặn theo IP (429) thì hiện "Bạn thao tác quá nhanh. Đợi một phút rồi thử lại." Service không đổi code, không có migration, không có khóa Secret mới.
 - Thứ tự khi cụm bật lại giữ nguyên: `52d1f27` → `pg-ha.sh migrate` (lên luôn `104cb57` cùng NetworkPolicy) → bộ theo dõi → Argo CD → Cloudflare và tường lửa Google Cloud.
+
+### 05/12/2026: Đổi tag sang `1db28ad` (sửa 6 lỗi của sheet Test 3)
+
+- CI cho `1db28ad` xanh, đủ 5 image. Đổi `newTag` từ `104cb57` sang `1db28ad` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
+- Sửa: sản phẩm chỉ có ảnh theo màu lưu được (DM-04); bộ lọc thông số một giá trị vẫn hiện khi thu hẹp được; lọc nhiều hãng (DM-01); sửa chính tả kiểu đảo 2 ký tự (DM-14); ảnh đại diện ở đầu trang (NM-01); danh sách lý do báo đúng dòng sai (QT-14); máy chủ lỗi tạm không đăng xuất người dùng, yêu cầu đọc treo quá 30 giây báo lỗi (PR-09).
+- Chỉ marketplace-service và web đổi code. Không có migration, không có khóa Secret mới. Thứ tự khi cụm bật lại giữ nguyên.
