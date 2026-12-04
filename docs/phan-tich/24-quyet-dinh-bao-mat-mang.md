@@ -49,22 +49,23 @@ Chủ đồ án chốt ngày 04/12/2026 qua bảng câu hỏi. Mục tiêu: bả
 | kube-state-metrics :8080 | Prometheus |
 | Pod cert-manager :8089 | Traefik |
 
-## 4. Bật Cloudflare (chủ đồ án làm tay, khoảng 30 phút + chờ nameserver)
+## 4. Bật Cloudflare (chủ đồ án làm tay, khoảng 15 phút)
 
-1. Tạo tài khoản Cloudflare, **Add a domain** `hktech.space`, chọn gói **Free**.
-2. **DNS:** bản ghi `A` tên `hktech.space` trỏ IP tĩnh `san-ip`, **Proxy status: Proxied** (đám mây cam). Giữ các bản ghi khác nếu có (ví dụ email); xóa bản ghi lạ Cloudflare tự quét được.
+`hktech.space` đã dùng DNS của Cloudflare từ 26/11/2026 (gói Free), bản ghi đang để **DNS only** (đám mây xám) trong lúc dựng cụm (nhật ký triển khai, giai đoạn 2). Không phải đổi nameserver; chỉ cần bật proxy và chỉnh vài mục:
+
+1. Mở trang Cloudflare của `hktech.space`.
+2. **DNS:** bản ghi `A` `hktech.space` (IP tĩnh `san-ip`): đổi **Proxy status** sang **Proxied** (đám mây cam).
 3. **SSL/TLS → Overview: Full (strict)** (máy đã có chứng chỉ Let's Encrypt thật). **Edge Certificates: Always Use HTTPS: Off** (Traefik đã tự chuyển HTTPS; để Off cho đường gia hạn chứng chỉ qua HTTP đi thẳng).
 4. **Security → Bots: Bot Fight Mode: Off.** Bật sẽ chặn thông báo thanh toán của VNPay (IPN), webhook GHN và bài thử tải k6.
-5. Ở nơi mua tên miền: đổi **nameserver** sang 2 nameserver Cloudflare đưa. Chờ Cloudflare báo **Active** (vài phút tới 24 giờ).
-6. Kiểm (Cloud Shell): `curl -sI https://hktech.space | grep -i cf-ray` phải có dòng `cf-ray`.
-7. Khóa tường lửa (Cloud Shell, ở thư mục repo): `bash infra/k8s/security/gcp-firewall.sh cloudflare`, rồi `bash infra/k8s/security/gcp-firewall.sh direct` phải báo ĐẠT.
-8. Kiểm toàn bộ (SSH `san-master`, `~/hkshop`): `bash infra/k8s/security/check.sh all`.
+5. Chờ 1–2 phút. Kiểm (Cloud Shell): `curl -sI https://hktech.space | grep -i cf-ray` phải có dòng `cf-ray`.
+6. Khóa tường lửa (Cloud Shell, ở thư mục repo): `bash infra/k8s/security/gcp-firewall.sh cloudflare`, rồi `bash infra/k8s/security/gcp-firewall.sh direct` phải báo ĐẠT.
+7. Kiểm toàn bộ (SSH `san-master`, `~/hkshop`): `bash infra/k8s/security/check.sh all`.
 
 **Lưu ý sau khi bật:**
 
 - **Bài thử tải đi qua Cloudflare.** Nếu Cloudflare thách thức (challenge) k6: trên trang Cloudflare thêm luật **Security → WAF → Custom rules: Skip** cho IP máy chạy k6 (không ghi IP vào Git).
 - Gói miễn phí của Cloudflare hỗ trợ WebSocket (chat) và tải lên dưới 100 MB (ảnh). Bật xong thì thử lại tay: chat, trợ lý AI (trả dần từng đoạn), thanh toán VNPay sandbox, tải ảnh sản phẩm.
-- **Quay lui:** `bash infra/k8s/security/gcp-firewall.sh open` (Cloud Shell), rồi trên Cloudflare đổi bản ghi sang **DNS only** (đám mây xám) hoặc đổi nameserver về chỗ cũ.
+- **Quay lui:** `bash infra/k8s/security/gcp-firewall.sh open` (Cloud Shell), rồi trên Cloudflare đổi bản ghi về **DNS only** (đám mây xám). Phải mở tường lửa trước khi tắt proxy, nếu không sàn sẽ không vào được.
 
 ## 5. Đã thử trên cụm k3s 4 máy trong Docker (04/12/2026)
 
