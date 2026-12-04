@@ -158,7 +158,8 @@ export interface SearchFacets {
 }
 
 export interface FacetFilters {
-  brand?: string;
+  /** Các hãng đang chọn (mã); rỗng = không lọc hãng */
+  brands?: string[];
   location?: string;
   condition?: Condition | null;
   inStock?: boolean;
@@ -169,7 +170,7 @@ const brandKey = (r: SearchRow) => r.brand?.slug ?? null;
 const conditionOf = (r: SearchRow): Condition => (isUsedListing(r.name) ? 'used' : 'new');
 
 function passes(r: SearchRow, f: FacetFilters, skip?: keyof FacetFilters): boolean {
-  if (skip !== 'brand' && f.brand && brandKey(r) !== f.brand) return false;
+  if (skip !== 'brands' && f.brands?.length && !f.brands.includes(brandKey(r) ?? '')) return false;
   if (skip !== 'location' && f.location && shopLocation(r.shop.pickupAddress) !== f.location) {
     return false;
   }
@@ -196,7 +197,7 @@ export function buildFacets(rows: SearchRow[], f: FacetFilters): SearchFacets {
   const names = new Map(rows.flatMap((r) => (r.brand ? [[r.brand.slug, r.brand.name]] : [])));
   return {
     brands: tally(
-      rows.filter((r) => passes(r, f, 'brand')).map(brandKey),
+      rows.filter((r) => passes(r, f, 'brands')).map(brandKey),
       (slug) => names.get(slug) ?? slug,
     ),
     locations: tally(

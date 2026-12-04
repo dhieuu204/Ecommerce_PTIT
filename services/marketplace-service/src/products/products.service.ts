@@ -775,9 +775,13 @@ export class ProductsService {
       url: img.url,
       option1Value: img.option1Value ?? null,
     }));
+    // Ít nhất 1 ảnh bất kỳ: chung hoặc theo lựa chọn (chủ đồ án chốt 05/12/2026, sheet Test 3 ca DM-04);
+    // sản phẩm chỉ có ảnh theo màu thì thẻ sản phẩm lấy ảnh đầu tiên
     const general = images.filter((img) => img.option1Value === null).length;
-    if (general < 1 || general > c.productMaxImages) {
-      fields.images = `Cần từ 1 đến ${c.productMaxImages} ảnh chung.`;
+    if (images.length === 0) {
+      fields.images = 'Cần ít nhất 1 ảnh sản phẩm (ảnh chung hoặc ảnh theo lựa chọn).';
+    } else if (general > c.productMaxImages) {
+      fields.images = `Tối đa ${c.productMaxImages} ảnh chung.`;
     }
     const withImage = new Set<string>();
     images.forEach((img, i) => {

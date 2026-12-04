@@ -1,5 +1,6 @@
 import { DEFAULT_BRANDS } from '../../brands/default-brands';
 import {
+  adjacentSwaps,
   applyFixes,
   brandOf,
   correctableWords,
@@ -157,5 +158,16 @@ describe('sửa chính tả và nới điều kiện', () => {
   it('nới điều kiện: khớp một nhóm có chữ, bỏ số đứng riêng', () => {
     expect(toAnyTsQuery(parseQuery('iphone 99').groups)).toBe('iphone:*');
     expect(toAnyTsQuery(parseQuery('99').groups)).toBeNull();
+  });
+});
+
+describe('gõ đảo thứ tự 2 ký tự (Test 3, DM-14)', () => {
+  it('sinh mọi cách đảo 2 ký tự liền nhau, có cả từ đúng', () => {
+    expect(adjacentSwaps('iphnoe')).toContain('iphone');
+    expect(adjacentSwaps('samsugn')).toContain('samsung');
+    expect(adjacentSwaps('abcd')).toEqual(['bacd', 'acbd', 'abdc']);
+  });
+  it('bỏ cặp ký tự giống nhau (đảo không đổi gì)', () => {
+    expect(adjacentSwaps('aabb')).toEqual(['abab']);
   });
 });

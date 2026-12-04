@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { adminReasonsKey, reasonsKey } from '@/hooks/use-reasons';
 import { API, api, ApiError } from '@/lib/api';
+import { validateReasonRows } from '@/lib/reason-rules';
 import type { AdminReasons, ReasonGroup, ReasonItem, ReasonKind } from '@/lib/reason-types';
 import { cn } from '@/lib/utils';
 
@@ -172,6 +173,13 @@ function GroupEditor({
       return next;
     });
   const save = async () => {
+    // Kiểm trước khi gửi, báo đúng dòng sai (Test 3, QT-14); máy chủ vẫn kiểm lại
+    const local = validateReasonRows(rows, hasKind);
+    if (Object.keys(local).length) {
+      setErrors(local);
+      toast.error(Object.values(local)[0]!);
+      return;
+    }
     setBusy(true);
     try {
       apply(
@@ -328,10 +336,7 @@ function GroupEditor({
               Hủy thay đổi
             </Button>
           )}
-          <Button
-            disabled={same || busy || rows.some((r) => r.label.trim().length < 5)}
-            onClick={() => void save()}
-          >
+          <Button disabled={same || busy} onClick={() => void save()}>
             {busy && <IconLoader2 className="size-4 animate-spin" />} Lưu
           </Button>
         </div>

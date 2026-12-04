@@ -1,4 +1,5 @@
 import { IconInfoCircle, IconSparkles } from '@tabler/icons-react';
+import { readBrands, toggleBrand } from '@/lib/brand-filter';
 import type { FacetValue, SearchMeta } from '@/lib/catalog-types';
 import { FacetChips, FacetRow, chipClass } from './browse-parts';
 
@@ -69,8 +70,8 @@ export function SearchFacetRows({
         <FacetRow label="Hãng">
           <FacetChips
             values={brands}
-            active={value.brand ? [value.brand] : []}
-            onPick={(brand) => onChange({ brand: brand === value.brand ? undefined : brand })}
+            active={readBrands(value.brand)}
+            onPick={(brand) => onChange({ brand: toggleBrand(value.brand, brand) })}
           />
         </FacetRow>
       )}

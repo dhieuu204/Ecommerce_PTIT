@@ -22,6 +22,7 @@ import { specConditions } from './spec-sql';
 import {
   buildCategoryFilters,
   displaySpecs,
+  parseBrandList,
   parseSpecSelection,
   specsOf,
   templateOf,
@@ -320,9 +321,10 @@ export class CatalogService {
 
     const conditions = listConditions(q);
     if (q.shopId) conditions.push(Prisma.sql`p.shop_id = ${q.shopId}::uuid`);
-    if (q.brand) {
+    const brands = parseBrandList(q.brand);
+    if (brands.length) {
       conditions.push(
-        Prisma.sql`p.brand_id = (SELECT id FROM brands WHERE slug = ${q.brand} AND status = 'ACTIVE')`,
+        Prisma.sql`p.brand_id IN (SELECT id FROM brands WHERE slug = ANY(${brands}::text[]) AND status = 'ACTIVE')`,
       );
     }
     conditions.push(...specConditions(q.specs));
@@ -381,7 +383,7 @@ export class CatalogService {
         specs: specsOf(r.specs),
       })),
       templateOf(category),
-      { brand: q.brand, specs: (q.specs && parseSpecSelection(q.specs)) || {} },
+      { brands: parseBrandList(q.brand), specs: (q.specs && parseSpecSelection(q.specs)) || {} },
     );
   }
 

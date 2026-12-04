@@ -47,7 +47,16 @@ export function UserMenu({ tone = 'dark' }: { tone?: 'dark' | 'light' | 'shop' }
           className="flex flex-col items-center gap-1 rounded-xl px-1.5 py-1 text-xs font-medium text-white outline-none transition hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/70 sm:px-2"
         >
           <span className="flex size-8 items-center justify-center md:size-7">
-            <IconUser className="size-6 [stroke-width:1.5]" />
+            {/* Có ảnh đại diện thì hiện ảnh (Test 3, NM-01), chưa có thì icon người như các nút bên cạnh */}
+            {user.avatarUrl ? (
+              <UserAvatar
+                name={user.fullName}
+                src={user.avatarUrl}
+                className="size-7 text-[11px] ring-2 ring-white/70 md:size-6"
+              />
+            ) : (
+              <IconUser className="size-6 [stroke-width:1.5]" />
+            )}
           </span>
           <span className="hidden whitespace-nowrap lg:block">Tài khoản</span>
         </DropdownMenuTrigger>

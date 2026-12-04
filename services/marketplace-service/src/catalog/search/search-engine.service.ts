@@ -6,7 +6,9 @@ import { PrismaService } from '../../prisma.service';
 import { ratingTenthsSql } from '../../reviews/rating';
 import type { ProductSearchQuery } from '../dto/catalog.dto';
 import { specConditions } from '../spec-sql';
+import { parseBrandList } from '../specs';
 import {
+  adjacentSwaps,
   applyFixes,
   brandOf,
   correctableWords,
@@ -174,7 +176,7 @@ export class SearchEngine {
     }
 
     const filters: FacetFilters = {
-      brand: q.brand,
+      brands: parseBrandList(q.brand),
       location: q.location,
       condition,
       inStock: q.inStock,
@@ -253,24 +255,29 @@ export class SearchEngine {
   }
 
   /**
-   * Từ không có trong tên hàng đang bán → từ giống nhất (pg_trgm). Từ là đầu của một từ có thật
-   * ("airpo") thì không phải lỗi chính tả.
+   * Từ không có trong tên hàng đang bán → từ có thật gần nhất: trước hết từ chỉ khác ở chỗ đảo 2 ký tự liền nhau
+   * ("iphnoe" → "iphone"), không có thì từ giống nhất theo pg_trgm. Từ là đầu của một từ có thật ("airpo") thì
+   * không phải lỗi chính tả.
    */
   private async typoFixes(groups: TermGroup[]): Promise<Map<string, string>> {
     const terms = correctableWords(groups);
     if (!terms.length) return new Map();
+    // Từ sửa được chỉ gồm a–z (correctableWords) nên nối bằng dấu phẩy an toàn
+    const swaps = terms.map((t) => adjacentSwaps(t).join(','));
     const rows = await this.prisma.$queryRaw<Array<{ term: string; fix: string }>>`
       WITH vocab AS MATERIALIZED (
         SELECT word, nentry
         FROM ts_stat($$SELECT search_vector FROM products WHERE status = 'ACTIVE'$$)
       )
       SELECT t.term, best.word AS fix
-      FROM unnest(${terms}::text[]) AS t(term)
+      FROM unnest(${terms}::text[], ${swaps}::text[]) AS t(term, swaps)
       CROSS JOIN LATERAL (
         SELECT v.word FROM vocab v
-        WHERE similarity(v.word, t.term) >= ${MIN_SIMILARITY}::real
-          AND abs(length(v.word) - length(t.term)) <= ${MAX_LENGTH_GAP}::int
-        ORDER BY similarity(v.word, t.term) DESC, v.nentry DESC, v.word
+        WHERE v.word = ANY(string_to_array(t.swaps, ','))
+          OR (similarity(v.word, t.term) >= ${MIN_SIMILARITY}::real
+            AND abs(length(v.word) - length(t.term)) <= ${MAX_LENGTH_GAP}::int)
+        ORDER BY (v.word = ANY(string_to_array(t.swaps, ','))) DESC,
+          similarity(v.word, t.term) DESC, v.nentry DESC, v.word
         LIMIT 1
       ) best
       WHERE NOT EXISTS (SELECT 1 FROM vocab k WHERE k.word LIKE t.term || '%')`;

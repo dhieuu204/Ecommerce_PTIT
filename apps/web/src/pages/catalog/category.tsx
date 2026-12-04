@@ -19,6 +19,7 @@ import {
 } from '@/components/catalog/browse-parts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { findCategory, useCategories } from '@/hooks/use-catalog';
+import { readBrands } from '@/lib/brand-filter';
 import type { ProductSort } from '@/lib/catalog-types';
 import { readSpecSelection, writeSpecSelection } from '@/lib/specs';
 
@@ -137,7 +138,9 @@ export function CategoryPage() {
         minRating={state.minRating}
         onRating={browse.setRating}
         total={products.data?.total}
-        extraActive={(brand ? 1 : 0) + Object.values(selection).reduce((n, v) => n + v.length, 0)}
+        extraActive={
+          readBrands(brand).length + Object.values(selection).reduce((n, v) => n + v.length, 0)
+        }
         onClearAll={clearFilters}
         results={
           <ProductResults

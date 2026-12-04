@@ -80,34 +80,57 @@ export function clearSession() {
   setSession({ status: 'guest' });
 }
 
-let refreshing: Promise<boolean> | null = null;
+/**
+ * Kết quả làm mới vé: `ok`; `rejected` = vé bị từ chối (hết hạn, đã thu hồi) nên đăng xuất;
+ * `unavailable` = máy chủ lỗi tạm (5xx) hoặc mất mạng: giữ nguyên phiên, lần gọi sau thử lại (Test 3, PR-09).
+ */
+export type RenewResult = 'ok' | 'rejected' | 'unavailable';
+
+let renewing: Promise<RenewResult> | null = null;
+
+/** Phiên đang có người đăng nhập thì giữ khi máy chủ lỗi tạm; đang mở trang lần đầu thì coi như khách */
+function keepUnlessUser() {
+  if (session.status !== 'user') clearSession();
+}
 
 /**
  * Lấy vé mới bằng cookie refresh. Mỗi lần chỉ một yêu cầu làm mới (refresh token dùng một lần,
  * hai yêu cầu cùng lúc thì một cái sẽ bị từ chối).
  */
-export function refreshSession(): Promise<boolean> {
-  refreshing ??= (async () => {
+export function renewSession(): Promise<RenewResult> {
+  renewing ??= (async (): Promise<RenewResult> => {
     try {
       const res = await fetch(`${API.user}/auth/refresh`, {
         method: 'POST',
         credentials: 'include',
       });
+      if (res.status >= 500) {
+        keepUnlessUser();
+        return 'unavailable';
+      }
       if (!res.ok) {
         clearSession();
-        return false;
+        return 'rejected';
       }
       applyLogin((await res.json()) as LoginResult);
-      return true;
+      return 'ok';
     } catch {
-      clearSession();
-      return false;
+      keepUnlessUser();
+      return 'unavailable';
     } finally {
-      refreshing = null;
+      renewing = null;
     }
   })();
-  return refreshing;
+  return renewing;
 }
+
+/** Như renewSession, chỉ cần biết có vé mới hay không */
+export const refreshSession = (): Promise<boolean> => renewSession().then((r) => r === 'ok');
+
+const SERVER_BUSY = 'Máy chủ đang bận hoặc chưa chạy, bạn thử lại sau.';
+
+/** Yêu cầu đọc (GET) chờ tối đa bấy nhiêu rồi báo lỗi, thay vì để trang chờ tải mãi */
+const GET_TIMEOUT_MS = 30_000;
 
 // ----- Gọi API -----
 
@@ -142,16 +165,22 @@ export async function api<T>(
     if ([...params].length) url += `?${params}`;
   }
 
+  const method = options.method ?? 'GET';
   let res: Response;
   try {
     res = await fetch(url, {
-      method: options.method ?? 'GET',
+      method,
       headers,
       credentials: 'include',
       body:
         options.formData ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
+      // Chỉ cắt yêu cầu đọc bị treo (database nghẽn...); thao tác ghi không cắt để khỏi gửi hai lần (Test 3, PR-09)
+      signal: method === 'GET' ? AbortSignal.timeout(GET_TIMEOUT_MS) : undefined,
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'TimeoutError') {
+      throw new ApiError(0, 'TIMEOUT', 'Máy chủ phản hồi quá lâu, bạn thử lại sau ít phút.');
+    }
     throw new ApiError(
       0,
       'NETWORK_ERROR',
@@ -172,7 +201,10 @@ export async function api<T>(
     // máy chủ trả lỗi không đúng dạng (ví dụ proxy báo service chưa chạy)
   }
   if (res.status === 401 && body.code === 'TOKEN_EXPIRED' && !retried) {
-    if (await refreshSession()) return api<T>(path, options, true);
+    const renewed = await renewSession();
+    if (renewed === 'ok') return api<T>(path, options, true);
+    // Máy chủ đăng nhập lỗi tạm: không đăng xuất người dùng, chỉ báo bận
+    if (renewed === 'unavailable') throw new ApiError(503, 'SERVICE_UNAVAILABLE', SERVER_BUSY);
   }
   if (res.status === 401 && accessToken) clearSession();
   // Traefik chặn theo IP (tài liệu 24) trả 429 không có thân JSON
@@ -182,8 +214,7 @@ export async function api<T>(
   throw new ApiError(
     res.status,
     body.code ?? 'INTERNAL_ERROR',
-    body.message ??
-      (res.status >= 500 ? 'Máy chủ đang bận hoặc chưa chạy, bạn thử lại sau.' : 'Có lỗi xảy ra.'),
+    body.message ?? (res.status >= 500 ? SERVER_BUSY : 'Có lỗi xảy ra.'),
     body.details,
   );
 }
@@ -225,13 +256,10 @@ export async function apiStream<E>(
     } catch {
       // không đúng dạng lỗi chung
     }
-    if (
-      res.status === 401 &&
-      err.code === 'TOKEN_EXPIRED' &&
-      !retried &&
-      (await refreshSession())
-    ) {
-      return apiStream(path, body, onEvent, signal, true);
+    if (res.status === 401 && err.code === 'TOKEN_EXPIRED' && !retried) {
+      const renewed = await renewSession();
+      if (renewed === 'ok') return apiStream(path, body, onEvent, signal, true);
+      if (renewed === 'unavailable') throw new ApiError(503, 'SERVICE_UNAVAILABLE', SERVER_BUSY);
     }
     if (res.status === 401 && accessToken) clearSession();
     throw new ApiError(

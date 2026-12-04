@@ -199,17 +199,24 @@ describe('bộ lọc có số đếm', () => {
   });
 
   it('mỗi bộ lọc đếm trên các bộ lọc còn lại', () => {
-    const f = buildFacets(rows, { brand: 'samsung' });
+    const f = buildFacets(rows, { brands: ['samsung'] });
     // Hãng vẫn thấy đủ để đổi lựa chọn, nơi bán chỉ còn của Samsung
     expect(f.brands.map((b) => b.value)).toEqual(['apple', 'samsung']);
     expect(f.locations).toEqual([{ value: 'TP.HCM', label: 'TP.HCM', count: 1 }]);
   });
 
   it('áp dụng bộ lọc', () => {
-    expect(applyFacets(rows, { brand: 'apple', condition: 'used' })).toEqual([used]);
+    expect(applyFacets(rows, { brands: ['apple'], condition: 'used' })).toEqual([used]);
     expect(applyFacets(rows, { location: 'TP.HCM' })).toEqual([hcm]);
     expect(applyFacets(rows, { inStock: true })).toEqual([hn, hcm]);
     expect(applyFacets(rows, { official: true })).toEqual([hcm]);
-    expect(applyFacets([...rows, noBrand], { brand: 'apple' })).toEqual([hn, used]);
+    expect(applyFacets([...rows, noBrand], { brands: ['apple'] })).toEqual([hn, used]);
+    // Chọn nhiều hãng: hàng của hãng nào trong số đã chọn cũng ra, hàng không gắn hãng thì không (Test 3, DM-01)
+    expect(applyFacets([...rows, noBrand], { brands: ['apple', 'samsung'] })).toEqual([
+      hn,
+      hcm,
+      used,
+    ]);
+    expect(applyFacets([...rows, noBrand], { brands: [] })).toEqual([...rows, noBrand]);
   });
 });

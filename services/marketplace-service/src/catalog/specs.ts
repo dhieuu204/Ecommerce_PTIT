@@ -202,10 +202,13 @@ const leadingNumber = (v: string) => {
 export function buildCategoryFilters(
   rows: FilterRow[],
   template: SpecField[],
-  selected: { brand?: string; specs: SpecSelection },
+  selected: { brands: string[]; specs: SpecSelection },
 ): CategoryFilters {
+  // Chọn nhiều hãng: hàng của hãng nào trong số đã chọn cũng được (Test 3, DM-01)
   const passes = (r: FilterRow, skip: string | null) =>
-    (skip === 'brand' || !selected.brand || r.brand?.slug === selected.brand) &&
+    (skip === 'brand' ||
+      selected.brands.length === 0 ||
+      (!!r.brand && selected.brands.includes(r.brand.slug))) &&
     Object.entries(selected.specs).every(([k, vs]) => skip === k || hasSpec(r, k, vs));
 
   const brands = new Map<string, FilterValue>();
@@ -229,9 +232,19 @@ export function buildCategoryFilters(
         .slice(0, MAX_VALUES)
         .sort((a, b) => leadingNumber(a[0]) - leadingNumber(b[0]) || a[0].localeCompare(b[0], 'vi'))
         .map(([value, count]) => ({ value, label: value, count }));
-      return { key: f.key, label: f.label, values };
+      // Số hàng bộ lọc này đang xét (đã áp các bộ lọc khác), để biết một giá trị duy nhất có thu hẹp được không
+      const total = rows.filter((r) => passes(r, f.key)).length;
+      return { key: f.key, label: f.label, values, total };
     })
-    .filter((f) => f.values.length > 1 || (selected.specs[f.key]?.length ?? 0) > 0);
+    // Ẩn bộ lọc vô ích: không có giá trị, hoặc chỉ một giá trị mà mọi hàng đều có. Một giá trị mà chỉ vài hàng
+    // có (ô thông số mới thêm, ví dụ "Chuẩn sạc 45W") vẫn hiện vì lọc ra được (Test 3, DM-04).
+    .filter(
+      (f) =>
+        f.values.length > 1 ||
+        (f.values.length === 1 && f.values[0]!.count < f.total) ||
+        (selected.specs[f.key]?.length ?? 0) > 0,
+    )
+    .map(({ total: _total, ...f }) => f);
 
   return {
     brands: [...brands.values()].sort(
@@ -265,3 +278,20 @@ export function parseSpecSelection(raw: string): SpecSelection | null {
 }
 
 export const SPEC_KEY = /^[a-z0-9_]{1,40}$/;
+
+/** Tối đa bấy nhiêu hãng trong một lần lọc */
+export const MAX_BRAND_FILTER = 10;
+const BRAND_SLUG = /^[a-z0-9-]{1,60}$/;
+
+/**
+ * Tham số `brand`: một hoặc nhiều mã hãng cách nhau bởi dấu phẩy ("samsung,xiaomi"). Bỏ mã sai dạng và mã trùng,
+ * giữ tối đa MAX_BRAND_FILTER mã. Không có mã hợp lệ nào = không lọc hãng.
+ */
+export function parseBrandList(raw: string | undefined | null): string[] {
+  if (!raw) return [];
+  const slugs = raw
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => BRAND_SLUG.test(s));
+  return [...new Set(slugs)].slice(0, MAX_BRAND_FILTER);
+}

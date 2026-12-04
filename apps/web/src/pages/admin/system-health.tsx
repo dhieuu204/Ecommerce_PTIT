@@ -107,6 +107,8 @@ function useHealth(s: ServiceDef) {
     refetchInterval: POLL_MS,
     refetchIntervalInBackground: false,
     retry: false,
+    // Service lỗi đã hiện đỏ trên trang, không cần câu báo chung của web
+    meta: { silentError: true },
   });
 }
 

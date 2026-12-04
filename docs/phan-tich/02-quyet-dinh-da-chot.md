@@ -136,7 +136,7 @@ Chi tiết: `phan-tich/07-quyet-dinh-erd.md`, `san-tmdt/docs/erd/`, sơ đồ `s
 | 1 | Cách làm ERD | Khung cả dự án + đủ cột cho phase sắp code (P1 đã xong). | Tất cả |
 | 2 | Danh mục | 2 cấp, sản phẩm gắn cấp 2. | CAT-01 |
 | 3 | Biến thể | Tối đa 2 nhóm × 10 lựa chọn, mỗi tổ hợp 1 SKU. | CAT-03 |
-| 4 | Ảnh | Bộ ảnh chung ≤ 9 + 1 ảnh mỗi lựa chọn của nhóm 1. | CAT-02 |
+| 4 | Ảnh | Bộ ảnh chung ≤ 9 + 1 ảnh mỗi lựa chọn của nhóm 1. Sản phẩm cần ít nhất 1 ảnh bất kỳ, chung hoặc theo lựa chọn (chủ đồ án chốt 05/12/2026). | CAT-02 |
 | 5 | Yêu thích | Theo dõi shop + thả tim sản phẩm. | ENG-03 |
 | 6 | Đánh giá | Mỗi dòng hàng 1 lần, ≤ 5 ảnh, trong 30 ngày, sửa 1 lần. | ENG-01 |
 | 7 | Chat | Chữ, ảnh ≤ 5 MB, thẻ sản phẩm/đơn. | MSG-01 |

@@ -176,7 +176,7 @@ P2 (hàng và giỏ): SHP-04, CAT-01..04, INV-01, SRC-01, CRT-01, VCH-01. Mục 
 - **Còn bán được** của một biến thể = `stock - reserved` (`reserved` là lượng đang giữ cho đơn trả trước chưa thanh toán, có từ P3). API công khai chỉ trả số còn bán được, không trả `reserved`.
 - **Danh mục 2 cấp**, sản phẩm gắn danh mục cấp 2. Danh mục ẩn không hiện trên menu và không chọn được cho sản phẩm mới; sản phẩm đã gắn vẫn bán bình thường.
 - **Biến thể**: tối đa 2 nhóm (ví dụ Màu, Dung lượng) × 10 lựa chọn, mỗi tổ hợp là một SKU có giá và tồn riêng, không trùng tổ hợp (409 `DUPLICATE_VARIANT`). Sản phẩm không có nhóm nào thì có đúng 1 SKU.
-- **Ảnh**: bộ ảnh chung tối đa 9 + mỗi lựa chọn của nhóm 1 được 1 ảnh riêng (ảnh theo màu).
+- **Ảnh**: bộ ảnh chung tối đa 9 + mỗi lựa chọn của nhóm 1 được 1 ảnh riêng (ảnh theo màu). Cần ít nhất 1 ảnh bất kỳ, chung hoặc theo lựa chọn (05/12/2026); chỉ có ảnh theo màu thì thẻ sản phẩm lấy ảnh đầu tiên.
 - **Bỏ một biến thể** khi sửa sản phẩm: nếu đang có lượng giữ cho đơn → 409 `VARIANT_RESERVED`; ngược lại biến thể chuyển `active = false` (không xóa dòng, để đơn cũ còn tham chiếu). Thêm lại đúng tổ hợp đó thì bật lại dòng cũ.
 - **Tồn kho** chỉ đổi qua API điều chỉnh tồn (mỗi lần một dòng `stock_history`), trừ tồn ban đầu khi tạo biến thể mới (cũng ghi lịch sử "Nhập ban đầu"). Tồn sau điều chỉnh không được nhỏ hơn lượng đang giữ (409 `STOCK_BELOW_RESERVED`).
 - **Shop bị đình chỉ** (`SUSPENDED`): hàng biến mất khỏi tìm kiếm, trang sản phẩm 404, dòng giỏ hiện "Không còn bán". Trang shop vẫn mở được và ghi "Shop đang tạm ngừng bán". Seller vẫn vào Kênh người bán, sửa sản phẩm, tồn, voucher. Shop chưa được duyệt dùng API seller → 409 `SHOP_NOT_ACTIVE`.
@@ -880,7 +880,7 @@ API cũ bổ sung:
 
 - GET `/categories`: mỗi danh mục thêm `imageUrl`, `priceRanges` (`[{ min?, max? }]`, đã tính theo danh mục cha).
 - POST/PATCH `/admin/categories`: thêm `imageUrl`, `specTemplate` (tối đa 30 ô, ô đang có gửi lại đúng `key` để giữ dữ liệu sản phẩm, ô mới hệ thống đặt mã theo tên), `priceRanges` (tối đa 6). Mảng rỗng = theo danh mục cha. Lỗi báo theo ô `specTemplate.2.label`, `priceRanges.0`.
-- GET `/products`: `brand` dùng được cả khi không có `q`; thêm `specs` là JSON mã ô → các giá trị, ví dụ `{"ram":["8 GB","12 GB"]}` (tối đa 10 ô, mỗi ô 10 giá trị). Từ khóa khớp cả tên thương hiệu. `search.facets.brands` và `understood` lấy từ bảng thương hiệu, không đoán từ tên.
+- GET `/products`: `brand` dùng được cả khi không có `q`, nhận một hoặc nhiều mã hãng cách nhau bởi dấu phẩy (tối đa 10, ví dụ `samsung,xiaomi`: hàng của hãng nào trong số đó cũng ra; `/products/filters` nhận như vậy); thêm `specs` là JSON mã ô → các giá trị, ví dụ `{"ram":["8 GB","12 GB"]}` (tối đa 10 ô, mỗi ô 10 giá trị). Từ khóa khớp cả tên thương hiệu. `search.facets.brands` và `understood` lấy từ bảng thương hiệu, không đoán từ tên.
 - GET `/products/{id}`: thêm `brand` (chỉ hãng đang dùng), `specs` (`[{ label, value }]`, nhãn theo mẫu hiện tại).
 - POST/PUT `/shops/me/products`: thêm `brandId` (null = không có; không gửi = giữ nguyên khi sửa; không dùng được → 400 `INVALID_BRAND`) và `specs` (tối đa 40 dòng; ô có danh sách chỉ nhận giá trị trong danh sách; trùng tên, thiếu tên, thiếu giá trị → 400 theo ô `specs.2.value`; không gửi = giữ nguyên).
 
