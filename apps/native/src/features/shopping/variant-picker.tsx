@@ -45,7 +45,7 @@ function OptionBox({
         gap: 6,
         borderWidth: 1,
         borderColor: selected ? colors.primary : colors.border,
-        backgroundColor: selected ? colors.primarySoft : '#fff',
+        backgroundColor: selected ? colors.primarySoft : colors.card,
         borderRadius: radius.md,
         paddingHorizontal: 8,
         paddingVertical: 6,
@@ -168,7 +168,13 @@ export function BuySheet({
       title={mode === 'cart' ? 'Thêm vào giỏ hàng' : 'Mua ngay'}
       footer={
         <Button
-          title={canBuy ? (mode === 'cart' ? 'Thêm vào giỏ hàng' : 'Mua ngay') : 'Phân loại này đã hết hàng'}
+          title={
+            canBuy
+              ? mode === 'cart'
+                ? 'Thêm vào giỏ hàng'
+                : 'Mua ngay'
+              : 'Phân loại này đã hết hàng'
+          }
           disabled={!canBuy}
           loading={busy}
           onPress={onConfirm}

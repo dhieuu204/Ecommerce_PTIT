@@ -75,7 +75,7 @@ export default function CategoriesScreen() {
                       top: 14,
                       bottom: 14,
                       width: 3,
-                      borderRadius: 2,
+                      borderRadius: radius.round,
                       backgroundColor: colors.primary,
                     }}
                   />
@@ -134,7 +134,12 @@ function CategoryPanel({ category }: { category: CategoryNode }) {
   return (
     <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingRight: space.md, paddingLeft: space.sm, paddingBottom: space.xl, gap: space.md }}
+      contentContainerStyle={{
+        paddingRight: space.md,
+        paddingLeft: space.sm,
+        paddingBottom: space.xl,
+        gap: space.md,
+      }}
       showsVerticalScrollIndicator={false}
     >
       {/* Thẻ banner của danh mục */}
@@ -168,10 +173,10 @@ function CategoryPanel({ category }: { category: CategoryNode }) {
               marginTop: 2,
             }}
           >
-            <T color="#fff" bold style={{ fontSize: 12 }}>
+            <T color={colors.onPrimary} bold style={{ fontSize: 12 }}>
               Xem tất cả
             </T>
-            <Ionicons name="chevron-forward" size={13} color="#fff" />
+            <Ionicons name="chevron-forward" size={13} color={colors.onPrimary} />
           </View>
         </View>
         <View style={{ marginRight: -8 }}>
@@ -204,8 +209,16 @@ function CategoryPanel({ category }: { category: CategoryNode }) {
                     pressed && { transform: [{ scale: 0.96 }] },
                   ]}
                 >
-                  <Img uri={cover} style={{ width: tile - 16, height: tile - 16, backgroundColor: '#fff' }} contentFit="contain" />
-                  <T center numberOfLines={2} style={{ fontSize: 11.5, fontWeight: '600', color: colors.heading }}>
+                  <Img
+                    uri={cover}
+                    style={{ width: tile - 16, height: tile - 16, backgroundColor: colors.card }}
+                    contentFit="contain"
+                  />
+                  <T
+                    center
+                    numberOfLines={2}
+                    style={{ fontSize: 11.5, fontWeight: '600', color: colors.heading }}
+                  >
                     {c.name}
                   </T>
                 </Pressable>

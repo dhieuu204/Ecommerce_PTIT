@@ -17,6 +17,18 @@ export const colors = {
   bg: '#F5F5F7',
   card: '#FFFFFF',
   input: '#F9FAFB',
+  /** Chữ và icon đặt trên nền cam hoặc nền tối */
+  onPrimary: '#FFFFFF',
+  /** Ô nền xám nhạt (khung ảnh trống, vạch kẻ, chip chưa chọn) */
+  neutralSoft: '#F3F4F6',
+  /** Nền rất nhạt cho dòng xen kẽ, khối phụ */
+  subtle: '#FAFAFB',
+  /** Viền đậm hơn border (ô chọn chưa bật) */
+  borderStrong: '#C9CDD4',
+  /** Lớp phủ tối sau bảng trượt, hộp thoại */
+  overlay: 'rgba(15, 23, 42, 0.45)',
+  /** Lớp trắng mờ đặt trên nền cam hoặc ảnh */
+  onPrimarySoft: 'rgba(255, 255, 255, 0.2)',
   success: '#16A34A',
   successSoft: '#DCFCE7',
   warning: '#D97706',
@@ -49,6 +61,30 @@ export const shadow: ViewStyle = { boxShadow: '0px 2px 12px rgba(15, 23, 42, 0.0
 export const shadowStrong: ViewStyle = { boxShadow: '0px 4px 18px rgba(15, 23, 42, 0.12)' };
 
 /**
+ * Mặt thẻ trắng (nền, bo góc, khoảng đệm, bóng) giống <Card>; dùng khi cần đặt vào style của Pressable,
+ * GradientView... thay vì bọc thêm <Card>.
+ */
+export const cardStyle: ViewStyle = {
+  backgroundColor: colors.card,
+  borderRadius: radius.card,
+  padding: space.lg,
+  ...shadow,
+};
+
+/** Hàng ngang căn giữa theo chiều dọc, hai đầu dàn ra hai bên (dùng trong style của Pressable) */
+export const rowBetween: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+};
+
+/** Quầng cam dưới nút nổi màu chính (nút trợ lý AI) */
+export const shadowPrimary: ViewStyle = { boxShadow: '0px 6px 18px rgba(238, 77, 45, 0.35)' };
+
+/** Bóng của hộp thoại giữa màn hình */
+export const shadowDialog: ViewStyle = { boxShadow: '0px 12px 40px rgba(15, 23, 42, 0.25)' };
+
+/**
  * Font Plus Jakarta Sans (theo CLAUDE.md). Android không tự làm đậm font tùy chỉnh nên mỗi độ đậm là một
  * file riêng: fontFamilyFor() đổi fontWeight sang đúng tên font đã nạp ở app/_layout.tsx.
  */
@@ -61,7 +97,8 @@ export const fontFiles = {
 } as const;
 
 export function fontFamilyFor(weight: string | number | undefined): string {
-  const w = weight === 'bold' ? 700 : weight === 'normal' || weight === undefined ? 400 : Number(weight);
+  const w =
+    weight === 'bold' ? 700 : weight === 'normal' || weight === undefined ? 400 : Number(weight);
   if (w >= 800) return fontFiles.extrabold;
   if (w >= 700) return fontFiles.bold;
   if (w >= 600) return fontFiles.semibold;
@@ -71,3 +108,8 @@ export function fontFamilyFor(weight: string | number | undefined): string {
 
 /** Màu gradient của phần đầu (header) các trang, #F53D2D → #FF6633 */
 export const headerGradient = ['#F53D2D', '#FF6633'] as const;
+
+/** Trắng mờ theo độ đậm `a` (0..1), dùng cho chữ/nền đặt trên nền cam hoặc ảnh */
+export const whiteAlpha = (a: number) => `rgba(255, 255, 255, ${a})`;
+/** Đen mờ theo độ đậm `a` (0..1), dùng cho lớp phủ trên ảnh */
+export const blackAlpha = (a: number) => `rgba(0, 0, 0, ${a})`;

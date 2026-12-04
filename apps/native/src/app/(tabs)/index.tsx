@@ -6,9 +6,18 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, ScrollView, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, GradientView, IconButton, Ionicons, Loading, Row, SectionTitle, T } from '@/components/ui';
+import {
+  Button,
+  GradientView,
+  IconButton,
+  Ionicons,
+  Loading,
+  Row,
+  SectionTitle,
+  T,
+} from '@/components/ui';
 import { useCartCount } from '@/features/shopping/cart';
 import {
   clearRecentlyViewed,
@@ -25,7 +34,7 @@ import { API, api } from '@/lib/api';
 import { useSession } from '@/lib/auth';
 import { BRAND } from '@/lib/brand';
 import type { HomeRecommendations } from '@/lib/catalog-types';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, shadowPrimary, space } from '@/theme';
 
 /** Một hàng sản phẩm theo tham số tìm kiếm; không có hàng thì ẩn */
 function ProductRowSection({
@@ -123,17 +132,26 @@ function Header() {
   const insets = useSafeAreaInsets();
   return (
     <GradientView
-      style={{ paddingHorizontal: space.md, paddingTop: insets.top + space.sm, paddingBottom: space.md, gap: space.sm }}
+      style={{
+        paddingHorizontal: space.md,
+        paddingTop: insets.top + space.sm,
+        paddingBottom: space.md,
+        gap: space.sm,
+      }}
     >
       <Row between>
-        <T variant="title" color="#fff" style={{ fontSize: 22, letterSpacing: 0.2 }}>
+        <T variant="title" color={colors.onPrimary} style={{ fontSize: 22, letterSpacing: 0.2 }}>
           {BRAND}
         </T>
         <Row gap={space.md}>
-          <IconButton name="chatbubbles-outline" color="#fff" onPress={() => router.push('/chat')} />
+          <IconButton
+            name="chatbubbles-outline"
+            color={colors.onPrimary}
+            onPress={() => router.push('/chat')}
+          />
           <IconButton
             name="cart-outline"
-            color="#fff"
+            color={colors.onPrimary}
             badge={count.data}
             onPress={() => router.push('/cart')}
           />
@@ -146,7 +164,7 @@ function Header() {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 8,
-          backgroundColor: '#fff',
+          backgroundColor: colors.card,
           borderRadius: radius.md,
           paddingLeft: 12,
           padding: 4,
@@ -164,7 +182,7 @@ function Header() {
             paddingVertical: 7,
           }}
         >
-          <T color="#fff" bold style={{ fontSize: 13 }}>
+          <T color={colors.onPrimary} bold style={{ fontSize: 13 }}>
             Tìm
           </T>
         </View>
@@ -204,7 +222,11 @@ export default function HomeScreen() {
           moreParams={{ category: laptops.slug, sort: 'best_selling' }}
         />
       ) : null}
-      <ProductRowSection title="Hàng mới về" params={{ sort: 'newest' }} moreParams={{ sort: 'newest' }} />
+      <ProductRowSection
+        title="Hàng mới về"
+        params={{ sort: 'newest' }}
+        moreParams={{ sort: 'newest' }}
+      />
       <HomeRecs />
       <SectionTitle title={`Bán chạy trên ${BRAND}`} />
     </View>
@@ -225,7 +247,9 @@ export default function HomeScreen() {
           renderItem={({ item }) => <ProductCard product={item} />}
           onEndReached={more.loadMore}
           onEndReachedThreshold={0.6}
-          ListFooterComponent={more.isFetchingNextPage || more.isPending ? <Loading full={false} /> : undefined}
+          ListFooterComponent={
+            more.isFetchingNextPage || more.isPending ? <Loading full={false} /> : undefined
+          }
           refreshing={categories.isRefetching || more.isRefetching}
           onRefresh={() => {
             void categories.refetch();
@@ -242,12 +266,20 @@ export default function HomeScreen() {
           right: space.md,
           bottom: space.lg,
           transform: [{ scale: pressed ? 0.94 : 1 }],
-          boxShadow: '0px 6px 18px rgba(238, 77, 45, 0.35)',
-          borderRadius: 28,
+          ...shadowPrimary,
+          borderRadius: radius.round,
         })}
       >
-        <GradientView style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="sparkles" size={26} color="#fff" />
+        <GradientView
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: radius.round,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name="sparkles" size={26} color={colors.onPrimary} />
         </GradientView>
       </Pressable>
     </View>

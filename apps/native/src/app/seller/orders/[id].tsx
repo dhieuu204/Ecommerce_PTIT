@@ -14,26 +14,21 @@ import {
   Screen,
   Section,
   T,
-} from '@/components/ui';
-import {
-  ActionBanner,
-  CANCEL_ACTOR,
-  CheckRow,
-  ConfirmSheet,
-  DECLINE_CANCEL_REASONS,
-  ghnStatusLabel,
   MoneyRow,
-  ProductThumb,
-  ReasonSheet,
+} from '@/components/ui';
+import { ReasonSheet } from '@/components/reason-sheet';
+import { useReasonLabels } from '@/hooks/use-reasons';
+import { SHIPPING_SOURCE, CANCEL_ACTOR } from '@/lib/order-labels';
+import { ActionBanner, CheckRow, ConfirmSheet, ProductThumb } from '@/features/seller/ui';
+import {
+  ghnStatusLabel,
   RefundBadge,
   ReturnStatusBadge,
-  SELLER_CANCEL_REASONS,
-  SELLER_ORDERS_KEY,
   SHIPMENT_STATUS,
-  SHIPPING_SOURCE,
   ShopOrderStatusBadge,
   shopOrderStatusLabel,
-} from '@/features/seller/shared';
+} from '@/features/seller/labels';
+import { SELLER_ORDERS_KEY } from '@/features/seller/queries';
 import { API, api } from '@/lib/api';
 import { errorMessage } from '@/lib/query';
 import { formatDateTime, formatMoney } from '@/lib/format';
@@ -55,17 +50,23 @@ export default function SellerOrderDetailScreen() {
     queryFn: () => api<SellerOrder>(`${API.market}/shops/me/orders/${id}`),
     // Vận đơn đang tạo/đang kiểm tra với GHN: tải lại để thấy kết quả
     refetchInterval: (q) =>
-      ['CREATING', 'UNKNOWN', 'CANCELLING'].includes(q.state.data?.shipment?.status ?? '') ? 5000 : false,
+      ['CREATING', 'UNKNOWN', 'CANCELLING'].includes(q.state.data?.shipment?.status ?? '')
+        ? 5000
+        : false,
   });
   const [dialog, setDialog] = useState<Dialog>(null);
+  const cancelReasons = useReasonLabels('SELLER_CANCEL');
+  const declineReasons = useReasonLabels('DECLINE_CANCEL');
 
   const action = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: object }) =>
       api<SellerOrder>(`${API.market}/shops/me/orders/${id}/${path}`, { method: 'POST', body }),
     onSuccess: (o, { path }) => {
       queryClient.setQueryData(key, o);
-      void queryClient.invalidateQueries({ queryKey: [...SELLER_ORDERS_KEY, 'list'] });
-      const shipmentFailed = o.shipment?.status === 'CREATE_FAILED' || o.shipment?.status === 'UNKNOWN';
+      // Cả danh sách và số đếm "Việc cần làm" ở trang đầu Kênh người bán
+      void queryClient.invalidateQueries({ queryKey: SELLER_ORDERS_KEY });
+      const shipmentFailed =
+        o.shipment?.status === 'CREATE_FAILED' || o.shipment?.status === 'UNKNOWN';
       if ((path === 'confirm' || path === 'shipment/retry') && shipmentFailed) {
         notify(
           o.shipment?.status === 'UNKNOWN'
@@ -79,7 +80,9 @@ export default function SellerOrderDetailScreen() {
         confirm: 'Đã xác nhận đơn và tạo vận đơn GHN.',
         'shipment/retry': 'Đã tạo lại vận đơn GHN.',
         cancel: cod ? 'Đã hủy đơn.' : 'Đã hủy đơn, người mua sẽ được hoàn tiền.',
-        'cancel-request/accept': cod ? 'Đã đồng ý hủy đơn.' : 'Đã đồng ý hủy, người mua sẽ được hoàn tiền.',
+        'cancel-request/accept': cod
+          ? 'Đã đồng ý hủy đơn.'
+          : 'Đã đồng ý hủy, người mua sẽ được hoàn tiền.',
         'cancel-request/decline': 'Đã từ chối yêu cầu hủy.',
         'return-received': 'Đã xác nhận nhận hàng hoàn.',
       };
@@ -141,7 +144,12 @@ export default function SellerOrderDetailScreen() {
         {o.returnRequest ? (
           <Pressable
             onPress={() => router.push(`/seller/returns/${o.returnRequest!.id}`)}
-            style={{ backgroundColor: colors.warningSoft, borderRadius: radius.md, padding: 12, gap: 6 }}
+            style={{
+              backgroundColor: colors.warningSoft,
+              borderRadius: radius.md,
+              padding: 12,
+              gap: 6,
+            }}
           >
             <Row gap={8}>
               <Ionicons name="return-up-back" size={20} color={colors.primary} />
@@ -193,7 +201,12 @@ export default function SellerOrderDetailScreen() {
 
         <Section title="Tiền của shop" right={<RefundBadge status={o.refundStatus} />}>
           <MoneyRow label="Tiền hàng" value={o.subtotal} />
-          <MoneyRow label="Voucher của shop" hint={o.shopVoucherCode ?? undefined} value={o.shopDiscount} minus />
+          <MoneyRow
+            label="Voucher của shop"
+            hint={o.shopVoucherCode ?? undefined}
+            value={o.shopDiscount}
+            minus
+          />
           <MoneyRow
             label="Phí sàn"
             hint={
@@ -211,7 +224,10 @@ export default function SellerOrderDetailScreen() {
             <T muted>Chưa thanh toán.</T>
           )}
           {cod && o.codAmount > 0 ? (
-            <Row between style={{ backgroundColor: colors.warningSoft, padding: 8, borderRadius: radius.md }}>
+            <Row
+              between
+              style={{ backgroundColor: colors.warningSoft, padding: 8, borderRadius: radius.md }}
+            >
               <T muted>GHN thu hộ người mua</T>
               <T bold color={colors.primary}>
                 {formatMoney(o.codAmount)}
@@ -219,9 +235,10 @@ export default function SellerOrderDetailScreen() {
             </Row>
           ) : null}
           <T variant="caption">
-            Phí vận chuyển {formatMoney(o.shippingFee)} ({SHIPPING_SOURCE[o.shippingFeeSource]}) và voucher của sàn
-            không tính vào tiền của shop. Tiền vào ngăn đang giữ khi {cod ? 'GHN giao xong' : 'người mua đã trả'},
-            sang khả dụng khi đơn hoàn tất{cod ? ' và sàn đã đối soát tiền COD với GHN' : ''}.
+            Phí vận chuyển {formatMoney(o.shippingFee)} ({SHIPPING_SOURCE[o.shippingFeeSource]}) và
+            voucher của sàn không tính vào tiền của shop. Tiền vào ngăn đang giữ khi{' '}
+            {cod ? 'GHN giao xong' : 'người mua đã trả'}, sang khả dụng khi đơn hoàn tất
+            {cod ? ' và sàn đã đối soát tiền COD với GHN' : ''}.
           </T>
           <Button
             small
@@ -248,7 +265,9 @@ export default function SellerOrderDetailScreen() {
                 Vận đơn mô phỏng (chưa nối GHN thật).
               </T>
             ) : null}
-            {o.shipment.fee !== null ? <T variant="caption">Phí GHN: {formatMoney(o.shipment.fee)}</T> : null}
+            {o.shipment.fee !== null ? (
+              <T variant="caption">Phí GHN: {formatMoney(o.shipment.fee)}</T>
+            ) : null}
             {o.shipment.failedAttempts > 0 ? (
               <T variant="caption">Giao không thành công {o.shipment.failedAttempts} lần.</T>
             ) : null}
@@ -265,7 +284,7 @@ export default function SellerOrderDetailScreen() {
                       style={{
                         width: 10,
                         height: 10,
-                        borderRadius: 5,
+                        borderRadius: radius.round,
                         marginTop: 5,
                         backgroundColor: i === 0 ? colors.success : colors.faint,
                       }}
@@ -292,7 +311,7 @@ export default function SellerOrderDetailScreen() {
                   style={{
                     width: 10,
                     height: 10,
-                    borderRadius: 5,
+                    borderRadius: radius.round,
                     marginTop: 5,
                     backgroundColor: i === o.history!.length - 1 ? colors.primary : colors.faint,
                   }}
@@ -333,8 +352,10 @@ export default function SellerOrderDetailScreen() {
           'Hàng được cộng lại vào tồn kho' +
           (o.shipment?.ghnCode ? ', vận đơn GHN được hủy.' : '.')
         }
-        reasons={SELLER_CANCEL_REASONS}
-        confirmLabel="Hủy đơn"
+        reasons={cancelReasons}
+        reasonStyle="radio"
+        danger
+        okText="Hủy đơn"
         onSubmit={(reason) => run('cancel', { reason })}
       />
       <ReasonSheet
@@ -342,9 +363,9 @@ export default function SellerOrderDetailScreen() {
         onClose={() => setDialog(null)}
         title="Từ chối yêu cầu hủy?"
         description="Đơn quay lại Chờ lấy hàng. Người mua không gửi yêu cầu hủy lần nữa được."
-        reasons={DECLINE_CANCEL_REASONS}
-        confirmLabel="Từ chối yêu cầu"
-        destructive={false}
+        reasons={declineReasons}
+        reasonStyle="radio"
+        okText="Từ chối yêu cầu"
         onSubmit={(reason) => run('cancel-request/decline', { reason })}
       />
     </Screen>
@@ -372,7 +393,9 @@ function ActionBar({
   onReturnReceived: () => void;
 }) {
   const cod = o.paymentMethod === 'COD';
-  const cancelBtn = <Button variant="outline" title="Hủy đơn" disabled={busy} onPress={onCancel} flex />;
+  const cancelBtn = (
+    <Button variant="outline" title="Hủy đơn" disabled={busy} onPress={onCancel} flex />
+  );
 
   switch (o.status) {
     case 'TO_CONFIRM':
@@ -380,16 +403,28 @@ function ActionBar({
         <ActionBanner
           tone="info"
           icon="time-outline"
-          title={cod ? 'Người mua đặt hàng COD, chờ bạn xác nhận' : 'Người mua đã thanh toán, chờ bạn xác nhận'}
+          title={
+            cod
+              ? 'Người mua đặt hàng COD, chờ bạn xác nhận'
+              : 'Người mua đã thanh toán, chờ bạn xác nhận'
+          }
           text={
             (o.confirmBefore ? `Hạn xác nhận: ${formatDateTime(o.confirmBefore)}. ` : '') +
-            (o.handoverBefore ? `Bàn giao cho GHN trước ${formatDateTime(o.handoverBefore)}. ` : '') +
+            (o.handoverBefore
+              ? `Bàn giao cho GHN trước ${formatDateTime(o.handoverBefore)}. `
+              : '') +
             'Quá hạn đơn tự hủy.'
           }
           actions={
             <>
               {cancelBtn}
-              <Button flex icon="car-outline" title="Xác nhận và giao cho GHN" loading={busy} onPress={onConfirm} />
+              <Button
+                flex
+                icon="car-outline"
+                title="Xác nhận và giao cho GHN"
+                loading={busy}
+                onPress={onConfirm}
+              />
             </>
           }
         />
@@ -420,8 +455,8 @@ function ActionBar({
             text={
               <View style={{ gap: 4 }}>
                 <T muted>
-                  {o.shipment?.lastError ?? 'GHN từ chối tạo vận đơn.'} Kiểm tra địa chỉ lấy hàng trong Hồ sơ shop rồi
-                  tạo lại.
+                  {o.shipment?.lastError ?? 'GHN từ chối tạo vận đơn.'} Kiểm tra địa chỉ lấy hàng
+                  trong Hồ sơ shop rồi tạo lại.
                 </T>
                 <Pressable onPress={() => router.push('/seller/shop-profile')}>
                   <T bold color={colors.primary}>
@@ -433,7 +468,13 @@ function ActionBar({
             actions={
               <>
                 {cancelBtn}
-                <Button flex icon="refresh" title="Tạo lại vận đơn" loading={busy} onPress={onRetry} />
+                <Button
+                  flex
+                  icon="refresh"
+                  title="Tạo lại vận đơn"
+                  loading={busy}
+                  onPress={onRetry}
+                />
               </>
             }
           />
@@ -511,11 +552,25 @@ function ActionBar({
           icon="return-up-back"
           title="GHN đã hoàn kiện hàng về shop"
           text={`Kiểm tra hàng rồi xác nhận trước ${formatDateTime(o.returnCloseBefore)}. Quá hạn đơn tự đóng và hàng không được cộng lại kho.`}
-          actions={<Button flex icon="cube-outline" title="Đã nhận hàng hoàn" disabled={busy} onPress={onReturnReceived} />}
+          actions={
+            <Button
+              flex
+              icon="cube-outline"
+              title="Đã nhận hàng hoàn"
+              disabled={busy}
+              onPress={onReturnReceived}
+            />
+          }
         />
       );
     case 'FAILED':
-      return <ActionBanner tone="muted" icon="return-up-back" title="Đơn đã đóng: giao hàng không thành công" />;
+      return (
+        <ActionBanner
+          tone="muted"
+          icon="return-up-back"
+          title="Đơn đã đóng: giao hàng không thành công"
+        />
+      );
     case 'INCIDENT':
       return (
         <ActionBanner
@@ -548,7 +603,11 @@ function ActionBar({
         <ActionBanner
           tone="muted"
           icon="time-outline"
-          title={o.paymentStatus === 'UNPAID' ? 'Người mua chưa thanh toán' : 'Đơn đang được sàn kiểm tra'}
+          title={
+            o.paymentStatus === 'UNPAID'
+              ? 'Người mua chưa thanh toán'
+              : 'Đơn đang được sàn kiểm tra'
+          }
           text={
             o.paymentStatus === 'UNPAID'
               ? 'Bạn chưa cần làm gì, đơn chưa trả sẽ tự hủy khi hết hạn.'
@@ -577,7 +636,8 @@ function ReturnReceivedSheet({
     setLastVisible(visible);
     if (visible) setPicked(order.items.map((i) => i.id));
   }
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const toggle = (id: string) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   return (
     <ConfirmSheet
       visible={visible}

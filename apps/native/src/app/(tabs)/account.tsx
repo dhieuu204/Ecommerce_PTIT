@@ -12,7 +12,6 @@ import {
   MenuGroup,
   Screen,
   SectionTitle,
-  styles as ui,
   T,
   type IconName,
 } from '@/components/ui';
@@ -21,7 +20,7 @@ import { useUnreadNotifications } from '@/features/notifications/hooks';
 import { useMyShop } from '@/hooks/use-my-shop';
 import { logout, useCurrentUser, useSession } from '@/lib/auth';
 import { BRAND } from '@/lib/brand';
-import { colors, radius, space } from '@/theme';
+import { cardStyle, colors, radius, rowBetween, space, whiteAlpha } from '@/theme';
 
 /** Lối tắt tới từng trạng thái đơn mua (mở sẵn tab tương ứng ở màn Đơn mua) */
 const ORDER_SHORTCUTS: Array<{ icon: IconName; label: string; href: Href }> = [
@@ -64,20 +63,26 @@ function GuestView() {
     <Screen padded={false}>
       <Header>
         <View style={{ alignItems: 'center', gap: 6 }}>
-          <View style={{ borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)', borderRadius: 40 }}>
+          <View
+            style={{ borderWidth: 3, borderColor: whiteAlpha(0.6), borderRadius: radius.round }}
+          >
             <Avatar name="?" size={72} />
           </View>
-          <T variant="title" color="#fff">
+          <T variant="title" color={colors.onPrimary}>
             Chào bạn đến với {BRAND}
           </T>
-          <T color="rgba(255,255,255,0.9)" center>
+          <T color={whiteAlpha(0.9)} center>
             Đăng nhập để xem đơn hàng, theo dõi shop và bán hàng.
           </T>
         </View>
       </Header>
-      <View style={[ui.card, { marginHorizontal: space.md, marginTop: -28, gap: space.sm }]}>
+      <View style={[cardStyle, { marginHorizontal: space.md, marginTop: -28, gap: space.sm }]}>
         <Button title="Đăng nhập" onPress={() => router.push('/login')} />
-        <Button title="Tạo tài khoản mới" variant="outline" onPress={() => router.push('/register')} />
+        <Button
+          title="Tạo tài khoản mới"
+          variant="outline"
+          onPress={() => router.push('/register')}
+        />
       </View>
     </Screen>
   );
@@ -105,26 +110,32 @@ function AccountMenu() {
     >
       <Header>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <View style={{ borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)', borderRadius: 34 }}>
+          <View
+            style={{ borderWidth: 3, borderColor: whiteAlpha(0.6), borderRadius: radius.round }}
+          >
             <Avatar name={user.fullName} size={60} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <T variant="title" color="#fff" numberOfLines={1}>
+            <T variant="title" color={colors.onPrimary} numberOfLines={1}>
               {user.fullName}
             </T>
-            <T color="rgba(255,255,255,0.9)" numberOfLines={1}>
+            <T color={whiteAlpha(0.9)} numberOfLines={1}>
               {user.email}
             </T>
           </View>
-          <HeaderIcon name="notifications-outline" badge={notiUnread.data ?? 0} onPress={go('/notifications')} />
+          <HeaderIcon
+            name="notifications-outline"
+            badge={notiUnread.data ?? 0}
+            onPress={go('/notifications')}
+          />
           <HeaderIcon name="settings-outline" onPress={go('/account/profile')} />
         </View>
       </Header>
 
       <View style={{ paddingHorizontal: space.md, gap: space.md, marginTop: -28 }}>
         {/* Đơn mua và lối tắt theo trạng thái */}
-        <View style={[ui.card, { gap: space.md }]}>
-          <Pressable onPress={go('/account/orders')} style={ui.rowBetween}>
+        <View style={[cardStyle, { gap: space.md }]}>
+          <Pressable onPress={go('/account/orders')} style={rowBetween}>
             <SectionTitle title="Đơn mua" />
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <T variant="caption">Xem tất cả</T>
@@ -133,7 +144,11 @@ function AccountMenu() {
           </Pressable>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             {ORDER_SHORTCUTS.map((s) => (
-              <Pressable key={s.label} onPress={go(s.href)} style={{ alignItems: 'center', gap: 6, flex: 1 }}>
+              <Pressable
+                key={s.label}
+                onPress={go(s.href)}
+                style={{ alignItems: 'center', gap: 6, flex: 1 }}
+              >
                 <Ionicons name={s.icon} size={26} color={colors.text} />
                 <T variant="caption" center style={{ fontSize: 11 }}>
                   {s.label}
@@ -168,12 +183,33 @@ function AccountMenu() {
 
         <MenuGroup
           items={[
-            { icon: 'chatbubbles-outline', title: 'Tin nhắn', onPress: go('/chat'), badge: chatUnread.data?.buyer ?? 0 },
-            { icon: 'sparkles-outline', title: 'Trợ lý AI tư vấn mua hàng', onPress: go('/assistant') },
-            { icon: 'return-down-back-outline', title: 'Trả hàng / hoàn tiền', onPress: go('/account/returns') },
+            {
+              icon: 'chatbubbles-outline',
+              title: 'Tin nhắn',
+              onPress: go('/chat'),
+              badge: chatUnread.data?.buyer ?? 0,
+            },
+            {
+              icon: 'sparkles-outline',
+              title: 'Trợ lý AI tư vấn mua hàng',
+              onPress: go('/assistant'),
+            },
+            {
+              icon: 'return-down-back-outline',
+              title: 'Trả hàng / hoàn tiền',
+              onPress: go('/account/returns'),
+            },
             { icon: 'heart-outline', title: 'Sản phẩm yêu thích', onPress: go('/account/liked') },
-            { icon: 'storefront-outline', title: 'Shop đang theo dõi', onPress: go('/account/followed-shops') },
-            { icon: 'flag-outline', title: 'Báo cáo vi phạm đã gửi', onPress: go('/account/violation-reports') },
+            {
+              icon: 'storefront-outline',
+              title: 'Shop đang theo dõi',
+              onPress: go('/account/followed-shops'),
+            },
+            {
+              icon: 'flag-outline',
+              title: 'Báo cáo vi phạm đã gửi',
+              onPress: go('/account/violation-reports'),
+            },
           ]}
         />
         <MenuGroup
@@ -214,11 +250,21 @@ function AccountMenu() {
 }
 
 /** Nút icon trắng trên phần đầu cam */
-function HeaderIcon({ name, onPress, badge }: { name: IconName; onPress: () => void; badge?: number }) {
+function HeaderIcon({
+  name,
+  onPress,
+  badge,
+}: {
+  name: IconName;
+  onPress: () => void;
+  badge?: number;
+}) {
   return (
     <Pressable onPress={onPress} hitSlop={8} style={{ padding: 4 }}>
-      <Ionicons name={name} size={24} color="#fff" />
-      {badge ? <CountBadge count={badge} style={{ position: 'absolute', top: -2, right: -4 }} /> : null}
+      <Ionicons name={name} size={24} color={colors.onPrimary} />
+      {badge ? (
+        <CountBadge count={badge} style={{ position: 'absolute', top: -2, right: -4 }} />
+      ) : null}
     </Pressable>
   );
 }
@@ -244,9 +290,15 @@ function ZoneTile({
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [ui.card, { flex: 1, gap: 8, padding: space.md }, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [
+        cardStyle,
+        { flex: 1, gap: 8, padding: space.md },
+        pressed && { opacity: 0.85 },
+      ]}
     >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <View
+        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}
+      >
         <View
           style={{
             width: 40,

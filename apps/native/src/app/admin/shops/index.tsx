@@ -4,13 +4,15 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { RequirePermission } from '@/components/guards';
-import { Badge, Card, Img, Row, T } from '@/components/ui';
+import { Badge, Card, Img, Row, T, Tabs } from '@/components/ui';
 import { shortId } from '@/features/admin/labels';
-import { AdminList, SearchBar, StatusTabs, useDebounced } from '@/features/admin/parts';
+import { AdminList, SearchBar } from '@/features/admin/parts';
+import { useDebounced } from '@/hooks/use-debounced';
 import { useShopOwners } from '@/features/admin/shop-owners';
 import { API, api } from '@/lib/api';
 import type { AdminShopRow, AdminShopStatus } from '@/lib/catalog-types';
 import { formatDate, formatNumber } from '@/lib/format';
+import { radius } from '@/theme';
 
 type Tab = AdminShopStatus | 'ALL';
 const TABS: Array<{ value: Tab; label: string }> = [
@@ -44,7 +46,11 @@ function ShopList() {
         api<Page<AdminShopRow>>(`${API.market}/admin/shops`, {
           query: { status: s, q, page: 1, pageSize: 1 },
         }).then((r) => r.total);
-      const [ALL, ACTIVE, SUSPENDED] = await Promise.all([count(), count('ACTIVE'), count('SUSPENDED')]);
+      const [ALL, ACTIVE, SUSPENDED] = await Promise.all([
+        count(),
+        count('ACTIVE'),
+        count('SUSPENDED'),
+      ]);
       return { ALL, ACTIVE, SUSPENDED } as Record<Tab, number>;
     },
     placeholderData: keepPreviousData,
@@ -67,7 +73,7 @@ function ShopList() {
       }
       header={
         <>
-          <StatusTabs
+          <Tabs
             value={status}
             onChange={setStatus}
             options={TABS.map((t) => ({ ...t, count: counts.data?.[t.value] }))}
@@ -80,7 +86,7 @@ function ShopList() {
         return (
           <Card onPress={() => router.push(`/admin/shops/${s.id}`)}>
             <Row style={{ alignItems: 'flex-start' }}>
-              <Img uri={s.logoUrl} size={44} style={{ borderRadius: 8 }} />
+              <Img uri={s.logoUrl} size={44} style={{ borderRadius: radius.sm }} />
               <View style={{ flex: 1, gap: 3 }}>
                 <T variant="subtitle" numberOfLines={1}>
                   {s.name}
@@ -94,7 +100,8 @@ function ShopList() {
                     tone={s.status === 'ACTIVE' ? 'success' : 'danger'}
                   />
                   <T variant="caption">
-                    {formatNumber(s.productCount)} sản phẩm · duyệt {formatDate(s.approvedAt) || '—'}
+                    {formatNumber(s.productCount)} sản phẩm · duyệt{' '}
+                    {formatDate(s.approvedAt) || '—'}
                   </T>
                 </Row>
                 {s.status === 'SUSPENDED' && s.suspendReason ? (

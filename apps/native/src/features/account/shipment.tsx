@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { Badge, Ionicons, Row, T, type Tone } from '@/components/ui';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { PaymentMethod, Shipment, ShipmentStatus } from '@/lib/order-types';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 const GHN_STATUS: Record<string, string> = {
   ready_to_pick: 'Đã tạo vận đơn, chờ GHN lấy hàng',
@@ -67,17 +67,27 @@ export function CopyCode({ code }: { code: string }) {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
     >
       <T bold>{code}</T>
-      <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={14} color={copied ? colors.success : colors.muted} />
+      <Ionicons
+        name={copied ? 'checkmark' : 'copy-outline'}
+        size={14}
+        color={copied ? colors.success : colors.muted}
+      />
     </Pressable>
   );
 }
 
 /** Mã vận đơn GHN, trạng thái, số lần giao thất bại, hành trình */
-export function ShipmentPanel({ shipment, forSeller = false }: { shipment: Omit<Shipment, 'failedAttempts'> & { failedAttempts?: number }; forSeller?: boolean }) {
+export function ShipmentPanel({
+  shipment,
+  forSeller = false,
+}: {
+  shipment: Omit<Shipment, 'failedAttempts'> & { failedAttempts?: number };
+  forSeller?: boolean;
+}) {
   const tracking = shipment.tracking ?? [];
   const s = SHIPMENT_STATUS[shipment.status];
   return (
-    <View style={{ gap: 8, backgroundColor: '#FAFAFA', borderRadius: 8, padding: 10 }}>
+    <View style={{ gap: 8, backgroundColor: colors.subtle, borderRadius: radius.sm, padding: 10 }}>
       <Row wrap>
         <Ionicons name="car-outline" size={16} color={colors.muted} />
         <T muted>{shipment.simulated ? 'Vận đơn' : 'GHN'}</T>
@@ -86,16 +96,36 @@ export function ShipmentPanel({ shipment, forSeller = false }: { shipment: Omit<
         {shipment.simulated ? <Badge label="MÔ PHỎNG" tone="info" /> : null}
       </Row>
       {shipment.failedAttempts && shipment.failedAttempts > 0 ? (
-        <T variant="caption" color={colors.warning}>Giao không thành công {shipment.failedAttempts} lần</T>
+        <T variant="caption" color={colors.warning}>
+          Giao không thành công {shipment.failedAttempts} lần
+        </T>
       ) : null}
-      {forSeller && shipment.fee !== null ? <T variant="caption">Phí GHN tính: {formatMoney(shipment.fee)} (sàn chịu)</T> : null}
-      {forSeller && shipment.lastError ? <T variant="caption" color={colors.danger}>{shipment.lastError}</T> : null}
+      {forSeller && shipment.fee !== null ? (
+        <T variant="caption">Phí GHN tính: {formatMoney(shipment.fee)} (sàn chịu)</T>
+      ) : null}
+      {forSeller && shipment.lastError ? (
+        <T variant="caption" color={colors.danger}>
+          {shipment.lastError}
+        </T>
+      ) : null}
       {tracking.map((t, i) => (
         <Row key={`${t.happenedAt}-${i}`} style={{ alignItems: 'flex-start' }}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 4, backgroundColor: i === 0 ? colors.success : colors.border }} />
+          <View
+            style={{
+              width: 10,
+              height: 10,
+              borderRadius: radius.round,
+              marginTop: 4,
+              backgroundColor: i === 0 ? colors.success : colors.border,
+            }}
+          />
           <View style={{ flex: 1 }}>
             <T bold={i === 0}>{ghnStatusLabel(t.ghnStatus)}</T>
-            {t.note ? <T variant="caption" color={colors.text}>{t.note}</T> : null}
+            {t.note ? (
+              <T variant="caption" color={colors.text}>
+                {t.note}
+              </T>
+            ) : null}
             <T variant="caption">{formatDateTime(t.happenedAt)}</T>
           </View>
         </Row>

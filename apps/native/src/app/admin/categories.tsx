@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
@@ -7,7 +8,6 @@ import {
   Badge,
   Button,
   Card,
-  Chip,
   confirm,
   Divider,
   EmptyState,
@@ -24,14 +24,15 @@ import {
 } from '@/components/ui';
 import { CATEGORY_ICONS } from '@/features/admin/category-icons';
 import { API, api, ApiError } from '@/lib/api';
-import type { AdminCategory, RebuildRecommendationsResult } from '@/lib/catalog-types';
+import type { AdminCategory } from '@/lib/catalog-types';
 import { formatNumber } from '@/lib/format';
-import { colors } from '@/theme';
+import { checkImage } from '@/lib/image-check';
+import { pickImages, uploadError, uploadImage } from '@/lib/image-upload';
+import { LIMITS } from '@/lib/limits';
+import { colors, radius } from '@/theme';
 
 const KEY = ['admin', 'categories'] as const;
 const PATH = `${API.market}/admin/categories`;
-/** Tối đa số danh mục phụ kiện (khớp backend) */
-const MAX_ACCESSORIES = 10;
 
 /** "Điện thoại & Phụ kiện" → "dien-thoai-phu-kien" (bỏ dấu tiếng Việt, gạch nối) */
 function slugify(text: string): string {
@@ -47,12 +48,13 @@ function slugify(text: string): string {
     .replace(/-+$/, '');
 }
 
-type Editing = { mode: 'create'; parentId: string | null } | { mode: 'edit'; category: AdminCategory } | null;
+type Editing =
+  { mode: 'create'; parentId: string | null } | { mode: 'edit'; category: AdminCategory } | null;
 
 /**
  * Quản trị › Danh mục (CAT-01, MODERATION): cây 2 cấp kèm số sản phẩm, thêm/sửa/ẩn/xóa.
  * Danh mục ẩn không hiện trên menu và không chọn được cho sản phẩm mới; sản phẩm đã gắn vẫn bán.
- * P7: chọn danh mục phụ kiện đi kèm khi sửa, nút "Tính lại gợi ý".
+ * Danh mục cấp 1 có icon và ảnh ở trang chủ (ô "Mua theo danh mục").
  */
 export default function CategoriesScreen() {
   const tree = useQuery({ queryKey: KEY, queryFn: () => api<AdminCategory[]>(PATH) });
@@ -60,7 +62,13 @@ export default function CategoriesScreen() {
     <RequirePermission any={['MODERATION']}>
       <Stack.Screen options={{ title: 'Danh mục' }} />
       <QueryView query={tree}>
-        {(roots) => <CategoryTree roots={roots} refetch={() => void tree.refetch()} refreshing={tree.isRefetching} />}
+        {(roots) => (
+          <CategoryTree
+            roots={roots}
+            refetch={() => void tree.refetch()}
+            refreshing={tree.isRefetching}
+          />
+        )}
       </QueryView>
     </RequirePermission>
   );
@@ -78,8 +86,9 @@ function CategoryTree({
   const queryClient = useQueryClient();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Editing>(null);
-  const [menu, setMenu] = useState<{ c: AdminCategory; level: 1 | 2; childCount: number } | null>(null);
-  const [rebuilding, setRebuilding] = useState(false);
+  const [menu, setMenu] = useState<{ c: AdminCategory; level: 1 | 2; childCount: number } | null>(
+    null,
+  );
 
   const stats = useMemo(() => {
     const children = roots.flatMap((r) => r.children ?? []);
@@ -126,28 +135,16 @@ function CategoryTree({
     }
   }
 
-  async function rebuild() {
-    setRebuilding(true);
-    try {
-      const r = await api<RebuildRecommendationsResult>(`${API.market}/admin/recommendations/rebuild`, {
-        method: 'POST',
-      });
-      notify(`Đã tính lại gợi ý: ${r.purchases} lần mua, ${r.relations} cặp "thường mua cùng".`);
-    } catch (e) {
-      notifyError(e);
-    } finally {
-      setRebuilding(false);
-    }
-  }
-
   const allOpen = collapsed.size === 0;
 
   return (
     <Screen onRefresh={refetch} refreshing={refreshing}>
-      <Row wrap>
-        <Button title="Thêm danh mục cấp 1" icon="add" small onPress={() => setEditing({ mode: 'create', parentId: null })} />
-        <Button title="Tính lại gợi ý" icon="sparkles-outline" variant="secondary" small loading={rebuilding} onPress={rebuild} />
-      </Row>
+      <Button
+        title="Thêm danh mục cấp 1"
+        icon="add"
+        small
+        onPress={() => setEditing({ mode: 'create', parentId: null })}
+      />
       <Row between>
         <T variant="caption">
           {stats.roots} danh mục cấp 1 · {stats.children} danh mục con
@@ -187,7 +184,7 @@ function CategoryTree({
                 onMenu={() => setMenu({ c: root, level: 1, childCount: children.length })}
               />
               {open ? (
-                <View style={{ backgroundColor: '#FAFAFA' }}>
+                <View style={{ backgroundColor: colors.subtle }}>
                   {children.map((child) => (
                     <View key={child.id}>
                       <Divider />
@@ -202,7 +199,13 @@ function CategoryTree({
                   <Divider />
                   <Pressable
                     onPress={() => setEditing({ mode: 'create', parentId: root.id })}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 12, paddingLeft: 40 }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: 12,
+                      paddingLeft: 40,
+                    }}
                   >
                     <Ionicons name="add" size={16} color={colors.primary} />
                     <T color={colors.primary}>Thêm danh mục con</T>
@@ -215,25 +218,53 @@ function CategoryTree({
       )}
 
       <T variant="caption">
-        Chỉ xóa được danh mục chưa có sản phẩm và không có danh mục con; còn lại hãy ẩn. Mọi thay đổi đều ghi nhật ký.
+        Chỉ xóa được danh mục chưa có sản phẩm và không có danh mục con; còn lại hãy ẩn. Mọi thay
+        đổi đều ghi nhật ký.
       </T>
 
       {/* Menu thao tác của một danh mục */}
       <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.c.name}>
         {menu ? (
           <View style={{ gap: 8 }}>
-            <Button title="Sửa" icon="create-outline" variant="secondary" onPress={() => { setEditing({ mode: 'edit', category: menu.c }); setMenu(null); }} />
+            <Button
+              title="Sửa"
+              icon="create-outline"
+              variant="secondary"
+              onPress={() => {
+                setEditing({ mode: 'edit', category: menu.c });
+                setMenu(null);
+              }}
+            />
             {menu.level === 1 ? (
-              <Button title="Thêm danh mục con" icon="folder-open-outline" variant="secondary" onPress={() => { setEditing({ mode: 'create', parentId: menu.c.id }); setMenu(null); }} />
+              <Button
+                title="Thêm danh mục con"
+                icon="folder-open-outline"
+                variant="secondary"
+                onPress={() => {
+                  setEditing({ mode: 'create', parentId: menu.c.id });
+                  setMenu(null);
+                }}
+              />
             ) : null}
             <Button
               title={menu.c.hidden ? 'Hiện lại trên sàn' : 'Ẩn khỏi menu'}
               icon={menu.c.hidden ? 'eye-outline' : 'eye-off-outline'}
               variant="secondary"
-              onPress={() => { void toggleHidden(menu.c); setMenu(null); }}
+              onPress={() => {
+                void toggleHidden(menu.c);
+                setMenu(null);
+              }}
             />
             {menu.c.productCount === 0 && menu.childCount === 0 ? (
-              <Button title="Xóa" icon="trash-outline" variant="danger" onPress={() => { void remove(menu.c); setMenu(null); }} />
+              <Button
+                title="Xóa"
+                icon="trash-outline"
+                variant="danger"
+                onPress={() => {
+                  void remove(menu.c);
+                  setMenu(null);
+                }}
+              />
             ) : (
               <T variant="caption">
                 {menu.childCount > 0
@@ -245,7 +276,12 @@ function CategoryTree({
         ) : null}
       </Sheet>
 
-      <CategoryForm editing={editing} roots={roots} onClose={() => setEditing(null)} onSaved={refresh} />
+      <CategoryForm
+        editing={editing}
+        roots={roots}
+        onClose={() => setEditing(null)}
+        onSaved={refresh}
+      />
     </Screen>
   );
 }
@@ -277,26 +313,45 @@ function CategoryRow({
   return (
     <Pressable
       onPress={level === 1 ? onToggle : onMenu}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, paddingLeft: level === 1 ? 12 : 40 }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        padding: 12,
+        paddingLeft: level === 1 ? 12 : 40,
+      }}
     >
       {level === 1 ? (
         <>
-          <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={16} color={colors.muted} />
+          <Ionicons
+            name={open ? 'chevron-down' : 'chevron-forward'}
+            size={16}
+            color={colors.muted}
+          />
           <View
             style={{
               width: 34,
               height: 34,
-              borderRadius: 10,
+              borderRadius: radius.card,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: c.hidden ? '#F3F4F6' : colors.primarySoft,
+              overflow: 'hidden',
+              backgroundColor: c.hidden ? colors.neutralSoft : colors.primarySoft,
             }}
           >
-            <Ionicons
-              name={(c.icon && CATEGORY_ICONS[c.icon]) || 'grid-outline'}
-              size={18}
-              color={c.hidden ? colors.muted : colors.primary}
-            />
+            {c.imageUrl ? (
+              <Image
+                source={{ uri: c.imageUrl }}
+                style={{ width: '100%', height: '100%' }}
+                contentFit="contain"
+              />
+            ) : (
+              <Ionicons
+                name={(c.icon && CATEGORY_ICONS[c.icon]) || 'grid-outline'}
+                size={18}
+                color={c.hidden ? colors.muted : colors.primary}
+              />
+            )}
           </View>
         </>
       ) : null}
@@ -331,7 +386,8 @@ function CategoryForm({
 }) {
   const cat = editing?.mode === 'edit' ? editing.category : null;
   const childCount = cat ? (roots.find((r) => r.id === cat.id)?.children?.length ?? 0) : 0;
-  const initialParent = editing?.mode === 'create' ? (editing.parentId ?? '') : (cat?.parentId ?? '');
+  const initialParent =
+    editing?.mode === 'create' ? (editing.parentId ?? '') : (cat?.parentId ?? '');
 
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
@@ -340,7 +396,8 @@ function CategoryForm({
   const [icon, setIcon] = useState<string | null>(null);
   const [sort, setSort] = useState('10');
   const [hidden, setHidden] = useState(false);
-  const [accessories, setAccessories] = useState<string[]>([]);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -360,7 +417,7 @@ function CategoryForm({
     setIcon(cat?.icon ?? null);
     setSort(String(cat?.sort ?? Math.min(nextSort, 9999)));
     setHidden(cat?.hidden ?? false);
-    setAccessories(cat?.accessoryCategoryIds ?? []);
+    setImageUrl(cat?.imageUrl ?? null);
     setErrors({});
     // Sửa: không tự đổi slug theo tên (slug đang dùng trên đường dẫn)
     setSlugTouched(!!cat);
@@ -390,7 +447,7 @@ function CategoryForm({
       name: name.trim(),
       slug: slug.trim(),
       sort: Number(sort),
-      ...(isRoot ? { icon } : {}),
+      ...(isRoot ? { icon, imageUrl } : {}),
     };
     setBusy(true);
     try {
@@ -404,7 +461,6 @@ function CategoryForm({
           body: {
             ...common,
             hidden,
-            accessoryCategoryIds: accessories,
             ...(newParent !== cat.parentId ? { parentId: newParent } : {}),
           },
         });
@@ -415,7 +471,6 @@ function CategoryForm({
     } catch (e) {
       if (e instanceof ApiError) {
         if (e.code === 'SLUG_TAKEN') return setErrors({ slug: e.message });
-        if (e.code === 'INVALID_ACCESSORY') return setErrors({ accessories: e.message });
         if (['INVALID_PARENT', 'CATEGORY_HAS_CHILDREN', 'CATEGORY_IN_USE'].includes(e.code))
           return setErrors({ parentId: e.message });
         if (Object.keys(e.fields).length) return setErrors(e.fields);
@@ -447,11 +502,20 @@ function CategoryForm({
       visible={!!editing}
       onClose={() => !busy && onClose()}
       title={title}
-      footer={<Button title={cat ? 'Lưu' : 'Thêm danh mục'} loading={busy} onPress={submit} />}
+      footer={
+        <Button
+          title={cat ? 'Lưu' : 'Thêm danh mục'}
+          loading={busy}
+          disabled={uploading}
+          onPress={submit}
+        />
+      }
     >
       <View style={{ gap: 12 }}>
         <T variant="caption">
-          {isRoot ? 'Danh mục cấp 1 là ngành hàng trên thanh danh mục, có icon riêng.' : 'Sản phẩm gắn vào danh mục cấp 2.'}
+          {isRoot
+            ? 'Danh mục cấp 1 là ngành hàng trên thanh danh mục, có icon riêng.'
+            : 'Sản phẩm gắn vào danh mục cấp 2.'}
         </T>
         <Field
           label="Tên danh mục *"
@@ -485,7 +549,9 @@ function CategoryForm({
             <SelectField
               label="Thuộc danh mục cấp 1"
               value={parentId}
-              options={parentOptions.filter((o) => !(o.value === '' && !!cat?.parentId && cat.productCount > 0))}
+              options={parentOptions.filter(
+                (o) => !(o.value === '' && !!cat?.parentId && cat.productCount > 0),
+              )}
               onChange={setParentId}
               disabled={parentLocked}
               error={errors.parentId}
@@ -515,21 +581,34 @@ function CategoryForm({
                     style={{
                       width: 40,
                       height: 40,
-                      borderRadius: 8,
+                      borderRadius: radius.sm,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: active ? colors.primary : '#fff',
+                      backgroundColor: active ? colors.primary : colors.card,
                       borderWidth: 1,
                       borderColor: active ? colors.primary : colors.border,
                     }}
                   >
-                    <Ionicons name={ion} size={20} color={active ? '#fff' : colors.text} />
+                    <Ionicons
+                      name={ion}
+                      size={20}
+                      color={active ? colors.onPrimary : colors.text}
+                    />
                   </Pressable>
                 );
               })}
             </Row>
             <T variant="caption">Hiện trên thanh danh mục và mega menu. Bấm lại để bỏ chọn.</T>
           </View>
+        ) : null}
+
+        {isRoot ? (
+          <CategoryImageField
+            value={imageUrl}
+            onChange={setImageUrl}
+            onBusy={setUploading}
+            error={errors.imageUrl}
+          />
         ) : null}
 
         <Field
@@ -547,53 +626,106 @@ function CategoryForm({
               <T>{hidden ? 'Đang ẩn' : 'Hiện trên sàn'}</T>
               <T variant="caption">Ẩn: sản phẩm đã gắn vẫn bán bình thường.</T>
             </View>
-            <Switch value={!hidden} onValueChange={(v) => setHidden(!v)} trackColor={{ true: colors.primary }} />
+            <Switch
+              value={!hidden}
+              onValueChange={(v) => setHidden(!v)}
+              trackColor={{ true: colors.primary }}
+            />
           </Row>
-        ) : null}
-
-        {/* P7 (REC-04): phụ kiện hiện ở trang sản phẩm, giỏ hàng và gợi ý hôm nay */}
-        {cat ? (
-          <View style={{ gap: 6 }}>
-            <Row between>
-              <T variant="label">Danh mục phụ kiện đi kèm</T>
-              <T variant="caption">
-                {accessories.length}/{MAX_ACCESSORIES}
-              </T>
-            </Row>
-            {roots
-              .filter((r) => (r.children ?? []).some((c) => c.id !== cat.id))
-              .map((r) => (
-                <View key={r.id} style={{ gap: 4 }}>
-                  <T variant="caption">{r.name}</T>
-                  <Row wrap gap={6}>
-                    {(r.children ?? [])
-                      .filter((c) => c.id !== cat.id)
-                      .map((c) => {
-                        const active = accessories.includes(c.id);
-                        return (
-                          <Chip
-                            key={c.id}
-                            label={c.name}
-                            active={active}
-                            disabled={!active && accessories.length >= MAX_ACCESSORIES}
-                            onPress={() =>
-                              setAccessories((v) => (active ? v.filter((x) => x !== c.id) : [...v, c.id]))
-                            }
-                          />
-                        );
-                      })}
-                  </Row>
-                </View>
-              ))}
-            <T variant="caption" color={errors.accessories ? colors.danger : undefined}>
-              {errors.accessories ??
-                (!cat.parentId
-                  ? 'Áp cho mọi danh mục con chưa chọn phụ kiện riêng. Hiện ở hàng "Phụ kiện đi kèm" của trang sản phẩm.'
-                  : 'Để trống thì dùng phụ kiện của danh mục cấp 1. Hiện ở hàng "Phụ kiện đi kèm" của trang sản phẩm.')}
-            </T>
-          </View>
         ) : null}
       </View>
     </Sheet>
+  );
+}
+
+/** Ảnh ô "Mua theo danh mục" ở trang chủ (chỉ danh mục cấp 1): tải lên ngay khi chọn, không có ảnh thì hiện icon */
+function CategoryImageField({
+  value,
+  onChange,
+  onBusy,
+  error,
+}: {
+  value: string | null;
+  onChange: (url: string | null) => void;
+  onBusy: (busy: boolean) => void;
+  error?: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [uploadErr, setUploadErr] = useState('');
+  const working = (b: boolean) => {
+    setBusy(b);
+    onBusy(b);
+  };
+  async function pick() {
+    const [asset] = await pickImages(1);
+    if (!asset) return;
+    const err = checkImage(asset, LIMITS.shopLogoMaxMb);
+    if (err) return setUploadErr(err);
+    setUploadErr('');
+    working(true);
+    try {
+      const { url } = await uploadImage<{ url: string }>(
+        `${API.market}/uploads/catalog-image`,
+        asset,
+      );
+      onChange(url);
+    } catch (e) {
+      setUploadErr(uploadError(e, LIMITS.shopLogoMaxMb));
+    } finally {
+      working(false);
+    }
+  }
+  const message = uploadErr || error;
+  return (
+    <View style={{ gap: 6 }}>
+      <T variant="label">Ảnh ở trang chủ</T>
+      <View
+        style={{
+          width: 160,
+          aspectRatio: 4 / 3,
+          borderRadius: radius.card,
+          borderWidth: 1,
+          borderColor: message ? colors.danger : colors.border,
+          backgroundColor: colors.bg,
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        {value ? (
+          <Image
+            source={{ uri: value }}
+            style={{ width: '100%', height: '100%' }}
+            contentFit="contain"
+          />
+        ) : (
+          <Ionicons name="image-outline" size={32} color={colors.faint} />
+        )}
+      </View>
+      <Row>
+        <Button
+          small
+          variant="secondary"
+          icon="camera-outline"
+          title={value ? 'Đổi ảnh' : 'Chọn ảnh'}
+          loading={busy}
+          onPress={() => void pick()}
+        />
+        {value ? (
+          <Button
+            small
+            variant="ghost"
+            icon="trash-outline"
+            title="Bỏ ảnh"
+            disabled={busy}
+            onPress={() => onChange(null)}
+          />
+        ) : null}
+      </Row>
+      <T variant="caption" color={message ? colors.danger : undefined}>
+        {message ||
+          `Ô "Mua theo danh mục". Không có ảnh thì hiện icon. JPG, PNG hoặc WebP, tối đa ${LIMITS.shopLogoMaxMb} MB.`}
+      </T>
+    </View>
   );
 }

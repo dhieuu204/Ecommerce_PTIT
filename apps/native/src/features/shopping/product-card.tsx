@@ -5,7 +5,7 @@ import { FlatList, Pressable, ScrollView, View, useWindowDimensions } from 'reac
 import { Img, Ionicons, Loading, Row, SectionTitle, T } from '@/components/ui';
 import type { ProductCardData } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
-import { colors, radius, shadow, space } from '@/theme';
+import { blackAlpha, colors, radius, shadow, space, whiteAlpha } from '@/theme';
 import { discountPercent, formatRating, formatSold } from './catalog';
 
 export function openProduct(id: string) {
@@ -39,8 +39,19 @@ export function ProductCard({
       ]}
     >
       {/* Ảnh trong khung nền xám nhạt, có lề */}
-      <View style={{ backgroundColor: '#F6F6F8', borderRadius: radius.md, padding: 10, overflow: 'hidden' }}>
-        <Img uri={p.image} style={{ width: '100%', aspectRatio: 1, backgroundColor: 'transparent' }} contentFit="contain" />
+      <View
+        style={{
+          backgroundColor: colors.neutralSoft,
+          borderRadius: radius.md,
+          padding: 10,
+          overflow: 'hidden',
+        }}
+      >
+        <Img
+          uri={p.image}
+          style={{ width: '100%', aspectRatio: 1, backgroundColor: 'transparent' }}
+          contentFit="contain"
+        />
         {pct > 0 ? (
           <View
             style={{
@@ -53,7 +64,7 @@ export function ProductCard({
               paddingVertical: 2,
             }}
           >
-            <T color="#fff" bold style={{ fontSize: 11 }}>
+            <T color={colors.onPrimary} bold style={{ fontSize: 11 }}>
               -{pct}%
             </T>
           </View>
@@ -63,13 +74,20 @@ export function ProductCard({
             style={{
               position: 'absolute',
               inset: 0,
-              backgroundColor: 'rgba(255,255,255,0.65)',
+              backgroundColor: whiteAlpha(0.65),
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <View style={{ backgroundColor: 'rgba(31,41,55,0.75)', borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 4 }}>
-              <T color="#fff" bold style={{ fontSize: 12 }}>
+            <View
+              style={{
+                backgroundColor: blackAlpha(0.7),
+                borderRadius: radius.sm,
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+              }}
+            >
+              <T color={colors.onPrimary} bold style={{ fontSize: 12 }}>
                 Tạm hết hàng
               </T>
             </View>
@@ -77,14 +95,29 @@ export function ProductCard({
         ) : null}
       </View>
       <View style={{ paddingHorizontal: 4, paddingTop: 8, paddingBottom: 4, gap: 3, flex: 1 }}>
-        <T numberOfLines={2} style={{ minHeight: 36, fontSize: 13, lineHeight: 18, fontWeight: '600', color: colors.heading }}>
+        <T
+          numberOfLines={2}
+          style={{
+            minHeight: 36,
+            fontSize: 13,
+            lineHeight: 18,
+            fontWeight: '600',
+            color: colors.heading,
+          }}
+        >
           {p.name}
         </T>
-        <T color={colors.primary} style={{ fontSize: 16, fontWeight: '800', letterSpacing: -0.2, marginTop: 2 }}>
+        <T
+          color={colors.primary}
+          style={{ fontSize: 16, fontWeight: '800', letterSpacing: -0.2, marginTop: 2 }}
+        >
           {formatMoney(p.minPrice)}
         </T>
         {p.originalPrice && p.originalPrice > p.minPrice ? (
-          <T variant="caption" style={{ fontSize: 11.5, textDecorationLine: 'line-through', color: colors.faint }}>
+          <T
+            variant="caption"
+            style={{ fontSize: 11.5, textDecorationLine: 'line-through', color: colors.faint }}
+          >
             {formatMoney(p.originalPrice)}
           </T>
         ) : null}
@@ -93,10 +126,20 @@ export function ProductCard({
           {rated ? (
             <>
               <Ionicons name="star" size={11} color={colors.star} />
-              <T variant="caption" style={{ fontSize: 11.5, color: colors.text, fontWeight: '600' }}>
+              <T
+                variant="caption"
+                style={{ fontSize: 11.5, color: colors.text, fontWeight: '600' }}
+              >
                 {formatRating(p.ratingAvg!)}
               </T>
-              <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: colors.faint }} />
+              <View
+                style={{
+                  width: 3,
+                  height: 3,
+                  borderRadius: radius.round,
+                  backgroundColor: colors.faint,
+                }}
+              />
             </>
           ) : null}
           <T variant="caption" style={{ fontSize: 11.5 }}>
@@ -106,7 +149,12 @@ export function ProductCard({
         {reason ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
             <Ionicons name="sparkles" size={11} color={colors.primary} />
-            <T variant="caption" color={colors.primary} numberOfLines={1} style={{ flex: 1, fontSize: 11 }}>
+            <T
+              variant="caption"
+              color={colors.primary}
+              numberOfLines={1}
+              style={{ flex: 1, fontSize: 11 }}
+            >
               {reason}
             </T>
           </View>
@@ -202,7 +250,11 @@ export function ProductStrip({
       {loading ? (
         <Loading full={false} />
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: space.sm }}
+        >
           {items.map((p) => (
             <ProductCard key={p.id} product={p} width={140} />
           ))}

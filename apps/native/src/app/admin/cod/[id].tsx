@@ -21,9 +21,13 @@ import {
 } from '@/components/ui';
 import { RECONCILE_RESULT } from '@/features/admin/cod';
 import { API, api } from '@/lib/api';
-import type { CodReconciliationDetail, CodReconciliationItem, ReconcileResult } from '@/lib/finance-types';
+import type {
+  CodReconciliationDetail,
+  CodReconciliationItem,
+  ReconcileResult,
+} from '@/lib/finance-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 /** Chi tiết một lần đối soát: từng dòng, chênh lệch tiền COD và phí ship, xử lý dòng lệch */
 export default function CodReconciliationDetailScreen() {
@@ -36,19 +40,31 @@ export default function CodReconciliationDetailScreen() {
     <RequirePermission any={['FINANCE']}>
       <Stack.Screen options={{ title: detail.data?.fileName ?? 'Đối soát COD' }} />
       <QueryView query={detail}>
-        {(r) => <Detail r={r} refetch={() => void detail.refetch()} refreshing={detail.isRefetching} />}
+        {(r) => (
+          <Detail r={r} refetch={() => void detail.refetch()} refreshing={detail.isRefetching} />
+        )}
       </QueryView>
     </RequirePermission>
   );
 }
 
-function Detail({ r, refetch, refreshing }: { r: CodReconciliationDetail; refetch: () => void; refreshing: boolean }) {
+function Detail({
+  r,
+  refetch,
+  refreshing,
+}: {
+  r: CodReconciliationDetail;
+  refetch: () => void;
+  refreshing: boolean;
+}) {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<ReconcileResult | 'ALL'>('ALL');
   const [target, setTarget] = useState<CodReconciliationItem | null>(null);
   const items = filter === 'ALL' ? r.items : r.items.filter((i) => i.result === filter);
   const shipDiff = r.items.reduce((a, i) => a + (i.shippingDifference ?? 0), 0);
-  const open = r.items.filter((i) => i.result === 'MISMATCHED' && i.resolution !== 'ACCEPTED').length;
+  const open = r.items.filter(
+    (i) => i.result === 'MISMATCHED' && i.resolution !== 'ACCEPTED',
+  ).length;
 
   return (
     <Screen onRefresh={refetch} refreshing={refreshing}>
@@ -57,7 +73,11 @@ function Detail({ r, refetch, refreshing }: { r: CodReconciliationDetail; refetc
       </T>
       <Row wrap>
         <StatTile label="Tổng tiền COD theo file" value={formatMoney(r.totalCod)} />
-        <StatTile label="Dòng cần xử lý" value={String(open)} tone={r.mismatched > 0 ? 'warning' : undefined} />
+        <StatTile
+          label="Dòng cần xử lý"
+          value={String(open)}
+          tone={r.mismatched > 0 ? 'warning' : undefined}
+        />
         <StatTile
           label="Chênh lệch phí ship (sàn thu − GHN tính)"
           value={`${shipDiff > 0 ? '+' : ''}${formatMoney(shipDiff)}`}
@@ -103,7 +123,9 @@ function Detail({ r, refetch, refreshing }: { r: CodReconciliationDetail; refetc
                 i.expectedCod === null
                   ? '—'
                   : `${formatMoney(i.expectedCod)}${
-                      i.codDifference ? ` (${i.codDifference > 0 ? '+' : ''}${formatMoney(i.codDifference)})` : ''
+                      i.codDifference
+                        ? ` (${i.codDifference > 0 ? '+' : ''}${formatMoney(i.codDifference)})`
+                        : ''
                     }`
               }
             />
@@ -124,8 +146,10 @@ function Detail({ r, refetch, refreshing }: { r: CodReconciliationDetail; refetc
         item={target}
         onClose={() => setTarget(null)}
         onDone={(item) => {
-          qc.setQueryData<CodReconciliationDetail>(['admin', 'cod-reconciliations', 'detail', r.id], (old) =>
-            old ? { ...old, items: old.items.map((x) => (x.id === item.id ? item : x)) } : old,
+          qc.setQueryData<CodReconciliationDetail>(
+            ['admin', 'cod-reconciliations', 'detail', r.id],
+            (old) =>
+              old ? { ...old, items: old.items.map((x) => (x.id === item.id ? item : x)) } : old,
           );
         }}
       />
@@ -172,7 +196,11 @@ function ResolveSheet({
   }
 
   const options: Array<[boolean, string, string]> = [
-    [true, 'Chấp nhận số của GHN', 'Coi tiền đã về; tiền seller được xét chuyển khả dụng (sàn chịu phần lệch).'],
+    [
+      true,
+      'Chấp nhận số của GHN',
+      'Coi tiền đã về; tiền seller được xét chuyển khả dụng (sàn chịu phần lệch).',
+    ],
     [false, 'Chỉ ghi chú, để lại', 'Chưa coi là tiền đã về, xử lý tiếp sau khi làm rõ với GHN.'],
   ];
 
@@ -181,12 +209,19 @@ function ResolveSheet({
       visible={!!item}
       onClose={() => !busy && onClose()}
       title={`Xử lý dòng lệch ${item?.ghnCode ?? ''}`}
-      footer={<Button title="Lưu" loading={busy} disabled={note.trim().length < 3} onPress={() => void save()} />}
+      footer={
+        <Button
+          title="Lưu"
+          loading={busy}
+          disabled={note.trim().length < 3}
+          onPress={() => void save()}
+        />
+      }
     >
       <View style={{ gap: 8 }}>
         <T muted>
-          GHN chuyển {formatMoney(item?.codAmount ?? 0)}, sàn cần {formatMoney(item?.expectedCod ?? 0)}. Thao tác được
-          ghi nhật ký.
+          GHN chuyển {formatMoney(item?.codAmount ?? 0)}, sàn cần{' '}
+          {formatMoney(item?.expectedCod ?? 0)}. Thao tác được ghi nhật ký.
         </T>
         {options.map(([v, t, d]) => (
           <Pressable
@@ -194,17 +229,23 @@ function ResolveSheet({
             onPress={() => setAccept(v)}
             style={{
               padding: 10,
-              borderRadius: 8,
+              borderRadius: radius.sm,
               borderWidth: 1,
               borderColor: accept === v ? colors.primary : colors.border,
-              backgroundColor: accept === v ? colors.primarySoft : '#fff',
+              backgroundColor: accept === v ? colors.primarySoft : colors.card,
             }}
           >
             <T bold>{t}</T>
             <T variant="caption">{d}</T>
           </Pressable>
         ))}
-        <Field value={note} onChangeText={setNote} maxLength={500} multiline placeholder="Ghi chú xử lý (bắt buộc)" />
+        <Field
+          value={note}
+          onChangeText={setNote}
+          maxLength={500}
+          multiline
+          placeholder="Ghi chú xử lý (bắt buộc)"
+        />
       </View>
     </Sheet>
   );

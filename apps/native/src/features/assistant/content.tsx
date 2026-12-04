@@ -39,7 +39,7 @@ export function AssistantProductCard({ card }: { card: ProductCardData }) {
       style={({ pressed }) => ({
         flexDirection: 'row',
         gap: 10,
-        backgroundColor: '#fff',
+        backgroundColor: colors.card,
         borderRadius: radius.card,
         borderWidth: 1,
         borderColor: colors.border,
@@ -47,18 +47,39 @@ export function AssistantProductCard({ card }: { card: ProductCardData }) {
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      <View style={{ width: 64, height: 64, borderRadius: radius.md, backgroundColor: '#F6F6F8', padding: 4 }}>
-        <Img uri={card.image} style={{ flex: 1, backgroundColor: 'transparent' }} contentFit="contain" />
+      <View
+        style={{
+          width: 64,
+          height: 64,
+          borderRadius: radius.md,
+          backgroundColor: colors.neutralSoft,
+          padding: 4,
+        }}
+      >
+        <Img
+          uri={card.image}
+          style={{ flex: 1, backgroundColor: 'transparent' }}
+          contentFit="contain"
+        />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <T numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: colors.heading }}>
+        <T
+          numberOfLines={2}
+          style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: colors.heading }}
+        >
           {card.shop.official ? '✓ ' : ''}
           {card.name}
         </T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           {card.flash ? (
-            <View style={{ backgroundColor: colors.primary, borderRadius: 4, paddingHorizontal: 4 }}>
-              <T color="#fff" bold style={{ fontSize: 9.5 }}>
+            <View
+              style={{
+                backgroundColor: colors.primary,
+                borderRadius: radius.sm / 2,
+                paddingHorizontal: 4,
+              }}
+            >
+              <T color={colors.onPrimary} bold style={{ fontSize: 9.5 }}>
                 FLASH
               </T>
             </View>
@@ -68,7 +89,10 @@ export function AssistantProductCard({ card }: { card: ProductCardData }) {
             {formatMoney(price)}
           </T>
           {original ? (
-            <T variant="caption" style={{ fontSize: 11, textDecorationLine: 'line-through', color: colors.faint }}>
+            <T
+              variant="caption"
+              style={{ fontSize: 11, textDecorationLine: 'line-through', color: colors.faint }}
+            >
               {formatMoney(original)}
             </T>
           ) : null}
@@ -97,16 +121,29 @@ export function AssistantProductCard({ card }: { card: ProductCardData }) {
           </T>
         ) : null}
       </View>
-      <Ionicons name="chevron-forward" size={16} color={colors.faint} style={{ alignSelf: 'center' }} />
+      <Ionicons
+        name="chevron-forward"
+        size={16}
+        color={colors.faint}
+        style={{ alignSelf: 'center' }}
+      />
     </Pressable>
   );
 }
 
 function CardSlot({ card, streaming }: { card: ProductCardData | undefined; streaming: boolean }) {
   if (card) return <AssistantProductCard card={card} />;
-  if (streaming) return <View style={{ height: 82, borderRadius: radius.card, backgroundColor: colors.bg }} />;
+  if (streaming)
+    return <View style={{ height: 82, borderRadius: radius.card, backgroundColor: colors.bg }} />;
   return (
-    <View style={{ borderRadius: radius.md, backgroundColor: colors.bg, paddingHorizontal: 10, paddingVertical: 8 }}>
+    <View
+      style={{
+        borderRadius: radius.md,
+        backgroundColor: colors.bg,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+      }}
+    >
       <T variant="caption">Sản phẩm này không còn bán trên sàn.</T>
     </View>
   );
@@ -114,7 +151,10 @@ function CardSlot({ card, streaming }: { card: ProductCardData | undefined; stre
 
 /** Chữ trong một dòng: **đậm** và mã đơn [[D1]] thành nút mở đơn */
 function Inline({ text, orders }: { text: string; orders: Record<string, AssistantOrderRef> }) {
-  const parts = text.replace(PRODUCT_REF, '').replace(/[ \t]{2,}/g, ' ').split(INLINE);
+  const parts = text
+    .replace(PRODUCT_REF, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .split(INLINE);
   return (
     <>
       {parts.map((part, i) => {
@@ -134,7 +174,9 @@ function Inline({ text, orders }: { text: string; orders: Record<string, Assista
               bold
               color={colors.primary}
               style={{ fontSize: 14, textDecorationLine: 'underline' }}
-              onPress={() => router.push({ pathname: '/account/orders/[id]', params: { id: ref.id } })}
+              onPress={() =>
+                router.push({ pathname: '/account/orders/[id]', params: { id: ref.id } })
+              }
             >
               {` ${ref.code} `}
             </T>

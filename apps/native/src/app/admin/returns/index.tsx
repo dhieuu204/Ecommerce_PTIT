@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { RequirePermission } from '@/components/guards';
 import { Badge, Card, Row, T } from '@/components/ui';
 import { RETURN_STATUS, ReturnStatusBadge } from '@/features/account/after-sales';
-import { AdminList, FilterChips, SearchBar, useDebounced } from '@/features/admin/parts';
+import { AdminList, FilterChips, SearchBar } from '@/features/admin/parts';
+import { useDebounced } from '@/hooks/use-debounced';
 import type { ReturnRequest, ReturnStatus } from '@/lib/after-sales-types';
 import { API } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
@@ -41,7 +42,10 @@ export default function AdminReturnsScreen() {
             <FilterChips
               value={status}
               onChange={setStatus}
-              options={FILTERS.map((f) => ({ value: f, label: f === 'ALL' ? 'Tất cả' : RETURN_STATUS[f].label }))}
+              options={FILTERS.map((f) => ({
+                value: f,
+                label: f === 'ALL' ? 'Tất cả' : RETURN_STATUS[f].label,
+              }))}
             />
           </>
         }
@@ -58,10 +62,13 @@ export default function AdminReturnsScreen() {
               {r.shipment?.status === 'LOST' && r.status === 'SHIPPING_BACK' ? (
                 <Badge label="Kiện trả thất lạc" tone="danger" />
               ) : null}
-              {r.actions.canResolveFailedShipment ? <Badge label="Vận đơn trả lỗi quá hạn" tone="danger" /> : null}
+              {r.actions.canResolveFailedShipment ? (
+                <Badge label="Vận đơn trả lỗi quá hạn" tone="danger" />
+              ) : null}
             </Row>
             <T variant="caption">
-              {r.shop.name} · {r.buyer?.name} · {(r.reasonLabel || r.reason)} · {formatDateTime(r.createdAt)}
+              {r.shop.name} · {r.buyer?.name} · {r.reasonLabel || r.reason} ·{' '}
+              {formatDateTime(r.createdAt)}
             </T>
           </Card>
         )}

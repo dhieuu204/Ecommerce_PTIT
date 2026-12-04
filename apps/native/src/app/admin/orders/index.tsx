@@ -1,9 +1,10 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { RequirePermission } from '@/components/guards';
-import { Badge, Card, Row, T } from '@/components/ui';
+import { Badge, Card, Row, T, Tabs } from '@/components/ui';
 import { ShopOrderStatusBadge } from '@/features/account/orders';
-import { AdminList, SearchBar, StatusTabs, useDebounced } from '@/features/admin/parts';
+import { AdminList, SearchBar } from '@/features/admin/parts';
+import { useDebounced } from '@/hooks/use-debounced';
 import { API } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { AdminTab, Order } from '@/lib/order-types';
@@ -36,8 +37,12 @@ export default function AdminOrdersScreen() {
         emptyTitle="Không có đơn nào"
         header={
           <>
-            <StatusTabs value={tab} onChange={setTab} options={TABS} />
-            <SearchBar value={search} onChange={setSearch} placeholder="Mã đơn tổng hoặc đơn con…" />
+            <Tabs value={tab} onChange={setTab} options={TABS} />
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+              placeholder="Mã đơn tổng hoặc đơn con…"
+            />
           </>
         }
         renderItem={(o) => (
@@ -50,9 +55,15 @@ export default function AdminOrdersScreen() {
               {o.buyer?.name} · {formatDateTime(o.createdAt)}
             </T>
             <Row wrap gap={6}>
-              {o.paymentStatus === 'UNPAID' && o.status !== 'CANCELLED' ? <Badge label="Chưa trả" tone="warning" /> : null}
+              {o.paymentStatus === 'UNPAID' && o.status !== 'CANCELLED' ? (
+                <Badge label="Chưa trả" tone="warning" />
+              ) : null}
               {o.shopOrders.map((so) => (
-                <ShopOrderStatusBadge key={so.id} status={so.status} paid={o.paymentStatus !== 'UNPAID'} />
+                <ShopOrderStatusBadge
+                  key={so.id}
+                  status={so.status}
+                  paid={o.paymentStatus !== 'UNPAID'}
+                />
               ))}
             </Row>
           </Card>

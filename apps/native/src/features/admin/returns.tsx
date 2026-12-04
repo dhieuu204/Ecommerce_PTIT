@@ -1,12 +1,8 @@
 /** Nội dung một yêu cầu trả hàng cho admin (dùng ở Trả hàng và Tranh chấp) */
 import { View } from 'react-native';
 import { InfoRow, Section, T } from '@/components/ui';
-import {
-  EvidenceGallery,
-  ReturnItemsList,
-  ReturnStatusBadge,
-  ReturnTimeline,
-} from '@/features/account/after-sales';
+import { EvidenceGallery } from '@/components/private-image';
+import { ReturnItemsList, ReturnStatusBadge, ReturnTimeline } from '@/features/account/after-sales';
 import { RefundBadge } from '@/features/account/orders';
 import { ShipmentPanel } from '@/features/account/shipment';
 import type { ReturnRequest } from '@/lib/after-sales-types';
@@ -16,7 +12,7 @@ export function ReturnBody({ ret: r }: { ret: ReturnRequest }) {
   return (
     <>
       <Section title="Yêu cầu" right={<ReturnStatusBadge status={r.status} />}>
-        <InfoRow label="Lý do" value={(r.reasonLabel || r.reason)} />
+        <InfoRow label="Lý do" value={r.reasonLabel || r.reason} />
         <InfoRow label="Gửi lúc" value={formatDateTime(r.createdAt)} />
         {r.deadline ? <InfoRow label="Hạn xử lý" value={formatDateTime(r.deadline)} /> : null}
         {r.resolvedAt ? <InfoRow label="Kết thúc" value={formatDateTime(r.resolvedAt)} /> : null}
@@ -29,7 +25,9 @@ export function ReturnBody({ ret: r }: { ret: ReturnRequest }) {
       </Section>
       <Section title="Tiền hoàn" right={<RefundBadge status={r.refundStatus} />}>
         <InfoRow label="Hoàn tối đa" value={formatMoney(r.refundAmount)} />
-        {r.decidedRefund !== null ? <InfoRow label="Hoàn theo quyết định" value={formatMoney(r.decidedRefund)} bold /> : null}
+        {r.decidedRefund !== null ? (
+          <InfoRow label="Hoàn theo quyết định" value={formatMoney(r.decidedRefund)} bold />
+        ) : null}
         {r.refundWithoutReturn ? <T variant="caption">Hoàn tiền không cần gửi trả hàng.</T> : null}
         {r.platformCovers ? <T variant="caption">Sàn chịu khoản hoàn này.</T> : null}
         {r.bankAccount ? (

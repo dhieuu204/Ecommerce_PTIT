@@ -19,22 +19,14 @@ import {
   T,
 } from '@/components/ui';
 import { APPROVAL_STATUS, APPROVAL_TYPE, waited } from '@/features/admin/labels';
-import { ReasonSheet } from '@/features/admin/parts';
+import { ReasonSheet } from '@/components/reason-sheet';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import type { ShopApprovalDetail } from '@/lib/admin-types';
 import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import { formatDateTime, maskAccount } from '@/lib/format';
 import type { BankAccount } from '@/lib/types';
-import { colors } from '@/theme';
-
-/** Lý do thường gặp: bấm để điền sẵn vào ô lý do */
-const QUICK_REASONS = [
-  'Logo không rõ hoặc không phù hợp',
-  'Sai tên chủ tài khoản',
-  'Thiếu thông tin mô tả shop',
-  'Địa chỉ lấy hàng chưa rõ ràng',
-  'Tên shop không phù hợp',
-];
+import { colors, radius } from '@/theme';
 
 const detailKey = (id: string) => ['admin', 'shop-approvals', 'detail', id] as const;
 
@@ -51,7 +43,11 @@ export default function ShopApprovalDetailScreen() {
   return (
     <RequirePermission any={['MODERATION']}>
       <Stack.Screen options={{ title: query.data?.shopName ?? 'Chi tiết hồ sơ' }} />
-      <QueryView query={query}>{(a) => <Detail a={a} refetch={() => void query.refetch()} refreshing={query.isRefetching} />}</QueryView>
+      <QueryView query={query}>
+        {(a) => (
+          <Detail a={a} refetch={() => void query.refetch()} refreshing={query.isRefetching} />
+        )}
+      </QueryView>
     </RequirePermission>
   );
 }
@@ -64,13 +60,22 @@ function BankText({ b, masked }: { b: BankAccount; masked: boolean }) {
   );
 }
 
-function Detail({ a, refetch, refreshing }: { a: ShopApprovalDetail; refetch: () => void; refreshing: boolean }) {
+function Detail({
+  a,
+  refetch,
+  refreshing,
+}: {
+  a: ShopApprovalDetail;
+  refetch: () => void;
+  refreshing: boolean;
+}) {
   const user = useCurrentUser();
   const queryClient = useQueryClient();
   const [selfBlocked, setSelfBlocked] = useState(false);
   const [mode, setMode] = useState<'APPROVE' | 'REJECT' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const rejectReasons = useReasonLabels('SHOP_REJECT');
   const isOwner = selfBlocked || (!!user && a.ownerId === user.id);
   const latest = a.history[0];
   const d = a.data;
@@ -80,10 +85,13 @@ function Detail({ a, refetch, refreshing }: { a: ShopApprovalDetail; refetch: ()
     setBusy(true);
     setError(null);
     try {
-      const result = await api<ShopApprovalDetail>(`${API.approval}/admin/shop-approvals/${a.id}/decision`, {
-        method: 'POST',
-        body: { decision: mode, ...(reason ? { reason } : {}) },
-      });
+      const result = await api<ShopApprovalDetail>(
+        `${API.approval}/admin/shop-approvals/${a.id}/decision`,
+        {
+          method: 'POST',
+          body: { decision: mode, ...(reason ? { reason } : {}) },
+        },
+      );
       queryClient.setQueryData(detailKey(a.id), result);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'shop-approvals'] });
       notify(mode === 'APPROVE' ? 'Đã duyệt hồ sơ.' : 'Đã từ chối hồ sơ.');
@@ -123,8 +131,19 @@ function Detail({ a, refetch, refreshing }: { a: ShopApprovalDetail; refetch: ()
               Duyệt hay từ chối đều được ghi nhật ký (ai, lúc nào, lý do).
             </T>
             <Row>
-              <Button title="Từ chối" icon="close" variant="outline" flex onPress={() => setMode('REJECT')} />
-              <Button title="Duyệt hồ sơ" icon="checkmark" flex onPress={() => setMode('APPROVE')} />
+              <Button
+                title="Từ chối"
+                icon="close"
+                variant="outline"
+                flex
+                onPress={() => setMode('REJECT')}
+              />
+              <Button
+                title="Duyệt hồ sơ"
+                icon="checkmark"
+                flex
+                onPress={() => setMode('APPROVE')}
+              />
             </Row>
           </View>
         ) : undefined
@@ -145,7 +164,8 @@ function Detail({ a, refetch, refreshing }: { a: ShopApprovalDetail; refetch: ()
       {a.status === 'PENDING' && isOwner ? (
         <Card style={{ backgroundColor: colors.warningSoft }}>
           <T color={colors.warning}>
-            Bạn không thể tự duyệt hoặc từ chối hồ sơ shop của chính mình. Hãy nhờ một admin kiểm duyệt khác xử lý.
+            Bạn không thể tự duyệt hoặc từ chối hồ sơ shop của chính mình. Hãy nhờ một admin kiểm
+            duyệt khác xử lý.
           </T>
         </Card>
       ) : null}
@@ -163,7 +183,12 @@ function Detail({ a, refetch, refreshing }: { a: ShopApprovalDetail; refetch: ()
       ) : null}
 
       {a.status === 'APPROVED' || a.status === 'REJECTED' ? (
-        <Card style={{ gap: 4, backgroundColor: a.status === 'APPROVED' ? colors.successSoft : colors.dangerSoft }}>
+        <Card
+          style={{
+            gap: 4,
+            backgroundColor: a.status === 'APPROVED' ? colors.successSoft : colors.dangerSoft,
+          }}
+        >
           <T bold color={a.status === 'APPROVED' ? colors.success : colors.danger}>
             {a.status === 'APPROVED' ? 'Đã duyệt' : 'Đã từ chối'}
             {a.decidedByName ? ` bởi ${a.decidedByName}` : ''}
@@ -188,9 +213,14 @@ function Detail({ a, refetch, refreshing }: { a: ShopApprovalDetail; refetch: ()
               <T variant="label">Tài khoản ngân hàng</T>
               <InfoRow
                 label="Hiện tại"
-                value={a.change.old.bankAccount ? <BankText b={a.change.old.bankAccount} masked /> : '—'}
+                value={
+                  a.change.old.bankAccount ? <BankText b={a.change.old.bankAccount} masked /> : '—'
+                }
               />
-              <InfoRow label="Muốn đổi thành" value={<BankText b={d.bankAccount} masked={false} />} />
+              <InfoRow
+                label="Muốn đổi thành"
+                value={<BankText b={d.bankAccount} masked={false} />}
+              />
             </View>
           ) : null}
         </Section>
@@ -198,19 +228,25 @@ function Detail({ a, refetch, refreshing }: { a: ShopApprovalDetail; refetch: ()
 
       <Section title="Hồ sơ đầy đủ">
         <T variant="caption">
-          {a.type === 'CHANGE' ? 'Thông tin shop sau khi đổi (bản chụp lúc nộp).' : 'Bản chụp lúc nộp.'}
+          {a.type === 'CHANGE'
+            ? 'Thông tin shop sau khi đổi (bản chụp lúc nộp).'
+            : 'Bản chụp lúc nộp.'}
         </T>
         <Row>
-          <Img uri={d.logoUrl} size={64} style={{ borderRadius: 8 }} />
+          <Img uri={d.logoUrl} size={64} style={{ borderRadius: radius.sm }} />
           <T variant="caption">{d.logoUrl ? '' : 'Chưa có logo'}</T>
         </Row>
         <InfoRow label="Tên shop" value={d.name} bold />
         <InfoRow label="Mô tả" value={d.description || '—'} />
         <InfoRow label="SĐT shop" value={d.phone || '—'} />
-        <InfoRow label="Lấy hàng" value={`${p.street}, ${p.wardName}, ${p.districtName}, ${p.provinceName}`} />
+        <InfoRow
+          label="Lấy hàng"
+          value={`${p.street}, ${p.wardName}, ${p.districtName}, ${p.provinceName}`}
+        />
         <InfoRow label="Ngân hàng" value={<BankText b={d.bankAccount} masked={false} />} />
         <T variant="caption">
-          Số tài khoản hiện đầy đủ ở đây để admin đối chiếu tên chủ tài khoản với tên shop / chủ shop.
+          Số tài khoản hiện đầy đủ ở đây để admin đối chiếu tên chủ tài khoản với tên shop / chủ
+          shop.
         </T>
       </Section>
 
@@ -224,8 +260,13 @@ function Detail({ a, refetch, refreshing }: { a: ShopApprovalDetail; refetch: ()
           <View key={v.id}>
             {i > 0 ? <Divider style={{ marginBottom: 8 }} /> : null}
             <Card
-              onPress={v.id === a.id ? undefined : () => router.replace(`/admin/shop-approvals/${v.id}`)}
-              style={{ padding: 6, backgroundColor: v.id === a.id ? colors.primarySoft : colors.card }}
+              onPress={
+                v.id === a.id ? undefined : () => router.replace(`/admin/shop-approvals/${v.id}`)
+              }
+              style={{
+                padding: 6,
+                backgroundColor: v.id === a.id ? colors.primarySoft : colors.card,
+              }}
             >
               <T bold>
                 v{v.version} · {APPROVAL_TYPE[v.type]}
@@ -252,12 +293,12 @@ function Detail({ a, refetch, refreshing }: { a: ShopApprovalDetail; refetch: ()
         label={mode === 'REJECT' ? 'Lý do từ chối' : 'Ghi chú'}
         required={mode === 'REJECT'}
         placeholder={mode === 'REJECT' ? 'Ví dụ: Logo không rõ tên shop…' : ''}
-        quick={mode === 'REJECT' ? QUICK_REASONS : undefined}
+        quick={mode === 'REJECT' ? rejectReasons : undefined}
         okText={mode === 'REJECT' ? 'Từ chối' : 'Duyệt'}
         danger={mode === 'REJECT'}
         loading={busy}
         error={error}
-        onSubmit={submit}
+        onSubmit={(reason) => void submit(reason)}
         onClose={() => setMode(null)}
       />
     </Screen>

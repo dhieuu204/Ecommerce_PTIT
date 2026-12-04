@@ -6,7 +6,7 @@ import { rememberCodeSent } from '@/features/account/code-timer';
 import { API, api, ApiError } from '@/lib/api';
 import { login } from '@/lib/auth';
 import { BRAND } from '@/lib/brand';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 /** Đăng nhập bằng email và mật khẩu (app không có đăng nhập Google, giống bản Capacitor) */
 export default function LoginScreen() {
@@ -30,7 +30,10 @@ export default function LoginScreen() {
         // Chưa xác minh: gửi lại mã rồi sang màn nhập mã
         const mail = email.trim().toLowerCase();
         try {
-          await api(`${API.user}/auth/resend-verification`, { method: 'POST', body: { email: mail } });
+          await api(`${API.user}/auth/resend-verification`, {
+            method: 'POST',
+            body: { email: mail },
+          });
           rememberCodeSent('verify', mail);
         } catch {
           // gửi lại lỗi thì vẫn sang màn nhập mã, ở đó bấm gửi lại được
@@ -51,7 +54,10 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <Screen>
         <View style={{ alignItems: 'center', paddingVertical: 24, gap: 4 }}>
           <T variant="title" color={colors.primary} style={{ fontSize: 28 }}>
@@ -59,7 +65,9 @@ export default function LoginScreen() {
           </T>
           <T muted>Đăng nhập để mua sắm, bán hàng và quản trị</T>
         </View>
-        <View style={{ backgroundColor: '#fff', borderRadius: 8, padding: 16, gap: 12 }}>
+        <View
+          style={{ backgroundColor: colors.card, borderRadius: radius.sm, padding: 16, gap: 12 }}
+        >
           <Field
             label="Email"
             value={email}
@@ -80,10 +88,25 @@ export default function LoginScreen() {
             onSubmitEditing={submit}
           />
           {errors.form ? <T color={colors.danger}>{errors.form}</T> : null}
-          <Button title="Đăng nhập" onPress={submit} loading={loading} disabled={!email || !password} />
+          <Button
+            title="Đăng nhập"
+            onPress={submit}
+            loading={loading}
+            disabled={!email || !password}
+          />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Button title="Quên mật khẩu?" variant="ghost" small onPress={() => router.push('/forgot-password')} />
-            <Button title="Đăng ký tài khoản" variant="ghost" small onPress={() => router.push('/register')} />
+            <Button
+              title="Quên mật khẩu?"
+              variant="ghost"
+              small
+              onPress={() => router.push('/forgot-password')}
+            />
+            <Button
+              title="Đăng ký tài khoản"
+              variant="ghost"
+              small
+              onPress={() => router.push('/register')}
+            />
           </View>
         </View>
       </Screen>

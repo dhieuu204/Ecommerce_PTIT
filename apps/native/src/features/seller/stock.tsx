@@ -26,17 +26,15 @@ import { formatDateTime, formatNumber } from '@/lib/format';
 import { usePagedList } from '@/lib/paging';
 import { PRODUCT_LIMITS } from '@/lib/product-limits';
 import { colors } from '@/theme';
+import { actorLabel, variantLabel } from './labels';
+import { NumberField, RadioRow } from './ui';
 import {
-  actorLabel,
-  NumberField,
   productPath,
-  RadioRow,
   SELLER_PRODUCTS_KEY,
   sellerProductKey,
   stockHistoryKey,
   useSellerProduct,
-  variantLabel,
-} from './shared';
+} from './queries';
 
 const REASON_MAX = 200;
 const QUICK_REASONS = {
@@ -54,9 +52,18 @@ function StockFigures({ variant }: { variant: SellerVariant }) {
         : colors.success;
   return (
     <T variant="caption">
-      Tồn <T variant="caption" bold color={colors.text}>{variant.stock}</T> · Đang giữ{' '}
-      <T variant="caption" bold color={colors.text}>{variant.reserved}</T> · Còn bán{' '}
-      <T variant="caption" bold color={tone}>{variant.available}</T>
+      Tồn{' '}
+      <T variant="caption" bold color={colors.text}>
+        {variant.stock}
+      </T>{' '}
+      · Đang giữ{' '}
+      <T variant="caption" bold color={colors.text}>
+        {variant.reserved}
+      </T>{' '}
+      · Còn bán{' '}
+      <T variant="caption" bold color={tone}>
+        {variant.available}
+      </T>
     </T>
   );
 }
@@ -144,7 +151,12 @@ function AdjustForm({
               ...old,
               variants: old.variants.map((v) =>
                 v.id === res.variantId
-                  ? { ...v, stock: res.stock, reserved: res.reserved, available: res.stock - res.reserved }
+                  ? {
+                      ...v,
+                      stock: res.stock,
+                      reserved: res.reserved,
+                      available: res.stock - res.reserved,
+                    }
                   : v,
               ),
             }
@@ -157,7 +169,10 @@ function AdjustForm({
       );
       onDone();
     } catch (e) {
-      if (e instanceof ApiError && (e.code === 'STOCK_BELOW_RESERVED' || e.code === 'STOCK_TOO_LARGE')) {
+      if (
+        e instanceof ApiError &&
+        (e.code === 'STOCK_BELOW_RESERVED' || e.code === 'STOCK_TOO_LARGE')
+      ) {
         setErrors({ quantity: e.message });
         void queryClient.invalidateQueries({ queryKey: sellerProductKey(product.id) });
       } else if (e instanceof ApiError && Object.keys(e.fields).length) {
@@ -275,7 +290,13 @@ function AdjustForm({
 }
 
 /** Hộp lịch sử tồn kho của một sản phẩm: lọc theo biến thể, mới nhất lên đầu, tải thêm */
-export function StockHistorySheet({ productId, onClose }: { productId: string | null; onClose: () => void }) {
+export function StockHistorySheet({
+  productId,
+  onClose,
+}: {
+  productId: string | null;
+  onClose: () => void;
+}) {
   const product = useSellerProduct(productId);
   return (
     <Sheet visible={!!productId} onClose={onClose} title="Lịch sử tồn kho">
@@ -291,7 +312,13 @@ export function StockHistorySheet({ productId, onClose }: { productId: string | 
 }
 
 /** Danh sách lịch sử tồn (dùng trong hộp và ở trang sửa sản phẩm) */
-export function StockHistoryList({ productId, variants }: { productId: string; variants: SellerVariant[] }) {
+export function StockHistoryList({
+  productId,
+  variants,
+}: {
+  productId: string;
+  variants: SellerVariant[];
+}) {
   const me = useCurrentUser();
   const [variantId, setVariantId] = useState('');
   const list = usePagedList<StockHistoryRow>(
@@ -306,7 +333,12 @@ export function StockHistoryList({ productId, variants }: { productId: string; v
         <Row wrap gap={6}>
           <Chip label="Mọi biến thể" active={!variantId} onPress={() => setVariantId('')} />
           {variants.map((v) => (
-            <Chip key={v.id} label={variantLabel(v)} active={variantId === v.id} onPress={() => setVariantId(v.id)} />
+            <Chip
+              key={v.id}
+              label={variantLabel(v)}
+              active={variantId === v.id}
+              onPress={() => setVariantId(v.id)}
+            />
           ))}
         </Row>
       ) : null}
@@ -332,7 +364,8 @@ export function StockHistoryList({ productId, variants }: { productId: string; v
                 </Row>
                 <T>{r.reason}</T>
                 <T variant="caption">
-                  {formatDateTime(r.createdAt)} · {actorLabel(r.createdBy, me?.id)} · Tồn sau {r.stockAfter}
+                  {formatDateTime(r.createdAt)} · {actorLabel(r.createdBy, me?.id)} · Tồn sau{' '}
+                  {r.stockAfter}
                 </T>
               </View>
             </View>

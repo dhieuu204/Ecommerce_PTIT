@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 
-/** Đếm ngược tới một thời điểm: "12:05"; hết giờ thì null */
+/**
+ * Đếm ngược tới một thời điểm (hạn thanh toán, hạn duyệt, hạn xử lý): "1:05:09" hoặc "04:59";
+ * không có mốc hoặc hết giờ thì null.
+ */
 export function useCountdown(iso: string | null | undefined): string | null {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

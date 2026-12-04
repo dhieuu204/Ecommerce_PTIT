@@ -7,10 +7,11 @@ import Constants from 'expo-constants';
 
 const fromExtra = (Constants.expoConfig?.extra as { serverUrl?: string } | undefined)?.serverUrl;
 
-export const SERVER_URL = (process.env.EXPO_PUBLIC_SERVER_URL ?? fromExtra ?? 'http://localhost:8080').replace(
-  /\/+$/,
-  '',
-);
+export const SERVER_URL = (
+  process.env.EXPO_PUBLIC_SERVER_URL ??
+  fromExtra ??
+  'http://localhost:8080'
+).replace(/\/+$/, '');
 
 const serverHost = (() => {
   const m = /^https?:\/\/([^/:]+)/.exec(SERVER_URL);
@@ -24,6 +25,7 @@ const serverHost = (() => {
 export function mediaUrl(url: string | null | undefined): string | undefined {
   if (!url) return undefined;
   if (url.startsWith('/')) return SERVER_URL + url;
-  if (serverHost !== 'localhost') return url.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/, `$1${serverHost}`);
+  if (serverHost !== 'localhost')
+    return url.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/, `$1${serverHost}`);
   return url;
 }

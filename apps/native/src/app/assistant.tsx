@@ -6,7 +6,14 @@
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Button,
@@ -17,6 +24,7 @@ import {
   IconButton,
   Ionicons,
   Loading,
+  notifyError,
   T,
   TextInput,
 } from '@/components/ui';
@@ -60,7 +68,9 @@ export default function AssistantScreen() {
               ? 'Sàn chưa kết nối mô hình AI nên trợ lý chưa trả lời được. Bạn quay lại sau nhé.'
               : 'Quản trị viên đang tạm tắt trợ lý. Bạn quay lại sau nhé.'
           }
-          action={<Button title="Về trang chủ" variant="outline" onPress={() => router.navigate('/')} />}
+          action={
+            <Button title="Về trang chủ" variant="outline" onPress={() => router.navigate('/')} />
+          }
         />
       </>
     );
@@ -89,7 +99,8 @@ function ChatView({ title }: { title: string }) {
   const a = useAssistant();
   const [draft, setDraft] = useState('');
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const maxChars = status.data?.maxQuestionChars ?? 500;
+  // Màn này chỉ hiện sau khi đã tải trạng thái (AssistantScreen), nên giới hạn ký tự luôn là số của máy chủ
+  const maxChars = status.data?.maxQuestionChars;
   const left = status.data?.questionsLeftToday ?? 0;
   const messages = a.chat?.messages ?? [];
   const full = !!a.chat && a.chat.questionCount >= a.chat.maxQuestions;
@@ -111,12 +122,25 @@ function ChatView({ title }: { title: string }) {
 
   const startNew = async () => {
     if (busy) return;
-    if (messages.length && !(await confirm('Mở cuộc trò chuyện mới?', 'Cuộc trò chuyện hiện tại vẫn được lưu.', 'Mở mới', false, 'chatbubbles-outline')))
+    if (
+      messages.length &&
+      !(await confirm(
+        'Mở cuộc trò chuyện mới?',
+        'Cuộc trò chuyện hiện tại vẫn được lưu.',
+        'Mở mới',
+        false,
+        'chatbubbles-outline',
+      ))
+    )
       return;
+    await openNewChat();
+  };
+
+  const openNewChat = async () => {
     try {
       await a.newChat();
-    } catch {
-      // lỗi hiện ở lần gửi sau
+    } catch (e) {
+      notifyError(e);
     }
   };
 
@@ -129,7 +153,13 @@ function ChatView({ title }: { title: string }) {
       <Stack.Screen
         options={{
           title,
-          headerRight: () => <IconButton name="create-outline" color="#fff" onPress={() => void startNew()} />,
+          headerRight: () => (
+            <IconButton
+              name="create-outline"
+              color={colors.onPrimary}
+              onPress={() => void startNew()}
+            />
+          ),
         }}
       />
       {!a.loaded && !a.loadError ? (
@@ -159,7 +189,11 @@ function ChatView({ title }: { title: string }) {
                 {m.error ? (
                   <T color={colors.danger}>{m.text || 'Trợ lý chưa trả lời được câu này.'}</T>
                 ) : (
-                  <AssistantContent text={m.text} cards={a.chat?.cards ?? {}} orders={a.chat?.orders ?? {}} />
+                  <AssistantContent
+                    text={m.text}
+                    cards={a.chat?.cards ?? {}}
+                    orders={a.chat?.orders ?? {}}
+                  />
                 )}
                 {!m.error ? <Feedback message={m} onRate={(v) => void a.rate(m, v)} /> : null}
               </AssistantBubble>
@@ -211,7 +245,12 @@ function ChatView({ title }: { title: string }) {
             </View>
           ) : null}
           {full || a.problem?.code === 'CHAT_FULL' ? (
-            <Button title="Mở cuộc trò chuyện mới" variant="outline" icon="create-outline" onPress={() => void a.newChat()} />
+            <Button
+              title="Mở cuộc trò chuyện mới"
+              variant="outline"
+              icon="create-outline"
+              onPress={() => void openNewChat()}
+            />
           ) : null}
         </ScrollView>
       )}
@@ -220,7 +259,7 @@ function ChatView({ title }: { title: string }) {
       <SafeAreaView
         edges={['bottom']}
         style={{
-          backgroundColor: '#fff',
+          backgroundColor: colors.card,
           borderTopWidth: 1,
           borderTopColor: colors.border,
           paddingHorizontal: space.md,
@@ -240,7 +279,7 @@ function ChatView({ title }: { title: string }) {
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
           <TextInput
             value={draft}
-            onChangeText={(t) => setDraft(t.slice(0, maxChars))}
+            onChangeText={(t) => setDraft(maxChars === undefined ? t : t.slice(0, maxChars))}
             placeholder={full ? 'Cuộc trò chuyện đã đủ câu hỏi' : `Hỏi ${title}…`}
             placeholderTextColor={colors.faint}
             multiline
@@ -261,12 +300,18 @@ function ChatView({ title }: { title: string }) {
           {busy ? (
             <RoundButton icon="stop" onPress={a.stop} />
           ) : (
-            <RoundButton icon="arrow-up" disabled={!draft.trim() || full || left <= 0} onPress={() => send(draft)} />
+            <RoundButton
+              icon="arrow-up"
+              disabled={!draft.trim() || full || left <= 0}
+              onPress={() => send(draft)}
+            />
           )}
         </View>
         <T variant="caption" center style={{ fontSize: 11 }}>
-          {left > 0 ? `Còn ${left} câu hỏi hôm nay` : 'Bạn đã hết lượt hỏi hôm nay, quay lại vào ngày mai nhé'} · Trợ lý có
-          thể nhầm, bạn kiểm tra lại giá ở trang sản phẩm
+          {left > 0
+            ? `Còn ${left} câu hỏi hôm nay`
+            : 'Bạn đã hết lượt hỏi hôm nay, quay lại vào ngày mai nhé'}{' '}
+          · Trợ lý có thể nhầm, bạn kiểm tra lại giá ở trang sản phẩm
         </T>
       </SafeAreaView>
     </KeyboardAvoidingView>
@@ -288,9 +333,16 @@ function Welcome({
   return (
     <View style={{ alignItems: 'center', gap: space.sm, paddingTop: space.lg }}>
       <GradientView
-        style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', ...shadow }}
+        style={{
+          width: 72,
+          height: 72,
+          borderRadius: radius.round,
+          alignItems: 'center',
+          justifyContent: 'center',
+          ...shadow,
+        }}
       >
-        <Ionicons name="sparkles" size={34} color="#fff" />
+        <Ionicons name="sparkles" size={34} color={colors.onPrimary} />
       </GradientView>
       <T variant="title" center>
         Xin chào, mình là {title}
@@ -317,7 +369,7 @@ function SuggestionChip({ text, onPress }: { text: string; onPress: () => void }
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        backgroundColor: '#fff',
+        backgroundColor: colors.card,
         borderRadius: radius.md,
         borderWidth: 1,
         borderColor: colors.primaryBorder,
@@ -338,8 +390,15 @@ function SuggestionChip({ text, onPress }: { text: string; onPress: () => void }
 function UserBubble({ text }: { text: string }) {
   return (
     <View style={{ alignSelf: 'flex-end', maxWidth: '85%' }}>
-      <GradientView style={{ borderRadius: radius.lg, borderBottomRightRadius: 4, paddingHorizontal: 14, paddingVertical: 10 }}>
-        <T color="#fff" style={{ fontSize: 14.5, lineHeight: 21 }}>
+      <GradientView
+        style={{
+          borderRadius: radius.lg,
+          borderBottomRightRadius: radius.sm / 2,
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+        }}
+      >
+        <T color={colors.onPrimary} style={{ fontSize: 14.5, lineHeight: 21 }}>
           {text}
         </T>
       </GradientView>
@@ -350,15 +409,23 @@ function UserBubble({ text }: { text: string }) {
 function AssistantBubble({ children }: { children: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-      <GradientView style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="sparkles" size={15} color="#fff" />
+      <GradientView
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: radius.round,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name="sparkles" size={15} color={colors.onPrimary} />
       </GradientView>
       <View
         style={{
           flex: 1,
-          backgroundColor: '#fff',
+          backgroundColor: colors.card,
           borderRadius: radius.lg,
-          borderTopLeftRadius: 4,
+          borderTopLeftRadius: radius.sm / 2,
           padding: 12,
           gap: 8,
           ...shadow,
@@ -370,7 +437,13 @@ function AssistantBubble({ children }: { children: ReactNode }) {
   );
 }
 
-function Feedback({ message, onRate }: { message: AssistantMessage; onRate: (v: 'up' | 'down') => void }) {
+function Feedback({
+  message,
+  onRate,
+}: {
+  message: AssistantMessage;
+  onRate: (v: 'up' | 'down') => void;
+}) {
   return (
     <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', marginTop: 2 }}>
       <Pressable hitSlop={8} onPress={() => onRate('up')}>
@@ -397,11 +470,27 @@ function Feedback({ message, onRate }: { message: AssistantMessage; onRate: (v: 
 }
 
 /** Nút tròn gửi / dừng (nút chỉ có icon nên được bo tròn) */
-function RoundButton({ icon, onPress, disabled }: { icon: 'arrow-up' | 'stop'; onPress: () => void; disabled?: boolean }) {
+function RoundButton({
+  icon,
+  onPress,
+  disabled,
+}: {
+  icon: 'arrow-up' | 'stop';
+  onPress: () => void;
+  disabled?: boolean;
+}) {
   return (
     <Pressable onPress={onPress} disabled={disabled} style={{ opacity: disabled ? 0.4 : 1 }}>
-      <GradientView style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icon} size={20} color="#fff" />
+      <GradientView
+        style={{
+          width: 44,
+          height: 44,
+          borderRadius: radius.round,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name={icon} size={20} color={colors.onPrimary} />
       </GradientView>
     </Pressable>
   );

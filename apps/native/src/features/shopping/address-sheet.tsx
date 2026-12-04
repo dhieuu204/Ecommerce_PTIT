@@ -5,7 +5,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Badge, Button, Field, Ionicons, Loading, Row, SelectField, Sheet, T, notify } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Field,
+  Ionicons,
+  Loading,
+  Row,
+  SelectField,
+  Sheet,
+  T,
+  notify,
+} from '@/components/ui';
 import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import type { Address, Place, WardPlace } from '@/lib/types';
@@ -35,7 +46,11 @@ export function AddressSheet({
     onClose();
   };
   return (
-    <Sheet visible={visible} onClose={close} title={adding ? 'Thêm địa chỉ mới' : 'Địa chỉ nhận hàng'}>
+    <Sheet
+      visible={visible}
+      onClose={close}
+      title={adding ? 'Thêm địa chỉ mới' : 'Địa chỉ nhận hàng'}
+    >
       {adding ? (
         <AddressForm
           isFirst={(list.data?.length ?? 0) === 0}
@@ -62,7 +77,7 @@ export function AddressSheet({
                 style={{
                   borderWidth: 1,
                   borderColor: on ? colors.primary : colors.border,
-                  backgroundColor: on ? colors.primarySoft : '#fff',
+                  backgroundColor: on ? colors.primarySoft : colors.card,
                   borderRadius: radius.md,
                   padding: space.md,
                   gap: 2,
@@ -79,7 +94,12 @@ export function AddressSheet({
               </Pressable>
             );
           })}
-          <Button title="Thêm địa chỉ mới" variant="outline" icon="add" onPress={() => setAdding(true)} />
+          <Button
+            title="Thêm địa chỉ mới"
+            variant="outline"
+            icon="add"
+            onPress={() => setAdding(true)}
+          />
         </View>
       )}
     </Sheet>
@@ -150,7 +170,9 @@ export function AddressForm({
           isDefault,
         },
       });
-      await qc.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('address') });
+      await qc.invalidateQueries({
+        predicate: (q) => JSON.stringify(q.queryKey).includes('address'),
+      });
       notify('Đã thêm địa chỉ.');
       onSaved(created.id);
     } catch (err) {
@@ -163,8 +185,19 @@ export function AddressForm({
 
   return (
     <View style={{ gap: space.md }}>
-      <Field label="Họ tên người nhận" value={receiverName} onChangeText={setReceiverName} error={errors.receiverName} />
-      <Field label="Số điện thoại" value={phone} onChangeText={setPhone} keyboardType="phone-pad" error={errors.phone} />
+      <Field
+        label="Họ tên người nhận"
+        value={receiverName}
+        onChangeText={setReceiverName}
+        error={errors.receiverName}
+      />
+      <Field
+        label="Số điện thoại"
+        value={phone}
+        onChangeText={setPhone}
+        keyboardType="phone-pad"
+        error={errors.phone}
+      />
       <SelectField
         label="Tỉnh/Thành phố"
         searchable
@@ -201,13 +234,23 @@ export function AddressForm({
         onChange={setWardCode}
         error={errors.wardCode}
       />
-      <Field label="Địa chỉ cụ thể" placeholder="Số nhà, tên đường" value={street} onChangeText={setStreet} error={errors.street} />
+      <Field
+        label="Địa chỉ cụ thể"
+        placeholder="Số nhà, tên đường"
+        value={street}
+        onChangeText={setStreet}
+        error={errors.street}
+      />
       <Pressable
         disabled={isFirst}
         onPress={() => setIsDefault((d) => !d)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
       >
-        <Ionicons name={isDefault ? 'checkbox' : 'square-outline'} size={20} color={colors.primary} />
+        <Ionicons
+          name={isDefault ? 'checkbox' : 'square-outline'}
+          size={20}
+          color={colors.primary}
+        />
         <T>Đặt làm địa chỉ mặc định</T>
       </Pressable>
       {errors.form ? <T color={colors.danger}>{errors.form}</T> : null}

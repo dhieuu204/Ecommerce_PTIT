@@ -1,7 +1,7 @@
 /**
  * Giới hạn nhập liệu để giao diện báo trước (backend vẫn tự kiểm). Giá trị ở đây chỉ dùng trong lúc chưa tải
- * xong: mở web là `PublicConfigLoader` (hooks/use-public-config.ts) thay bằng số thật của từng service, nên đổi
- * `.env` của service thì web tự theo, không phải sửa ở đây.
+ * xong: mở app là `PublicConfigLoader` (hooks/use-public-config.ts) thay bằng số thật của từng service, nên đổi
+ * `.env` của service thì app tự theo, không phải sửa ở đây.
  */
 export const LIMITS = {
   // ----- user-service -----

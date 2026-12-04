@@ -21,4 +21,5 @@ const MAP: Record<string, IconName> = {
   home: 'home-outline',
 };
 
-export const categoryIcon = (icon: string | null): IconName => (icon && MAP[icon]) || 'pricetag-outline';
+export const categoryIcon = (icon: string | null): IconName =>
+  (icon && MAP[icon]) || 'pricetag-outline';

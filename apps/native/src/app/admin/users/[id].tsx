@@ -19,13 +19,13 @@ import {
   T,
 } from '@/components/ui';
 import { PERMISSION_HINTS, PERMISSION_LABELS, USER_STATUS } from '@/features/admin/labels';
-import { ReasonSheet } from '@/features/admin/parts';
+import { ReasonSheet } from '@/components/reason-sheet';
 import type { AdminUserDetail } from '@/lib/admin-types';
 import { API, api, ApiError, refreshSession } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { Permission } from '@/lib/types';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 const REASON_MAX = 500;
 const ALL_PERMISSIONS = Object.keys(PERMISSION_LABELS) as Permission[];
@@ -58,12 +58,27 @@ export default function UserDetailScreen() {
                 <InfoRow label="Email" value={u.email} />
                 <InfoRow label="Số điện thoại" value={u.phone ?? 'Chưa có'} />
                 <InfoRow label="Đăng ký" value={formatDate(u.createdAt)} />
-                <InfoRow label="Đăng nhập gần nhất" value={u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Chưa đăng nhập'} />
-                <InfoRow label="Đang đăng nhập" value={u.activeSessions > 0 ? `${u.activeSessions} thiết bị` : 'Không có'} />
-                <InfoRow label="Đăng nhập Google" value={u.hasGoogle ? 'Đã liên kết' : 'Chưa liên kết'} />
+                <InfoRow
+                  label="Đăng nhập gần nhất"
+                  value={u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Chưa đăng nhập'}
+                />
+                <InfoRow
+                  label="Đang đăng nhập"
+                  value={u.activeSessions > 0 ? `${u.activeSessions} thiết bị` : 'Không có'}
+                />
+                <InfoRow
+                  label="Đăng nhập Google"
+                  value={u.hasGoogle ? 'Đã liên kết' : 'Chưa liên kết'}
+                />
               </Section>
               {u.status === 'LOCKED' && u.lockReason ? (
-                <View style={{ backgroundColor: colors.dangerSoft, padding: 12, borderRadius: 10 }}>
+                <View
+                  style={{
+                    backgroundColor: colors.dangerSoft,
+                    padding: 12,
+                    borderRadius: radius.card,
+                  }}
+                >
                   <T color={colors.danger}>Lý do khóa: {u.lockReason}</T>
                 </View>
               ) : null}
@@ -99,7 +114,8 @@ function PermissionsForm({ user, isMe }: { user: AdminUserDetail; isMe: boolean 
     setError(null);
   }, [user.id, user.permissions]);
 
-  const changed = perms.length !== user.permissions.length || perms.some((p) => !user.permissions.includes(p));
+  const changed =
+    perms.length !== user.permissions.length || perms.some((p) => !user.permissions.includes(p));
   const removing = user.permissions.some((p) => !perms.includes(p));
 
   async function save() {
@@ -142,10 +158,16 @@ function PermissionsForm({ user, isMe }: { user: AdminUserDetail; isMe: boolean 
             onPress={() => setPerms((cur) => (on ? cur.filter((x) => x !== p) : [...cur, p]))}
             style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, opacity: locked ? 0.6 : 1 }}
           >
-            <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.primary : colors.muted} />
+            <Ionicons
+              name={on ? 'checkbox' : 'square-outline'}
+              size={22}
+              color={on ? colors.primary : colors.muted}
+            />
             <View style={{ flex: 1 }}>
               <T bold>{PERMISSION_LABELS[p]}</T>
-              <T variant="caption">{locked ? 'Bạn không thể tự bỏ quyền Hệ thống của mình' : PERMISSION_HINTS[p]}</T>
+              <T variant="caption">
+                {locked ? 'Bạn không thể tự bỏ quyền Hệ thống của mình' : PERMISSION_HINTS[p]}
+              </T>
             </View>
           </Pressable>
         );
@@ -154,7 +176,8 @@ function PermissionsForm({ user, isMe }: { user: AdminUserDetail; isMe: boolean 
         <View style={{ gap: 8 }}>
           {removing ? (
             <T variant="caption" color={colors.warning}>
-              Bỏ bớt quyền sẽ đăng xuất người này ở mọi nơi. Vé đăng nhập hiện tại còn hiệu lực tối đa 15 phút.
+              Bỏ bớt quyền sẽ đăng xuất người này ở mọi nơi. Vé đăng nhập hiện tại còn hiệu lực tối
+              đa 15 phút.
             </T>
           ) : null}
           <Field
@@ -186,7 +209,13 @@ function PermissionsForm({ user, isMe }: { user: AdminUserDetail; isMe: boolean 
             }}
           />
         ) : null}
-        <Button title="Lưu bộ quyền" flex disabled={!changed} loading={busy} onPress={() => void save()} />
+        <Button
+          title="Lưu bộ quyền"
+          flex
+          disabled={!changed}
+          loading={busy}
+          onPress={() => void save()}
+        />
       </Row>
     </Section>
   );
@@ -203,15 +232,21 @@ function LockSection({ user, isMe }: { user: AdminUserDetail; isMe: boolean }) {
   async function submit(text: string) {
     setBusy(true);
     try {
-      const result = await api<AdminUserDetail>(`${API.user}/admin/users/${user.id}/${locked ? 'unlock' : 'lock'}`, {
-        method: 'POST',
-        body: { reason: text },
-      });
+      const result = await api<AdminUserDetail>(
+        `${API.user}/admin/users/${user.id}/${locked ? 'unlock' : 'lock'}`,
+        {
+          method: 'POST',
+          body: { reason: text },
+        },
+      );
       apply(result);
       notify(locked ? 'Đã mở khóa tài khoản.' : 'Đã khóa tài khoản.');
       setOpen(false);
     } catch (e) {
-      if (e instanceof ApiError && ['CANNOT_LOCK_SELF', 'ALREADY_LOCKED', 'NOT_LOCKED'].includes(e.code)) {
+      if (
+        e instanceof ApiError &&
+        ['CANNOT_LOCK_SELF', 'ALREADY_LOCKED', 'NOT_LOCKED'].includes(e.code)
+      ) {
         notifyError(e);
         setOpen(false);
         void qc.invalidateQueries({ queryKey: userKey(user.id) });

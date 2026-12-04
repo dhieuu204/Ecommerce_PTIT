@@ -1,19 +1,18 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { FlatList, View } from 'react-native';
-import { Badge, Card, EmptyState, ErrorState, Field, Ionicons, Loading, Row, T, Tabs } from '@/components/ui';
-import {
-  ProductThumb,
-  RefundBadge,
-  SELLER_ORDERS_KEY,
-  ShopOrderStatusBadge,
-  timeLeft,
-} from '@/features/seller/shared';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { PagedList } from '@/components/paged-list';
+import { Badge, Card, Field, Ionicons, Row, T, Tabs } from '@/components/ui';
+import { ProductThumb } from '@/features/seller/ui';
+import { RefundBadge, ShopOrderStatusBadge } from '@/features/seller/labels';
+import { SELLER_ORDERS_KEY } from '@/features/seller/queries';
+import { timeLeft } from '@/lib/vn-time';
+import { useDebounced } from '@/hooks/use-debounced';
 import { API } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { SellerOrder, SellerOrderPage, ShopOrderStatus } from '@/lib/order-types';
 import { usePagedList } from '@/lib/paging';
-import { colors } from '@/theme';
+import { colors, space } from '@/theme';
 
 type Tab = ShopOrderStatus | 'ALL';
 /** `rare` = chỉ hiện khi có đơn hoặc đang chọn (đỡ rối thanh tab) */
@@ -49,52 +48,51 @@ export default function SellerOrdersScreen() {
     TABS.some((t) => t.value === params.status) ? (params.status as Tab) : 'ALL',
   );
   const [search, setSearch] = useState('');
-  const [q, setQ] = useState('');
-  useEffect(() => {
-    const t = setTimeout(() => setQ(search.trim()), 400);
-    return () => clearTimeout(t);
-  }, [search]);
+  const q = useDebounced(search.trim());
 
-  const list = usePagedList<SellerOrder>([...SELLER_ORDERS_KEY, 'list'], `${API.market}/shops/me/orders`, {
-    status: status === 'ALL' ? undefined : status,
-    q,
-  });
+  const list = usePagedList<SellerOrder>(
+    [...SELLER_ORDERS_KEY, 'list'],
+    `${API.market}/shops/me/orders`,
+    {
+      status: status === 'ALL' ? undefined : status,
+      q,
+    },
+  );
   const counts = (list.data?.pages[0] as SellerOrderPage | undefined)?.counts;
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined;
-  const tabs = TABS.filter((t) => !t.rare || t.value === status || !!counts?.[t.value as ShopOrderStatus]).map(
-    (t) => ({ value: t.value, label: t.label, count: t.value === 'ALL' ? total : counts?.[t.value] }),
-  );
+  const tabs = TABS.filter(
+    (t) => !t.rare || t.value === status || !!counts?.[t.value as ShopOrderStatus],
+  ).map((t) => ({
+    value: t.value,
+    label: t.label,
+    count: t.value === 'ALL' ? total : counts?.[t.value],
+  }));
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <>
       <Stack.Screen options={{ title: 'Đơn hàng' }} />
-      <Tabs value={status} onChange={setStatus} options={tabs} />
-      <View style={{ padding: 12, backgroundColor: '#fff' }}>
-        <Field placeholder="Tìm mã đơn…" value={search} onChangeText={setSearch} autoCapitalize="characters" />
-      </View>
-      {list.isPending ? (
-        <Loading />
-      ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-      ) : (
-        <FlatList
-          data={list.items}
-          keyExtractor={(o) => o.id}
-          contentContainerStyle={{ padding: 12, gap: 10, flexGrow: 1 }}
-          onEndReached={list.loadMore}
-          refreshing={list.isRefetching && !list.isFetchingNextPage}
-          onRefresh={() => void list.refetch()}
-          ListEmptyComponent={
-            <EmptyState
-              icon="clipboard-outline"
-              title={q ? 'Không có đơn khớp mã này' : 'Chưa có đơn nào ở mục này'}
-              description="Đơn mới sẽ hiện ở tab Chờ xác nhận khi người mua đã thanh toán hoặc chọn COD."
-            />
-          }
-          renderItem={({ item }) => <OrderCard order={item} />}
-        />
-      )}
-    </View>
+      <PagedList
+        list={list}
+        keyOf={(o) => o.id}
+        header={
+          <>
+            <Tabs value={status} onChange={setStatus} options={tabs} />
+            <View style={{ padding: space.md, backgroundColor: colors.card }}>
+              <Field
+                placeholder="Tìm mã đơn…"
+                value={search}
+                onChangeText={setSearch}
+                autoCapitalize="characters"
+              />
+            </View>
+          </>
+        }
+        emptyIcon="clipboard-outline"
+        emptyTitle={q ? 'Không có đơn khớp mã này' : 'Chưa có đơn nào ở mục này'}
+        emptyText="Đơn mới sẽ hiện ở tab Chờ xác nhận khi người mua đã thanh toán hoặc chọn COD."
+        renderItem={(item) => <OrderCard order={item} />}
+      />
+    </>
   );
 }
 
@@ -103,7 +101,11 @@ function OrderCard({ order }: { order: SellerOrder }) {
   const more = order.items.length - 1;
   // Hạn đang đếm: xác nhận (Chờ xác nhận) hoặc bàn giao cho GHN (Chờ lấy hàng)
   const deadline =
-    order.status === 'TO_CONFIRM' ? order.confirmBefore : order.status === 'CONFIRMED' ? order.handoverBefore : null;
+    order.status === 'TO_CONFIRM'
+      ? order.confirmBefore
+      : order.status === 'CONFIRMED'
+        ? order.handoverBefore
+        : null;
   const hoursLeft = deadline ? (new Date(deadline).getTime() - Date.now()) / 3_600_000 : null;
   const action = NEXT_ACTION[order.status];
   return (
@@ -119,8 +121,16 @@ function OrderCard({ order }: { order: SellerOrder }) {
       </Row>
       {deadline && hoursLeft !== null ? (
         <Row gap={4}>
-          <Ionicons name="time-outline" size={14} color={hoursLeft < 6 ? colors.danger : colors.muted} />
-          <T variant="caption" bold={hoursLeft < 6} color={hoursLeft < 6 ? colors.danger : undefined}>
+          <Ionicons
+            name="time-outline"
+            size={14}
+            color={hoursLeft < 6 ? colors.danger : colors.muted}
+          />
+          <T
+            variant="caption"
+            bold={hoursLeft < 6}
+            color={hoursLeft < 6 ? colors.danger : undefined}
+          >
             Còn {hoursLeft <= 0 ? '0 giờ' : timeLeft(deadline)}
           </T>
         </Row>
@@ -154,7 +164,11 @@ function OrderCard({ order }: { order: SellerOrder }) {
           <T bold={!!action} color={action ? colors.primary : colors.muted}>
             {action ?? 'Xem chi tiết'}
           </T>
-          <Ionicons name="chevron-forward" size={16} color={action ? colors.primary : colors.muted} />
+          <Ionicons
+            name="chevron-forward"
+            size={16}
+            color={action ? colors.primary : colors.muted}
+          />
         </Row>
       </Row>
     </Card>

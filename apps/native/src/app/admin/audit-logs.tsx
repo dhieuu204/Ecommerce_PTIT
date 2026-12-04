@@ -23,7 +23,7 @@ import type { AuditLogRow } from '@/lib/admin-types';
 import { API, api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import type { Page, Permission } from '@/lib/types';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 /** Mỗi service tự lưu nhật ký của mình; màn hình gọi cả 4 rồi gộp theo thời gian */
 const SOURCES = [
@@ -41,12 +41,15 @@ const CHUNK = 30;
 
 /** Tên hành động tiếng Việt; hành động mới chưa có ở đây thì hiện mã gốc */
 const AUDIT_ACTIONS: Record<string, string> = {
+  REPLAY_FAILED_EVENTS: 'Gửi lại tin lỗi (hàng đợi)',
   SET_PERMISSIONS: 'Cấp / đổi bộ quyền',
   LOCK_USER: 'Khóa tài khoản',
   UNLOCK_USER: 'Mở khóa tài khoản',
   APPROVE_SHOP: 'Duyệt hồ sơ shop',
   REJECT_SHOP: 'Từ chối hồ sơ shop',
   UPDATE_SHOP: 'Sửa thông tin shop',
+  GRANT_OFFICIAL: 'Gắn nhãn Chính hãng',
+  REVOKE_OFFICIAL: 'Gỡ nhãn Chính hãng',
   CANCEL_ORDER: 'Hủy đơn hàng',
   APPROVE_ORDER: 'Duyệt đơn lớn',
   REJECT_ORDER: 'Từ chối đơn lớn',
@@ -56,6 +59,61 @@ const AUDIT_ACTIONS: Record<string, string> = {
   IMPORT_COD_RECONCILIATION: 'Nhập file đối soát COD',
   RESOLVE_COD_ITEM: 'Xử lý dòng lệch đối soát COD',
   RESOLVE_VNPAY_RECONCILE: 'Xử lý khoản lệch VNPay',
+  PAY_WITHDRAWAL: 'Ghi đã chi tiền rút',
+  FAIL_WITHDRAWAL: 'Ghi chuyển khoản rút lỗi',
+  APPROVE_WITHDRAWAL: 'Duyệt yêu cầu rút tiền',
+  REJECT_WITHDRAWAL: 'Từ chối yêu cầu rút tiền',
+  SUSPEND_SHOP: 'Đình chỉ shop',
+  RESTORE_SHOP: 'Khôi phục shop',
+  APPROVE_AFFILIATE: 'Duyệt cộng tác viên',
+  REJECT_AFFILIATE: 'Từ chối cộng tác viên',
+  SUSPEND_AFFILIATE: 'Khóa cộng tác viên',
+  RESTORE_AFFILIATE: 'Mở khóa cộng tác viên',
+  DISMISS_REPORT: 'Bỏ qua báo cáo vi phạm',
+  RESOLVE_REPORT: 'Xử lý báo cáo vi phạm',
+  REMOVE_PRODUCT: 'Gỡ sản phẩm',
+  RESTORE_PRODUCT: 'Khôi phục sản phẩm',
+  REMOVE_REVIEW: 'Gỡ đánh giá',
+  RESTORE_REVIEW: 'Khôi phục đánh giá',
+  REMOVE_FLASH_ITEM: 'Gỡ hàng khỏi Flash Sale',
+  RESTORE_FLASH_ITEM: 'Trả hàng về Flash Sale',
+  UPDATE_FLASH_HOURS: 'Đổi khung giờ Flash Sale',
+  UPDATE_REASONS: 'Sửa danh sách lý do',
+  RESET_REASONS: 'Đưa danh sách lý do về mặc định',
+  SEND_ANNOUNCEMENT: 'Gửi thông báo nhóm',
+  RECALL_ANNOUNCEMENT: 'Thu hồi thông báo nhóm',
+  DECIDE_DISPUTE: 'Phân xử tranh chấp',
+  CREATE_ADJUSTMENT: 'Lập điều chỉnh ví',
+  APPROVE_ADJUSTMENT: 'Duyệt điều chỉnh ví',
+  REJECT_ADJUSTMENT: 'Từ chối điều chỉnh ví',
+  CREATE_CATEGORY: 'Thêm danh mục',
+  UPDATE_CATEGORY: 'Sửa danh mục',
+  DELETE_CATEGORY: 'Xóa danh mục',
+  CREATE_BRAND: 'Thêm thương hiệu',
+  UPDATE_BRAND: 'Sửa thương hiệu',
+  DELETE_BRAND: 'Xóa thương hiệu',
+  APPROVE_BRAND: 'Duyệt thương hiệu',
+  REJECT_BRAND: 'Từ chối thương hiệu',
+  CREATE_BANNER: 'Thêm banner',
+  UPDATE_BANNER: 'Sửa banner',
+  DELETE_BANNER: 'Xóa banner',
+  CUSTOMIZE_HOME: 'Tùy chỉnh trang chủ',
+  RESET_HOME: 'Đưa trang chủ về mặc định',
+  CREATE_SECTION: 'Thêm khối trang chủ',
+  UPDATE_SECTION: 'Sửa khối trang chủ',
+  DELETE_SECTION: 'Xóa khối trang chủ',
+  REORDER_SECTIONS: 'Xếp lại trang chủ',
+  CREATE_PAGE: 'Thêm trang nội dung',
+  UPDATE_PAGE: 'Sửa trang nội dung',
+  DELETE_PAGE: 'Xóa trang nội dung',
+  UPDATE_SITE: 'Sửa thông tin sàn',
+  RESET_SITE: 'Đưa thông tin sàn về mặc định',
+  CREATE_VOUCHER: 'Tạo voucher sàn',
+  UPDATE_VOUCHER: 'Sửa voucher sàn',
+  END_VOUCHER: 'Kết thúc voucher sàn',
+  DELETE_VOUCHER: 'Xóa voucher sàn',
+  CONFIRM_RETURN_LOST: 'Xác nhận thất lạc hàng trả',
+  RESOLVE_RETURN_SHIPMENT_FAILED: 'Xử lý vận đơn trả lỗi',
 };
 
 const TARGET_TYPES: Record<string, string> = {
@@ -68,6 +126,23 @@ const TARGET_TYPES: Record<string, string> = {
   PAYMENT: 'Giao dịch thanh toán',
   COD_RECONCILIATION: 'File đối soát COD',
   COD_RECONCILIATION_ITEM: 'Dòng đối soát COD',
+  WITHDRAWAL: 'Yêu cầu rút tiền',
+  AFFILIATE: 'Cộng tác viên',
+  REPORT: 'Báo cáo vi phạm',
+  PRODUCT: 'Sản phẩm',
+  RETURN: 'Yêu cầu trả hàng',
+  CATEGORY: 'Danh mục',
+  VOUCHER: 'Voucher',
+  BRAND: 'Thương hiệu',
+  BANNER: 'Banner trang chủ',
+  PAGE_SECTION: 'Khối trang chủ',
+  PAGE: 'Trang nội dung',
+  SITE: 'Thông tin sàn',
+  REVIEW: 'Đánh giá',
+  FLASH_SALE: 'Flash Sale',
+  REASONS: 'Danh sách lý do',
+  ANNOUNCEMENT: 'Thông báo gửi nhóm',
+  QUEUE: 'Hàng đợi tin',
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -100,7 +175,9 @@ const STATUS_WORDS: Record<string, string> = {
 function show(key: string, v: unknown): string {
   if (v === undefined || v === null || v === '') return '—';
   if (key === 'permissions' && Array.isArray(v)) {
-    return v.length ? v.map((p) => PERMISSION_LABELS[p as Permission] ?? p).join(', ') : '(không có)';
+    return v.length
+      ? v.map((p) => PERMISSION_LABELS[p as Permission] ?? p).join(', ')
+      : '(không có)';
   }
   if (key === 'status' && typeof v === 'string') return STATUS_WORDS[v] ?? v;
   if (typeof v === 'object') return JSON.stringify(v);
@@ -112,8 +189,10 @@ const asObject = (v: unknown): Record<string, unknown> =>
 
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 /** Ngày (YYYY-MM-DD, giờ Việt Nam) → thời điểm ISO đầu / cuối ngày */
-const dayStart = (d: string) => (isDay(d) ? new Date(`${d}T00:00:00+07:00`).toISOString() : undefined);
-const dayEnd = (d: string) => (isDay(d) ? new Date(`${d}T23:59:59.999+07:00`).toISOString() : undefined);
+const dayStart = (d: string) =>
+  isDay(d) ? new Date(`${d}T00:00:00+07:00`).toISOString() : undefined;
+const dayEnd = (d: string) =>
+  isDay(d) ? new Date(`${d}T23:59:59.999+07:00`).toISOString() : undefined;
 
 /**
  * Quản trị › Nhật ký thao tác (ADM-02, SYSTEM). Gộp nhật ký của các service theo thời gian, mới nhất trước.
@@ -167,7 +246,8 @@ export default function AuditLogsScreen() {
       );
       return { items: results.flat(), next, failed };
     },
-    getNextPageParam: (last) => (Object.values(last.next).some((v) => v !== null) ? last.next : undefined),
+    getNextPageParam: (last) =>
+      Object.values(last.next).some((v) => v !== null) ? last.next : undefined,
   });
 
   const merged = useMemo(() => {
@@ -198,15 +278,27 @@ export default function AuditLogsScreen() {
   const header = (
     <View style={{ backgroundColor: colors.card, padding: 12, gap: 8 }}>
       <T variant="caption">
-        Ai đã làm gì, lúc nào, với đối tượng nào và vì sao. Gộp từ nhật ký của các service, mới nhất trước. Bấm một
-        dòng để xem dữ liệu trước và sau; bấm tên người làm để lọc theo người đó.
+        Ai đã làm gì, lúc nào, với đối tượng nào và vì sao. Gộp từ nhật ký của các service, mới nhất
+        trước. Bấm một dòng để xem dữ liệu trước và sau; bấm tên người làm để lọc theo người đó.
       </T>
       <Row>
         <View style={{ flex: 1 }}>
-          <Field label="Từ ngày" value={fromText} onChangeText={setFromText} placeholder="YYYY-MM-DD" maxLength={10} />
+          <Field
+            label="Từ ngày"
+            value={fromText}
+            onChangeText={setFromText}
+            placeholder="YYYY-MM-DD"
+            maxLength={10}
+          />
         </View>
         <View style={{ flex: 1 }}>
-          <Field label="Đến ngày" value={toText} onChangeText={setToText} placeholder="YYYY-MM-DD" maxLength={10} />
+          <Field
+            label="Đến ngày"
+            value={toText}
+            onChangeText={setToText}
+            placeholder="YYYY-MM-DD"
+            maxLength={10}
+          />
         </View>
       </Row>
       <SelectField
@@ -219,7 +311,9 @@ export default function AuditLogsScreen() {
         onChange={setAction}
       />
       <Row wrap gap={6}>
-        {actor ? <Chip label={`Người làm: ${actor.name} ✕`} active onPress={() => setActor(null)} /> : null}
+        {actor ? (
+          <Chip label={`Người làm: ${actor.name} ✕`} active onPress={() => setActor(null)} />
+        ) : null}
         {filtered ? (
           <Button
             title="Bỏ lọc"
@@ -242,8 +336,8 @@ export default function AuditLogsScreen() {
       ) : null}
       {failedSources.length > 0 && !allFailed ? (
         <T variant="caption" color={colors.warning}>
-          Chưa tải được nhật ký của {failedSources.map((s) => s.label).join(', ')}. Danh sách dưới đây chỉ gồm các phần
-          còn lại.
+          Chưa tải được nhật ký của {failedSources.map((s) => s.label).join(', ')}. Danh sách dưới
+          đây chỉ gồm các phần còn lại.
         </T>
       ) : null}
     </View>
@@ -260,7 +354,9 @@ export default function AuditLogsScreen() {
         refreshControl={
           <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
-        onEndReached={() => query.hasNextPage && !query.isFetchingNextPage && void query.fetchNextPage()}
+        onEndReached={() =>
+          query.hasNextPage && !query.isFetchingNextPage && void query.fetchNextPage()
+        }
         onEndReachedThreshold={0.4}
         ListEmptyComponent={
           rangeError ? undefined : query.isPending ? (
@@ -269,7 +365,10 @@ export default function AuditLogsScreen() {
             <ErrorState
               error={
                 query.error ??
-                new Error(merged.failed.user ?? 'Không service nào trả lời. Bạn kiểm tra các service đã chạy chưa.')
+                new Error(
+                  merged.failed.user ??
+                    'Không service nào trả lời. Bạn kiểm tra các service đã chạy chưa.',
+                )
               }
               onRetry={() => void query.refetch()}
             />
@@ -310,13 +409,20 @@ export default function AuditLogsScreen() {
           const version = asObject(r.after).version;
           const danger = r.action.startsWith('REJECT') || r.action === 'LOCK_USER';
           return (
-            <Card onPress={() => setOpen(expanded ? null : key)} style={{ marginHorizontal: 12, gap: 4 }}>
+            <Card
+              onPress={() => setOpen(expanded ? null : key)}
+              style={{ marginHorizontal: 12, gap: 4 }}
+            >
               <Row between>
                 <T bold color={danger ? colors.danger : undefined} style={{ flex: 1 }}>
                   {AUDIT_ACTIONS[r.action] ?? r.action}
                 </T>
                 <Badge label={source.label} tone={source.tone} />
-                <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
+                <Ionicons
+                  name={expanded ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color={colors.muted}
+                />
               </Row>
               <Row wrap gap={4}>
                 <T variant="caption">{formatDateTime(r.createdAt)} ·</T>
@@ -347,7 +453,15 @@ function Detail({ row }: { row: LogRow }) {
   const after = asObject(row.after);
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   return (
-    <View style={{ gap: 6, marginTop: 6, padding: 10, borderRadius: 8, backgroundColor: colors.bg }}>
+    <View
+      style={{
+        gap: 6,
+        marginTop: 6,
+        padding: 10,
+        borderRadius: radius.sm,
+        backgroundColor: colors.bg,
+      }}
+    >
       {keys.length > 0 ? (
         keys.map((k) => (
           <View key={k} style={{ gap: 2 }}>
@@ -367,7 +481,12 @@ function Detail({ row }: { row: LogRow }) {
         <T variant="caption">Không có dữ liệu trước / sau.</T>
       )}
       <T variant="caption">Mã đối tượng: {row.targetId}</T>
-      <Button title={raw ? 'Ẩn JSON gốc' : 'Xem JSON gốc'} variant="ghost" small onPress={() => setRaw((v) => !v)} />
+      <Button
+        title={raw ? 'Ẩn JSON gốc' : 'Xem JSON gốc'}
+        variant="ghost"
+        small
+        onPress={() => setRaw((v) => !v)}
+      />
       {raw ? (
         <T variant="caption" style={{ fontFamily: 'monospace' }}>
           {JSON.stringify({ before: row.before, after: row.after }, null, 2)}

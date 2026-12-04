@@ -10,42 +10,78 @@ import { formatMoney } from '@/lib/format';
 import { colors, radius, space } from '@/theme';
 
 /** Ô chọn vuông bo góc: chọn thì nền cam, dấu tích trắng */
-export function Checkbox({ on, disabled, onPress }: { on: boolean; disabled?: boolean; onPress: () => void }) {
+export function Checkbox({
+  on,
+  disabled,
+  onPress,
+}: {
+  on: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
   return (
     <Pressable onPress={onPress} disabled={disabled} hitSlop={10}>
       <View
         style={{
           width: 20,
           height: 20,
-          borderRadius: 6,
+          borderRadius: radius.sm,
           borderWidth: on ? 0 : 1.5,
-          borderColor: disabled ? colors.border : '#C9CDD4',
-          backgroundColor: on ? colors.primary : disabled ? colors.bg : '#fff',
+          borderColor: disabled ? colors.border : colors.borderStrong,
+          backgroundColor: on ? colors.primary : disabled ? colors.bg : colors.card,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        {on ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}
+        {on ? <Ionicons name="checkmark" size={14} color={colors.onPrimary} /> : null}
       </View>
     </Pressable>
   );
 }
 
 /** Ảnh sản phẩm trong khung xám nhạt */
-export function Thumb({ uri, size, dim, onPress }: { uri: string | null; size: number; dim?: boolean; onPress?: () => void }) {
+export function Thumb({
+  uri,
+  size,
+  dim,
+  onPress,
+}: {
+  uri: string | null;
+  size: number;
+  dim?: boolean;
+  onPress?: () => void;
+}) {
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      style={{ width: size, height: size, backgroundColor: '#F6F6F8', borderRadius: radius.md, padding: 6 }}
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: colors.neutralSoft,
+        borderRadius: radius.md,
+        padding: 6,
+      }}
     >
-      <Img uri={uri} style={{ flex: 1, backgroundColor: 'transparent', opacity: dim ? 0.45 : 1 }} contentFit="contain" />
+      <Img
+        uri={uri}
+        style={{ flex: 1, backgroundColor: 'transparent', opacity: dim ? 0.45 : 1 }}
+        contentFit="contain"
+      />
     </Pressable>
   );
 }
 
 /** Nhãn phân loại (bấm để đổi) */
-export function VariantChip({ label, onPress, disabled }: { label: string; onPress?: () => void; disabled?: boolean }) {
+export function VariantChip({
+  label,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  onPress?: () => void;
+  disabled?: boolean;
+}) {
   return (
     <Pressable
       disabled={disabled || !onPress}
@@ -65,7 +101,9 @@ export function VariantChip({ label, onPress, disabled }: { label: string; onPre
       <T variant="caption" numberOfLines={1} style={{ flexShrink: 1, color: colors.text }}>
         {label}
       </T>
-      {!disabled && onPress ? <Ionicons name="chevron-down" size={12} color={colors.muted} /> : null}
+      {!disabled && onPress ? (
+        <Ionicons name="chevron-down" size={12} color={colors.muted} />
+      ) : null}
     </Pressable>
   );
 }
@@ -79,7 +117,15 @@ export function ShopHeader({
   left?: ReactNode;
 }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.md, paddingVertical: 12 }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        paddingHorizontal: space.md,
+        paddingVertical: 12,
+      }}
+    >
       {left}
       <Pressable
         onPress={() => router.push({ pathname: '/shop/[id]', params: { id: shop.id } })}
@@ -141,39 +187,25 @@ export function LinkRow({
           {value}
         </T>
       ) : null}
-      {onPress && !disabled ? <Ionicons name="chevron-forward" size={16} color={colors.faint} /> : null}
+      {onPress && !disabled ? (
+        <Ionicons name="chevron-forward" size={16} color={colors.faint} />
+      ) : null}
     </Pressable>
-  );
-}
-
-/** Một dòng tiền: nhãn bên trái, số bên phải */
-export function MoneyRow({
-  label,
-  value,
-  note,
-  tone,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  tone?: 'discount' | 'muted';
-}) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.md }}>
-      <View style={{ flex: 1 }}>
-        <T muted>{label}</T>
-        {note ? <T variant="caption">{note}</T> : null}
-      </View>
-      <T style={{ fontWeight: '600' }} color={tone === 'discount' ? colors.success : colors.text}>
-        {value}
-      </T>
-    </View>
   );
 }
 
 /** Đường kẻ đứt (ngăn cách phần tổng) */
 export function DashedLine() {
-  return <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: colors.border, marginVertical: 2 }} />;
+  return (
+    <View
+      style={{
+        borderTopWidth: 1,
+        borderStyle: 'dashed',
+        borderColor: colors.border,
+        marginVertical: 2,
+      }}
+    />
+  );
 }
 
 /** Thanh tổng tiền dưới cùng: nhãn, số tiền lớn, tiết kiệm, nút hành động */
@@ -199,7 +231,15 @@ export function SummaryBar({
         <T variant="caption">{label}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {busy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
-          <T style={{ fontSize: 19, fontWeight: '800', letterSpacing: -0.3, opacity: busy ? 0.5 : 1 }} color={colors.primary}>
+          <T
+            style={{
+              fontSize: 19,
+              fontWeight: '800',
+              letterSpacing: -0.3,
+              opacity: busy ? 0.5 : 1,
+            }}
+            color={colors.primary}
+          >
             {formatMoney(total)}
           </T>
         </View>
@@ -221,7 +261,15 @@ export function SummaryBar({
 }
 
 /** Hộp cảnh báo (vàng) có tiêu đề, các dòng chi tiết và nút tùy chọn */
-export function WarningBox({ title, lines, action }: { title: string; lines?: string[]; action?: ReactNode }) {
+export function WarningBox({
+  title,
+  lines,
+  action,
+}: {
+  title: string;
+  lines?: string[];
+  action?: ReactNode;
+}) {
   return (
     <View
       style={{

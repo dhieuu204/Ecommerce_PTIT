@@ -15,11 +15,11 @@ import {
   Screen,
   Section,
   T,
+  MoneyRow,
 } from '@/components/ui';
 import { ReturnStatusBadge } from '@/features/account/after-sales';
+import { CANCEL_ACTOR } from '@/lib/order-labels';
 import {
-  CANCEL_ACTOR,
-  MoneyRow,
   OrderItemRow,
   OrderTimeline,
   RefundBadge,
@@ -27,11 +27,12 @@ import {
 } from '@/features/account/orders';
 import { ShipmentPanel } from '@/features/account/shipment';
 import { REFUND_STATUS } from '@/features/admin/finance';
-import { ReasonSheet } from '@/features/admin/parts';
+import { ReasonSheet } from '@/components/reason-sheet';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { API, api } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { AdminOrderPayments, Order, ShopOrder } from '@/lib/order-types';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 const PAYMENT_STATUS = {
   PENDING: 'Đang chờ',
@@ -41,20 +42,29 @@ const PAYMENT_STATUS = {
 } as const;
 
 /** Trạng thái admin còn hủy được (trước khi GHN lấy hàng) */
-const ADMIN_CANCELLABLE: ShopOrder['status'][] = ['PENDING', 'TO_CONFIRM', 'CONFIRMED', 'CANCEL_REQUESTED'];
+const ADMIN_CANCELLABLE: ShopOrder['status'][] = [
+  'PENDING',
+  'TO_CONFIRM',
+  'CONFIRMED',
+  'CANCEL_REQUESTED',
+];
 
 /** Chi tiết đơn cho admin: đơn con, lịch sử, thanh toán và hoàn tiền (payment-service) */
 export default function AdminOrderDetailScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const detailKey = ['admin', 'orders', 'detail', id];
-  const detail = useQuery({ queryKey: detailKey, queryFn: () => api<Order>(`${API.market}/admin/orders/${id}`) });
+  const detail = useQuery({
+    queryKey: detailKey,
+    queryFn: () => api<Order>(`${API.market}/admin/orders/${id}`),
+  });
   const payments = useQuery({
     queryKey: ['admin', 'orders', 'payments', id],
     queryFn: () => api<AdminOrderPayments>(`${API.payment}/admin/orders/${id}/payments`),
     retry: false,
   });
   const [target, setTarget] = useState<ShopOrder | null>(null);
+  const cancelReasons = useReasonLabels('ADMIN_CANCEL');
   const [incidentTarget, setIncidentTarget] = useState<ShopOrder | null>(null);
   const [showHistory, setShowHistory] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -103,7 +113,10 @@ export default function AdminOrderDetailScreen() {
               {o.paymentStatus === 'COD' ? (
                 <Badge label="Thanh toán khi nhận hàng (COD)" tone="info" />
               ) : (
-                <Badge label={paid ? 'Đã thanh toán' : 'Chưa thanh toán'} tone={paid ? 'success' : 'warning'} />
+                <Badge
+                  label={paid ? 'Đã thanh toán' : 'Chưa thanh toán'}
+                  tone={paid ? 'success' : 'warning'}
+                />
               )}
 
               {o.shopOrders.map((so) => (
@@ -125,10 +138,17 @@ export default function AdminOrderDetailScreen() {
                     </T>
                   ) : null}
                   {so.status === 'INCIDENT' ? (
-                    <View style={{ backgroundColor: colors.warningSoft, padding: 10, borderRadius: 8, gap: 8 }}>
+                    <View
+                      style={{
+                        backgroundColor: colors.warningSoft,
+                        padding: 10,
+                        borderRadius: radius.sm,
+                        gap: 8,
+                      }}
+                    >
                       <T variant="caption">
-                        GHN báo kiện hàng thất lạc / hư hỏng. Xác minh với GHN rồi xác nhận: người mua trả trước được
-                        hoàn tiền, seller được đền tiền hàng.
+                        GHN báo kiện hàng thất lạc / hư hỏng. Xác minh với GHN rồi xác nhận: người
+                        mua trả trước được hoàn tiền, seller được đền tiền hàng.
                       </T>
                       <Button title="Xác nhận sự cố" small onPress={() => setIncidentTarget(so)} />
                     </View>
@@ -140,10 +160,16 @@ export default function AdminOrderDetailScreen() {
                   {so.returnRequest ? (
                     <Pressable
                       onPress={() => router.push(`/admin/returns/${so.returnRequest!.id}`)}
-                      style={{ backgroundColor: colors.infoSoft, padding: 10, borderRadius: 8, gap: 4 }}
+                      style={{
+                        backgroundColor: colors.infoSoft,
+                        padding: 10,
+                        borderRadius: radius.sm,
+                        gap: 4,
+                      }}
                     >
                       <T variant="caption">
-                        Yêu cầu trả hàng {so.returnRequest.code} · hoàn tối đa {formatMoney(so.returnRequest.refundAmount)}
+                        Yêu cầu trả hàng {so.returnRequest.code} · hoàn tối đa{' '}
+                        {formatMoney(so.returnRequest.refundAmount)}
                       </T>
                       <ReturnStatusBadge status={so.returnRequest.status} />
                     </Pressable>
@@ -156,7 +182,9 @@ export default function AdminOrderDetailScreen() {
                         small
                         onPress={() => setShowHistory((s) => ({ ...s, [so.id]: !s[so.id] }))}
                       />
-                      {showHistory[so.id] ? <OrderTimeline history={so.history} paid={paid} /> : null}
+                      {showHistory[so.id] ? (
+                        <OrderTimeline history={so.history} paid={paid} />
+                      ) : null}
                     </>
                   ) : null}
                   {ADMIN_CANCELLABLE.includes(so.status) ? (
@@ -210,7 +238,9 @@ export default function AdminOrderDetailScreen() {
                         <T variant="caption">
                           {p.ref} · {formatMoney(p.amount)}
                           {p.transactionNo ? ` · GD ${p.transactionNo}` : ''}
-                          {p.status === 'SUCCEEDED' && !p.applied ? ' · trả muộn/trùng, đã tạo khoản hoàn' : ''}
+                          {p.status === 'SUCCEEDED' && !p.applied
+                            ? ' · trả muộn/trùng, đã tạo khoản hoàn'
+                            : ''}
                         </T>
                       </View>
                     ))}
@@ -221,8 +251,8 @@ export default function AdminOrderDetailScreen() {
                           <View key={e.shopOrderId}>
                             <T bold>{e.shopOrderCode}</T>
                             <T variant="caption">
-                              buyer {formatMoney(e.buyerPaid)} · phí sàn {formatMoney(e.platformFee)} · shop{' '}
-                              {formatMoney(e.sellerAmount)}
+                              buyer {formatMoney(e.buyerPaid)} · phí sàn{' '}
+                              {formatMoney(e.platformFee)} · shop {formatMoney(e.sellerAmount)}
                             </T>
                           </View>
                         ))}
@@ -248,8 +278,7 @@ export default function AdminOrderDetailScreen() {
                       ? 'Người mua được hoàn tiền của đơn con này. Thao tác được ghi nhật ký.'
                       : 'Đơn chưa thanh toán nên hủy cả đơn tổng. Thao tác được ghi nhật ký.'
                 }
-                required
-                quick={['Người mua nhờ hủy qua tổng đài', 'Shop báo không giao được', 'Đơn có dấu hiệu bất thường']}
+                reasons={cancelReasons}
                 okText="Hủy đơn"
                 danger
                 loading={busy}

@@ -3,19 +3,23 @@
  * nhãn trạng thái, dòng hàng, dòng tiền, lịch sử, hộp nhập lý do, đếm ngược.
  */
 import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { Badge, Button, Chip, Field, Img, Ionicons, Row, Sheet, T, type IconName, type Tone } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Img,
+  Ionicons,
+  Row,
+  Sheet,
+  T,
+  type IconName,
+  type Tone,
+} from '@/components/ui';
 import { formatDateTime, formatMoney } from '@/lib/format';
-import type {
-  CancelActor,
-  OrderHistoryRow,
-  OrderItem,
-  RefundStatus,
-  ShippingFeeSource,
-  ShopOrderStatus,
-} from '@/lib/order-types';
-import { colors } from '@/theme';
+import { CANCEL_ACTOR } from '@/lib/order-labels';
+import type { OrderHistoryRow, OrderItem, RefundStatus, ShopOrderStatus } from '@/lib/order-types';
+import { colors, radius } from '@/theme';
 
 /** Tên trạng thái đơn con. PENDING tùy đơn đã trả chưa: "Chờ thanh toán" / "Chờ duyệt đơn" */
 export function shopOrderStatusLabel(status: ShopOrderStatus, paid: boolean): string {
@@ -68,7 +72,9 @@ const STATUS_TONE: Record<ShopOrderStatus, Tone> = {
 };
 
 export function ShopOrderStatusBadge({ status, paid }: { status: ShopOrderStatus; paid: boolean }) {
-  return <Badge label={shopOrderStatusLabel(status, paid)} tone={STATUS_TONE[status] ?? 'neutral'} />;
+  return (
+    <Badge label={shopOrderStatusLabel(status, paid)} tone={STATUS_TONE[status] ?? 'neutral'} />
+  );
 }
 
 const REFUND: Record<Exclude<RefundStatus, 'NONE'>, { label: string; tone: Tone }> = {
@@ -82,45 +88,6 @@ export function RefundBadge({ status }: { status: RefundStatus }) {
   if (status === 'NONE') return null;
   const r = REFUND[status];
   return <Badge label={r.label} tone={r.tone} />;
-}
-
-export const CANCEL_ACTOR: Record<CancelActor, string> = {
-  BUYER: 'Người mua',
-  SELLER: 'Shop',
-  ADMIN: 'Quản trị viên',
-  SYSTEM: 'Hệ thống',
-};
-
-/** Nhãn nguồn phí ship (SHIP-01) */
-export const SHIPPING_SOURCE: Record<ShippingFeeSource, string> = {
-  GHN: 'Theo giá GHN',
-  FALLBACK: 'Phí dự phòng (GHN tạm lỗi)',
-  FIXED: 'Phí cố định (chưa nối GHN)',
-};
-
-export const BUYER_CANCEL_REASONS = [
-  'Muốn đổi địa chỉ nhận hàng',
-  'Muốn đổi sản phẩm hoặc phân loại',
-  'Tìm thấy chỗ khác giá tốt hơn',
-  'Đổi ý, không muốn mua nữa',
-];
-
-/** Đếm ngược tới một thời điểm: "12:05"; hết giờ thì null */
-export function useCountdown(iso: string | null | undefined): string | null {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!iso) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [iso]);
-  if (!iso) return null;
-  const left = Math.floor((new Date(iso).getTime() - now) / 1000);
-  if (left <= 0) return null;
-  const h = Math.floor(left / 3600);
-  const m = Math.floor((left % 3600) / 60);
-  const s = left % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
 /** Số bước sau "Đặt hàng/Thanh toán" đã qua theo trạng thái */
@@ -175,17 +142,30 @@ export function OrderProgress({
               style={{
                 width: 28,
                 height: 28,
-                borderRadius: 14,
+                borderRadius: radius.round,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: isDone ? colors.primary : isNow ? colors.primarySoft : '#F3F4F6',
+                backgroundColor: isDone
+                  ? colors.primary
+                  : isNow
+                    ? colors.primarySoft
+                    : colors.neutralSoft,
                 borderWidth: isNow ? 2 : 0,
                 borderColor: colors.primary,
               }}
             >
-              <Ionicons name={s.icon} size={14} color={isDone ? '#fff' : isNow ? colors.primary : colors.faint} />
+              <Ionicons
+                name={s.icon}
+                size={14}
+                color={isDone ? colors.onPrimary : isNow ? colors.primary : colors.faint}
+              />
             </View>
-            <T variant="caption" center color={isDone || isNow ? colors.text : colors.faint} style={{ fontSize: 10 }}>
+            <T
+              variant="caption"
+              center
+              color={isDone || isNow ? colors.text : colors.faint}
+              style={{ fontSize: 10 }}
+            >
               {s.label}
             </T>
           </View>
@@ -203,7 +183,7 @@ export function OrderItemRow({ item, link = true }: { item: OrderItem; link?: bo
       onPress={() => router.push(`/product/${item.productId}`)}
       style={{ flexDirection: 'row', gap: 10 }}
     >
-      <Img uri={item.image} size={60} style={{ borderRadius: 6 }} />
+      <Img uri={item.image} size={60} style={{ borderRadius: radius.sm }} />
       <View style={{ flex: 1, gap: 2 }}>
         <T numberOfLines={2}>{item.productName}</T>
         {item.variantName ? <T variant="caption">Phân loại: {item.variantName}</T> : null}
@@ -223,40 +203,6 @@ export function OrderItemRow({ item, link = true }: { item: OrderItem; link?: bo
   );
 }
 
-/** Một dòng tiền: "Phí vận chuyển ........ 30.000đ" */
-export function MoneyRow({
-  label,
-  value,
-  minus,
-  hint,
-  strong,
-}: {
-  label: string;
-  value: number;
-  minus?: boolean;
-  hint?: string;
-  strong?: boolean;
-}) {
-  return (
-    <Row between style={{ alignItems: 'flex-start' }}>
-      <View style={{ flex: 1 }}>
-        <T muted={!strong} bold={strong}>
-          {label}
-        </T>
-        {hint ? <T variant="caption">{hint}</T> : null}
-      </View>
-      <T
-        bold={strong}
-        color={strong ? colors.primary : minus && value > 0 ? colors.primary : undefined}
-        style={strong ? { fontSize: 18 } : undefined}
-      >
-        {minus && value > 0 ? '-' : ''}
-        {formatMoney(value)}
-      </T>
-    </Row>
-  );
-}
-
 /** Trạng thái kết thúc không thành công: tô đỏ ở mốc mới nhất */
 const BAD_END: ShopOrderStatus[] = ['CANCELLED', 'FAILED', 'INCIDENT', 'RETURNING'];
 
@@ -270,10 +216,21 @@ export function OrderTimeline({ history, paid }: { history: OrderHistoryRow[]; p
         const color = i === 0 ? (bad ? colors.danger : colors.success) : colors.faint;
         return (
           <Row key={`${h.toStatus}-${h.createdAt}-${i}`} style={{ alignItems: 'flex-start' }}>
-            <Ionicons name={i === 0 && !bad ? 'checkmark-circle' : 'ellipse'} size={i === 0 ? 18 : 10} color={color} style={{ marginTop: i === 0 ? 0 : 4, width: 18, textAlign: 'center' }} />
+            <Ionicons
+              name={i === 0 && !bad ? 'checkmark-circle' : 'ellipse'}
+              size={i === 0 ? 18 : 10}
+              color={color}
+              style={{ marginTop: i === 0 ? 0 : 4, width: 18, textAlign: 'center' }}
+            />
             <View style={{ flex: 1 }}>
-              <T bold={i === 0}>{shopOrderStatusLabel(h.toStatus, paid || h.toStatus !== 'PENDING')}</T>
-              {h.note ? <T variant="caption" color={colors.text}>{h.note}</T> : null}
+              <T bold={i === 0}>
+                {shopOrderStatusLabel(h.toStatus, paid || h.toStatus !== 'PENDING')}
+              </T>
+              {h.note ? (
+                <T variant="caption" color={colors.text}>
+                  {h.note}
+                </T>
+              ) : null}
               <T variant="caption">
                 {formatDateTime(h.createdAt)} · {h.actorName ?? CANCEL_ACTOR[h.actorType]}
               </T>
@@ -282,89 +239,6 @@ export function OrderTimeline({ history, paid }: { history: OrderHistoryRow[]; p
         );
       })}
     </View>
-  );
-}
-
-/**
- * Hộp nhập lý do (hủy đơn, khiếu nại...): chọn lý do có sẵn hoặc tự ghi. `onSubmit` trả Promise: xong thì tự đóng.
- */
-export function ReasonSheet({
-  visible,
-  onClose,
-  title,
-  description,
-  reasons,
-  confirmLabel,
-  destructive = true,
-  onSubmit,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  title: string;
-  description?: string;
-  reasons: string[];
-  confirmLabel: string;
-  destructive?: boolean;
-  onSubmit: (reason: string) => Promise<unknown>;
-}) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const [other, setOther] = useState('');
-  const [pending, setPending] = useState(false);
-  useEffect(() => {
-    if (visible) {
-      setPicked(null);
-      setOther('');
-    }
-  }, [visible]);
-  const isOther = picked === 'Khác';
-  const reason = isOther ? other.trim() : (picked ?? '');
-  const valid = reason.length >= 3;
-  const submit = async () => {
-    if (!valid) return;
-    setPending(true);
-    try {
-      await onSubmit(reason);
-      onClose();
-    } catch {
-      // người gọi tự báo lỗi; giữ hộp mở để thử lại
-    } finally {
-      setPending(false);
-    }
-  };
-  return (
-    <Sheet
-      visible={visible}
-      onClose={() => !pending && onClose()}
-      title={title}
-      footer={
-        <Button
-          title={confirmLabel}
-          variant={destructive ? 'danger' : 'primary'}
-          loading={pending}
-          disabled={!valid}
-          onPress={submit}
-        />
-      }
-    >
-      <View style={{ gap: 10 }}>
-        {description ? <T muted>{description}</T> : null}
-        <Row wrap>
-          {[...reasons, 'Khác'].map((r) => (
-            <Chip key={r} label={r} active={picked === r} onPress={() => setPicked(r)} />
-          ))}
-        </Row>
-        {isOther ? (
-          <Field
-            autoFocus
-            value={other}
-            onChangeText={setOther}
-            maxLength={500}
-            multiline
-            placeholder="Nhập lý do (ít nhất 3 ký tự)"
-          />
-        ) : null}
-      </View>
-    </Sheet>
   );
 }
 

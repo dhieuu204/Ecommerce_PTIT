@@ -1,9 +1,9 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { RequirePermission } from '@/components/guards';
-import { Badge, Card, Row, T } from '@/components/ui';
+import { Badge, Card, Row, T, Tabs } from '@/components/ui';
 import { DISPUTE_DECISION, DISPUTE_STAGE } from '@/features/admin/disputes';
-import { AdminList, StatusTabs } from '@/features/admin/parts';
+import { AdminList } from '@/features/admin/parts';
 import type { Dispute } from '@/lib/after-sales-types';
 import { API } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
@@ -20,9 +20,11 @@ export default function DisputesScreen() {
         query={{ status }}
         keyOf={(d) => d.id}
         emptyIcon="scale-outline"
-        emptyTitle={status === 'PENDING' ? 'Không có tranh chấp chờ phân xử' : 'Chưa có tranh chấp nào'}
+        emptyTitle={
+          status === 'PENDING' ? 'Không có tranh chấp chờ phân xử' : 'Chưa có tranh chấp nào'
+        }
         header={
-          <StatusTabs
+          <Tabs
             value={status}
             onChange={setStatus}
             options={[

@@ -1,11 +1,23 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { RequirePermission } from '@/components/guards';
-import { Badge, Button, Card, Field, notify, notifyError, Row, Sheet, T } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Field,
+  notify,
+  notifyError,
+  Row,
+  Sheet,
+  T,
+  Tabs,
+} from '@/components/ui';
 import { REFUND_REASON, REFUND_STATUS } from '@/features/admin/finance';
-import { AdminList, PrivateImage, ReceiptPicker, StatusTabs } from '@/features/admin/parts';
+import { PrivateImage } from '@/components/private-image';
+import { AdminList, ReceiptPicker } from '@/features/admin/parts';
 import { API, api } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { AdminRefund, AdminRefundStatus } from '@/lib/order-types';
@@ -38,16 +50,18 @@ export default function RefundsScreen() {
         query={{ status: status === 'ALL' ? undefined : status }}
         keyOf={(r) => r.id}
         emptyIcon="cash-outline"
-        emptyTitle={status === 'NEEDS_MANUAL' ? 'Không có khoản nào cần hoàn tay' : 'Chưa có khoản hoàn nào'}
+        emptyTitle={
+          status === 'NEEDS_MANUAL' ? 'Không có khoản nào cần hoàn tay' : 'Chưa có khoản hoàn nào'
+        }
         header={
           <>
             <View style={{ backgroundColor: colors.card, paddingHorizontal: 12, paddingTop: 10 }}>
               <T variant="caption">
-                Lệnh hoàn tự gửi qua cổng và thử lại theo lịch. Chỉ khoản ở mục Cần hoàn tay mới phải xử lý: chuyển khoản
-                cho người mua rồi nhập chứng từ.
+                Lệnh hoàn tự gửi qua cổng và thử lại theo lịch. Chỉ khoản ở mục Cần hoàn tay mới
+                phải xử lý: chuyển khoản cho người mua rồi nhập chứng từ.
               </T>
             </View>
-            <StatusTabs value={status} onChange={setStatus} options={TABS} />
+            <Tabs value={status} onChange={setStatus} options={TABS} />
           </>
         }
         renderItem={(r) => (
@@ -68,7 +82,8 @@ export default function RefundsScreen() {
             </T>
             {r.bankAccount ? (
               <T variant="caption">
-                Chuyển tới: {r.bankAccount.bankName} · {r.bankAccount.accountNumber} · {r.bankAccount.accountName}
+                Chuyển tới: {r.bankAccount.bankName} · {r.bankAccount.accountNumber} ·{' '}
+                {r.bankAccount.accountName}
               </T>
             ) : null}
             <T variant="caption">
@@ -93,7 +108,9 @@ export default function RefundsScreen() {
       />
       <ManualSheet refund={manual} onClose={() => setManual(null)} />
       <Sheet visible={!!receipt} onClose={() => setReceipt(null)} title="Biên lai">
-        {receipt ? <PrivateImage path={`${API.payment}/admin/refunds/${receipt}/receipt`} size={280} /> : null}
+        {receipt ? (
+          <PrivateImage path={`${API.payment}/admin/refunds/${receipt}/receipt`} size={280} />
+        ) : null}
       </Sheet>
     </RequirePermission>
   );
@@ -105,7 +122,6 @@ function ManualSheet({ refund, onClose }: { refund: AdminRefund | null; onClose:
   const [transferCode, setTransferCode] = useState('');
   const [note, setNote] = useState('');
   const [receipt, setReceipt] = useState<{ key: string; uri: string } | null>(null);
-  const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (refund) {
       setTransferCode('');
@@ -114,23 +130,23 @@ function ManualSheet({ refund, onClose }: { refund: AdminRefund | null; onClose:
     }
   }, [refund]);
 
-  async function save() {
-    if (!refund || !receipt) return;
-    setBusy(true);
-    try {
-      await api<AdminRefund>(`${API.payment}/admin/refunds/${refund.id}/manual`, {
+  const manual = useMutation({
+    mutationFn: ({ id, receiptKey }: { id: string; receiptKey: string }) =>
+      api<AdminRefund>(`${API.payment}/admin/refunds/${id}/manual`, {
         method: 'POST',
-        body: { transferCode: transferCode.trim(), receiptKey: receipt.key, note: note.trim() || undefined },
-      });
+        body: { transferCode: transferCode.trim(), receiptKey, note: note.trim() || undefined },
+      }),
+    onSuccess: () => {
       notify('Đã ghi nhận hoàn tay.');
       void qc.invalidateQueries({ queryKey: KEY });
       onClose();
-    } catch (e) {
-      notifyError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
+    },
+    onError: notifyError,
+  });
+  const busy = manual.isPending;
+  const save = () => {
+    if (refund && receipt) manual.mutate({ id: refund.id, receiptKey: receipt.key });
+  };
 
   return (
     <Sheet
@@ -142,14 +158,14 @@ function ManualSheet({ refund, onClose }: { refund: AdminRefund | null; onClose:
           title="Xác nhận đã hoàn"
           loading={busy}
           disabled={transferCode.trim().length < 3 || !receipt}
-          onPress={() => void save()}
+          onPress={save}
         />
       }
     >
       <View style={{ gap: 12 }}>
         <T muted>
-          Chuyển khoản cho người mua của đơn {refund?.shopOrderCode ?? refund?.orderCode} trước, rồi nhập mã giao dịch
-          và ảnh biên lai. Thao tác được ghi nhật ký.
+          Chuyển khoản cho người mua của đơn {refund?.shopOrderCode ?? refund?.orderCode} trước, rồi
+          nhập mã giao dịch và ảnh biên lai. Thao tác được ghi nhật ký.
         </T>
         <Field
           label="Mã giao dịch chuyển khoản"
@@ -159,7 +175,11 @@ function ManualSheet({ refund, onClose }: { refund: AdminRefund | null; onClose:
           placeholder="Ví dụ FT26101100012345"
           autoCapitalize="characters"
         />
-        <ReceiptPicker uploadPath={`${API.payment}/admin/uploads/refund-receipt`} value={receipt} onChange={setReceipt} />
+        <ReceiptPicker
+          uploadPath={`${API.payment}/admin/uploads/refund-receipt`}
+          value={receipt}
+          onChange={setReceipt}
+        />
         <Field
           label="Ghi chú (không bắt buộc)"
           value={note}

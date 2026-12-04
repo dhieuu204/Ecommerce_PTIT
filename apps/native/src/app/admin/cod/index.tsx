@@ -27,11 +27,12 @@ export default function CodReconciliationsScreen() {
         header={
           <View style={{ backgroundColor: colors.card, padding: 12, gap: 4 }}>
             <T variant="caption">
-              Đối chiếu file GHN chuyển tiền thu hộ với đơn trên sàn. Dòng khớp: tiền COD coi là đã về, tiền seller được
-              xét chuyển khả dụng.
+              Đối chiếu file GHN chuyển tiền thu hộ với đơn trên sàn. Dòng khớp: tiền COD coi là đã
+              về, tiền seller được xét chuyển khả dụng.
             </T>
             <T variant="caption" color={colors.info}>
-              Nhập file đối soát (.xlsx/.csv) hoặc tải file mẫu, file MÔ PHỎNG trên bản web: Quản trị › Đối soát COD.
+              Nhập file đối soát (.xlsx/.csv) hoặc tải file mẫu, file MÔ PHỎNG trên bản web: Quản
+              trị › Đối soát COD.
             </T>
           </View>
         }
@@ -67,7 +68,11 @@ function Counts({ r }: { r: CodReconciliation }) {
       {parts
         .filter(([, n]) => n > 0)
         .map(([k, n]) => (
-          <Badge key={k} label={`${RECONCILE_RESULT[k].label}: ${n}`} tone={RECONCILE_RESULT[k].tone} />
+          <Badge
+            key={k}
+            label={`${RECONCILE_RESULT[k].label}: ${n}`}
+            tone={RECONCILE_RESULT[k].tone}
+          />
         ))}
     </Row>
   );

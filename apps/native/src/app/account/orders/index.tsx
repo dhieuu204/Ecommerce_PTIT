@@ -2,8 +2,22 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { RequireAuth } from '@/components/guards';
-import { Button, Card, Divider, EmptyState, ErrorState, Img, Ionicons, Loading, Row, T, Tabs } from '@/components/ui';
-import { OrderItemRow, RefundBadge, ShopOrderStatusBadge, useCountdown } from '@/features/account/orders';
+import {
+  Button,
+  Card,
+  Divider,
+  EmptyState,
+  ErrorState,
+  Img,
+  Ionicons,
+  Loading,
+  Row,
+  T,
+  Tabs,
+} from '@/components/ui';
+import { useCountdown } from '@/hooks/use-countdown';
+import { ORDERS_KEY } from '@/features/account/keys';
+import { OrderItemRow, RefundBadge, ShopOrderStatusBadge } from '@/features/account/orders';
 import { API } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { BuyerTab, Order } from '@/lib/order-types';
@@ -19,9 +33,6 @@ const TABS: Array<{ value: BuyerTab; label: string }> = [
   { value: 'COMPLETED', label: 'Hoàn tất' },
   { value: 'CANCELLED', label: 'Đã hủy' },
 ];
-
-export { ORDERS_KEY } from '@/features/account/keys';
-import { ORDERS_KEY } from '@/features/account/keys';
 
 /** Tài khoản › Đơn mua (ORD-02, SHIP-03): đơn tổng mới nhất trước, mỗi đơn chia theo shop */
 export default function OrdersScreen() {
@@ -39,7 +50,12 @@ function OrderList() {
   const [tab, setTab] = useState<BuyerTab>(
     TABS.some((t) => t.value === params.tab) ? (params.tab as BuyerTab) : 'ALL',
   );
-  const list = usePagedList<Order>([...ORDERS_KEY, 'list'], `${API.market}/orders`, { tab }, { pageSize: 10 });
+  const list = usePagedList<Order>(
+    [...ORDERS_KEY, 'list'],
+    `${API.market}/orders`,
+    { tab },
+    { pageSize: 10 },
+  );
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Tabs value={tab} options={TABS} onChange={setTab} />
@@ -54,7 +70,13 @@ function OrderList() {
           contentContainerStyle={{ padding: 12, gap: 12 }}
           onEndReached={list.loadMore}
           onEndReachedThreshold={0.4}
-          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} colors={[colors.primary]} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={list.isRefetching}
+              onRefresh={() => void list.refetch()}
+              colors={[colors.primary]}
+            />
+          }
           ListEmptyComponent={
             <EmptyState
               icon="receipt-outline"
@@ -78,7 +100,10 @@ function OrderCard({ order }: { order: Order }) {
   const open = () => router.push(`/account/orders/${order.id}`);
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
-      <Row between style={{ backgroundColor: '#FAFAFA', paddingHorizontal: 12, paddingVertical: 8 }}>
+      <Row
+        between
+        style={{ backgroundColor: colors.subtle, paddingHorizontal: 12, paddingVertical: 8 }}
+      >
         <T variant="caption">
           <T variant="caption" bold color={colors.text}>
             {order.code}
@@ -123,7 +148,9 @@ function OrderCard({ order }: { order: Order }) {
             {so.items.slice(0, 2).map((it) => (
               <OrderItemRow key={it.id} item={it} link={false} />
             ))}
-            {so.items.length > 2 ? <T variant="caption">và {so.items.length - 2} sản phẩm khác</T> : null}
+            {so.items.length > 2 ? (
+              <T variant="caption">và {so.items.length - 2} sản phẩm khác</T>
+            ) : null}
           </Pressable>
         </View>
       ))}
@@ -138,7 +165,9 @@ function OrderCard({ order }: { order: Order }) {
         <Row gap={6}>
           {order.canPay ? <Button title="Thanh toán" small onPress={open} /> : null}
           {toReceive ? <Button title="Đã nhận hàng" small onPress={open} /> : null}
-          {!order.canPay && !toReceive ? <Button title="Xem chi tiết" variant="secondary" small onPress={open} /> : null}
+          {!order.canPay && !toReceive ? (
+            <Button title="Xem chi tiết" variant="secondary" small onPress={open} />
+          ) : null}
         </Row>
       </Row>
     </Card>

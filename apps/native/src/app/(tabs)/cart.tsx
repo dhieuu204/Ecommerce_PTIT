@@ -11,6 +11,7 @@ import { RequireAuth } from '@/components/guards';
 import {
   Badge,
   Button,
+  Card,
   confirm,
   EmptyState,
   ErrorState,
@@ -19,10 +20,15 @@ import {
   notify,
   QtyStepper,
   Screen,
-  styles as ui,
   T,
 } from '@/components/ui';
-import { Checkbox, ShopHeader, SummaryBar, Thumb, VariantChip } from '@/features/shopping/checkout-ui';
+import {
+  Checkbox,
+  ShopHeader,
+  SummaryBar,
+  Thumb,
+  VariantChip,
+} from '@/features/shopping/checkout-ui';
 import { useCart, useCartBulkActions, useCartItemActions } from '@/features/shopping/cart';
 import { ProductStrip } from '@/features/shopping/product-card';
 import { ChangeVariantSheet } from '@/features/shopping/variant-picker';
@@ -60,10 +66,20 @@ function CartScreen() {
       </Screen>
     );
   }
-  return <CartView cart={cart.data} refetch={() => void cart.refetch()} refreshing={cart.isRefetching} />;
+  return (
+    <CartView cart={cart.data} refetch={() => void cart.refetch()} refreshing={cart.isRefetching} />
+  );
 }
 
-function CartView({ cart, refetch, refreshing }: { cart: Cart; refetch: () => void; refreshing: boolean }) {
+function CartView({
+  cart,
+  refetch,
+  refreshing,
+}: {
+  cart: Cart;
+  refetch: () => void;
+  refreshing: boolean;
+}) {
   const { select, removeMany } = useCartBulkActions();
   const items = cart.shops.flatMap((g) => g.items);
   const choosable = items.filter(selectable);
@@ -88,12 +104,23 @@ function CartView({ cart, refetch, refreshing }: { cart: Cart; refetch: () => vo
       true,
     );
     if (ok)
-      removeMany.mutate(selectedIds, { onSuccess: () => notify(`Đã xóa ${n} sản phẩm khỏi giỏ hàng.`) });
+      removeMany.mutate(selectedIds, {
+        onSuccess: () => notify(`Đã xóa ${n} sản phẩm khỏi giỏ hàng.`),
+      });
   };
   const removeUnavailable = async () => {
     const n = unavailableIds.length;
-    if (await confirm('Xóa sản phẩm không còn bán?', `${n} sản phẩm sẽ bị xóa khỏi giỏ hàng.`, 'Xóa', true))
-      removeMany.mutate(unavailableIds, { onSuccess: () => notify(`Đã xóa ${n} sản phẩm khỏi giỏ hàng.`) });
+    if (
+      await confirm(
+        'Xóa sản phẩm không còn bán?',
+        `${n} sản phẩm sẽ bị xóa khỏi giỏ hàng.`,
+        'Xóa',
+        true,
+      )
+    )
+      removeMany.mutate(unavailableIds, {
+        onSuccess: () => notify(`Đã xóa ${n} sản phẩm khỏi giỏ hàng.`),
+      });
   };
 
   return (
@@ -108,7 +135,8 @@ function CartView({ cart, refetch, refreshing }: { cart: Cart; refetch: () => vo
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Ionicons name="alert-circle" size={14} color={colors.warning} />
                 <T variant="caption" color={colors.warning} style={{ flex: 1 }}>
-                  {blocked} sản phẩm đang chọn hết hàng hoặc vượt số còn lại, bạn sửa rồi mua tiếp nhé.
+                  {blocked} sản phẩm đang chọn hết hàng hoặc vượt số còn lại, bạn sửa rồi mua tiếp
+                  nhé.
                 </T>
               </View>
             ) : null}
@@ -118,13 +146,20 @@ function CartView({ cart, refetch, refreshing }: { cart: Cart; refetch: () => vo
               left={
                 <Pressable
                   disabled={choosable.length === 0}
-                  onPress={() => select.mutate({ itemIds: choosable.map((it) => it.id), selected: !allSelected })}
+                  onPress={() =>
+                    select.mutate({ itemIds: choosable.map((it) => it.id), selected: !allSelected })
+                  }
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
                 >
                   <Checkbox
                     on={allSelected}
                     disabled={choosable.length === 0}
-                    onPress={() => select.mutate({ itemIds: choosable.map((it) => it.id), selected: !allSelected })}
+                    onPress={() =>
+                      select.mutate({
+                        itemIds: choosable.map((it) => it.id),
+                        selected: !allSelected,
+                      })
+                    }
                   />
                   <T>Tất cả</T>
                 </Pressable>
@@ -132,16 +167,23 @@ function CartView({ cart, refetch, refreshing }: { cart: Cart; refetch: () => vo
               button={{
                 title: `Mua hàng (${buyIds.length})`,
                 disabled: buyIds.length === 0,
-                onPress: () => router.push({ pathname: '/checkout', params: { items: buyIds.join(',') } }),
+                onPress: () =>
+                  router.push({ pathname: '/checkout', params: { items: buyIds.join(',') } }),
               }}
             />
           </View>
         }
       >
         {/* Thanh công cụ: số món đã chọn, xóa nhanh */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+        >
           <T variant="caption">
-            Đã chọn <T variant="caption" bold color={colors.heading}>{selectedIds.length}</T> / {items.length} sản phẩm
+            Đã chọn{' '}
+            <T variant="caption" bold color={colors.heading}>
+              {selectedIds.length}
+            </T>{' '}
+            / {items.length} sản phẩm
           </T>
           <View style={{ flexDirection: 'row', gap: space.md }}>
             {unavailableIds.length > 0 ? (
@@ -152,7 +194,11 @@ function CartView({ cart, refetch, refreshing }: { cart: Cart; refetch: () => vo
               </Pressable>
             ) : null}
             {selectedIds.length > 0 ? (
-              <Pressable onPress={removeSelected} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              <Pressable
+                onPress={removeSelected}
+                hitSlop={6}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+              >
                 <Ionicons name="trash-outline" size={13} color={colors.muted} />
                 <T variant="caption" bold>
                   Xóa đã chọn
@@ -184,21 +230,26 @@ function ShopGroup({
   const choosable = group.items.filter(selectable);
   const all = choosable.length > 0 && choosable.every((it) => it.selected);
   return (
-    <View style={[ui.card, { padding: 0, overflow: 'hidden' }]}>
+    <Card style={{ padding: 0, overflow: 'hidden' }}>
       <ShopHeader
         shop={group.shop}
         left={
           <Checkbox
             on={all}
             disabled={choosable.length === 0}
-            onPress={() => onSelect(choosable.map((it) => it.id), !all)}
+            onPress={() =>
+              onSelect(
+                choosable.map((it) => it.id),
+                !all,
+              )
+            }
           />
         }
       />
       {group.items.map((it) => (
         <CartRow key={it.id} item={it} onToggle={() => onSelect([it.id], !it.selected)} />
       ))}
-    </View>
+    </Card>
   );
 }
 
@@ -241,13 +292,21 @@ function CartRow({ item, onToggle }: { item: CartItem; onToggle: () => void }) {
           </T>
           <Pressable
             hitSlop={8}
-            onPress={() => remove.mutate(undefined, { onSuccess: () => notify('Đã xóa sản phẩm khỏi giỏ hàng.') })}
+            onPress={() =>
+              remove.mutate(undefined, {
+                onSuccess: () => notify('Đã xóa sản phẩm khỏi giỏ hàng.'),
+              })
+            }
           >
             <Ionicons name="close" size={18} color={colors.faint} />
           </Pressable>
         </View>
         {label ? (
-          <VariantChip label={label} disabled={unavailable || !hasOptions} onPress={() => setChanging(true)} />
+          <VariantChip
+            label={label}
+            disabled={unavailable || !hasOptions}
+            onPress={() => setChanging(true)}
+          />
         ) : null}
         {item.state === 'NOT_ENOUGH_STOCK' ? (
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
@@ -263,19 +322,36 @@ function CartRow({ item, onToggle }: { item: CartItem; onToggle: () => void }) {
         ) : greyed ? (
           <Badge label={outOfStock ? 'Tạm hết hàng' : 'Không còn bán'} tone="danger" />
         ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 'auto' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            marginTop: 'auto',
+          }}
+        >
           <View>
-            <T style={{ fontSize: 15, fontWeight: '800' }} color={greyed ? colors.muted : colors.primary}>
+            <T
+              style={{ fontSize: 15, fontWeight: '800' }}
+              color={greyed ? colors.muted : colors.primary}
+            >
               {formatMoney(item.price)}
             </T>
             {item.originalPrice && item.originalPrice > item.price ? (
-              <T variant="caption" style={{ fontSize: 11, textDecorationLine: 'line-through', color: colors.faint }}>
+              <T
+                variant="caption"
+                style={{ fontSize: 11, textDecorationLine: 'line-through', color: colors.faint }}
+              >
                 {formatMoney(item.originalPrice)}
               </T>
             ) : null}
           </View>
           {!greyed ? (
-            <QtyStepper value={item.quantity} max={Math.max(item.available, 1)} onChange={(q) => setQuantity.mutate(q)} />
+            <QtyStepper
+              value={item.quantity}
+              max={Math.max(item.available, 1)}
+              onChange={(q) => setQuantity.mutate(q)}
+            />
           ) : null}
         </View>
       </View>
@@ -302,13 +378,25 @@ function CartRow({ item, onToggle }: { item: CartItem; onToggle: () => void }) {
 
 /** Gợi ý mua kèm cho các món trong giỏ (GET /recommendations/cart); lỗi thì ẩn */
 function Suggestions({ cart }: { cart: Cart | undefined }) {
-  const cartKey = cart ? cart.shops.flatMap((g) => g.items.map((i) => i.productId)).sort().join(',') : null;
+  const cartKey = cart
+    ? cart.shops
+        .flatMap((g) => g.items.map((i) => i.productId))
+        .sort()
+        .join(',')
+    : null;
   const q = useQuery({
     queryKey: ['shopping', 'recommendations', 'cart', cartKey],
-    queryFn: () => api<RecommendedProduct[]>(`${API.market}/recommendations/cart`, { query: { limit: 10 } }),
+    queryFn: () =>
+      api<RecommendedProduct[]>(`${API.market}/recommendations/cart`, { query: { limit: 10 } }),
     enabled: cartKey !== null,
     staleTime: 60_000,
   });
   if (q.isError) return null;
-  return <ProductStrip title="Có thể bạn cũng thích" items={(q.data ?? []).map((x) => x.product)} loading={q.isPending} />;
+  return (
+    <ProductStrip
+      title="Có thể bạn cũng thích"
+      items={(q.data ?? []).map((x) => x.product)}
+      loading={q.isPending}
+    />
+  );
 }

@@ -17,6 +17,11 @@ export default tseslint.config(
     },
   },
   {
+    // App native (Expo): ảnh đóng gói trong app phải nạp bằng require() để Metro biết mà gói
+    files: ['apps/native/**/*.{ts,tsx}'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     // Kịch bản k6 (tài liệu 20): biến có sẵn của k6
     files: ['load-test/**/*.js'],
     languageOptions: {

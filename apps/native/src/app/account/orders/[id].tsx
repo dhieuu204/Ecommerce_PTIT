@@ -16,28 +16,28 @@ import {
   Section,
   T,
   type IconName,
+  MoneyRow,
 } from '@/components/ui';
 import { ReturnStatusBadge } from '@/features/account/after-sales';
+import { ReasonSheet } from '@/components/reason-sheet';
+import { SHIPPING_SOURCE, CANCEL_ACTOR } from '@/lib/order-labels';
+import { useCountdown } from '@/hooks/use-countdown';
 import {
-  BUYER_CANCEL_REASONS,
-  CANCEL_ACTOR,
   ConfirmSheet,
-  MoneyRow,
   OrderItemRow,
   OrderProgress,
   OrderTimeline,
-  ReasonSheet,
   RefundBadge,
-  SHIPPING_SOURCE,
   ShopOrderStatusBadge,
-  useCountdown,
 } from '@/features/account/orders';
-import { openPayUrl, startPayment } from '@/features/account/payment';
+import { openPayment, startPayment } from '@/features/shopping/payment';
+import { useApprovalConfig } from '@/hooks/use-public-config';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { CopyCode, PAYMENT_METHOD, ShipmentPanel } from '@/features/account/shipment';
 import { API, api } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { Order, ShopOrder } from '@/lib/order-types';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 import { ORDERS_KEY } from '@/features/account/keys';
 
 /**
@@ -61,22 +61,27 @@ function OrderDetail() {
     queryKey: key,
     queryFn: () => api<Order>(`${API.market}/orders/${orderId}`),
     // Đang hoàn tiền: tải lại để thấy trạng thái mới
-    refetchInterval: (q) => (q.state.data?.shopOrders.some((s) => s.refundStatus === 'PROCESSING') ? 5000 : false),
+    refetchInterval: (q) =>
+      q.state.data?.shopOrders.some((s) => s.refundStatus === 'PROCESSING') ? 5000 : false,
   });
   const [cancelTarget, setCancelTarget] = useState<'ORDER' | ShopOrder | null>(null);
   const [receiveTarget, setReceiveTarget] = useState<ShopOrder | null>(null);
   const [paying, setPaying] = useState(false);
+  const cancelReasons = useReasonLabels('BUYER_CANCEL');
 
   // Quay lại màn này (ví dụ sau khi thanh toán xong trong trình duyệt): tải lại
+  const refetchDetail = detail.refetch;
   useFocusEffect(
     useCallback(() => {
-      void detail.refetch();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []),
+      void refetchDetail();
+    }, [refetchDetail]),
   );
 
   const received = useMutation({
-    mutationFn: (so: ShopOrder) => api<Order>(`${API.market}/orders/${orderId}/shop-orders/${so.id}/received`, { method: 'POST' }),
+    mutationFn: (so: ShopOrder) =>
+      api<Order>(`${API.market}/orders/${orderId}/shop-orders/${so.id}/received`, {
+        method: 'POST',
+      }),
     onSuccess: (o) => {
       qc.setQueryData(key, o);
       void qc.invalidateQueries({ queryKey: [...ORDERS_KEY, 'list'] });
@@ -91,13 +96,19 @@ function OrderDetail() {
   const cancel = useMutation({
     mutationFn: ({ target, reason }: { target: 'ORDER' | ShopOrder; reason: string }) =>
       api<Order>(
-        target === 'ORDER' ? `${API.market}/orders/${orderId}/cancel` : `${API.market}/orders/${orderId}/shop-orders/${target.id}/cancel`,
+        target === 'ORDER'
+          ? `${API.market}/orders/${orderId}/cancel`
+          : `${API.market}/orders/${orderId}/shop-orders/${target.id}/cancel`,
         { method: 'POST', body: { reason } },
       ),
     onSuccess: (o, { target }) => {
       qc.setQueryData(key, o);
       void qc.invalidateQueries({ queryKey: [...ORDERS_KEY, 'list'] });
-      notify(target !== 'ORDER' && target.cancelAction === 'REQUEST' ? 'Đã gửi yêu cầu hủy, chờ shop trả lời.' : 'Đã hủy đơn.');
+      notify(
+        target !== 'ORDER' && target.cancelAction === 'REQUEST'
+          ? 'Đã gửi yêu cầu hủy, chờ shop trả lời.'
+          : 'Đã hủy đơn.',
+      );
     },
     onError: (e) => notify(e.message),
   });
@@ -106,7 +117,7 @@ function OrderDetail() {
     setPaying(true);
     try {
       const link = await startPayment(orderId);
-      await openPayUrl(link.payUrl);
+      await openPayment(link, orderId);
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Chưa mở được trang thanh toán.');
     } finally {
@@ -117,7 +128,8 @@ function OrderDetail() {
   };
 
   if (detail.isPending) return <Loading />;
-  if (detail.isError || !detail.data) return <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />;
+  if (detail.isError || !detail.data)
+    return <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />;
   const o = detail.data;
   // COD: không có bước trả trước, đơn chờ duyệt hiện "Chờ duyệt đơn" như đơn đã trả
   const paid = o.paymentStatus !== 'UNPAID';
@@ -132,7 +144,12 @@ function OrderDetail() {
         <T variant="caption">{formatDateTime(o.createdAt)}</T>
       </Row>
 
-      <StatusPanel order={o} paying={paying} onPay={pay} onCancel={() => setCancelTarget('ORDER')} />
+      <StatusPanel
+        order={o}
+        paying={paying}
+        onPay={pay}
+        onCancel={() => setCancelTarget('ORDER')}
+      />
 
       <Section title="Địa chỉ nhận hàng">
         <Row style={{ alignItems: 'flex-start' }}>
@@ -161,12 +178,36 @@ function OrderDetail() {
       <Section title="Chi tiết thanh toán">
         <MoneyRow label="Tổng tiền hàng" value={o.subtotal} />
         <MoneyRow label="Phí vận chuyển" value={o.shippingFee} />
-        {o.shopDiscount > 0 ? <MoneyRow label="Voucher của shop" value={o.shopDiscount} minus /> : null}
-        {o.platformDiscount > 0 ? <MoneyRow label="Voucher của sàn" hint={o.platformVoucherCode ?? undefined} value={o.platformDiscount} minus /> : null}
+        {o.shopDiscount > 0 ? (
+          <MoneyRow label="Voucher của shop" value={o.shopDiscount} discount />
+        ) : null}
+        {o.platformDiscount > 0 ? (
+          <MoneyRow
+            label="Voucher của sàn"
+            hint={o.platformVoucherCode ?? undefined}
+            value={o.platformDiscount}
+            discount
+          />
+        ) : null}
+        {o.shopShippingDiscount > 0 ? (
+          <MoneyRow label="Shop miễn phí vận chuyển" value={o.shopShippingDiscount} discount />
+        ) : null}
+        {o.shippingDiscount > 0 ? (
+          <MoneyRow
+            label="Giảm phí vận chuyển"
+            hint={o.shippingVoucherCode ?? undefined}
+            value={o.shippingDiscount}
+            discount
+          />
+        ) : null}
         <Divider />
-        <MoneyRow label="Thành tiền" value={o.total} strong />
+        <MoneyRow label="Thành tiền" value={o.total} total />
         <Row style={{ alignItems: 'flex-start' }}>
-          <Ionicons name={o.paymentMethod === 'COD' ? 'cash-outline' : 'card-outline'} size={16} color={colors.muted} />
+          <Ionicons
+            name={o.paymentMethod === 'COD' ? 'cash-outline' : 'card-outline'}
+            size={16}
+            color={colors.muted}
+          />
           <View style={{ flex: 1 }}>
             <T muted>Phương thức: {PAYMENT_METHOD[o.paymentMethod]}</T>
             {o.paidAt ? <T variant="caption">Đã trả lúc {formatDateTime(o.paidAt)}</T> : null}
@@ -201,21 +242,57 @@ function OrderDetail() {
                 ? 'Đơn của các shop khác không bị ảnh hưởng.'
                 : `Sàn sẽ hoàn ${formatMoney(cancelTarget?.total ?? 0)} về tài khoản thanh toán của bạn. Đơn của các shop khác không bị ảnh hưởng.`
         }
-        reasons={BUYER_CANCEL_REASONS}
-        confirmLabel={cancelTarget !== 'ORDER' && cancelTarget?.cancelAction === 'REQUEST' ? 'Gửi yêu cầu' : 'Hủy đơn'}
+        reasons={cancelReasons}
+        danger
+        okText={
+          cancelTarget !== 'ORDER' && cancelTarget?.cancelAction === 'REQUEST'
+            ? 'Gửi yêu cầu'
+            : 'Hủy đơn'
+        }
         onSubmit={(reason) => cancel.mutateAsync({ target: cancelTarget!, reason })}
       />
     </Screen>
   );
 }
 
-function Panel({ tone, icon, title, action, children }: { tone: 'pending' | 'success' | 'neutral' | 'info'; icon: IconName; title: string; action?: ReactNode; children?: ReactNode }) {
-  const c = { pending: colors.warning, success: colors.success, neutral: colors.muted, info: colors.info }[tone];
-  const bg = { pending: colors.warningSoft, success: colors.successSoft, neutral: '#F3F4F6', info: colors.infoSoft }[tone];
+function Panel({
+  tone,
+  icon,
+  title,
+  action,
+  children,
+}: {
+  tone: 'pending' | 'success' | 'neutral' | 'info';
+  icon: IconName;
+  title: string;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
+  const c = {
+    pending: colors.warning,
+    success: colors.success,
+    neutral: colors.muted,
+    info: colors.info,
+  }[tone];
+  const bg = {
+    pending: colors.warningSoft,
+    success: colors.successSoft,
+    neutral: colors.neutralSoft,
+    info: colors.infoSoft,
+  }[tone];
   return (
     <Section>
       <Row style={{ alignItems: 'flex-start' }} gap={12}>
-        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: radius.round,
+            backgroundColor: bg,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <Ionicons name={icon} size={22} color={c} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
@@ -228,8 +305,19 @@ function Panel({ tone, icon, title, action, children }: { tone: 'pending' | 'suc
   );
 }
 
-function StatusPanel({ order, paying, onPay, onCancel }: { order: Order; paying: boolean; onPay: () => void; onCancel: () => void }) {
+function StatusPanel({
+  order,
+  paying,
+  onPay,
+  onCancel,
+}: {
+  order: Order;
+  paying: boolean;
+  onPay: () => void;
+  onCancel: () => void;
+}) {
   const left = useCountdown(order.canPay ? order.payBefore : null);
+  const checkHours = useApprovalConfig()?.settings.review_timeout_hours;
   if (order.status === 'CANCELLED') {
     return (
       <Panel tone="neutral" icon="close-circle-outline" title="Đơn đã hủy">
@@ -245,8 +333,15 @@ function StatusPanel({ order, paying, onPay, onCancel }: { order: Order; paying:
         title="Chờ thanh toán"
         action={
           <Row>
-            {order.canCancel ? <Button title="Hủy đơn" variant="secondary" onPress={onCancel} /> : null}
-            <Button title={`Thanh toán ${formatMoney(order.total)}`} flex loading={paying} onPress={onPay} />
+            {order.canCancel ? (
+              <Button title="Hủy đơn" variant="secondary" onPress={onCancel} />
+            ) : null}
+            <Button
+              title={`Thanh toán ${formatMoney(order.total)}`}
+              flex
+              loading={paying}
+              onPress={onPay}
+            />
           </Row>
         }
       >
@@ -264,24 +359,38 @@ function StatusPanel({ order, paying, onPay, onCancel }: { order: Order; paying:
   const cod = order.paymentMethod === 'COD';
   if (order.checkStatus === 'PENDING') {
     return (
-      <Panel tone="info" icon="shield-checkmark-outline" title={cod ? 'Đặt hàng thành công, đơn đang được sàn kiểm tra' : 'Đã thanh toán, đơn đang được sàn kiểm tra'}>
-        Đơn có giá trị lớn nên sàn kiểm tra trước khi shop xử lý (tối đa 24 giờ).
-        {cod ? ' Không qua kiểm tra thì đơn bị hủy.' : ' Không qua kiểm tra thì đơn bị hủy và bạn được hoàn tiền.'}
+      <Panel
+        tone="info"
+        icon="shield-checkmark-outline"
+        title={
+          cod
+            ? 'Đặt hàng thành công, đơn đang được sàn kiểm tra'
+            : 'Đã thanh toán, đơn đang được sàn kiểm tra'
+        }
+      >
+        Đơn cần sàn xem kỹ (ví dụ đơn giá trị lớn) trước khi shop xử lý
+        {checkHours === undefined ? '' : `, tối đa ${checkHours} giờ`}.
+        {cod
+          ? ' Không qua kiểm tra thì đơn bị hủy.'
+          : ' Không qua kiểm tra thì đơn bị hủy và bạn được hoàn tiền.'}
       </Panel>
     );
   }
-  if (order.status === 'COMPLETED') return <Panel tone="success" icon="checkmark-circle-outline" title="Đơn hàng đã hoàn tất" />;
+  if (order.status === 'COMPLETED')
+    return <Panel tone="success" icon="checkmark-circle-outline" title="Đơn hàng đã hoàn tất" />;
   if (order.status === 'PARTIALLY_COMPLETED') {
     return (
       <Panel tone="neutral" icon="cube-outline" title="Đơn đã xử lý xong">
-        Một phần đơn đã giao thành công, phần còn lại không giao được hoặc đã hủy. Xem chi tiết từng shop bên dưới.
+        Một phần đơn đã giao thành công, phần còn lại không giao được hoặc đã hủy. Xem chi tiết từng
+        shop bên dưới.
       </Panel>
     );
   }
   if (cod) {
     return (
       <Panel tone="info" icon="cash-outline" title="Thanh toán khi nhận hàng">
-        Chuẩn bị tiền mặt để trả cho nhân viên giao hàng của từng shop (số tiền ghi ở mỗi kiện bên dưới).
+        Chuẩn bị tiền mặt để trả cho nhân viên giao hàng của từng shop (số tiền ghi ở mỗi kiện bên
+        dưới).
       </Panel>
     );
   }
@@ -289,13 +398,26 @@ function StatusPanel({ order, paying, onPay, onCancel }: { order: Order; paying:
 }
 
 /** Trạng thái đã qua bước shop xác nhận: có vận đơn để theo dõi */
-const SHIPPED: ShopOrder['status'][] = ['CONFIRMED', 'CANCEL_REQUESTED', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'RETURNING', 'RETURNED', 'FAILED', 'INCIDENT', 'INCIDENT_RESOLVED'];
+const SHIPPED: ShopOrder['status'][] = [
+  'CONFIRMED',
+  'CANCEL_REQUESTED',
+  'SHIPPING',
+  'DELIVERED',
+  'COMPLETED',
+  'RETURNING',
+  'RETURNED',
+  'FAILED',
+  'INCIDENT',
+  'INCIDENT_RESOLVED',
+];
 
 function Note({ tone, children }: { tone: 'info' | 'warn' | 'muted'; children: ReactNode }) {
-  const bg = { info: colors.primarySoft, warn: colors.warningSoft, muted: '#F3F4F6' }[tone];
+  const bg = { info: colors.primarySoft, warn: colors.warningSoft, muted: colors.neutralSoft }[
+    tone
+  ];
   return (
-    <View style={{ backgroundColor: bg, borderRadius: 8, padding: 10 }}>
-      <T color={tone === 'warn' ? '#92400E' : colors.text}>{children}</T>
+    <View style={{ backgroundColor: bg, borderRadius: radius.sm, padding: 10 }}>
+      <T color={tone === 'warn' ? colors.warning : colors.text}>{children}</T>
     </View>
   );
 }
@@ -307,8 +429,9 @@ function DeliveryNote({ so, cod }: { so: ShopOrder; cod: boolean }) {
       if (so.returnRequest) return null;
       return (
         <Note tone="info">
-          Đã giao lúc {formatDateTime(so.deliveredAt)}. Kiểm tra hàng rồi bấm "Đã nhận hàng"; hàng lỗi hoặc giao sai thì bấm "Trả hàng/Hoàn tiền" trước{' '}
-          {formatDateTime(so.completeBefore)} (lúc này đơn tự hoàn tất).
+          Đã giao lúc {formatDateTime(so.deliveredAt)}. Kiểm tra hàng rồi bấm "Đã nhận hàng"; hàng
+          lỗi hoặc giao sai thì bấm "Trả hàng/Hoàn tiền" trước {formatDateTime(so.completeBefore)}{' '}
+          (lúc này đơn tự hoàn tất).
         </Note>
       );
     case 'RETURNING':
@@ -322,11 +445,16 @@ function DeliveryNote({ so, cod }: { so: ShopOrder; cod: boolean }) {
         </Note>
       );
     case 'INCIDENT':
-      return <Note tone="warn">Đơn vị vận chuyển báo kiện hàng gặp sự cố. Sàn đang xác minh và sẽ báo bạn.</Note>;
+      return (
+        <Note tone="warn">
+          Đơn vị vận chuyển báo kiện hàng gặp sự cố. Sàn đang xác minh và sẽ báo bạn.
+        </Note>
+      );
     case 'INCIDENT_RESOLVED':
       return (
         <Note tone="muted">
-          Sàn đã xác nhận sự cố vận chuyển{so.incidentNote ? `: ${so.incidentNote}` : ''}.{cod ? ' Bạn không phải trả tiền.' : ' Bạn được hoàn đủ số tiền đã trả.'}
+          Sàn đã xác nhận sự cố vận chuyển{so.incidentNote ? `: ${so.incidentNote}` : ''}.
+          {cod ? ' Bạn không phải trả tiền.' : ' Bạn được hoàn đủ số tiền đã trả.'}
         </Note>
       );
     default:
@@ -334,12 +462,29 @@ function DeliveryNote({ so, cod }: { so: ShopOrder; cod: boolean }) {
   }
 }
 
-function ShopOrderCard({ order, so, paid, cod, onCancel, onReceived }: { order: Order; so: ShopOrder; paid: boolean; cod: boolean; onCancel: () => void; onReceived: () => void }) {
+function ShopOrderCard({
+  order,
+  so,
+  paid,
+  cod,
+  onCancel,
+  onReceived,
+}: {
+  order: Order;
+  so: ShopOrder;
+  paid: boolean;
+  cod: boolean;
+  onCancel: () => void;
+  onReceived: () => void;
+}) {
   const [showHistory, setShowHistory] = useState(false);
   return (
     <Section>
       <Row between>
-        <Pressable onPress={() => router.push(`/shop/${so.shop.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+        <Pressable
+          onPress={() => router.push(`/shop/${so.shop.id}`)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}
+        >
           <Img uri={so.shop.logoUrl} size={24} rounded />
           <T bold numberOfLines={1} style={{ flexShrink: 1 }}>
             {so.shop.name}
@@ -376,22 +521,34 @@ function ShopOrderCard({ order, so, paid, cod, onCancel, onReceived }: { order: 
           Hủy bởi {CANCEL_ACTOR[so.cancelledBy ?? 'SYSTEM']}: {so.cancelReason}
         </Note>
       ) : null}
-      {so.status === 'CANCEL_REQUESTED' ? <Note tone="warn">Đã gửi yêu cầu hủy ({so.cancelRequestReason}), chờ shop trả lời.</Note> : null}
+      {so.status === 'CANCEL_REQUESTED' ? (
+        <Note tone="warn">Đã gửi yêu cầu hủy ({so.cancelRequestReason}), chờ shop trả lời.</Note>
+      ) : null}
       {so.status === 'TO_CONFIRM' && so.confirmBefore ? (
         <Note tone="info">
-          Shop cần xác nhận trước {formatDateTime(so.confirmBefore)}, quá hạn đơn tự hủy{cod ? '.' : ' và hoàn tiền.'}
+          Shop cần xác nhận trước {formatDateTime(so.confirmBefore)}, quá hạn đơn tự hủy
+          {cod ? '.' : ' và hoàn tiền.'}
         </Note>
       ) : null}
       <DeliveryNote so={so} cod={cod} />
       {so.returnRequest ? (
         <Pressable
           onPress={() => router.push(`/account/returns/${so.returnRequest!.id}`)}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FAFAFA', borderRadius: 8, padding: 10 }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            backgroundColor: colors.subtle,
+            borderRadius: radius.sm,
+            padding: 10,
+          }}
         >
           <Ionicons name="return-down-back-outline" size={18} color={colors.primary} />
           <T style={{ flex: 1 }}>
             Yêu cầu trả hàng {so.returnRequest.code} ·{' '}
-            {so.returnRequest.decidedRefund !== null ? `hoàn ${formatMoney(so.returnRequest.decidedRefund)}` : `hoàn tối đa ${formatMoney(so.returnRequest.refundAmount)}`}
+            {so.returnRequest.decidedRefund !== null
+              ? `hoàn ${formatMoney(so.returnRequest.decidedRefund)}`
+              : `hoàn tối đa ${formatMoney(so.returnRequest.refundAmount)}`}
           </T>
           <ReturnStatusBadge status={so.returnRequest.status} />
         </Pressable>
@@ -421,20 +578,51 @@ function ShopOrderCard({ order, so, paid, cod, onCancel, onReceived }: { order: 
 
       <Row wrap gap={6}>
         {so.history && so.history.length > 0 ? (
-          <Button title={showHistory ? 'Ẩn lịch sử đơn' : 'Lịch sử đơn'} variant="ghost" small icon={showHistory ? 'chevron-up' : 'chevron-down'} onPress={() => setShowHistory((v) => !v)} />
+          <Button
+            title={showHistory ? 'Ẩn lịch sử đơn' : 'Lịch sử đơn'}
+            variant="ghost"
+            small
+            icon={showHistory ? 'chevron-up' : 'chevron-down'}
+            onPress={() => setShowHistory((v) => !v)}
+          />
         ) : null}
         <Button
           title="Chat với shop"
           variant="secondary"
           small
           icon="chatbubble-ellipses-outline"
-          onPress={() => router.push({ pathname: '/chat/shop/[shopId]', params: { shopId: so.shop.id, shopOrderId: so.id, code: so.code } })}
+          onPress={() =>
+            router.push({
+              pathname: '/chat/shop/[shopId]',
+              params: { shopId: so.shop.id, shopOrderId: so.id, code: so.code },
+            })
+          }
         />
-        {so.cancelAction ? <Button title={so.cancelAction === 'REQUEST' ? 'Yêu cầu hủy' : 'Hủy đơn của shop này'} variant="secondary" small onPress={onCancel} /> : null}
-        {so.canRequestReturn ? (
-          <Button title="Trả hàng/Hoàn tiền" variant="secondary" small onPress={() => router.push(`/account/orders/${order.id}/return/${so.id}`)} />
+        {so.cancelAction ? (
+          <Button
+            title={so.cancelAction === 'REQUEST' ? 'Yêu cầu hủy' : 'Hủy đơn của shop này'}
+            variant="secondary"
+            small
+            onPress={onCancel}
+          />
         ) : null}
-        {so.status === 'COMPLETED' ? <Button title="Đánh giá" variant="outline" small icon="star-outline" onPress={() => router.push('/account/reviews')} /> : null}
+        {so.canRequestReturn ? (
+          <Button
+            title="Trả hàng/Hoàn tiền"
+            variant="secondary"
+            small
+            onPress={() => router.push(`/account/orders/${order.id}/return/${so.id}`)}
+          />
+        ) : null}
+        {so.status === 'COMPLETED' ? (
+          <Button
+            title="Đánh giá"
+            variant="outline"
+            small
+            icon="star-outline"
+            onPress={() => router.push('/account/reviews')}
+          />
+        ) : null}
         {so.canConfirmReceived ? <Button title="Đã nhận hàng" small onPress={onReceived} /> : null}
       </Row>
 

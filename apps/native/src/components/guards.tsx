@@ -9,26 +9,35 @@ import { hasAnyPermission, useSession } from '@/lib/auth';
 import type { Permission } from '@/lib/types';
 import { Button, EmptyState, Loading } from './ui';
 
+/** Lời mời đăng nhập cho khách */
+function LoginPrompt() {
+  return (
+    <EmptyState
+      icon="person-circle-outline"
+      title="Bạn chưa đăng nhập"
+      description="Đăng nhập để dùng chức năng này."
+      action={<Button title="Đăng nhập" onPress={() => router.push('/login')} />}
+    />
+  );
+}
+
 /** Màn hình cần đăng nhập: chưa đăng nhập thì hiện lời mời đăng nhập */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const session = useSession();
   if (session.status === 'loading') return <Loading />;
-  if (session.status === 'guest') {
-    return (
-      <EmptyState
-        icon="person-circle-outline"
-        title="Bạn chưa đăng nhập"
-        description="Đăng nhập để dùng chức năng này."
-        action={<Button title="Đăng nhập" onPress={() => router.push('/login')} />}
-      />
-    );
-  }
+  if (session.status === 'guest') return <LoginPrompt />;
   return <>{children}</>;
 }
 
-/** Kênh người bán: chỉ khi shop đang hoạt động hoặc bị đình chỉ (vẫn vào sửa hàng được, quyết định P2) */
+/**
+ * Kênh người bán: chỉ khi shop đang hoạt động hoặc bị đình chỉ (vẫn vào sửa hàng được, quyết định P2).
+ * Khách chưa đăng nhập thì mời đăng nhập (truy vấn shop chỉ chạy khi đã đăng nhập).
+ */
 export function RequireActiveShop({ children }: { children: ReactNode }) {
+  const session = useSession();
   const shop = useMyShop();
+  if (session.status === 'loading') return <Loading />;
+  if (session.status === 'guest') return <LoginPrompt />;
   if (shop.isPending) return <Loading />;
   const status = shop.data?.status;
   if (status !== 'ACTIVE' && status !== 'SUSPENDED') {
@@ -55,7 +64,9 @@ export function RequirePermission({ any, children }: { any?: Permission[]; child
       <EmptyState
         icon="lock-closed-outline"
         title="Bạn không có quyền xem mục này"
-        action={<Button title="Về trang chủ" variant="outline" onPress={() => router.replace('/')} />}
+        action={
+          <Button title="Về trang chủ" variant="outline" onPress={() => router.replace('/')} />
+        }
       />
     );
   }

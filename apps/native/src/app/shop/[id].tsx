@@ -19,12 +19,18 @@ import {
 } from '@/components/ui';
 import { BrowseToolbar, type BrowseFilter } from '@/features/shopping/browse';
 import { BROWSE_SORTS, formatRating, useProductList } from '@/features/shopping/catalog';
-import { ReportButton, ReviewsSection, ShopVouchers, useRequireLogin, useShopFollow } from '@/features/shopping/engagement';
+import {
+  ReportButton,
+  ReviewsSection,
+  ShopVouchers,
+  useRequireLogin,
+  useShopFollow,
+} from '@/features/shopping/engagement';
 import { ProductGrid } from '@/features/shopping/product-card';
 import { API, api, ApiError } from '@/lib/api';
 import type { PublicShop } from '@/lib/catalog-types';
 import { formatNumber } from '@/lib/format';
-import { colors, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
 export default function ShopScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -35,7 +41,13 @@ export default function ShopScreen() {
   if (shop.isPending) return <Loading />;
   if (shop.isError) {
     if (shop.error instanceof ApiError && shop.error.status === 404) {
-      return <EmptyState icon="storefront-outline" title="Không tìm thấy shop" description="Shop này không tồn tại." />;
+      return (
+        <EmptyState
+          icon="storefront-outline"
+          title="Không tìm thấy shop"
+          description="Shop này không tồn tại."
+        />
+      );
     }
     return <ErrorState error={shop.error} onRetry={() => void shop.refetch()} />;
   }
@@ -50,21 +62,19 @@ function ShopHeader({ shop }: { shop: PublicShop }) {
       <Row gap={space.md}>
         <Avatar name={shop.name} uri={shop.logoUrl} size={60} />
         <View style={{ flex: 1, gap: 2 }}>
-          <T variant="subtitle" color="#fff" numberOfLines={1}>
+          <T variant="subtitle" color={colors.onPrimary} numberOfLines={1}>
             {shop.name}
           </T>
           {shop.suspended ? <Badge label="Tạm ngừng bán" tone="warning" /> : null}
           {shop.provinceName ? (
-            <T variant="caption" color="#fff">
+            <T variant="caption" color={colors.onPrimary}>
               Gửi hàng từ {shop.provinceName}
             </T>
           ) : null}
         </View>
       </Row>
       <Row between>
-        {!shop.suspended ? (
-          <Stat label="Sản phẩm" value={formatNumber(shop.productCount)} />
-        ) : null}
+        {!shop.suspended ? <Stat label="Sản phẩm" value={formatNumber(shop.productCount)} /> : null}
         <Stat
           label="Đánh giá"
           value={
@@ -82,15 +92,24 @@ function ShopHeader({ shop }: { shop: PublicShop }) {
           variant="secondary"
           icon="chatbubble-ellipses-outline"
           title="Chat"
-          onPress={() => check() && router.push({ pathname: '/chat/shop/[shopId]', params: { shopId: shop.id } })}
+          onPress={() =>
+            check() && router.push({ pathname: '/chat/shop/[shopId]', params: { shopId: shop.id } })
+          }
         />
         <View style={{ flex: 1 }} />
-        <View style={{ backgroundColor: '#fff', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 }}>
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderRadius: radius.sm,
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+          }}
+        >
           <ReportButton targetType="SHOP" targetId={shop.id} shopId={shop.id} />
         </View>
       </Row>
       {shop.description ? (
-        <T variant="caption" color="#fff" numberOfLines={3}>
+        <T variant="caption" color={colors.onPrimary} numberOfLines={3}>
           {shop.description}
         </T>
       ) : null}
@@ -101,10 +120,10 @@ function ShopHeader({ shop }: { shop: PublicShop }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ alignItems: 'center' }}>
-      <T bold color="#fff">
+      <T bold color={colors.onPrimary}>
         {value}
       </T>
-      <T variant="caption" color="#fff">
+      <T variant="caption" color={colors.onPrimary}>
         {label}
       </T>
     </View>
@@ -137,7 +156,11 @@ function ShopView({ shop, onRefresh }: { shop: PublicShop; onRefresh: () => void
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'products', label: 'Sản phẩm', count: shop.suspended ? undefined : shop.productCount },
+          {
+            value: 'products',
+            label: 'Sản phẩm',
+            count: shop.suspended ? undefined : shop.productCount,
+          },
           { value: 'reviews', label: 'Đánh giá', count: shop.ratingCount || undefined },
         ]}
       />
@@ -192,7 +215,11 @@ function ShopView({ shop, onRefresh }: { shop: PublicShop; onRefresh: () => void
             ) : list.isError ? (
               <ErrorState error={list.error} onRetry={() => void list.refetch()} />
             ) : (
-              <EmptyState icon="cube-outline" title="Chưa có sản phẩm" description="Shop chưa có sản phẩm nào hợp bộ lọc." />
+              <EmptyState
+                icon="cube-outline"
+                title="Chưa có sản phẩm"
+                description="Shop chưa có sản phẩm nào hợp bộ lọc."
+              />
             )
           }
         />

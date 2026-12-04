@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Ionicons, SectionTitle, T, type IconName } from '@/components/ui';
 import type { CategoryNode } from '@/lib/catalog-types';
-import { colors, radius, shadow, space } from '@/theme';
+import { blackAlpha, colors, radius, shadow, space } from '@/theme';
 import { categoryIcon } from './category-icon';
 import { CATEGORY_ART, CATEGORY_SHORT_NAME, HERO_BANNERS, HERO_RATIO } from './home-art';
 
@@ -65,8 +65,8 @@ export function HeroCarousel() {
             style={{
               width: i === index ? 16 : 6,
               height: 6,
-              borderRadius: 3,
-              backgroundColor: i === index ? colors.primary : 'rgba(31,41,55,0.25)',
+              borderRadius: radius.round,
+              backgroundColor: i === index ? colors.primary : blackAlpha(0.25),
             }}
           />
         ))}
@@ -98,7 +98,14 @@ export function ServicePromises() {
       {PROMISES.map((p) => (
         <View
           key={p.title}
-          style={{ width: '50%', flexDirection: 'row', alignItems: 'center', gap: 10, padding: space.sm, paddingLeft: space.md }}
+          style={{
+            width: '50%',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            padding: space.sm,
+            paddingLeft: space.md,
+          }}
         >
           <Ionicons name={p.icon} size={26} color={colors.primary} />
           <View style={{ flex: 1 }}>
@@ -138,7 +145,11 @@ export function CategoryShowcase({ tree }: { tree: CategoryNode[] }) {
     <View style={{ gap: space.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <SectionTitle title="Mua theo danh mục" />
-        <Pressable onPress={() => router.push('/categories')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable
+          onPress={() => router.push('/categories')}
+          hitSlop={8}
+          style={{ flexDirection: 'row', alignItems: 'center' }}
+        >
           <T variant="caption" color={colors.primary}>
             Tất cả
           </T>
@@ -165,10 +176,21 @@ export function CategoryShowcase({ tree }: { tree: CategoryNode[] }) {
               pressed && { transform: [{ scale: 0.96 }] },
             ]}
           >
-            <View style={{ width: tile - 20, height: (tile - 20) * 0.8, alignItems: 'center', justifyContent: 'center' }}>
+            <View
+              style={{
+                width: tile - 20,
+                height: (tile - 20) * 0.8,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               <CategoryArt category={c} size={tile - 20} />
             </View>
-            <T center numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: colors.heading }}>
+            <T
+              center
+              numberOfLines={1}
+              style={{ fontSize: 12, fontWeight: '600', color: colors.heading }}
+            >
               {categoryShortName(c)}
             </T>
           </Pressable>

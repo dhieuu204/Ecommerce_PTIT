@@ -128,7 +128,7 @@ export interface LikedProduct extends ProductCardData {
 
 /**
  * Giới hạn đánh giá để giao diện báo trước (backend vẫn tự kiểm). Số ảnh và cỡ ảnh lấy từ cấu hình của
- * marketplace-service khi mở web (hooks/use-public-config.ts).
+ * marketplace-service khi mở app (hooks/use-public-config.ts).
  */
 export const REVIEW_LIMITS = {
   maxImages: 5,

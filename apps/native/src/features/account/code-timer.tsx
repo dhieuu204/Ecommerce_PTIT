@@ -24,7 +24,13 @@ export function useCodeClock(purpose: 'verify' | 'reset', email: string) {
 }
 
 /** Đếm ngược gửi lại mã và thời hạn mã (giống CodeTimers bản web) */
-export function CodeTimers({ sentAt, onResend }: { sentAt: number | null; onResend: () => Promise<void> }) {
+export function CodeTimers({
+  sentAt,
+  onResend,
+}: {
+  sentAt: number | null;
+  onResend: () => Promise<void>;
+}) {
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -38,7 +44,9 @@ export function CodeTimers({ sentAt, onResend }: { sentAt: number | null; onRese
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
       {ttlLeft !== null ? (
-        <T variant="caption">{ttlLeft > 0 ? `Mã hết hạn sau ${mmss(ttlLeft)}` : 'Mã đã hết hạn, bạn gửi lại mã mới.'}</T>
+        <T variant="caption">
+          {ttlLeft > 0 ? `Mã hết hạn sau ${mmss(ttlLeft)}` : 'Mã đã hết hạn, bạn gửi lại mã mới.'}
+        </T>
       ) : null}
       <Button
         variant="ghost"

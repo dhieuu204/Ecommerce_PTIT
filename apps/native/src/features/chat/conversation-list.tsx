@@ -1,6 +1,16 @@
 import { router } from 'expo-router';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
-import { Avatar, CountBadge, Divider, EmptyState, ErrorState, Img, Loading, Row, T } from '@/components/ui';
+import {
+  Avatar,
+  CountBadge,
+  Divider,
+  EmptyState,
+  ErrorState,
+  Img,
+  Loading,
+  Row,
+  T,
+} from '@/components/ui';
 import type { ChatRole } from '@/lib/chat-types';
 import { colors } from '@/theme';
 import { useConversations } from './hooks';
@@ -17,14 +27,20 @@ export function ConversationList({ role }: { role: ChatRole }) {
   const items = list.data.pages.flatMap((p) => p.items);
   return (
     <FlatList
-      style={{ flex: 1, backgroundColor: '#fff' }}
+      style={{ flex: 1, backgroundColor: colors.card }}
       data={items}
       keyExtractor={(c) => c.id}
       ItemSeparatorComponent={() => <Divider style={{ marginLeft: 68 }} />}
       onEndReached={() => {
         if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
       }}
-      refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} colors={[colors.primary]} />}
+      refreshControl={
+        <RefreshControl
+          refreshing={list.isRefetching}
+          onRefresh={() => void list.refetch()}
+          colors={[colors.primary]}
+        />
+      }
       ListEmptyComponent={
         <EmptyState
           icon="chatbubbles-outline"
@@ -42,10 +58,17 @@ export function ConversationList({ role }: { role: ChatRole }) {
         return (
           <Pressable
             onPress={() => router.push(`${basePath}/${c.id}` as never)}
-            style={({ pressed }) => [{ flexDirection: 'row', gap: 12, padding: 12, alignItems: 'center' }, pressed && { backgroundColor: '#F9FAFB' }]}
+            style={({ pressed }) => [
+              { flexDirection: 'row', gap: 12, padding: 12, alignItems: 'center' },
+              pressed && { backgroundColor: colors.subtle },
+            ]}
           >
             {role === 'BUYER' ? (
-              c.shop.logoUrl ? <Img uri={c.shop.logoUrl} size={44} rounded /> : <Avatar name={c.shop.name} size={44} />
+              c.shop.logoUrl ? (
+                <Img uri={c.shop.logoUrl} size={44} rounded />
+              ) : (
+                <Avatar name={c.shop.name} size={44} />
+              )
             ) : (
               <Avatar name={c.buyer.name} size={44} />
             )}
@@ -57,7 +80,12 @@ export function ConversationList({ role }: { role: ChatRole }) {
                 <T variant="caption">{chatTime(c.lastMessageAt)}</T>
               </Row>
               <Row between>
-                <T variant="caption" color={c.unread ? colors.text : undefined} numberOfLines={1} style={{ flex: 1 }}>
+                <T
+                  variant="caption"
+                  color={c.unread ? colors.text : undefined}
+                  numberOfLines={1}
+                  style={{ flex: 1 }}
+                >
                   {c.lastMessagePreview ?? 'Chưa có tin nhắn'}
                 </T>
                 <CountBadge count={c.unread} />

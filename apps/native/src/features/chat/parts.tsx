@@ -10,7 +10,7 @@ import type { ChatMessage, ChatRole, OrderCard, ProductCard } from '@/lib/chat-t
 import { SERVER_URL } from '@/lib/config';
 import { formatMoney } from '@/lib/format';
 import type { ShopOrderStatus } from '@/lib/order-types';
-import { colors } from '@/theme';
+import { blackAlpha, colors, radius } from '@/theme';
 
 /** Ảnh chat trong bucket riêng tư: tải kèm vé đăng nhập, bấm để xem lớn */
 export function ChatImage({ imageKey, localUri }: { imageKey?: string | null; localUri?: string }) {
@@ -26,7 +26,16 @@ export function ChatImage({ imageKey, localUri }: { imageKey?: string | null; lo
       };
   if (failed) {
     return (
-      <View style={{ width: 180, height: 180, borderRadius: 12, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: 180,
+          height: 180,
+          borderRadius: radius.lg,
+          backgroundColor: colors.neutralSoft,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         <Ionicons name="image-outline" size={28} color={colors.faint} />
         <T variant="caption">Không tải được ảnh</T>
       </View>
@@ -35,10 +44,23 @@ export function ChatImage({ imageKey, localUri }: { imageKey?: string | null; lo
   return (
     <>
       <Pressable onPress={() => setBig(true)}>
-        <Image source={source} onError={() => setFailed(true)} contentFit="cover" style={{ width: 180, height: 180, borderRadius: 12, backgroundColor: '#F3F4F6' }} />
+        <Image
+          source={source}
+          onError={() => setFailed(true)}
+          contentFit="cover"
+          style={{
+            width: 180,
+            height: 180,
+            borderRadius: radius.lg,
+            backgroundColor: colors.neutralSoft,
+          }}
+        />
       </Pressable>
       <Modal visible={big} transparent animationType="fade" onRequestClose={() => setBig(false)}>
-        <Pressable onPress={() => setBig(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center' }}>
+        <Pressable
+          onPress={() => setBig(false)}
+          style={{ flex: 1, backgroundColor: blackAlpha(0.9), justifyContent: 'center' }}
+        >
           <Image source={source} contentFit="contain" style={{ width: '100%', height: '80%' }} />
         </Pressable>
       </Modal>
@@ -46,14 +68,44 @@ export function ChatImage({ imageKey, localUri }: { imageKey?: string | null; lo
   );
 }
 
-function CardShell({ image, icon, onPress, children }: { image: string | null; icon: 'cube-outline' | 'receipt-outline'; onPress: () => void; children: React.ReactNode }) {
+function CardShell({
+  image,
+  icon,
+  onPress,
+  children,
+}: {
+  image: string | null;
+  icon: 'cube-outline' | 'receipt-outline';
+  onPress: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <Pressable
       onPress={onPress}
-      style={{ flexDirection: 'row', gap: 8, width: 240, padding: 8, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border }}
+      style={{
+        flexDirection: 'row',
+        gap: 8,
+        width: 240,
+        padding: 8,
+        borderRadius: radius.lg,
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+      }}
     >
-      {image ? <Img uri={image} size={56} style={{ borderRadius: 6 }} /> : (
-        <View style={{ width: 56, height: 56, borderRadius: 6, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}>
+      {image ? (
+        <Img uri={image} size={56} style={{ borderRadius: radius.sm }} />
+      ) : (
+        <View
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: radius.sm,
+            backgroundColor: colors.neutralSoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <Ionicons name={icon} size={22} color={colors.faint} />
         </View>
       )}
@@ -68,17 +120,26 @@ export function ProductCardView({ card }: { card: ProductCard }) {
       ? formatMoney(card.minPrice)
       : `${formatMoney(card.minPrice)} – ${formatMoney(card.maxPrice)}`;
   return (
-    <CardShell image={card.image} icon="cube-outline" onPress={() => router.push(`/product/${card.productId}`)}>
+    <CardShell
+      image={card.image}
+      icon="cube-outline"
+      onPress={() => router.push(`/product/${card.productId}`)}
+    >
       <T numberOfLines={2}>{card.name}</T>
-      <T color={colors.primary} bold>{price}</T>
-      <T variant="caption" numberOfLines={1}>{card.shopName}</T>
+      <T color={colors.primary} bold>
+        {price}
+      </T>
+      <T variant="caption" numberOfLines={1}>
+        {card.shopName}
+      </T>
     </CardShell>
   );
 }
 
 /** Thẻ đơn: người mua mở đơn của mình, shop mở đơn trong Kênh người bán */
 export function OrderCardView({ card, role }: { card: OrderCard; role: ChatRole }) {
-  const to = role === 'BUYER' ? `/account/orders/${card.orderId}` : `/seller/orders/${card.shopOrderId}`;
+  const to =
+    role === 'BUYER' ? `/account/orders/${card.orderId}` : `/seller/orders/${card.shopOrderId}`;
   return (
     <CardShell image={card.image} icon="receipt-outline" onPress={() => router.push(to as never)}>
       <T bold>Đơn {card.code}</T>
@@ -112,13 +173,13 @@ export function MessageBody({
         maxWidth: '100%',
         paddingHorizontal: 12,
         paddingVertical: 8,
-        borderRadius: 16,
-        backgroundColor: mine ? colors.primary : '#fff',
+        borderRadius: radius.lg,
+        backgroundColor: mine ? colors.primary : colors.card,
         borderBottomRightRadius: mine ? 4 : 16,
         borderBottomLeftRadius: mine ? 16 : 4,
       }}
     >
-      <T color={mine ? '#fff' : colors.text}>{m.text}</T>
+      <T color={mine ? colors.onPrimary : colors.text}>{m.text}</T>
     </View>
   );
 }

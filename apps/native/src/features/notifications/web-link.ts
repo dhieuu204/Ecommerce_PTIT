@@ -4,7 +4,10 @@
  */
 const RULES: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   // Khu mua hàng
-  [/^\/tai-khoan\/don-mua\/([^/]+)\/tra-hang\/([^/]+)$/, (m) => `/account/orders/${m[1]}/return/${m[2]}`],
+  [
+    /^\/tai-khoan\/don-mua\/([^/]+)\/tra-hang\/([^/]+)$/,
+    (m) => `/account/orders/${m[1]}/return/${m[2]}`,
+  ],
   [/^\/tai-khoan\/don-mua\/([^/]+)$/, (m) => `/account/orders/${m[1]}`],
   [/^\/tai-khoan\/don-mua$/, () => '/account/orders'],
   [/^\/tai-khoan\/tra-hang\/([^/]+)$/, (m) => `/account/returns/${m[1]}`],
@@ -62,7 +65,11 @@ const RULES: Array<[RegExp, (m: RegExpExecArray) => string]> = [
 
 export function webLinkToRoute(link: string | null | undefined): string | null {
   if (!link) return null;
-  const path = link.replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0]!.replace(/\/+$/, '') || '/';
+  const path =
+    link
+      .replace(/^https?:\/\/[^/]+/, '')
+      .split(/[?#]/)[0]!
+      .replace(/\/+$/, '') || '/';
   if (path === '/') return '/';
   for (const [re, to] of RULES) {
     const m = re.exec(path);

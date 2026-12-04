@@ -361,7 +361,7 @@ function DisputeDialog({
         value={statement}
         onChange={setStatement}
         min={20}
-        placeholder="Ví dụ: áo rách ngay khi mở hộp, tôi có ảnh lúc mở hộp..."
+        placeholder="Ví dụ: màn hình bị sọc ngay khi mở hộp, tôi có ảnh lúc mở hộp..."
       />
       <ReturnImagePicker value={images} onChange={setImages} />
     </ConfirmDialog>

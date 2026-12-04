@@ -4,7 +4,12 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Chip, EmptyState, ErrorState, Loading } from '@/components/ui';
 import { BrowseToolbar, type BrowseFilter } from '@/features/shopping/browse';
-import { BROWSE_SORTS, findCategory, useCategories, useProductList } from '@/features/shopping/catalog';
+import {
+  BROWSE_SORTS,
+  findCategory,
+  useCategories,
+  useProductList,
+} from '@/features/shopping/catalog';
 import { ProductGrid } from '@/features/shopping/product-card';
 import type { ProductSort } from '@/lib/catalog-types';
 import { space } from '@/theme';
@@ -27,7 +32,8 @@ export default function CategoryScreen() {
   );
 
   if (categories.isPending) return <Loading />;
-  if (categories.isError) return <ErrorState error={categories.error} onRetry={() => void categories.refetch()} />;
+  if (categories.isError)
+    return <ErrorState error={categories.error} onRetry={() => void categories.refetch()} />;
   if (!found || !current) {
     return (
       <EmptyState
@@ -43,10 +49,19 @@ export default function CategoryScreen() {
   const header = (
     <View style={{ gap: space.sm, padding: space.md }}>
       {(parent.children?.length ?? 0) > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6 }}
+        >
           <Chip label={`Tất cả ${parent.name}`} active={!child} onPress={() => go(parent.slug)} />
           {parent.children!.map((c) => (
-            <Chip key={c.id} label={c.name} active={child?.id === c.id} onPress={() => go(c.slug)} />
+            <Chip
+              key={c.id}
+              label={c.name}
+              active={child?.id === c.id}
+              onPress={() => go(c.slug)}
+            />
           ))}
         </ScrollView>
       ) : null}
@@ -80,7 +95,9 @@ export default function CategoryScreen() {
                 icon="cube-outline"
                 title="Chưa có sản phẩm"
                 description={
-                  filter.minPrice !== undefined || filter.maxPrice !== undefined || filter.minRating !== undefined
+                  filter.minPrice !== undefined ||
+                  filter.maxPrice !== undefined ||
+                  filter.minRating !== undefined
                     ? 'Không có sản phẩm hợp bộ lọc đang chọn. Bạn thử bỏ bớt bộ lọc nhé.'
                     : 'Danh mục này chưa có sản phẩm nào đang bán.'
                 }

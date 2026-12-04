@@ -21,6 +21,7 @@ import {
   Sheet,
   T,
 } from '@/components/ui';
+import { FOLLOWED_KEY, LIKED_KEY, MY_REPORTS_KEY } from '@/features/account/keys';
 import { useMyShop } from '@/hooks/use-my-shop';
 import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser, useSession } from '@/lib/auth';
@@ -35,7 +36,7 @@ import { formatDate, formatMoney, formatNumber } from '@/lib/format';
 import { useReasons } from '@/hooks/use-reasons';
 import type { ReportTarget } from '@/lib/moderation-types';
 import { colors, radius, space } from '@/theme';
-import { formatRating } from './catalog';
+import { formatRating, PRODUCT_KEY, productKey } from './catalog';
 
 /** Chưa đăng nhập thì sang màn đăng nhập; trả true khi đã đăng nhập */
 export function useRequireLogin() {
@@ -53,11 +54,6 @@ export function useRequireLogin() {
   };
 }
 
-/** Làm mới các danh sách "của tôi" (agent tài khoản đặt khóa riêng) có chứa chữ này trong khóa */
-function invalidateMine(qc: ReturnType<typeof useQueryClient>, word: string) {
-  void qc.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes(word) });
-}
-
 /** Sao: ★★★★☆ */
 export function Stars({ value, size = 14 }: { value: number; size?: number }) {
   return (
@@ -67,7 +63,7 @@ export function Stars({ value, size = 14 }: { value: number; size?: number }) {
           key={i}
           name={value >= i ? 'star' : value >= i - 0.5 ? 'star-half' : 'star-outline'}
           size={size}
-          color="#F59E0B"
+          color={colors.star}
         />
       ))}
     </Row>
@@ -76,28 +72,28 @@ export function Stars({ value, size = 14 }: { value: number; size?: number }) {
 
 // ----- Thả tim -----
 
-/** Nút Yêu thích của trang sản phẩm. Trạng thái của người xem tải lại khi biết đã đăng nhập. */
+/**
+ * Nút Yêu thích của trang sản phẩm. `product` tải theo người xem (productKey có mã người dùng) nên `liked` đã
+ * đúng người; bấm xong thì ghi trạng thái mới vào mọi bản chi tiết sản phẩm này trong cache.
+ */
 export function LikeButton({ product }: { product: ProductDetail }) {
   const { userId, check } = useRequireLogin();
   const qc = useQueryClient();
-  const key = ['shopping', 'product-like', product.id, userId];
-  const viewer = useQuery({
-    queryKey: key,
-    queryFn: () => api<ProductDetail>(`${API.market}/products/${product.id}`),
-    enabled: !!userId,
-    staleTime: 0,
-  });
-  const state: LikeState = viewer.data
-    ? { liked: viewer.data.liked, likeCount: viewer.data.likeCount }
-    : { liked: userId ? product.liked : false, likeCount: product.likeCount };
+  const state: LikeState = { liked: userId ? product.liked : false, likeCount: product.likeCount };
   const toggle = useMutation({
     mutationFn: (like: boolean) =>
       api<LikeState>(`${API.market}/products/${product.id}/like`, {
         method: like ? 'PUT' : 'DELETE',
       }),
     onSuccess: (next) => {
-      qc.setQueryData<ProductDetail>(key, (old) => (old ? { ...old, ...next } : old));
-      invalidateMine(qc, 'liked');
+      // Số lượt thích đúng cho mọi bản nhớ của sản phẩm; "đã thích" chỉ ghi vào bản của người đang đăng nhập
+      qc.setQueriesData<ProductDetail>({ queryKey: [...PRODUCT_KEY, product.id] }, (old) =>
+        old ? { ...old, likeCount: next.likeCount } : old,
+      );
+      qc.setQueryData<ProductDetail>(productKey(product.id, userId), (old) =>
+        old ? { ...old, ...next } : old,
+      );
+      void qc.invalidateQueries({ queryKey: LIKED_KEY });
       notify(next.liked ? 'Đã thêm vào Sản phẩm yêu thích.' : 'Đã bỏ khỏi yêu thích.');
     },
     onError: (e) => notify(e.message),
@@ -112,7 +108,7 @@ export function LikeButton({ product }: { product: ProductDetail }) {
         gap: 4,
         borderWidth: 1,
         borderColor: state.liked ? colors.primary : colors.border,
-        backgroundColor: state.liked ? colors.primarySoft : '#fff',
+        backgroundColor: state.liked ? colors.primarySoft : colors.card,
         borderRadius: radius.md,
         paddingHorizontal: 10,
         paddingVertical: 6,
@@ -159,7 +155,7 @@ export function useShopFollow(shop: PublicShop) {
       }),
     onSuccess: (next) => {
       qc.setQueryData<PublicShop>(key, (old) => (old ? { ...old, ...next } : old));
-      invalidateMine(qc, 'followed');
+      void qc.invalidateQueries({ queryKey: FOLLOWED_KEY });
       notify(next.following ? `Đã theo dõi ${shop.name}.` : 'Đã bỏ theo dõi shop.');
     },
     onError: (e) => notify(e.message),
@@ -233,8 +229,16 @@ export function ReviewsSection({ source, id }: { source: 'product' | 'shop'; id:
               <T variant="caption">{formatNumber(summary.ratingCount)} đánh giá</T>
             </View>
           </Row>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-            <Chip label="Tất cả" active={!filter.rating && !filter.withImages} onPress={() => choose({})} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 6 }}
+          >
+            <Chip
+              label="Tất cả"
+              active={!filter.rating && !filter.withImages}
+              onPress={() => choose({})}
+            />
             {[5, 4, 3, 2, 1].map((s) => (
               <Chip
                 key={s}
@@ -273,7 +277,9 @@ export function ReviewsSection({ source, id }: { source: 'product' | 'shop'; id:
 
 function ReviewItem({ review: r, showProduct }: { review: PublicReview; showProduct: boolean }) {
   return (
-    <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.sm }}>
+    <View
+      style={{ gap: 4, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.sm }}
+    >
       <Row between>
         <T bold>{r.buyerName}</T>
         <T variant="caption">
@@ -294,7 +300,11 @@ function ReviewItem({ review: r, showProduct }: { review: PublicReview; showProd
       ) : null}
       {r.content ? <T>{r.content}</T> : null}
       {r.images.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6 }}
+        >
           {r.images.map((u) => (
             <Img key={u} uri={u} size={72} />
           ))}
@@ -331,7 +341,11 @@ export function ShopVouchers({ shopId }: { shopId: string }) {
   return (
     <View style={{ gap: 6 }}>
       <T variant="label">Voucher của shop</T>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: space.sm }}
+      >
         {items.map((v) => (
           <View
             key={v.id}
@@ -351,7 +365,9 @@ export function ShopVouchers({ shopId }: { shopId: string }) {
               <T bold color={colors.primary}>
                 {voucherDiscountText(v)}
               </T>
-              <T variant="caption">Đơn từ {formatMoney(v.minOrder)} · HSD {formatDate(v.endAt)}</T>
+              <T variant="caption">
+                Đơn từ {formatMoney(v.minOrder)} · HSD {formatDate(v.endAt)}
+              </T>
             </View>
             <Button
               small
@@ -455,7 +471,7 @@ function ReportSheet({
         idempotencyKey: keyRef.current,
         body: { targetType, targetId, reason, note: note.trim(), images: [] },
       });
-      invalidateMine(qc, 'report');
+      void qc.invalidateQueries({ queryKey: MY_REPORTS_KEY });
       setDone(true);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'ALREADY_REPORTED') {
@@ -504,15 +520,20 @@ function ReportSheet({
     >
       {done ? (
         <T>
-          Cảm ơn bạn. Bộ phận kiểm duyệt của sàn sẽ xem xét và xử lý. Bạn theo dõi kết quả ở trang Báo cáo vi
-          phạm của tôi.
+          Cảm ơn bạn. Bộ phận kiểm duyệt của sàn sẽ xem xét và xử lý. Bạn theo dõi kết quả ở trang
+          Báo cáo vi phạm của tôi.
         </T>
       ) : (
         <View style={{ gap: space.md }}>
           <View style={{ gap: 6 }}>
             {reasons.isPending ? <Loading full={false} /> : null}
             {reasons.isError ? (
-              <Button title="Tải lại danh sách lý do" variant="outline" small onPress={() => void reasons.refetch()} />
+              <Button
+                title="Tải lại danh sách lý do"
+                variant="outline"
+                small
+                onPress={() => void reasons.refetch()}
+              />
             ) : null}
             {reasons.items.map((r) => (
               <Pressable
@@ -521,7 +542,7 @@ function ReportSheet({
                 style={{
                   borderWidth: 1,
                   borderColor: reason === r.code ? colors.primary : colors.border,
-                  backgroundColor: reason === r.code ? colors.primarySoft : '#fff',
+                  backgroundColor: reason === r.code ? colors.primarySoft : colors.card,
                   borderRadius: radius.md,
                   padding: space.sm,
                 }}

@@ -3,7 +3,19 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { RequireAuth } from '@/components/guards';
-import { Badge, Button, Chip, Field, InfoRow, notify, QueryView, Row, Screen, Section, T } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Chip,
+  Field,
+  InfoRow,
+  notify,
+  QueryView,
+  Row,
+  Screen,
+  Section,
+  T,
+} from '@/components/ui';
 import { apiFieldErrors, PHONE_PATTERN } from '@/features/account/form';
 import { PROFILE_KEY, useProfile } from '@/features/account/profile';
 import { API, api, refreshSession } from '@/lib/api';
@@ -42,14 +54,19 @@ function ProfileForm({ p }: { p: Profile }) {
   useEffect(() => setErrors({}), [p]);
 
   const dirty =
-    fullName !== p.fullName || phone !== (p.phone ?? '') || birthday !== (p.birthday ?? '') || gender !== (p.gender ?? '');
+    fullName !== p.fullName ||
+    phone !== (p.phone ?? '') ||
+    birthday !== (p.birthday ?? '') ||
+    gender !== (p.gender ?? '');
 
   const save = async () => {
     const e: Record<string, string> = {};
     if (!fullName.trim()) e.fullName = 'Vui lòng nhập họ tên.';
     else if (fullName.trim().length > 100) e.fullName = 'Họ tên tối đa 100 ký tự.';
-    if (phone.trim() && !PHONE_PATTERN.test(phone.trim())) e.phone = 'Số điện thoại gồm số 0 và 9 chữ số.';
-    if (birthday && !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) e.birthday = 'Nhập theo dạng YYYY-MM-DD, ví dụ 2000-05-20.';
+    if (phone.trim() && !PHONE_PATTERN.test(phone.trim()))
+      e.phone = 'Số điện thoại gồm số 0 và 9 chữ số.';
+    if (birthday && !/^\d{4}-\d{2}-\d{2}$/.test(birthday))
+      e.birthday = 'Nhập theo dạng YYYY-MM-DD, ví dụ 2000-05-20.';
     else if (birthday && birthday > todayVN()) e.birthday = 'Ngày sinh không được ở tương lai.';
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -79,14 +96,38 @@ function ProfileForm({ p }: { p: Profile }) {
     <Screen>
       <Section>
         <Field label="Họ tên" value={fullName} onChangeText={setFullName} error={errors.fullName} />
-        <Field label="Email" value={p.email} editable={false} hint="Email dùng để đăng nhập, không đổi được." />
-        <Field label="Số điện thoại" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="Ví dụ: 0912345678" error={errors.phone} />
-        <Field label="Ngày sinh" value={birthday} onChangeText={setBirthday} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" error={errors.birthday} />
+        <Field
+          label="Email"
+          value={p.email}
+          editable={false}
+          hint="Email dùng để đăng nhập, không đổi được."
+        />
+        <Field
+          label="Số điện thoại"
+          value={phone}
+          onChangeText={setPhone}
+          keyboardType="phone-pad"
+          placeholder="Ví dụ: 0912345678"
+          error={errors.phone}
+        />
+        <Field
+          label="Ngày sinh"
+          value={birthday}
+          onChangeText={setBirthday}
+          placeholder="YYYY-MM-DD"
+          keyboardType="numbers-and-punctuation"
+          error={errors.birthday}
+        />
         <View style={{ gap: 4 }}>
           <T variant="label">Giới tính</T>
           <Row>
             {GENDERS.map((g) => (
-              <Chip key={g.value} label={g.label} active={gender === g.value} onPress={() => setGender(gender === g.value ? '' : g.value)} />
+              <Chip
+                key={g.value}
+                label={g.label}
+                active={gender === g.value}
+                onPress={() => setGender(gender === g.value ? '' : g.value)}
+              />
             ))}
           </Row>
         </View>
@@ -94,7 +135,10 @@ function ProfileForm({ p }: { p: Profile }) {
         <Button title="Lưu thay đổi" loading={saving} disabled={!dirty} onPress={save} />
       </Section>
       <Section title="Tài khoản">
-        <InfoRow label="Đăng nhập bằng" value={p.hasPassword ? 'Email + mật khẩu' : 'Chưa đặt mật khẩu'} />
+        <InfoRow
+          label="Đăng nhập bằng"
+          value={p.hasPassword ? 'Email + mật khẩu' : 'Chưa đặt mật khẩu'}
+        />
         {p.hasGoogle ? (
           <Row between>
             <T muted>Liên kết</T>

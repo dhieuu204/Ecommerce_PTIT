@@ -1,6 +1,6 @@
 /**
  * Giới hạn của form sản phẩm và voucher để báo lỗi ngay (backend vẫn tự kiểm). Các số lấy từ cấu hình của
- * marketplace-service khi mở web (hooks/use-public-config.ts); giá trị ở đây chỉ dùng lúc chưa tải xong.
+ * marketplace-service khi mở app (hooks/use-public-config.ts); giá trị ở đây chỉ dùng lúc chưa tải xong.
  */
 
 export const PRODUCT_LIMITS = {

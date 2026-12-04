@@ -19,7 +19,11 @@ export function ShopSummary({ shop }: { shop: ShopView }) {
       </View>
       <View style={{ gap: 2 }}>
         <T muted>Tài khoản nhận tiền</T>
-        <T>{shop.bankAccount ? `${shop.bankAccount.bankName} · ${maskAccount(shop.bankAccount.accountNumber)} · ${shop.bankAccount.accountName}` : '—'}</T>
+        <T>
+          {shop.bankAccount
+            ? `${shop.bankAccount.bankName} · ${maskAccount(shop.bankAccount.accountNumber)} · ${shop.bankAccount.accountName}`
+            : '—'}
+        </T>
       </View>
     </View>
   );
@@ -31,7 +35,9 @@ export function describeChange(change: ApplicationView['change']): string {
   const parts: string[] = [];
   if (change.fields.includes('name')) parts.push(`tên shop thành "${change.name ?? ''}"`);
   if (change.fields.includes('bankAccount') && change.bankAccount) {
-    parts.push(`tài khoản nhận tiền thành ${change.bankAccount.bankName} ${maskAccount(change.bankAccount.accountNumber)}`);
+    parts.push(
+      `tài khoản nhận tiền thành ${change.bankAccount.bankName} ${maskAccount(change.bankAccount.accountNumber)}`,
+    );
   }
   return parts.join(' và ') || 'thông tin shop';
 }

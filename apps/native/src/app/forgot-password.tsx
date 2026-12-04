@@ -3,9 +3,14 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Button, Field, notify, notifyError, Screen, T } from '@/components/ui';
 import { CodeTimers, rememberCodeSent, useCodeClock } from '@/features/account/code-timer';
-import { apiFieldErrors, checkNewPassword, EMAIL_PATTERN, maskEmail } from '@/features/account/form';
+import {
+  apiFieldErrors,
+  checkNewPassword,
+  EMAIL_PATTERN,
+  maskEmail,
+} from '@/features/account/form';
 import { API, api, ApiError } from '@/lib/api';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 /**
  * Quên mật khẩu (ACC-03). Bước 1: nhập email → POST /auth/forgot-password (luôn 202).
@@ -25,12 +30,23 @@ export default function ForgotPasswordScreen() {
       ) : (
         <EmailStep defaultEmail={params.email ?? ''} onSent={setEmail} />
       )}
-      <Button title="Nhớ ra rồi? Quay lại đăng nhập" variant="ghost" small onPress={() => router.replace('/login')} />
+      <Button
+        title="Nhớ ra rồi? Quay lại đăng nhập"
+        variant="ghost"
+        small
+        onPress={() => router.replace('/login')}
+      />
     </Screen>
   );
 }
 
-function EmailStep({ defaultEmail, onSent }: { defaultEmail: string; onSent: (email: string) => void }) {
+function EmailStep({
+  defaultEmail,
+  onSent,
+}: {
+  defaultEmail: string;
+  onSent: (email: string) => void;
+}) {
   const [email, setEmail] = useState(defaultEmail);
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
@@ -50,9 +66,16 @@ function EmailStep({ defaultEmail, onSent }: { defaultEmail: string; onSent: (em
     }
   };
   return (
-    <View style={{ backgroundColor: '#fff', borderRadius: 8, padding: 16, gap: 12 }}>
+    <View style={{ backgroundColor: colors.card, borderRadius: radius.sm, padding: 16, gap: 12 }}>
       <T muted>Nhập email của tài khoản. Chúng tôi gửi một mã 6 số để bạn đặt mật khẩu mới.</T>
-      <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" error={error} />
+      <Field
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        error={error}
+      />
       <Button title="Gửi mã" loading={loading} onPress={submit} />
     </View>
   );
@@ -93,13 +116,33 @@ function ResetStep({ email, onBack }: { email: string; onBack: () => void }) {
   };
 
   return (
-    <View style={{ backgroundColor: '#fff', borderRadius: 8, padding: 16, gap: 12 }}>
+    <View style={{ backgroundColor: colors.card, borderRadius: radius.sm, padding: 16, gap: 12 }}>
       <T>
         Mã đã gửi tới <T bold>{maskEmail(email)}</T>
       </T>
-      <Field label="Mã 6 số" value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} error={errors.code} />
-      <Field label="Mật khẩu mới" value={pw} onChangeText={setPw} secureTextEntry placeholder="Từ 8 ký tự" error={errors.newPassword} />
-      <Field label="Nhập lại mật khẩu mới" value={confirmPw} onChangeText={setConfirmPw} secureTextEntry error={errors.confirm} />
+      <Field
+        label="Mã 6 số"
+        value={code}
+        onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+        keyboardType="number-pad"
+        maxLength={6}
+        error={errors.code}
+      />
+      <Field
+        label="Mật khẩu mới"
+        value={pw}
+        onChangeText={setPw}
+        secureTextEntry
+        placeholder="Từ 8 ký tự"
+        error={errors.newPassword}
+      />
+      <Field
+        label="Nhập lại mật khẩu mới"
+        value={confirmPw}
+        onChangeText={setConfirmPw}
+        secureTextEntry
+        error={errors.confirm}
+      />
       {errors.form ? <T color={colors.danger}>{errors.form}</T> : null}
       <Button title="Đặt mật khẩu mới" loading={loading} onPress={submit} />
       <CodeTimers

@@ -6,9 +6,11 @@ import { Badge, Field, Img, Ionicons, notify, Row, T, type Tone } from '@/compon
 import type { ReturnHistoryEntry, ReturnItem, ReturnStatus } from '@/lib/after-sales-types';
 import { API, api, fileField } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
-import { colors } from '@/theme';
-import { CANCEL_ACTOR } from './orders';
-import { PrivateImage } from './private-image';
+import { colors, radius } from '@/theme';
+import { CANCEL_ACTOR } from '@/lib/order-labels';
+import { checkImage } from '@/lib/image-check';
+import { LIMITS } from '@/lib/limits';
+import { PrivateImage } from '@/components/private-image';
 
 export const RETURN_STATUS: Record<ReturnStatus, { label: string; tone: Tone }> = {
   REQUESTED: { label: 'Chờ shop trả lời', tone: 'warning' },
@@ -27,18 +29,6 @@ export function ReturnStatusBadge({ status }: { status: ReturnStatus }) {
   return <Badge label={s?.label ?? status} tone={s?.tone ?? 'neutral'} />;
 }
 
-/** Ảnh bằng chứng trong bucket riêng tư */
-export function EvidenceGallery({ keys, empty }: { keys: string[]; empty?: string }) {
-  if (keys.length === 0) return empty ? <T variant="caption">{empty}</T> : null;
-  return (
-    <Row wrap>
-      {keys.map((k) => (
-        <PrivateImage key={k} path={`${API.market}/${k}`} />
-      ))}
-    </Row>
-  );
-}
-
 export interface PickedImage {
   key: string;
   /** Ảnh xem trước trên máy */
@@ -46,13 +36,13 @@ export interface PickedImage {
 }
 
 /**
- * Chọn và tải ảnh bằng chứng (JPG/PNG/WebP, tối đa 5 MB mỗi ảnh) lên bucket riêng tư; trả danh sách mã ảnh.
+ * Chọn và tải ảnh bằng chứng (JPG/PNG/WebP, số ảnh và dung lượng theo LIMITS) lên bucket riêng tư; trả danh sách mã ảnh.
  * Mỗi ảnh tải ngay khi chọn.
  */
 export function ReturnImagePicker({
   value,
   onChange,
-  max = 6,
+  max = LIMITS.returnMaxImages,
   disabled,
 }: {
   value: PickedImage[];
@@ -66,16 +56,30 @@ export function ReturnImagePicker({
 
   const pick = async () => {
     const room = max - latest.current.length;
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsMultipleSelection: true, selectionLimit: room });
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      allowsMultipleSelection: true,
+      selectionLimit: room,
+    });
     if (r.canceled) return;
     const list = r.assets.slice(0, room);
     if (r.assets.length > room) notify(`Tối đa ${max} ảnh.`);
     setUploading((n) => n + list.length);
     for (const a of list) {
+      const invalid = checkImage(a, LIMITS.returnImageMaxMb);
+      if (invalid) {
+        notify(invalid);
+        setUploading((n) => n - 1);
+        continue;
+      }
       try {
         const form = new FormData();
         form.append('file', fileField(a));
-        const { key } = await api<{ key: string }>(`${API.market}/uploads/return-image`, { method: 'POST', formData: form });
+        const { key } = await api<{ key: string }>(`${API.market}/uploads/return-image`, {
+          method: 'POST',
+          formData: form,
+        });
         const next = [...latest.current, { key, preview: a.uri }];
         latest.current = next;
         onChange(next);
@@ -95,14 +99,30 @@ export function ReturnImagePicker({
           <Pressable
             disabled={disabled}
             onPress={() => onChange(value.filter((i) => i.key !== img.key))}
-            style={{ position: 'absolute', top: -6, right: -6, backgroundColor: '#fff', borderRadius: 12 }}
+            style={{
+              position: 'absolute',
+              top: -6,
+              right: -6,
+              backgroundColor: colors.card,
+              borderRadius: radius.round,
+            }}
           >
             <Ionicons name="close-circle" size={22} color={colors.danger} />
           </Pressable>
         </View>
       ))}
       {Array.from({ length: uploading }, (_, i) => (
-        <View key={`up-${i}`} style={{ width: 80, height: 80, borderRadius: 8, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          key={`up-${i}`}
+          style={{
+            width: 80,
+            height: 80,
+            borderRadius: radius.sm,
+            backgroundColor: colors.neutralSoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <ActivityIndicator color={colors.primary} />
         </View>
       ))}
@@ -110,7 +130,16 @@ export function ReturnImagePicker({
         <Pressable
           disabled={disabled}
           onPress={() => void pick()}
-          style={{ width: 80, height: 80, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            width: 80,
+            height: 80,
+            borderRadius: radius.sm,
+            borderWidth: 1,
+            borderStyle: 'dashed',
+            borderColor: colors.faint,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
           <Ionicons name="camera-outline" size={22} color={colors.muted} />
           <T variant="caption">Thêm ảnh</T>
@@ -121,12 +150,18 @@ export function ReturnImagePicker({
 }
 
 /** Các món trả: ảnh, tên, phân loại, số trả / số đã mua, tiền hoàn của món */
-export function ReturnItemsList({ items, showRestock }: { items: ReturnItem[]; showRestock?: boolean }) {
+export function ReturnItemsList({
+  items,
+  showRestock,
+}: {
+  items: ReturnItem[];
+  showRestock?: boolean;
+}) {
   return (
     <View style={{ gap: 10 }}>
       {items.map((it) => (
         <Row key={it.orderItemId} style={{ alignItems: 'flex-start' }}>
-          <Img uri={it.image} size={52} style={{ borderRadius: 6 }} />
+          <Img uri={it.image} size={52} style={{ borderRadius: radius.sm }} />
           <View style={{ flex: 1 }}>
             <T numberOfLines={2}>{it.productName}</T>
             {it.variantName ? <T variant="caption">{it.variantName}</T> : null}
@@ -149,10 +184,23 @@ export function ReturnTimeline({ history }: { history: ReturnHistoryEntry[] }) {
     <View style={{ gap: 10 }}>
       {rows.map((h, i) => (
         <Row key={`${h.at}-${i}`} style={{ alignItems: 'flex-start' }}>
-          <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: i === 0 ? colors.primary : colors.border, marginTop: 2 }} />
+          <View
+            style={{
+              width: 14,
+              height: 14,
+              borderRadius: radius.round,
+              borderWidth: 2,
+              borderColor: i === 0 ? colors.primary : colors.border,
+              marginTop: 2,
+            }}
+          />
           <View style={{ flex: 1 }}>
             <T bold={i === 0}>{RETURN_STATUS[h.status]?.label ?? h.status}</T>
-            {h.note ? <T variant="caption" color={colors.text}>{h.note}</T> : null}
+            {h.note ? (
+              <T variant="caption" color={colors.text}>
+                {h.note}
+              </T>
+            ) : null}
             <T variant="caption">
               {formatDateTime(h.at)} · {h.actorName ?? CANCEL_ACTOR[h.actorType]}
             </T>

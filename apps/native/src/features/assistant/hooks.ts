@@ -5,7 +5,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API, ApiError, api, apiStream } from '@/lib/api';
-import type { AssistantChat, AssistantEvent, AssistantMessage, AssistantStatus } from '@/lib/assistant-types';
+import type {
+  AssistantChat,
+  AssistantEvent,
+  AssistantMessage,
+  AssistantStatus,
+} from '@/lib/assistant-types';
 import { useSession } from '@/lib/auth';
 
 export const ASSISTANT_STATUS_KEY = ['assistant', 'status'] as const;
@@ -24,7 +29,11 @@ const SITE_FALLBACK: AssistantSite = {
     'Laptop nào hợp cho sinh viên lập trình?',
     'Đơn hàng gần nhất của tôi đang ở đâu?',
   ],
-  productSamples: ['Sản phẩm này có tốt không?', 'Shop nào bán sản phẩm này rẻ nhất?', 'Nên mua phụ kiện gì kèm theo?'],
+  productSamples: [
+    'Sản phẩm này có tốt không?',
+    'Shop nào bán sản phẩm này rẻ nhất?',
+    'Nên mua phụ kiện gì kèm theo?',
+  ],
 };
 
 export function useAssistantSite(): AssistantSite {
@@ -75,6 +84,17 @@ export function useAssistant() {
   const [asking, setAsking] = useState<string | null>(null);
   const [problem, setProblem] = useState<AssistantProblem | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  /** Màn trợ lý đã đóng: không cập nhật state nữa */
+  const unmounted = useRef(false);
+
+  // Rời màn trợ lý: dừng câu trả lời đang đọc dở
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   // Đổi người dùng: bỏ cuộc trò chuyện của người trước
   useEffect(() => {
@@ -188,18 +208,20 @@ export function useAssistant() {
         );
       } catch (e) {
         if ((e as Error).name === 'AbortError') {
-          // Bấm dừng: máy chủ vẫn lưu phần đã viết, tải lại để thấy
-          void load();
-        } else {
+          // Bấm dừng: máy chủ vẫn lưu phần đã viết, tải lại để thấy (rời màn thì thôi)
+          if (!unmounted.current) void load();
+        } else if (!unmounted.current) {
           const err = e as ApiError;
           setProblem({ code: err.code ?? 'ERROR', message: err.message });
           if (err.code === 'DAILY_LIMIT') refreshStatus();
         }
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
-        setPending(null);
-        setAsking(null);
-        if (!finished && !controller.signal.aborted) refreshStatus();
+        if (!unmounted.current) {
+          setPending(null);
+          setAsking(null);
+          if (!finished && !controller.signal.aborted) refreshStatus();
+        }
       }
     },
     [chat, pending, newChat, load, qc, refreshStatus],
@@ -214,7 +236,14 @@ export function useAssistant() {
       const next = message.feedback === value ? null : value;
       const setFeedback = (f: AssistantMessage['feedback']) =>
         setChat((c) =>
-          c ? { ...c, messages: c.messages.map((m) => (m.index === message.index ? { ...m, feedback: f } : m)) } : c,
+          c
+            ? {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.index === message.index ? { ...m, feedback: f } : m,
+                ),
+              }
+            : c,
         );
       setFeedback(next);
       try {

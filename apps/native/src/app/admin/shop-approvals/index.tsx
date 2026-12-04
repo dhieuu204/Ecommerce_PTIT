@@ -4,9 +4,16 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { RequirePermission } from '@/components/guards';
-import { Badge, Card, Row, T } from '@/components/ui';
-import { APPROVAL_STATUS, APPROVAL_TYPE, hoursSince, OVERDUE_HOURS, waited } from '@/features/admin/labels';
-import { AdminList, FilterChips, SearchBar, StatusTabs, useDebounced } from '@/features/admin/parts';
+import { Badge, Card, Row, T, Tabs } from '@/components/ui';
+import {
+  APPROVAL_STATUS,
+  APPROVAL_TYPE,
+  hoursSince,
+  OVERDUE_HOURS,
+  waited,
+} from '@/features/admin/labels';
+import { AdminList, FilterChips, SearchBar } from '@/features/admin/parts';
+import { useDebounced } from '@/hooks/use-debounced';
 import type { ApprovalStatus, ApprovalType, ShopApprovalRow } from '@/lib/admin-types';
 import { API, api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -51,11 +58,19 @@ function ApprovalList() {
     <AdminList<ShopApprovalRow>
       queryKey={approvalsKey}
       path={`${API.approval}/admin/shop-approvals`}
-      query={{ status: status === 'ALL' ? undefined : status, type: type || undefined, q: q || undefined }}
+      query={{
+        status: status === 'ALL' ? undefined : status,
+        type: type || undefined,
+        q: q || undefined,
+      }}
       keyOf={(r) => r.id}
       emptyIcon="clipboard-outline"
       emptyTitle={
-        q ? 'Không có hồ sơ khớp từ khóa' : status === 'PENDING' ? 'Không còn hồ sơ chờ duyệt' : 'Chưa có hồ sơ nào'
+        q
+          ? 'Không có hồ sơ khớp từ khóa'
+          : status === 'PENDING'
+            ? 'Không còn hồ sơ chờ duyệt'
+            : 'Chưa có hồ sơ nào'
       }
       emptyText={
         q
@@ -66,7 +81,7 @@ function ApprovalList() {
       }
       header={
         <>
-          <StatusTabs
+          <Tabs
             value={status}
             onChange={setStatus}
             options={TABS.map((t) => ({

@@ -7,7 +7,6 @@ import {
   Chip,
   EmptyState,
   ErrorState,
-  Field,
   Img,
   Loading,
   Row,
@@ -17,24 +16,19 @@ import {
   T,
   Tabs,
 } from '@/components/ui';
-import { todayVn } from '@/features/admin/vn-time';
+import { ReportRangePicker, useReportRange } from '@/features/reports/range';
 import { API, api } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
 import type { AdminFinanceReport, AdminOperationsReport, BalanceView } from '@/lib/report-types';
-import { colors } from '@/theme';
+import { dayLabel } from '@/lib/vn-time';
+import { colors, radius } from '@/theme';
 
 type Tab = 'OPS' | 'FIN';
-const PRESETS = [7, 30, 90] as const;
-const MAX_RANGE_DAYS = 366;
-const DAY_MS = 86_400_000;
-const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
-const rangeDays = (from: string, to: string) =>
-  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS) + 1;
 const count = (n: number) => n.toLocaleString('vi-VN');
 /** Phần nghìn → phần trăm: 125 → "12,5%" */
-const perMille = (v: number) => `${(v / 10).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
-const dayLabel = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+const perMille = (v: number) =>
+  `${(v / 10).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
 
 const OPS_FORMULAS: Array<[string, string]> = [
   [
@@ -46,7 +40,10 @@ const OPS_FORMULAS: Array<[string, string]> = [
     'Của đơn đang ở trạng thái hoàn tất: tiền hàng trừ giảm giá của shop, trừ tiền hàng của món đã trả và đã được hoàn tiền.',
   ],
   ['Tỉ lệ hủy', 'Số đơn bị hủy chia cho số đơn.'],
-  ['Tỉ lệ trả hàng', 'Số đơn có yêu cầu trả hàng đã hoàn tiền chia cho số đơn đã giao tới tay người mua.'],
+  [
+    'Tỉ lệ trả hàng',
+    'Số đơn có yêu cầu trả hàng đã hoàn tiền chia cho số đơn đã giao tới tay người mua.',
+  ],
   ['Sản phẩm bán chạy', 'Số lượng trong các đơn không bị hủy, giá lúc đặt.'],
   ['Hiệu quả voucher', 'Đơn không bị hủy có dùng mã: số đơn, tổng tiền giảm, tổng tiền hàng.'],
 ];
@@ -78,41 +75,21 @@ export default function AdminReportsScreen() {
   const canFinance = perms.includes('FINANCE');
   const canModerate = perms.includes('MODERATION');
   const [tab, setTab] = useState<Tab>('OPS');
-  const today = todayVn();
-  const [from, setFrom] = useState(todayVn(-29));
-  const [to, setTo] = useState(today);
-  const [fromText, setFromText] = useState(from);
-  const [toText, setToText] = useState(to);
-
-  const rangeError = !isDay(fromText) || !isDay(toText)
-    ? 'Nhập ngày dạng YYYY-MM-DD.'
-    : fromText > toText
-      ? 'Ngày bắt đầu phải trước ngày kết thúc.'
-      : toText > today
-        ? 'Không chọn ngày trong tương lai.'
-        : rangeDays(fromText, toText) > MAX_RANGE_DAYS
-          ? `Khoảng tối đa ${MAX_RANGE_DAYS} ngày.`
-          : null;
-  const range = { from, to };
-  const preset = to === today ? PRESETS.find((n) => from === todayVn(-(n - 1))) : undefined;
-
-  function setRange(f: string, t: string) {
-    setFrom(f);
-    setTo(t);
-    setFromText(f);
-    setToText(t);
-  }
+  const r = useReportRange();
+  const { range, error: rangeError } = r;
 
   const operations = useQuery({
     queryKey: ['admin', 'reports', 'operations', range],
-    queryFn: () => api<AdminOperationsReport>(`${API.market}/admin/reports/operations`, { query: range }),
-    enabled: tab === 'OPS',
+    queryFn: () =>
+      api<AdminOperationsReport>(`${API.market}/admin/reports/operations`, { query: range }),
+    enabled: tab === 'OPS' && !rangeError,
     placeholderData: keepPreviousData,
   });
   const finance = useQuery({
     queryKey: ['admin', 'reports', 'finance', range],
-    queryFn: () => api<AdminFinanceReport>(`${API.payment}/admin/reports/finance`, { query: range }),
-    enabled: tab === 'FIN' && canFinance,
+    queryFn: () =>
+      api<AdminFinanceReport>(`${API.payment}/admin/reports/finance`, { query: range }),
+    enabled: tab === 'FIN' && canFinance && !rangeError,
     placeholderData: keepPreviousData,
   });
   const q = tab === 'OPS' ? operations : finance;
@@ -120,10 +97,7 @@ export default function AdminReportsScreen() {
   return (
     <RequirePermission any={['SYSTEM', 'FINANCE']}>
       <Stack.Screen options={{ title: 'Báo cáo của sàn' }} />
-      <Screen
-        onRefresh={() => void q.refetch()}
-        refreshing={q.isRefetching}
-      >
+      <Screen onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
         <T variant="caption">Vận hành và tài chính của toàn sàn theo khoảng ngày, giờ Việt Nam.</T>
         {canFinance ? (
           <Tabs
@@ -135,42 +109,9 @@ export default function AdminReportsScreen() {
             ]}
           />
         ) : null}
-        <Row wrap gap={6}>
-          {PRESETS.map((n) => (
-            <Chip key={n} label={`${n} ngày`} active={preset === n} onPress={() => setRange(todayVn(-(n - 1)), today)} />
-          ))}
-        </Row>
-        <Row>
-          <View style={{ flex: 1 }}>
-            <Field
-              label="Từ ngày"
-              value={fromText}
-              onChangeText={setFromText}
-              placeholder="YYYY-MM-DD"
-              maxLength={10}
-              keyboardType="numbers-and-punctuation"
-              onEndEditing={() => !rangeError && setRange(fromText, toText)}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Field
-              label="Đến ngày"
-              value={toText}
-              onChangeText={setToText}
-              placeholder="YYYY-MM-DD"
-              maxLength={10}
-              keyboardType="numbers-and-punctuation"
-              onEndEditing={() => !rangeError && setRange(fromText, toText)}
-            />
-          </View>
-        </Row>
-        {rangeError ? (
-          <T variant="caption" color={colors.danger}>
-            {rangeError}
-          </T>
-        ) : null}
+        <ReportRangePicker r={r} />
 
-        {q.isPending ? (
+        {rangeError ? null : q.isPending ? (
           <Loading />
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
@@ -184,7 +125,13 @@ export default function AdminReportsScreen() {
   );
 }
 
-function OperationsView({ data, canModerate }: { data: AdminOperationsReport; canModerate: boolean }) {
+function OperationsView({
+  data,
+  canModerate,
+}: {
+  data: AdminOperationsReport;
+  canModerate: boolean;
+}) {
   const s = data.summary;
   return (
     <>
@@ -193,11 +140,27 @@ function OperationsView({ data, canModerate }: { data: AdminOperationsReport; ca
           label="Giá trị đặt hàng"
           value={formatMoney(s.orderValue)}
           tone="primary"
-          hint={s.orderCount > 0 ? `Trung bình ${formatMoney(Math.round(s.orderValue / s.orderCount))}/đơn` : 'Chưa có đơn'}
+          hint={
+            s.orderCount > 0
+              ? `Trung bình ${formatMoney(Math.round(s.orderValue / s.orderCount))}/đơn`
+              : 'Chưa có đơn'
+          }
         />
-        <StatTile label="Số đơn" value={count(s.orderCount)} hint={`Từ ${count(data.shopCount)} shop`} />
-        <StatTile label="Đơn hoàn tất" value={count(s.completedCount)} hint={`Đã giao ${count(s.deliveredCount)} đơn`} />
-        <StatTile label="Doanh số" value={formatMoney(s.revenue)} hint="Của đơn hoàn tất, sau giảm giá và trả hàng" />
+        <StatTile
+          label="Số đơn"
+          value={count(s.orderCount)}
+          hint={`Từ ${count(data.shopCount)} shop`}
+        />
+        <StatTile
+          label="Đơn hoàn tất"
+          value={count(s.completedCount)}
+          hint={`Đã giao ${count(s.deliveredCount)} đơn`}
+        />
+        <StatTile
+          label="Doanh số"
+          value={formatMoney(s.revenue)}
+          hint="Của đơn hoàn tất, sau giảm giá và trả hàng"
+        />
         <StatTile
           label="Tỉ lệ hủy"
           value={perMille(s.cancelRate)}
@@ -208,13 +171,22 @@ function OperationsView({ data, canModerate }: { data: AdminOperationsReport; ca
           value={perMille(s.returnRate)}
           hint={`${count(s.returnedCount)} / ${count(s.deliveredCount)} đơn đã giao được hoàn tiền trả hàng`}
         />
-        <StatTile label="Shop có đơn" value={count(data.shopCount)} hint="Số shop có ít nhất một đơn trong khoảng" />
+        <StatTile
+          label="Shop có đơn"
+          value={count(data.shopCount)}
+          hint="Số shop có ít nhất một đơn trong khoảng"
+        />
       </Row>
 
       <Section title="Đơn hàng theo ngày">
         <T variant="caption">Thanh: giá trị đặt hàng · số bên phải: số đơn</T>
         <DailyBars
-          rows={data.daily.map((d) => ({ date: d.date, value: d.orderValue, extra: `${count(d.orderCount)} đơn`, any: d.orderCount > 0 }))}
+          rows={data.daily.map((d) => ({
+            date: d.date,
+            value: d.orderValue,
+            extra: `${count(d.orderCount)} đơn`,
+            any: d.orderCount > 0,
+          }))}
           empty="Chưa có đơn nào trong khoảng ngày này."
         />
       </Section>
@@ -230,7 +202,12 @@ function OperationsView({ data, canModerate }: { data: AdminOperationsReport; ca
             style={{ paddingVertical: 6, gap: 2 }}
           >
             <Row between>
-              <T bold color={canModerate ? colors.info : undefined} style={{ flex: 1 }} numberOfLines={1}>
+              <T
+                bold
+                color={canModerate ? colors.info : undefined}
+                style={{ flex: 1 }}
+                numberOfLines={1}
+              >
                 {i + 1}. {sh.name}
               </T>
               <T bold>{formatMoney(sh.orderValue)}</T>
@@ -238,7 +215,9 @@ function OperationsView({ data, canModerate }: { data: AdminOperationsReport; ca
             <T variant="caption">
               {count(sh.orderCount)} đơn · doanh số {formatMoney(sh.revenue)}
             </T>
-            <Bar ratio={data.topShops[0]?.orderValue ? sh.orderValue / data.topShops[0].orderValue : 0} />
+            <Bar
+              ratio={data.topShops[0]?.orderValue ? sh.orderValue / data.topShops[0].orderValue : 0}
+            />
           </Pressable>
         ))}
       </Section>
@@ -270,7 +249,7 @@ function OperationsView({ data, canModerate }: { data: AdminOperationsReport; ca
           <View key={v.voucherId} style={{ paddingVertical: 6, gap: 2 }}>
             <Row between>
               <T bold>
-                {v.code} · {v.scope === 'PLATFORM' ? 'Sàn' : v.shopName ?? 'Shop'}
+                {v.code} · {v.scope === 'PLATFORM' ? 'Sàn' : (v.shopName ?? 'Shop')}
               </T>
               <T>{count(v.orderCount)} đơn</T>
             </Row>
@@ -297,11 +276,23 @@ function FinanceView({ data }: { data: AdminFinanceReport }) {
           tone="primary"
           hint={`VNPay ${formatMoney(s.collectedVnpay)} · COD ${formatMoney(s.collectedCod)}`}
         />
-        <StatTile label="Giá trị đơn" value={formatMoney(s.orderValue)} hint={`${count(s.orderCount)} đơn ghi nhận`} />
+        <StatTile
+          label="Giá trị đơn"
+          value={formatMoney(s.orderValue)}
+          hint={`${count(s.orderCount)} đơn ghi nhận`}
+        />
         <StatTile label="Khoản hoàn" value={formatMoney(s.refunded)} hint="Qua cổng và hoàn tay" />
         <StatTile label="Phí sàn" value={formatMoney(s.platformFee)} hint="Đã đảo phần hàng trả" />
-        <StatTile label="Trợ giá voucher sàn" value={formatMoney(s.platformSubsidy)} hint="Sàn chịu" />
-        <StatTile label="Đã chi cho seller" value={formatMoney(s.paidToSellers)} hint="Yêu cầu rút đã chuyển khoản" />
+        <StatTile
+          label="Trợ giá voucher sàn"
+          value={formatMoney(s.platformSubsidy)}
+          hint="Sàn chịu"
+        />
+        <StatTile
+          label="Đã chi cho seller"
+          value={formatMoney(s.paidToSellers)}
+          hint="Yêu cầu rút đã chuyển khoản"
+        />
       </Row>
 
       <Section title="Phải trả seller (hiện tại)">
@@ -330,8 +321,21 @@ function FinanceView({ data }: { data: AdminFinanceReport }) {
 /** Thanh ngang tỉ lệ */
 function Bar({ ratio, color = colors.primary }: { ratio: number; color?: string }) {
   return (
-    <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.bg, overflow: 'hidden' }}>
-      <View style={{ width: `${Math.max(0, Math.min(1, ratio)) * 100}%`, height: '100%', backgroundColor: color }} />
+    <View
+      style={{
+        height: 6,
+        borderRadius: radius.round,
+        backgroundColor: colors.bg,
+        overflow: 'hidden',
+      }}
+    >
+      <View
+        style={{
+          width: `${Math.max(0, Math.min(1, ratio)) * 100}%`,
+          height: '100%',
+          backgroundColor: color,
+        }}
+      />
     </View>
   );
 }
@@ -372,7 +376,15 @@ function Balance({ b }: { b: BalanceView }) {
   ];
   return (
     <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.bg }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          height: 8,
+          borderRadius: radius.round,
+          overflow: 'hidden',
+          backgroundColor: colors.bg,
+        }}
+      >
         {parts.map(([label, v, c]) => (
           <View key={label} style={{ flex: b.total ? v / b.total : 0, backgroundColor: c }} />
         ))}
@@ -380,7 +392,7 @@ function Balance({ b }: { b: BalanceView }) {
       {parts.map(([label, v, c]) => (
         <Row key={label} between>
           <Row gap={6}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} />
+            <View style={{ width: 8, height: 8, borderRadius: radius.round, backgroundColor: c }} />
             <T variant="caption">{label}</T>
           </Row>
           <T>{formatMoney(v)}</T>
@@ -393,7 +405,10 @@ function Balance({ b }: { b: BalanceView }) {
 function Formulas({ items }: { items: Array<[string, string]> }) {
   const [open, setOpen] = useState(false);
   return (
-    <Section title="Cách tính" right={<Chip label={open ? 'Ẩn' : 'Xem'} active={open} onPress={() => setOpen(!open)} />}>
+    <Section
+      title="Cách tính"
+      right={<Chip label={open ? 'Ẩn' : 'Xem'} active={open} onPress={() => setOpen(!open)} />}
+    >
       {open
         ? items.map(([k, v]) => (
             <View key={k} style={{ gap: 2, paddingVertical: 4 }}>

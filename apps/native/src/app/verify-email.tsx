@@ -7,7 +7,7 @@ import { EMAIL_PATTERN, maskEmail } from '@/features/account/form';
 import { API, api, ApiError } from '@/lib/api';
 import { verifyEmail } from '@/lib/auth';
 import { LIMITS } from '@/lib/limits';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 /** Xác minh email bằng mã 6 số (ACC-01). Đúng mã thì tài khoản được kích hoạt và đăng nhập luôn. */
 export default function VerifyEmailScreen() {
@@ -70,14 +70,18 @@ function VerifyForm({ email, mailFailed }: { email: string; mailFailed: boolean 
   };
 
   return (
-    <View style={{ backgroundColor: '#fff', borderRadius: 8, padding: 16, gap: 12 }}>
+    <View style={{ backgroundColor: colors.card, borderRadius: radius.sm, padding: 16, gap: 12 }}>
       <T center>
         Nhập mã 6 số đã gửi tới <T bold>{maskEmail(email)}</T>
       </T>
       {mailFailed && !resent ? (
-        <T color={colors.warning}>Tài khoản đã được tạo nhưng chưa gửi được email. Bạn bấm "Gửi lại mã" sau ít phút.</T>
+        <T color={colors.warning}>
+          Tài khoản đã được tạo nhưng chưa gửi được email. Bạn bấm "Gửi lại mã" sau ít phút.
+        </T>
       ) : null}
-      {resent && !error ? <T color={colors.success}>Mã mới đã được gửi. Mã cũ không còn dùng được.</T> : null}
+      {resent && !error ? (
+        <T color={colors.success}>Mã mới đã được gửi. Mã cũ không còn dùng được.</T>
+      ) : null}
       <Field
         value={code}
         onChangeText={(v) => {
@@ -93,12 +97,21 @@ function VerifyForm({ email, mailFailed }: { email: string; mailFailed: boolean 
         editable={!submitting}
         error={error?.message}
       />
-      <Button title={submitting ? 'Đang xác minh…' : 'Xác minh'} loading={submitting} onPress={() => void submit()} />
+      <Button
+        title={submitting ? 'Đang xác minh…' : 'Xác minh'}
+        loading={submitting}
+        onPress={() => void submit()}
+      />
       <CodeTimers sentAt={sentAt} onResend={resend} />
       <T variant="caption" center>
         Mã có hiệu lực {LIMITS.codeTtlMinutes} phút, nhập sai tối đa 5 lần.
       </T>
-      <Button title="Đăng ký bằng email khác" variant="ghost" small onPress={() => router.replace('/register')} />
+      <Button
+        title="Đăng ký bằng email khác"
+        variant="ghost"
+        small
+        onPress={() => router.replace('/register')}
+      />
     </View>
   );
 }
@@ -108,9 +121,17 @@ function AskEmail({ onEmail }: { onEmail: (email: string) => void }) {
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string>();
   return (
-    <View style={{ backgroundColor: '#fff', borderRadius: 8, padding: 16, gap: 12 }}>
+    <View style={{ backgroundColor: colors.card, borderRadius: radius.sm, padding: 16, gap: 12 }}>
       <T muted>Nhập email bạn đã dùng để đăng ký.</T>
-      <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Nhập email đã đăng ký" error={error} />
+      <Field
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        placeholder="Nhập email đã đăng ký"
+        error={error}
+      />
       <Button
         title="Tiếp tục"
         onPress={() => {

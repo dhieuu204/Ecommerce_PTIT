@@ -25,7 +25,7 @@ import type { AppNotification } from '@/lib/chat-types';
 import { formatDateTime } from '@/lib/format';
 import { API } from '@/lib/api';
 import { usePagedList } from '@/lib/paging';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 /** Icon theo nhóm loại thông báo (docs/api: NotificationType) */
 function iconFor(type: string): IconName {
@@ -63,7 +63,7 @@ function NotificationList() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ title: 'Thông báo' }} />
-      <Row between style={{ backgroundColor: '#fff', padding: 12 }}>
+      <Row between style={{ backgroundColor: colors.card, padding: 12 }}>
         <Row>
           <Chip label="Tất cả" active={!unreadOnly} onPress={() => setUnreadOnly(false)} />
           <Chip
@@ -118,20 +118,24 @@ function NotificationList() {
                 flexDirection: 'row',
                 gap: 12,
                 padding: 14,
-                backgroundColor: n.read ? '#fff' : colors.primarySoft,
+                backgroundColor: n.read ? colors.card : colors.primarySoft,
               }}
             >
               <View
                 style={{
                   width: 36,
                   height: 36,
-                  borderRadius: 18,
+                  borderRadius: radius.round,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: n.read ? '#F3F4F6' : colors.primary,
+                  backgroundColor: n.read ? colors.neutralSoft : colors.primary,
                 }}
               >
-                <Ionicons name={iconFor(n.type)} size={18} color={n.read ? colors.muted : '#fff'} />
+                <Ionicons
+                  name={iconFor(n.type)}
+                  size={18}
+                  color={n.read ? colors.muted : colors.onPrimary}
+                />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Row between style={{ alignItems: 'flex-start' }}>
@@ -139,7 +143,15 @@ function NotificationList() {
                     {n.title}
                   </T>
                   {!n.read ? (
-                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, marginTop: 6 }} />
+                    <View
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: radius.round,
+                        backgroundColor: colors.primary,
+                        marginTop: 6,
+                      }}
+                    />
                   ) : null}
                 </Row>
                 <T variant="caption" color={colors.text}>

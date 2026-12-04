@@ -15,26 +15,27 @@ import {
   Screen,
   Section,
   T,
+  MoneyRow,
 } from '@/components/ui';
+import { CANCEL_ACTOR } from '@/lib/order-labels';
+import { EvidenceGallery } from '@/components/private-image';
 import {
   ActionBanner,
-  CANCEL_ACTOR,
   CheckRow,
   ConfirmSheet,
-  EvidenceGallery,
   EvidencePicker,
-  ghnStatusLabel,
-  MoneyRow,
   type PickedImage,
   ProductThumb,
   RadioRow,
+} from '@/features/seller/ui';
+import {
+  ghnStatusLabel,
   RefundBadge,
   RETURN_STATUS,
   ReturnStatusBadge,
-  SELLER_ORDERS_KEY,
-  SELLER_RETURNS_KEY,
   SHIPMENT_STATUS,
-} from '@/features/seller/shared';
+} from '@/features/seller/labels';
+import { SELLER_ORDERS_KEY, SELLER_RETURNS_KEY } from '@/features/seller/queries';
 import type { ReturnRequest } from '@/lib/after-sales-types';
 import { API, api } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
@@ -87,7 +88,11 @@ export default function SellerReturnDetailScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Yêu cầu trả hàng' }} />
-        {detail.isPending ? <Loading /> : <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />}
+        {detail.isPending ? (
+          <Loading />
+        ) : (
+          <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+        )}
       </>
     );
   }
@@ -102,7 +107,8 @@ export default function SellerReturnDetailScreen() {
       <View style={{ gap: 12 }}>
         <Row between wrap gap={6}>
           <T variant="caption" style={{ flex: 1 }}>
-            Đơn {r.shopOrderCode} · người mua {r.buyer?.name ?? ''} · gửi {formatDateTime(r.createdAt)}
+            Đơn {r.shopOrderCode} · người mua {r.buyer?.name ?? ''} · gửi{' '}
+            {formatDateTime(r.createdAt)}
           </T>
           <ReturnStatusBadge status={r.status} />
         </Row>
@@ -124,7 +130,8 @@ export default function SellerReturnDetailScreen() {
                 <View style={{ flex: 1 }}>
                   <T numberOfLines={2}>{it.productName}</T>
                   <T variant="caption">
-                    {it.variantName ? `${it.variantName} · ` : ''}Trả {it.quantity}/{it.purchasedQuantity}
+                    {it.variantName ? `${it.variantName} · ` : ''}Trả {it.quantity}/
+                    {it.purchasedQuantity}
                   </T>
                   <Row between>
                     <T variant="caption">{it.restocked ? 'Đã nhập lại kho' : ''}</T>
@@ -137,7 +144,7 @@ export default function SellerReturnDetailScreen() {
         </Section>
 
         <Section title="Lý do và bằng chứng của người mua">
-          <T bold>{(r.reasonLabel || r.reason)}</T>
+          <T bold>{r.reasonLabel || r.reason}</T>
           <T muted>{r.description}</T>
           <EvidenceGallery keys={r.images} />
           {r.disputeNote ? (
@@ -151,7 +158,13 @@ export default function SellerReturnDetailScreen() {
         </Section>
 
         {r.sellerNote || r.sellerImages.length > 0 ? (
-          <Section title={r.disputeStage === 'GOODS_PROBLEM' ? 'Shop báo hàng trả về không đúng' : 'Lời của shop'}>
+          <Section
+            title={
+              r.disputeStage === 'GOODS_PROBLEM'
+                ? 'Shop báo hàng trả về không đúng'
+                : 'Lời của shop'
+            }
+          >
             {r.sellerNote ? <T muted>{r.sellerNote}</T> : null}
             <EvidenceGallery keys={r.sellerImages} />
           </Section>
@@ -163,7 +176,10 @@ export default function SellerReturnDetailScreen() {
               <T>
                 Mã vận đơn: <T bold>{r.shipment.ghnCode ?? '—'}</T>
               </T>
-              <Badge label={SHIPMENT_STATUS[r.shipment.status].label} tone={SHIPMENT_STATUS[r.shipment.status].tone} />
+              <Badge
+                label={SHIPMENT_STATUS[r.shipment.status].label}
+                tone={SHIPMENT_STATUS[r.shipment.status].tone}
+              />
             </Row>
             {r.shipment.simulated ? (
               <T variant="caption" color={colors.warning}>
@@ -186,7 +202,11 @@ export default function SellerReturnDetailScreen() {
         ) : null}
 
         <Section title="Tiền hoàn" right={<RefundBadge status={r.refundStatus} />}>
-          <MoneyRow label="Hoàn tối đa" hint="Số đã trả cho món trả, sau voucher" value={r.refundAmount} />
+          <MoneyRow
+            label="Hoàn tối đa"
+            hint="Số đã trả cho món trả, sau voucher"
+            value={r.refundAmount}
+          />
           {decided ? (
             <>
               <Divider />
@@ -204,8 +224,12 @@ export default function SellerReturnDetailScreen() {
               : ' Hoàn về tài khoản đã thanh toán VNPay.'}
           </T>
           {r.platformCovers ? (
-            <View style={{ backgroundColor: colors.warningSoft, padding: 8, borderRadius: radius.md }}>
-              <T variant="caption">Kiện trả bị thất lạc: sàn chịu khoản hoàn, shop không bị trừ tiền.</T>
+            <View
+              style={{ backgroundColor: colors.warningSoft, padding: 8, borderRadius: radius.md }}
+            >
+              <T variant="caption">
+                Kiện trả bị thất lạc: sàn chịu khoản hoàn, shop không bị trừ tiền.
+              </T>
             </View>
           ) : null}
           {r.bankAccount ? (
@@ -214,7 +238,8 @@ export default function SellerReturnDetailScreen() {
                 Tài khoản nhận tiền hoàn
               </T>
               <T variant="caption">
-                {r.bankAccount.bankName} · {r.bankAccount.accountNumber} · {r.bankAccount.accountName}
+                {r.bankAccount.bankName} · {r.bankAccount.accountNumber} ·{' '}
+                {r.bankAccount.accountName}
               </T>
             </View>
           ) : null}
@@ -226,7 +251,9 @@ export default function SellerReturnDetailScreen() {
           {r.buyer ? <InfoRow label="Người mua" value={r.buyer.name} /> : null}
           <InfoRow label="Thanh toán" value={r.paymentMethod === 'COD' ? 'COD' : 'VNPay'} />
           <InfoRow label="Gửi lúc" value={formatDateTime(r.createdAt)} />
-          {r.resolvedAt ? <InfoRow label="Có kết quả lúc" value={formatDateTime(r.resolvedAt)} /> : null}
+          {r.resolvedAt ? (
+            <InfoRow label="Có kết quả lúc" value={formatDateTime(r.resolvedAt)} />
+          ) : null}
           {r.refundWithoutReturn ? <InfoRow label="Gửi trả hàng" value="Không cần" /> : null}
           {r.decidedRefund !== null && r.decidedRefund > 0 ? (
             <InfoRow label="Số hoàn" value={formatMoney(r.decidedRefund)} />
@@ -331,7 +358,9 @@ function SellerStatus({
           tone="info"
           icon="car-outline"
           title={
-            r.shipment?.status === 'PICKED' ? 'GHN đang chuyển hàng trả về shop' : 'Chờ GHN lấy hàng ở nhà người mua'
+            r.shipment?.status === 'PICKED'
+              ? 'GHN đang chuyển hàng trả về shop'
+              : 'Chờ GHN lấy hàng ở nhà người mua'
           }
           text="Khi hàng về tới shop, bạn kiểm hàng rồi xác nhận."
         />
@@ -345,7 +374,13 @@ function SellerStatus({
           text={`Kiểm xong trước ${formatDateTime(r.deadline)}; quá hạn sàn tự hoàn tiền cho người mua và hàng không được nhập lại kho.`}
           actions={
             r.actions.canInspect ? (
-              <Button flex icon="cube-outline" title="Kiểm hàng" disabled={busy} onPress={onInspect} />
+              <Button
+                flex
+                icon="cube-outline"
+                title="Kiểm hàng"
+                disabled={busy}
+                onPress={onInspect}
+              />
             ) : undefined
           }
         />
@@ -365,7 +400,13 @@ function SellerStatus({
         />
       );
     case 'CLOSED':
-      return <ActionBanner tone="muted" icon="checkmark-circle-outline" title="Yêu cầu đã đóng, không hoàn tiền" />;
+      return (
+        <ActionBanner
+          tone="muted"
+          icon="checkmark-circle-outline"
+          title="Yêu cầu đã đóng, không hoàn tiền"
+        />
+      );
     default:
       return <ActionBanner tone="muted" icon="warning-outline" title="Người mua đã hủy yêu cầu" />;
   }
@@ -513,10 +554,18 @@ function InspectSheet({
     >
       <Row gap={8}>
         <View style={{ flex: 1 }}>
-          <RadioRow selected={!problem} onPress={() => setResult('OK')} title="Hàng đúng như yêu cầu" />
+          <RadioRow
+            selected={!problem}
+            onPress={() => setResult('OK')}
+            title="Hàng đúng như yêu cầu"
+          />
         </View>
         <View style={{ flex: 1 }}>
-          <RadioRow selected={problem} onPress={() => setResult('PROBLEM')} title="Hàng trả về không đúng" />
+          <RadioRow
+            selected={problem}
+            onPress={() => setResult('PROBLEM')}
+            title="Hàng trả về không đúng"
+          />
         </View>
       </Row>
       {ret.items.map((it) => (
@@ -525,7 +574,9 @@ function InspectSheet({
           checked={restock.includes(it.orderItemId)}
           onToggle={() =>
             setRestock((p) =>
-              p.includes(it.orderItemId) ? p.filter((x) => x !== it.orderItemId) : [...p, it.orderItemId],
+              p.includes(it.orderItemId)
+                ? p.filter((x) => x !== it.orderItemId)
+                : [...p, it.orderItemId],
             )
           }
           image={it.image}
@@ -544,7 +595,9 @@ function InspectSheet({
             hint={`${note.trim().length} ký tự (ít nhất 10)`}
           />
           <EvidencePicker value={images} onChange={setImages} />
-          <T variant="caption">Quản trị viên sẽ phân xử: hoàn toàn bộ, hoàn một phần hoặc không hoàn.</T>
+          <T variant="caption">
+            Quản trị viên sẽ phân xử: hoàn toàn bộ, hoàn một phần hoặc không hoàn.
+          </T>
         </>
       ) : null}
     </ConfirmSheet>

@@ -20,7 +20,12 @@ export default function OpenShopChat() {
 }
 
 function Opener() {
-  const p = useLocalSearchParams<{ shopId: string; productId?: string; shopOrderId?: string; code?: string }>();
+  const p = useLocalSearchParams<{
+    shopId: string;
+    productId?: string;
+    shopOrderId?: string;
+    code?: string;
+  }>();
   const session = useSession();
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -31,7 +36,12 @@ function Opener() {
       .then((conv) => {
         if (cancelled) return;
         const params: Record<string, string> = { id: conv.id };
-        if (p.shopOrderId) Object.assign(params, { attach: 'ORDER', shopOrderId: p.shopOrderId, code: p.code ?? '' });
+        if (p.shopOrderId)
+          Object.assign(params, {
+            attach: 'ORDER',
+            shopOrderId: p.shopOrderId,
+            code: p.code ?? '',
+          });
         else if (p.productId) Object.assign(params, { attach: 'PRODUCT', productId: p.productId });
         router.replace({ pathname: '/chat/[id]', params: params as { id: string } });
       })
@@ -46,7 +56,16 @@ function Opener() {
         icon="chatbubbles-outline"
         title="Chưa mở được cuộc trò chuyện"
         description={errorMessage(error)}
-        action={<Button title="Thử lại" variant="outline" onPress={() => { setError(null); setAttempt((a) => a + 1); }} />}
+        action={
+          <Button
+            title="Thử lại"
+            variant="outline"
+            onPress={() => {
+              setError(null);
+              setAttempt((a) => a + 1);
+            }}
+          />
+        }
       />
     );
   }

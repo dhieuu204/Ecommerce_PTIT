@@ -21,25 +21,20 @@ import {
   T,
 } from '@/components/ui';
 import { shortId } from '@/features/admin/labels';
-import { ReasonSheet } from '@/features/admin/parts';
+import { ReasonSheet } from '@/components/reason-sheet';
+import { useReasonLabels } from '@/hooks/use-reasons';
 import { useShopOwners } from '@/features/admin/shop-owners';
 import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import type { AdminShopDetail, AdminShopStatus, ShopViolations } from '@/lib/catalog-types';
 import { formatDate, formatDateTime, formatNumber, maskAccount } from '@/lib/format';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 type Action = 'SUSPEND' | 'RESTORE';
 /** Chờ marketplace áp quyết định (nhận sự kiện) tối đa bao lâu trước khi báo "chưa thấy áp dụng" */
 const APPLY_TIMEOUT_MS = 30_000;
-const QUICK_REASONS: Record<Action, string[]> = {
-  SUSPEND: [
-    'Bán hàng giả, hàng nhái',
-    'Thông tin sản phẩm sai sự thật',
-    'Nhiều khiếu nại của người mua chưa xử lý',
-  ],
-  RESTORE: ['Shop đã khắc phục vi phạm', 'Đã xác minh lại thông tin shop'],
-};
+/** Lý do khôi phục hay dùng (lý do đình chỉ do admin đặt ở nhóm SHOP_SUSPEND), giống web */
+const RESTORE_REASONS = ['Shop đã khắc phục vi phạm', 'Đã xác minh lại thông tin shop'];
 
 /**
  * Quản trị › Quản lý shop › Chi tiết (SHP-04): thông tin shop, số sản phẩm, lịch sử đình chỉ;
@@ -64,6 +59,7 @@ function ShopDetail({ shopId }: { shopId: string }) {
   const [dialog, setDialog] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const suspendReasons = useReasonLabels('SHOP_SUSPEND');
 
   const shop = useQuery({
     queryKey: ['admin', 'shops', 'detail', shopId],
@@ -91,7 +87,10 @@ function ShopDetail({ shopId }: { shopId: string }) {
   }, [shop.data, pending, queryClient]);
   useEffect(() => {
     if (!pending) return;
-    const t = setTimeout(() => setSlow(true), Math.max(0, pending.since + APPLY_TIMEOUT_MS - Date.now()));
+    const t = setTimeout(
+      () => setSlow(true),
+      Math.max(0, pending.since + APPLY_TIMEOUT_MS - Date.now()),
+    );
     return () => clearTimeout(t);
   }, [pending]);
 
@@ -103,7 +102,9 @@ function ShopDetail({ shopId }: { shopId: string }) {
         icon="storefront-outline"
         title="Không tìm thấy shop"
         description="Shop không có hoặc chưa được duyệt."
-        action={<Button title="Về danh sách shop" variant="outline" onPress={() => router.back()} />}
+        action={
+          <Button title="Về danh sách shop" variant="outline" onPress={() => router.back()} />
+        }
       />
     ) : (
       <ErrorState error={shop.error} onRetry={() => void shop.refetch()} />
@@ -159,11 +160,14 @@ function ShopDetail({ shopId }: { shopId: string }) {
       <Stack.Screen options={{ title: s.name }} />
       <Card style={{ gap: 8 }}>
         <Row>
-          <Img uri={s.logoUrl} size={56} style={{ borderRadius: 8 }} />
+          <Img uri={s.logoUrl} size={56} style={{ borderRadius: radius.sm }} />
           <View style={{ flex: 1, gap: 4 }}>
             <T variant="subtitle">{s.name}</T>
             <Row wrap gap={6}>
-              <Badge label={suspended ? 'Bị đình chỉ' : 'Đang hoạt động'} tone={suspended ? 'danger' : 'success'} />
+              <Badge
+                label={suspended ? 'Bị đình chỉ' : 'Đang hoạt động'}
+                tone={suspended ? 'danger' : 'success'}
+              />
               <T variant="caption">{shortId(s.id)}</T>
             </Row>
             <T variant="caption">
@@ -172,7 +176,14 @@ function ShopDetail({ shopId }: { shopId: string }) {
           </View>
         </Row>
         <Row>
-          <Button title="Trang shop" icon="open-outline" variant="secondary" small flex onPress={() => router.push(`/shop/${s.id}`)} />
+          <Button
+            title="Trang shop"
+            icon="open-outline"
+            variant="secondary"
+            small
+            flex
+            onPress={() => router.push(`/shop/${s.id}`)}
+          />
           <Button
             title={action === 'SUSPEND' ? 'Đình chỉ shop' : 'Khôi phục shop'}
             icon={action === 'SUSPEND' ? 'warning-outline' : 'refresh'}
@@ -183,12 +194,16 @@ function ShopDetail({ shopId }: { shopId: string }) {
             onPress={() => setDialog(action)}
           />
         </Row>
-        {isOwner ? <T variant="caption">Đây là shop của bạn: nhờ một admin kiểm duyệt khác xử lý.</T> : null}
+        {isOwner ? (
+          <T variant="caption">Đây là shop của bạn: nhờ một admin kiểm duyệt khác xử lý.</T>
+        ) : null}
       </Card>
 
       {pending ? (
         <Card style={{ gap: 6, backgroundColor: slow ? colors.warningSoft : colors.infoSoft }}>
-          <T bold>{slow ? 'Quyết định đã lưu, chưa thấy áp dụng' : 'Đã gửi quyết định, đang áp dụng…'}</T>
+          <T bold>
+            {slow ? 'Quyết định đã lưu, chưa thấy áp dụng' : 'Đã gửi quyết định, đang áp dụng…'}
+          </T>
           <T variant="caption">
             {slow
               ? 'Sàn sẽ áp dụng khi nhận được quyết định (thường vài giây). Bạn có thể tải lại sau.'
@@ -272,7 +287,15 @@ function ShopDetail({ shopId }: { shopId: string }) {
           <T muted>Shop chưa từng bị đình chỉ.</T>
         ) : (
           violations.data.items.map((v) => (
-            <View key={v.id} style={{ gap: 2, borderLeftWidth: 3, paddingLeft: 8, borderLeftColor: v.action === 'SUSPEND' ? colors.danger : colors.success }}>
+            <View
+              key={v.id}
+              style={{
+                gap: 2,
+                borderLeftWidth: 3,
+                paddingLeft: 8,
+                borderLeftColor: v.action === 'SUSPEND' ? colors.danger : colors.success,
+              }}
+            >
               <T bold color={v.action === 'SUSPEND' ? colors.danger : colors.success}>
                 {v.action === 'SUSPEND' ? 'Đình chỉ' : 'Khôi phục'}
               </T>
@@ -296,13 +319,15 @@ function ShopDetail({ shopId }: { shopId: string }) {
         required
         min={5}
         max={500}
-        placeholder={dialog === 'SUSPEND' ? 'Seller sẽ đọc lý do này.' : 'Ví dụ: Shop đã khắc phục vi phạm'}
-        quick={dialog ? QUICK_REASONS[dialog] : undefined}
+        placeholder={
+          dialog === 'SUSPEND' ? 'Seller sẽ đọc lý do này.' : 'Ví dụ: Shop đã khắc phục vi phạm'
+        }
+        quick={dialog === 'SUSPEND' ? suspendReasons : dialog ? RESTORE_REASONS : undefined}
         okText={dialog === 'SUSPEND' ? 'Đình chỉ' : 'Khôi phục'}
         danger={dialog === 'SUSPEND'}
         loading={busy}
         error={error}
-        onSubmit={submit}
+        onSubmit={(reason) => void submit(reason)}
         onClose={() => setDialog(null)}
       />
     </Screen>

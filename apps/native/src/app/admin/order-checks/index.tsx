@@ -2,9 +2,10 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
 import { RequirePermission } from '@/components/guards';
-import { Badge, Card, Row, T } from '@/components/ui';
+import { Badge, Card, Row, T, Tabs } from '@/components/ui';
 import { CHECK_STATUS, riskLabel, ruleText } from '@/features/admin/order-checks';
-import { AdminList, StatusTabs, useCountdown } from '@/features/admin/parts';
+import { AdminList } from '@/features/admin/parts';
+import { useCountdown } from '@/hooks/use-countdown';
 import { API } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { OrderCheck, OrderCheckStatus } from '@/lib/order-types';
@@ -37,11 +38,17 @@ export default function OrderChecksScreen() {
         emptyTitle={status === 'PENDING' ? 'Không có đơn chờ duyệt' : 'Chưa có đơn nào'}
         header={
           <>
-            <StatusTabs value={status} onChange={setStatus} options={TABS} />
-            <View style={{ backgroundColor: colors.card, paddingHorizontal: 12, paddingVertical: 6 }}>
+            <Tabs value={status} onChange={setStatus} options={TABS} />
+            <View
+              style={{ backgroundColor: colors.card, paddingHorizontal: 12, paddingVertical: 6 }}
+            >
               <Row between>
                 <T>Chỉ đơn rủi ro cao</T>
-                <Switch value={highOnly} onValueChange={setHighOnly} trackColor={{ true: colors.primary }} />
+                <Switch
+                  value={highOnly}
+                  onValueChange={setHighOnly}
+                  trackColor={{ true: colors.primary }}
+                />
               </Row>
             </View>
           </>

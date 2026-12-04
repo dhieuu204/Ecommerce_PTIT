@@ -7,15 +7,27 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, ErrorState, IconButton, Img, Ionicons, Loading, notify, Row, T, TextInput } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  ErrorState,
+  IconButton,
+  Img,
+  Ionicons,
+  Loading,
+  notify,
+  Row,
+  T,
+  TextInput,
+} from '@/components/ui';
 import { NOTIFICATIONS_KEY } from '@/features/notifications/hooks';
 import { API, api, fileField } from '@/lib/api';
 import type { ProductDetail } from '@/lib/catalog-types';
 import type { ChatAttach, ChatMessage, ChatRole, Conversation } from '@/lib/chat-types';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 import {
   appendMessage,
   CHAT_KEY,
@@ -34,7 +46,13 @@ const MAX_TEXT = 1000;
 
 type Draft =
   | { type: 'TEXT'; text: string }
-  | { type: 'IMAGE'; uri: string; fileName?: string | null; mimeType?: string | null; imageKey?: string }
+  | {
+      type: 'IMAGE';
+      uri: string;
+      fileName?: string | null;
+      mimeType?: string | null;
+      imageKey?: string;
+    }
   | { type: 'PRODUCT'; productId: string; label: string }
   | { type: 'ORDER'; shopOrderId: string; label: string };
 
@@ -45,7 +63,15 @@ interface Pending {
 }
 
 /** Gợi ý gửi thẻ sản phẩm/đơn mang từ nút "Chat với shop" */
-function AttachOffer({ attach, onSend, onDismiss }: { attach: ChatAttach; onSend: (d: Draft) => void; onDismiss: () => void }) {
+function AttachOffer({
+  attach,
+  onSend,
+  onDismiss,
+}: {
+  attach: ChatAttach;
+  onSend: (d: Draft) => void;
+  onDismiss: () => void;
+}) {
   const productId = attach.kind === 'PRODUCT' ? attach.productId : undefined;
   const product = useQuery({
     queryKey: [...CHAT_KEY, 'attach-product', productId],
@@ -54,14 +80,23 @@ function AttachOffer({ attach, onSend, onDismiss }: { attach: ChatAttach; onSend
   });
   if (attach.kind === 'PRODUCT' && product.isError) return null;
   const p = product.data;
-  const label = attach.kind === 'ORDER' ? `Đơn ${attach.code}` : p ? p.name : 'Sản phẩm bạn đang xem';
+  const label =
+    attach.kind === 'ORDER' ? `Đơn ${attach.code}` : p ? p.name : 'Sản phẩm bạn đang xem';
   return (
-    <Row style={{ padding: 8, backgroundColor: colors.primarySoft, borderRadius: 8 }}>
-      {p?.images[0] ? <Img uri={p.images[0].url} size={40} style={{ borderRadius: 6 }} /> : (
-        <Ionicons name={attach.kind === 'ORDER' ? 'receipt-outline' : 'cube-outline'} size={24} color={colors.primary} />
+    <Row style={{ padding: 8, backgroundColor: colors.primarySoft, borderRadius: radius.sm }}>
+      {p?.images[0] ? (
+        <Img uri={p.images[0].url} size={40} style={{ borderRadius: radius.sm }} />
+      ) : (
+        <Ionicons
+          name={attach.kind === 'ORDER' ? 'receipt-outline' : 'cube-outline'}
+          size={24}
+          color={colors.primary}
+        />
       )}
       <View style={{ flex: 1 }}>
-        <T variant="caption">{attach.kind === 'ORDER' ? 'Gửi đơn này cho shop?' : 'Gửi sản phẩm này cho shop?'}</T>
+        <T variant="caption">
+          {attach.kind === 'ORDER' ? 'Gửi đơn này cho shop?' : 'Gửi sản phẩm này cho shop?'}
+        </T>
         <T numberOfLines={1}>{label}</T>
       </View>
       <Button
@@ -83,10 +118,23 @@ function AttachOffer({ attach, onSend, onDismiss }: { attach: ChatAttach; onSend
 
 function PendingBody({ draft }: { draft: Draft }) {
   if (draft.type === 'IMAGE') return <ChatImage localUri={draft.uri} />;
-  const text = draft.type === 'TEXT' ? draft.text : draft.type === 'PRODUCT' ? `[Sản phẩm] ${draft.label}` : `[Đơn hàng] ${draft.label}`;
+  const text =
+    draft.type === 'TEXT'
+      ? draft.text
+      : draft.type === 'PRODUCT'
+        ? `[Sản phẩm] ${draft.label}`
+        : `[Đơn hàng] ${draft.label}`;
   return (
-    <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderBottomRightRadius: 4, backgroundColor: colors.primary }}>
-      <T color="#fff">{text}</T>
+    <View
+      style={{
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: radius.lg,
+        borderBottomRightRadius: radius.sm / 2,
+        backgroundColor: colors.primary,
+      }}
+    >
+      <T color={colors.onPrimary}>{text}</T>
     </View>
   );
 }
@@ -95,17 +143,96 @@ function ChatHeaderTitle({ conv }: { conv: Conversation }) {
   const buyerView = conv.role === 'BUYER';
   return (
     <View>
-      <T variant="subtitle" numberOfLines={1}>{buyerView ? conv.shop.name : conv.buyer.name}</T>
-      {buyerView && conv.shop.suspended ? <T variant="caption" color={colors.warning}>Shop đang tạm ngưng</T> : null}
+      <T variant="subtitle" numberOfLines={1}>
+        {buyerView ? conv.shop.name : conv.buyer.name}
+      </T>
+      {buyerView && conv.shop.suspended ? (
+        <T variant="caption" color={colors.warning}>
+          Shop đang tạm ngưng
+        </T>
+      ) : null}
     </View>
   );
 }
 
-type Row =
-  | { kind: 'msg'; m: ChatMessage; showDay: boolean }
-  | { kind: 'pending'; p: Pending };
+/** Một dòng của danh sách: tin đã lưu hoặc tin đang gửi */
+type ListItem = { kind: 'msg'; m: ChatMessage; showDay: boolean } | { kind: 'pending'; p: Pending };
 
-export function ChatWindow({ conversationId, initialAttach }: { conversationId: string; initialAttach?: ChatAttach | null }) {
+/** Một tin đã lưu (kèm nhãn ngày khi sang ngày mới). `receipt`: "Đã xem"/"Đã gửi" ở tin cuối của mình */
+const MessageRow = memo(function MessageRow({
+  m,
+  showDay,
+  mine,
+  role,
+  receipt,
+}: {
+  m: ChatMessage;
+  showDay: boolean;
+  mine: boolean;
+  role: ChatRole;
+  receipt: string | null;
+}) {
+  return (
+    <View>
+      {showDay ? (
+        <View style={{ alignItems: 'center', marginVertical: 8 }}>
+          <Badge label={dayLabel(m.createdAt)} />
+        </View>
+      ) : null}
+      <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
+        <View style={{ maxWidth: '80%' }}>
+          <MessageBody m={m} mine={mine} role={role} />
+        </View>
+        <T variant="caption" style={{ fontSize: 11 }}>
+          {messageTime(m.createdAt)}
+          {receipt ? ` · ${receipt}` : ''}
+        </T>
+      </View>
+    </View>
+  );
+});
+
+/** Tin đang gửi (mờ); lỗi thì có nút Gửi lại / Bỏ */
+const PendingRow = memo(function PendingRow({
+  p,
+  onRetry,
+  onDrop,
+}: {
+  p: Pending;
+  onRetry: (p: Pending) => void;
+  onDrop: (clientKey: string) => void;
+}) {
+  return (
+    <View style={{ alignItems: 'flex-end', gap: 2, opacity: p.error ? 1 : 0.6 }}>
+      <PendingBody draft={p.draft} />
+      {p.error ? (
+        <Row gap={8}>
+          <T variant="caption" color={colors.danger}>
+            {p.error}
+          </T>
+          <Pressable onPress={() => onRetry(p)}>
+            <T variant="caption" color={colors.primary}>
+              Gửi lại
+            </T>
+          </Pressable>
+          <Pressable onPress={() => onDrop(p.clientKey)}>
+            <T variant="caption">Bỏ</T>
+          </Pressable>
+        </Row>
+      ) : (
+        <T variant="caption">Đang gửi…</T>
+      )}
+    </View>
+  );
+});
+
+export function ChatWindow({
+  conversationId,
+  initialAttach,
+}: {
+  conversationId: string;
+  initialAttach?: ChatAttach | null;
+}) {
   useRealtime();
   const qc = useQueryClient();
   const conv = useConversation(conversationId);
@@ -118,7 +245,8 @@ export function ChatWindow({ conversationId, initialAttach }: { conversationId: 
 
   // Mở cuộc hoặc có tin mới của bên kia: đánh dấu đã đọc
   const { mutate: markRead, isPending: reading } = useMutation({
-    mutationFn: () => api<Conversation>(`${API.market}/conversations/${conversationId}/read`, { method: 'POST' }),
+    mutationFn: () =>
+      api<Conversation>(`${API.market}/conversations/${conversationId}/read`, { method: 'POST' }),
     onSuccess: (c) => {
       qc.setQueryData(conversationKey(conversationId), c);
       void qc.invalidateQueries({ queryKey: [...CHAT_KEY, 'conversations'] });
@@ -136,42 +264,73 @@ export function ChatWindow({ conversationId, initialAttach }: { conversationId: 
     }
   }, [unread, reading, readKey, markRead]);
 
-  const messages = chronological(msgs.data);
-  const shown = pending.filter((p) => !messages.some((m) => m.senderRole === role && m.clientKey === p.clientKey));
+  const messages = useMemo(() => chronological(msgs.data), [msgs.data]);
+  const shown = useMemo(
+    () =>
+      pending.filter(
+        (p) => !messages.some((m) => m.senderRole === role && m.clientKey === p.clientKey),
+      ),
+    [pending, messages, role],
+  );
 
   // ----- gửi
-  const deliver = async (p: Pending) => {
-    setPending((list) => list.map((x) => (x.clientKey === p.clientKey ? { ...x, error: null } : x)));
-    try {
-      const d = p.draft;
-      let body: Record<string, string> = { clientKey: p.clientKey, type: d.type };
-      if (d.type === 'TEXT') body = { ...body, text: d.text };
-      if (d.type === 'PRODUCT') body = { ...body, productId: d.productId };
-      if (d.type === 'ORDER') body = { ...body, shopOrderId: d.shopOrderId };
-      if (d.type === 'IMAGE') {
-        let imageKey = d.imageKey;
-        if (!imageKey) {
-          const form = new FormData();
-          form.append('file', fileField(d));
-          imageKey = (
-            await api<{ key: string }>(`${API.market}/uploads/chat-image`, { method: 'POST', formData: form, query: { conversationId } })
-          ).key;
-          const key = imageKey;
-          // Ảnh đã lên: gửi lại (nếu lỗi) dùng đúng ảnh này
-          setPending((list) => list.map((x) => (x.clientKey === p.clientKey && x.draft.type === 'IMAGE' ? { ...x, draft: { ...x.draft, imageKey: key } } : x)));
+  const deliver = useCallback(
+    async (p: Pending) => {
+      setPending((list) =>
+        list.map((x) => (x.clientKey === p.clientKey ? { ...x, error: null } : x)),
+      );
+      try {
+        const d = p.draft;
+        let body: Record<string, string> = { clientKey: p.clientKey, type: d.type };
+        if (d.type === 'TEXT') body = { ...body, text: d.text };
+        if (d.type === 'PRODUCT') body = { ...body, productId: d.productId };
+        if (d.type === 'ORDER') body = { ...body, shopOrderId: d.shopOrderId };
+        if (d.type === 'IMAGE') {
+          let imageKey = d.imageKey;
+          if (!imageKey) {
+            const form = new FormData();
+            form.append('file', fileField(d));
+            imageKey = (
+              await api<{ key: string }>(`${API.market}/uploads/chat-image`, {
+                method: 'POST',
+                formData: form,
+                query: { conversationId },
+              })
+            ).key;
+            const key = imageKey;
+            // Ảnh đã lên: gửi lại (nếu lỗi) dùng đúng ảnh này
+            setPending((list) =>
+              list.map((x) =>
+                x.clientKey === p.clientKey && x.draft.type === 'IMAGE'
+                  ? { ...x, draft: { ...x.draft, imageKey: key } }
+                  : x,
+              ),
+            );
+          }
+          body = { ...body, imageKey };
         }
-        body = { ...body, imageKey };
+        const msg = await api<ChatMessage>(
+          `${API.market}/conversations/${conversationId}/messages`,
+          { method: 'POST', body },
+        );
+        appendMessage(qc, msg);
+        setPending((list) => list.filter((x) => x.clientKey !== p.clientKey));
+        void qc.invalidateQueries({ queryKey: conversationKey(conversationId) });
+        void qc.invalidateQueries({ queryKey: [...CHAT_KEY, 'conversations'] });
+      } catch (e) {
+        const message = e instanceof Error ? e.message : 'Chưa gửi được tin nhắn.';
+        setPending((list) =>
+          list.map((x) => (x.clientKey === p.clientKey ? { ...x, error: message } : x)),
+        );
       }
-      const msg = await api<ChatMessage>(`${API.market}/conversations/${conversationId}/messages`, { method: 'POST', body });
-      appendMessage(qc, msg);
-      setPending((list) => list.filter((x) => x.clientKey !== p.clientKey));
-      void qc.invalidateQueries({ queryKey: conversationKey(conversationId) });
-      void qc.invalidateQueries({ queryKey: [...CHAT_KEY, 'conversations'] });
-    } catch (e) {
-      const message = e instanceof Error ? e.message : 'Chưa gửi được tin nhắn.';
-      setPending((list) => list.map((x) => (x.clientKey === p.clientKey ? { ...x, error: message } : x)));
-    }
-  };
+    },
+    [qc, conversationId],
+  );
+  const retry = useCallback((p: Pending) => void deliver(p), [deliver]);
+  const drop = useCallback(
+    (clientKey: string) => setPending((list) => list.filter((x) => x.clientKey !== clientKey)),
+    [],
+  );
   const send = (draft: Draft) => {
     const p: Pending = { clientKey: Crypto.randomUUID(), draft, error: null };
     setPending((list) => [...list, p]);
@@ -196,8 +355,8 @@ export function ChatWindow({ conversationId, initialAttach }: { conversationId: 
   };
 
   // Danh sách đảo ngược: phần tử đầu là tin mới nhất (nằm dưới cùng)
-  const rows = useMemo<Row[]>(() => {
-    const out: Row[] = messages.map((m, i) => {
+  const rows = useMemo<ListItem[]>(() => {
+    const out: ListItem[] = messages.map((m, i) => {
       const prev = messages[i - 1];
       return { kind: 'msg', m, showDay: !prev || !sameDay(prev.createdAt, m.createdAt) };
     });
@@ -216,15 +375,28 @@ export function ChatWindow({ conversationId, initialAttach }: { conversationId: 
   }
   const c = conv.data;
   const lastOwn = [...messages].reverse().find((m) => m.senderRole === c.role);
+  // Trạng thái đã xem chỉ hiện ở tin cuối của mình, khi không còn tin đang gửi
+  const receipt = shown.length === 0 ? (c.otherUnread === 0 ? 'Đã xem' : 'Đã gửi') : null;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={90}
+    >
       <Stack.Screen
         options={{
           headerTitle: () => <ChatHeaderTitle conv={c} />,
           headerRight:
             c.role === 'BUYER'
-              ? () => <Button title="Xem shop" variant="ghost" small onPress={() => router.push(`/shop/${c.shop.id}`)} />
+              ? () => (
+                  <Button
+                    title="Xem shop"
+                    variant="ghost"
+                    small
+                    onPress={() => router.push(`/shop/${c.shop.id}`)}
+                  />
+                )
               : undefined,
         }}
       />
@@ -247,57 +419,40 @@ export function ChatWindow({ conversationId, initialAttach }: { conversationId: 
               <Loading full={false} />
             ) : !msgs.hasNextPage ? (
               <T variant="caption" center style={{ paddingVertical: 8 }}>
-                {messages.length === 0 ? (c.role === 'BUYER' ? 'Hãy gửi lời chào hoặc câu hỏi cho shop.' : 'Chưa có tin nhắn.') : 'Bắt đầu cuộc trò chuyện'}
+                {messages.length === 0
+                  ? c.role === 'BUYER'
+                    ? 'Hãy gửi lời chào hoặc câu hỏi cho shop.'
+                    : 'Chưa có tin nhắn.'
+                  : 'Bắt đầu cuộc trò chuyện'}
               </T>
             ) : undefined
           }
-          renderItem={({ item: r }) => {
-            if (r.kind === 'pending') {
-              const p = r.p;
-              return (
-                <View style={{ alignItems: 'flex-end', gap: 2, opacity: p.error ? 1 : 0.6 }}>
-                  <PendingBody draft={p.draft} />
-                  {p.error ? (
-                    <Row gap={8}>
-                      <T variant="caption" color={colors.danger}>{p.error}</T>
-                      <Pressable onPress={() => void deliver(p)}>
-                        <T variant="caption" color={colors.primary}>Gửi lại</T>
-                      </Pressable>
-                      <Pressable onPress={() => setPending((list) => list.filter((x) => x.clientKey !== p.clientKey))}>
-                        <T variant="caption">Bỏ</T>
-                      </Pressable>
-                    </Row>
-                  ) : (
-                    <T variant="caption">Đang gửi…</T>
-                  )}
-                </View>
-              );
-            }
-            const m = r.m;
-            const mine = m.senderRole === c.role;
-            return (
-              <View>
-                {r.showDay ? (
-                  <View style={{ alignItems: 'center', marginVertical: 8 }}>
-                    <Badge label={dayLabel(m.createdAt)} />
-                  </View>
-                ) : null}
-                <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
-                  <View style={{ maxWidth: '80%' }}>
-                    <MessageBody m={m} mine={mine} role={c.role} />
-                  </View>
-                  <T variant="caption" style={{ fontSize: 11 }}>
-                    {messageTime(m.createdAt)}
-                    {mine && m.id === lastOwn?.id && shown.length === 0 ? (c.otherUnread === 0 ? ' · Đã xem' : ' · Đã gửi') : ''}
-                  </T>
-                </View>
-              </View>
-            );
-          }}
+          renderItem={({ item: r }) =>
+            r.kind === 'pending' ? (
+              <PendingRow p={r.p} onRetry={retry} onDrop={drop} />
+            ) : (
+              <MessageRow
+                m={r.m}
+                showDay={r.showDay}
+                mine={r.m.senderRole === c.role}
+                role={c.role}
+                receipt={r.m.id === lastOwn?.id ? receipt : null}
+              />
+            )
+          }
         />
       )}
 
-      <SafeAreaView edges={['bottom']} style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: colors.border, padding: 8, gap: 8 }}>
+      <SafeAreaView
+        edges={['bottom']}
+        style={{
+          backgroundColor: colors.card,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+          padding: 8,
+          gap: 8,
+        }}
+      >
         {attach ? (
           <AttachOffer
             attach={attach}
@@ -310,8 +465,20 @@ export function ChatWindow({ conversationId, initialAttach }: { conversationId: 
         ) : null}
         <Row gap={4} style={{ alignItems: 'flex-end' }}>
           <IconButton name="image-outline" color={colors.muted} onPress={() => void pickImage()} />
-          {!c.shop.suspended ? <IconButton name="cube-outline" color={colors.muted} onPress={() => setPicker('product')} /> : null}
-          {c.role === 'BUYER' ? <IconButton name="receipt-outline" color={colors.muted} onPress={() => setPicker('order')} /> : null}
+          {!c.shop.suspended ? (
+            <IconButton
+              name="cube-outline"
+              color={colors.muted}
+              onPress={() => setPicker('product')}
+            />
+          ) : null}
+          {c.role === 'BUYER' ? (
+            <IconButton
+              name="receipt-outline"
+              color={colors.muted}
+              onPress={() => setPicker('order')}
+            />
+          ) : null}
           <TextInput
             value={text}
             onChangeText={setText}
@@ -319,9 +486,23 @@ export function ChatWindow({ conversationId, initialAttach }: { conversationId: 
             maxLength={MAX_TEXT}
             placeholder="Nhập tin nhắn…"
             placeholderTextColor={colors.faint}
-            style={{ flex: 1, maxHeight: 120, borderWidth: 1, borderColor: colors.border, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8, fontSize: 15, color: colors.text }}
+            style={{
+              flex: 1,
+              maxHeight: 120,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: radius.lg,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              fontSize: 15,
+              color: colors.text,
+            }}
           />
-          <IconButton name="send" color={text.trim() ? colors.primary : colors.faint} onPress={sendText} />
+          <IconButton
+            name="send"
+            color={text.trim() ? colors.primary : colors.faint}
+            onPress={sendText}
+          />
         </Row>
       </SafeAreaView>
 
@@ -350,8 +531,14 @@ export function ChatWindow({ conversationId, initialAttach }: { conversationId: 
 }
 
 /** Đọc thẻ đính kèm từ tham số route (attach=PRODUCT&productId=... hoặc attach=ORDER&shopOrderId=...&code=...) */
-export function attachFromParams(p: { attach?: string; productId?: string; shopOrderId?: string; code?: string }): ChatAttach | null {
+export function attachFromParams(p: {
+  attach?: string;
+  productId?: string;
+  shopOrderId?: string;
+  code?: string;
+}): ChatAttach | null {
   if (p.attach === 'PRODUCT' && p.productId) return { kind: 'PRODUCT', productId: p.productId };
-  if (p.attach === 'ORDER' && p.shopOrderId) return { kind: 'ORDER', shopOrderId: p.shopOrderId, code: p.code ?? '' };
+  if (p.attach === 'ORDER' && p.shopOrderId)
+    return { kind: 'ORDER', shopOrderId: p.shopOrderId, code: p.code ?? '' };
   return null;
 }

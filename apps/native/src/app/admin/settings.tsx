@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -25,16 +25,32 @@ import { colors } from '@/theme';
 
 /** Mỗi service tự giữ con số của mình (ADM-01): màn hình gọi từng service */
 const SOURCES = [
-  { key: 'market', prefix: API.market, title: 'Đơn hàng, vận chuyển, trả hàng và đánh giá', note: 'marketplace-service' },
-  { key: 'payment', prefix: API.payment, title: 'Thanh toán, phí sàn và rút tiền', note: 'payment-service' },
-  { key: 'approval', prefix: API.approval, title: 'Kiểm tra đơn và tranh chấp', note: 'approval-service' },
+  {
+    key: 'market',
+    prefix: API.market,
+    title: 'Đơn hàng, vận chuyển, trả hàng và đánh giá',
+    note: 'marketplace-service',
+  },
+  {
+    key: 'payment',
+    prefix: API.payment,
+    title: 'Thanh toán, phí sàn và rút tiền',
+    note: 'payment-service',
+  },
+  {
+    key: 'approval',
+    prefix: API.approval,
+    title: 'Kiểm tra đơn và tranh chấp',
+    note: 'approval-service',
+  },
 ] as const;
 type Source = (typeof SOURCES)[number];
 type Target = { source: Source; row: SettingRow } | null;
 
 /** Hiển thị giá trị theo đơn vị: tiền có dấu chấm, phí sàn % × 100 thành "5,00%" */
 function showValue(s: Pick<SettingRow, 'unit' | 'value'>, value = s.value): string {
-  if (s.unit === '% × 100') return `${(value / 100).toLocaleString('vi-VN', { minimumFractionDigits: 2 })}%`;
+  if (s.unit === '% × 100')
+    return `${(value / 100).toLocaleString('vi-VN', { minimumFractionDigits: 2 })}%`;
   if (s.unit === 'đồng') return `${value.toLocaleString('vi-VN')}đ`;
   return `${value.toLocaleString('vi-VN')} ${s.unit}`;
 }
@@ -49,13 +65,20 @@ export default function SettingsScreen() {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Target>(null);
   const [history, setHistory] = useState<Target>(null);
+  // Kéo để tải lại: chờ cả 3 service trả lời rồi mới tắt vòng quay
+  const [refreshing, setRefreshing] = useState(false);
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      await qc.refetchQueries({ queryKey: ['admin', 'settings'] });
+    } finally {
+      setRefreshing(false);
+    }
+  }
   return (
     <RequirePermission any={['SYSTEM', 'FINANCE']}>
       <Stack.Screen options={{ title: 'Cấu hình chính sách' }} />
-      <Screen
-        onRefresh={() => void qc.invalidateQueries({ queryKey: ['admin', 'settings'] })}
-        refreshing={false}
-      >
+      <Screen onRefresh={() => void refresh()} refreshing={refreshing}>
         <T variant="caption">
           {canEdit
             ? 'Sửa một con số tạo phiên bản mới có hiệu lực ngay (bắt buộc ghi lý do). Đơn đã đặt vẫn dùng con số lúc đặt.'
@@ -119,7 +142,9 @@ function SourceSection({
                     : `Phiên bản ${row.version} · ${row.createdByName} · ${row.effectiveFrom ? formatDateTime(row.effectiveFrom) : ''}`}
                 </T>
                 <IconButton name="time-outline" onPress={() => onHistory(row)} />
-                {canEdit ? <Button title="Sửa" variant="outline" small onPress={() => onEdit(row)} /> : null}
+                {canEdit ? (
+                  <Button title="Sửa" variant="outline" small onPress={() => onEdit(row)} />
+                ) : null}
               </Row>
             </View>
           </View>
@@ -134,7 +159,6 @@ function EditSheet({ target, onClose }: { target: Target; onClose: () => void })
   const [value, setValue] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (target) {
       setValue(String(target.row.value));
@@ -145,32 +169,43 @@ function EditSheet({ target, onClose }: { target: Target; onClose: () => void })
 
   const row = target?.row;
   const n = Number(value);
-  const valid = !!row && value !== '' && Number.isInteger(n) && n >= row.min && n <= row.max && reason.trim().length >= 5;
+  const valid =
+    !!row &&
+    value !== '' &&
+    Number.isInteger(n) &&
+    n >= row.min &&
+    n <= row.max &&
+    reason.trim().length >= 5;
 
-  async function save() {
-    if (!target) return;
-    setBusy(true);
-    try {
-      await api<SettingRow>(`${target.source.prefix}/admin/settings/${target.row.key}`, {
+  const mutation = useMutation({
+    mutationFn: (t: NonNullable<Target>) =>
+      api<SettingRow>(`${t.source.prefix}/admin/settings/${t.row.key}`, {
         method: 'PUT',
         body: { value: n, reason: reason.trim() },
-      });
+      }),
+    onSuccess: (_, t) => {
       notify('Đã lưu phiên bản mới.');
-      void qc.invalidateQueries({ queryKey: ['admin', 'settings', target.source.key] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'settings', t.source.key] });
       onClose();
-    } catch (e) {
-      setError(e instanceof ApiError ? (e.fields?.value ?? e.fields?.reason ?? e.message) : (e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+    },
+    onError: (e) =>
+      setError(
+        e instanceof ApiError
+          ? (e.fields?.value ?? e.fields?.reason ?? e.message)
+          : (e as Error).message,
+      ),
+  });
+  const busy = mutation.isPending;
+  const save = () => {
+    if (target) mutation.mutate(target);
+  };
 
   return (
     <Sheet
       visible={!!target}
       onClose={() => !busy && onClose()}
       title={`Sửa: ${row?.label ?? ''}`}
-      footer={<Button title="Lưu phiên bản mới" loading={busy} disabled={!valid} onPress={() => void save()} />}
+      footer={<Button title="Lưu phiên bản mới" loading={busy} disabled={!valid} onPress={save} />}
     >
       {row ? (
         <View style={{ gap: 10 }}>
@@ -203,7 +238,8 @@ function EditSheet({ target, onClose }: { target: Target; onClose: () => void })
 function HistorySheet({ target, onClose }: { target: Target; onClose: () => void }) {
   const hist = useQuery({
     queryKey: ['admin', 'settings', target?.source.key, 'history', target?.row.key],
-    queryFn: () => api<SettingRow[]>(`${target!.source.prefix}/admin/settings/${target!.row.key}/history`),
+    queryFn: () =>
+      api<SettingRow[]>(`${target!.source.prefix}/admin/settings/${target!.row.key}/history`),
     enabled: !!target,
   });
   return (

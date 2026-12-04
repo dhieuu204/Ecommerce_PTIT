@@ -1,17 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { PagedList } from '@/components/paged-list';
 import {
   Button,
   Card,
   Chip,
-  EmptyState,
-  ErrorState,
   Field,
   Img,
   Ionicons,
-  Loading,
   notify,
   Row,
   Sheet,
@@ -19,7 +17,8 @@ import {
   T,
   Tabs,
 } from '@/components/ui';
-import { ProductThumb, SELLER_REVIEWS_KEY } from '@/features/seller/shared';
+import { ProductThumb } from '@/features/seller/ui';
+import { SELLER_REVIEWS_KEY } from '@/features/seller/queries';
 import { API, api } from '@/lib/api';
 import type { SellerReview, SellerReviewPage } from '@/lib/engagement-types';
 import { formatDateTime, formatNumber } from '@/lib/format';
@@ -67,7 +66,9 @@ export default function SellerReviewsScreen() {
       <Row gap={8} wrap>
         <StatTile
           label="Sao trung bình"
-          value={summary ? (summary.ratingAvg !== null ? summary.ratingAvg.toFixed(1) : 'Chưa có') : '…'}
+          value={
+            summary ? (summary.ratingAvg !== null ? summary.ratingAvg.toFixed(1) : 'Chưa có') : '…'
+          }
         />
         <StatTile label="Số đánh giá" value={summary ? formatNumber(summary.ratingCount) : '…'} />
         <StatTile
@@ -76,7 +77,11 @@ export default function SellerReviewsScreen() {
           tone={summary?.unreplied ? 'primary' : undefined}
         />
       </Row>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6 }}
+      >
         <Chip label="Mọi mức sao" active={!rating} onPress={() => setRating(undefined)} />
         {[5, 4, 3, 2, 1].map((n) => (
           <Chip
@@ -91,42 +96,30 @@ export default function SellerReviewsScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <>
       <Stack.Screen options={{ title: 'Đánh giá của shop' }} />
-      <Tabs
-        value={replied}
-        onChange={setReplied}
-        options={[
-          { value: '', label: 'Tất cả' },
-          { value: 'false', label: 'Chưa trả lời', count: summary?.unreplied || undefined },
-          { value: 'true', label: 'Đã trả lời' },
-        ]}
+      <PagedList
+        list={list}
+        keyOf={(r) => r.id}
+        header={
+          <Tabs
+            value={replied}
+            onChange={setReplied}
+            options={[
+              { value: '', label: 'Tất cả' },
+              { value: 'false', label: 'Chưa trả lời', count: summary?.unreplied || undefined },
+              { value: 'true', label: 'Đã trả lời' },
+            ]}
+          />
+        }
+        listHeader={header}
+        emptyIcon="chatbubbles-outline"
+        emptyTitle={summary?.ratingCount ? 'Không có đánh giá hợp bộ lọc' : 'Shop chưa có đánh giá'}
+        emptyText="Khi đơn hoàn tất, người mua có thể đánh giá sản phẩm; bạn sẽ nhận thông báo và trả lời tại đây."
+        renderItem={(item) => <ReviewCard review={item} onReply={() => setReplying(item)} />}
       />
-      {list.isPending ? (
-        <Loading />
-      ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-      ) : (
-        <FlatList
-          data={list.items}
-          keyExtractor={(r) => r.id}
-          contentContainerStyle={{ padding: 12, gap: 10, flexGrow: 1 }}
-          onEndReached={list.loadMore}
-          refreshing={list.isRefetching && !list.isFetchingNextPage}
-          onRefresh={() => void list.refetch()}
-          ListHeaderComponent={header}
-          ListEmptyComponent={
-            <EmptyState
-              icon="chatbubbles-outline"
-              title={summary?.ratingCount ? 'Không có đánh giá hợp bộ lọc' : 'Shop chưa có đánh giá'}
-              description="Khi đơn hoàn tất, người mua có thể đánh giá sản phẩm; bạn sẽ nhận thông báo và trả lời tại đây."
-            />
-          }
-          renderItem={({ item }) => <ReviewCard review={item} onReply={() => setReplying(item)} />}
-        />
-      )}
       <ReplySheet review={replying} onClose={() => setReplying(null)} />
-    </View>
+    </>
   );
 }
 
@@ -159,7 +152,11 @@ function ReviewCard({ review: r, onReply }: { review: SellerReview; onReply: () 
           </T>
         </Pressable>
       </Row>
-      {r.content ? <T>{r.content}</T> : <T variant="caption">Người mua chỉ chấm sao, không viết nhận xét.</T>}
+      {r.content ? (
+        <T>{r.content}</T>
+      ) : (
+        <T variant="caption">Người mua chỉ chấm sao, không viết nhận xét.</T>
+      )}
       {r.images.length ? (
         <Row wrap gap={6}>
           {r.images.map((u) => (
@@ -180,7 +177,8 @@ function ReviewCard({ review: r, onReply }: { review: SellerReview; onReply: () 
         >
           <Row between>
             <T variant="caption" bold color={colors.primary} style={{ flex: 1 }}>
-              Câu trả lời của shop{r.sellerRepliedAt ? ` · ${formatDateTime(r.sellerRepliedAt)}` : ''}
+              Câu trả lời của shop
+              {r.sellerRepliedAt ? ` · ${formatDateTime(r.sellerRepliedAt)}` : ''}
             </T>
             <Button small variant="ghost" icon="create-outline" title="Sửa" onPress={onReply} />
           </Row>
@@ -231,9 +229,13 @@ function ReplySheet({ review, onClose }: { review: SellerReview | null; onClose:
       }
     >
       <View style={{ gap: 10 }}>
-        <T variant="caption">Câu trả lời hiện công khai dưới đánh giá ở trang sản phẩm và trang shop.</T>
+        <T variant="caption">
+          Câu trả lời hiện công khai dưới đánh giá ở trang sản phẩm và trang shop.
+        </T>
         {review ? (
-          <View style={{ backgroundColor: colors.bg, padding: 10, borderRadius: radius.md, gap: 4 }}>
+          <View
+            style={{ backgroundColor: colors.bg, padding: 10, borderRadius: radius.md, gap: 4 }}
+          >
             <Row gap={8}>
               <Stars value={review.rating} />
               <T bold>{review.buyerName}</T>

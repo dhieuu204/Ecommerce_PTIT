@@ -41,7 +41,10 @@ export default function AddressesScreen() {
 
 function AddressBook() {
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: KEY, queryFn: () => api<Address[]>(`${API.user}/me/addresses`) });
+  const list = useQuery({
+    queryKey: KEY,
+    queryFn: () => api<Address[]>(`${API.user}/me/addresses`),
+  });
   const [editing, setEditing] = useState<Address | 'new' | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: KEY });
   const setDefault = useMutation({
@@ -80,7 +83,11 @@ function AddressBook() {
       <QueryView query={list}>
         {(rows) =>
           rows.length === 0 ? (
-            <EmptyState icon="location-outline" title="Chưa có địa chỉ nào" description="Thêm địa chỉ để đặt hàng nhanh hơn." />
+            <EmptyState
+              icon="location-outline"
+              title="Chưa có địa chỉ nào"
+              description="Thêm địa chỉ để đặt hàng nhanh hơn."
+            />
           ) : (
             <>
               <T variant="caption">
@@ -103,7 +110,13 @@ function AddressBook() {
                   </Row>
                   <Row between>
                     <Row gap={0}>
-                      <Button title="Sửa" icon="create-outline" variant="ghost" small onPress={() => setEditing(a)} />
+                      <Button
+                        title="Sửa"
+                        icon="create-outline"
+                        variant="ghost"
+                        small
+                        onPress={() => setEditing(a)}
+                      />
                       <Button
                         title="Xóa"
                         icon="trash-outline"
@@ -164,10 +177,18 @@ function AddressSheet({
 }) {
   const current = editing && editing !== 'new' ? editing : null;
   const user = useCurrentUser();
-  const [receiverName, setReceiverName] = useState(current?.receiverName ?? (isFirst ? (user?.fullName ?? '') : ''));
+  const [receiverName, setReceiverName] = useState(
+    current?.receiverName ?? (isFirst ? (user?.fullName ?? '') : ''),
+  );
   const [phone, setPhone] = useState(current?.phone ?? '');
   const [loc, setLoc] = useState<LocationValue>(
-    current ? { provinceId: current.provinceId, districtId: current.districtId, wardCode: current.wardCode } : {},
+    current
+      ? {
+          provinceId: current.provinceId,
+          districtId: current.districtId,
+          wardCode: current.wardCode,
+        }
+      : {},
   );
   const [street, setStreet] = useState(current?.street ?? '');
   const [isDefault, setIsDefault] = useState(current?.isDefault ?? isFirst);
@@ -224,12 +245,44 @@ function AddressSheet({
       footer={<Button title={current ? 'Lưu' : 'Thêm địa chỉ'} loading={saving} onPress={submit} />}
     >
       <View style={{ gap: 12 }}>
-        <Field label="Họ tên người nhận" value={receiverName} onChangeText={setReceiverName} placeholder="Ví dụ: Nguyễn Văn An" error={errors.receiverName} />
-        <Field label="Số điện thoại" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0912345678" error={errors.phone} />
+        <Field
+          label="Họ tên người nhận"
+          value={receiverName}
+          onChangeText={setReceiverName}
+          placeholder="Ví dụ: Nguyễn Văn An"
+          error={errors.receiverName}
+        />
+        <Field
+          label="Số điện thoại"
+          value={phone}
+          onChangeText={setPhone}
+          keyboardType="phone-pad"
+          placeholder="0912345678"
+          error={errors.phone}
+        />
         <LocationFields value={loc} onChange={setLoc} errors={errors} />
-        <Field label="Số nhà, tên đường" value={street} onChangeText={setStreet} placeholder="Ví dụ: 12 Nguyễn Trãi" error={errors.street} />
-        <Pressable disabled={lockDefault} onPress={() => setIsDefault(!isDefault)} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', opacity: lockDefault ? 0.6 : 1 }}>
-          <Ionicons name={isDefault ? 'checkbox' : 'square-outline'} size={22} color={isDefault ? colors.primary : colors.muted} />
+        <Field
+          label="Số nhà, tên đường"
+          value={street}
+          onChangeText={setStreet}
+          placeholder="Ví dụ: 12 Nguyễn Trãi"
+          error={errors.street}
+        />
+        <Pressable
+          disabled={lockDefault}
+          onPress={() => setIsDefault(!isDefault)}
+          style={{
+            flexDirection: 'row',
+            gap: 8,
+            alignItems: 'center',
+            opacity: lockDefault ? 0.6 : 1,
+          }}
+        >
+          <Ionicons
+            name={isDefault ? 'checkbox' : 'square-outline'}
+            size={22}
+            color={isDefault ? colors.primary : colors.muted}
+          />
           <T>Đặt làm địa chỉ mặc định</T>
         </Pressable>
         {errors.form ? <T color={colors.danger}>{errors.form}</T> : null}

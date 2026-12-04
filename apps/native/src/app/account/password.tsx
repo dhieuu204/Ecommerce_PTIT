@@ -36,7 +36,8 @@ function PasswordForm() {
     if (hasPassword && !current) e.currentPassword = 'Vui lòng nhập mật khẩu hiện tại.';
     const n = checkNewPassword(next);
     if (n) e.newPassword = n;
-    else if (hasPassword && next === current) e.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
+    else if (hasPassword && next === current)
+      e.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
     if (confirmPw !== next) e.confirm = 'Hai mật khẩu chưa khớp.';
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -56,7 +57,8 @@ function PasswordForm() {
           : 'Đã đặt mật khẩu. Từ giờ bạn đăng nhập được bằng email và mật khẩu.',
       );
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'WRONG_PASSWORD') setErrors({ currentPassword: err.message });
+      if (err instanceof ApiError && err.code === 'WRONG_PASSWORD')
+        setErrors({ currentPassword: err.message });
       else setErrors(apiFieldErrors(err));
     } finally {
       setSaving(false);
@@ -70,13 +72,34 @@ function PasswordForm() {
       <Section>
         {!hasPassword ? (
           <T color={colors.info}>
-            Tài khoản của bạn đăng nhập bằng Google và chưa có mật khẩu. Đặt mật khẩu để đăng nhập được cả bằng email.
+            Tài khoản của bạn đăng nhập bằng Google và chưa có mật khẩu. Đặt mật khẩu để đăng nhập
+            được cả bằng email.
           </T>
         ) : (
-          <Field label="Mật khẩu hiện tại" value={current} onChangeText={setCurrent} secureTextEntry placeholder="Nhập mật khẩu hiện tại" error={errors.currentPassword} />
+          <Field
+            label="Mật khẩu hiện tại"
+            value={current}
+            onChangeText={setCurrent}
+            secureTextEntry
+            placeholder="Nhập mật khẩu hiện tại"
+            error={errors.currentPassword}
+          />
         )}
-        <Field label="Mật khẩu mới" value={next} onChangeText={setNext} secureTextEntry placeholder="Từ 8 ký tự" error={errors.newPassword} />
-        <Field label="Nhập lại mật khẩu mới" value={confirmPw} onChangeText={setConfirmPw} secureTextEntry error={errors.confirm} />
+        <Field
+          label="Mật khẩu mới"
+          value={next}
+          onChangeText={setNext}
+          secureTextEntry
+          placeholder="Từ 8 ký tự"
+          error={errors.newPassword}
+        />
+        <Field
+          label="Nhập lại mật khẩu mới"
+          value={confirmPw}
+          onChangeText={setConfirmPw}
+          secureTextEntry
+          error={errors.confirm}
+        />
         {errors.form ? <T color={colors.danger}>{errors.form}</T> : null}
         <Button title={title} loading={saving} onPress={submit} />
       </Section>

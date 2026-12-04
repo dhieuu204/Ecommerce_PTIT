@@ -55,8 +55,6 @@ export interface AdminCategory {
   priceRanges: PriceRange[];
   sort: number;
   hidden: boolean;
-  /** P7 (REC-04): danh mục phụ kiện đi kèm (danh mục cấp 2) */
-  accessoryCategoryIds: string[];
   /** Số sản phẩm (mọi trạng thái); cấp 1 là tổng của các con */
   productCount: number;
   createdAt: string;
@@ -91,13 +89,6 @@ export interface RecommendedProduct {
 export interface HomeRecommendations {
   recentlyViewed: ProductCardData[];
   items: RecommendedProduct[];
-}
-
-/** Kết quả admin bấm "Tính lại gợi ý" */
-export interface RebuildRecommendationsResult {
-  soldRecentUpdated: number;
-  purchases: number;
-  relations: number;
 }
 
 // ----- Thương hiệu (CAT-05) -----

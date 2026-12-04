@@ -19,15 +19,9 @@ import {
   Tabs,
   type IconName,
 } from '@/components/ui';
-import {
-  BUCKET,
-  ConfirmSheet,
-  EARNING_STATUS,
-  NumberField,
-  SELLER_WALLET_KEY,
-  TX_TYPE,
-  WITHDRAWAL_STATUS,
-} from '@/features/seller/shared';
+import { BUCKET, EARNING_STATUS, TX_TYPE, WITHDRAWAL_STATUS } from '@/features/seller/labels';
+import { ConfirmSheet, NumberField } from '@/features/seller/ui';
+import { SELLER_WALLET_KEY } from '@/features/seller/queries';
 import { useMyShop } from '@/hooks/use-my-shop';
 import type { Withdrawal } from '@/lib/after-sales-types';
 import { API, api } from '@/lib/api';
@@ -121,25 +115,38 @@ function Balances({
   const canWithdraw = !w.openWithdrawal && w.available >= w.withdrawMin;
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ backgroundColor: colors.primary, borderRadius: radius.lg, padding: 16, gap: 8 }}>
+      <View
+        style={{ backgroundColor: colors.primary, borderRadius: radius.lg, padding: 16, gap: 8 }}
+      >
         <Row gap={6}>
-          <Ionicons name="wallet-outline" size={18} color="#fff" />
-          <T color="#fff">Số dư khả dụng</T>
+          <Ionicons name="wallet-outline" size={18} color={colors.onPrimary} />
+          <T color={colors.onPrimary}>Số dư khả dụng</T>
         </Row>
-        <T variant="title" color="#fff" style={{ fontSize: 28 }}>
+        <T variant="title" color={colors.onPrimary} style={{ fontSize: 28 }}>
           {formatMoney(w.available)}
         </T>
         {w.openWithdrawal ? (
           <Pressable onPress={onOpenWithdrawals}>
-            <T color="#fff" style={{ textDecorationLine: 'underline' }}>
+            <T color={colors.onPrimary} style={{ textDecorationLine: 'underline' }}>
               Đang có yêu cầu rút {formatMoney(w.openWithdrawal.amount)} (
               {WITHDRAWAL_STATUS[w.openWithdrawal.status].label.toLowerCase()})
             </T>
           </Pressable>
         ) : (
           <Row gap={10} wrap>
-            <Button small variant="secondary" icon="cash-outline" title="Rút tiền" disabled={!canWithdraw} onPress={onWithdraw} />
-            {!canWithdraw ? <T variant="caption" color="#fff">Rút tối thiểu {formatMoney(w.withdrawMin)} mỗi lần</T> : null}
+            <Button
+              small
+              variant="secondary"
+              icon="cash-outline"
+              title="Rút tiền"
+              disabled={!canWithdraw}
+              onPress={onWithdraw}
+            />
+            {!canWithdraw ? (
+              <T variant="caption" color={colors.onPrimary}>
+                Rút tối thiểu {formatMoney(w.withdrawMin)} mỗi lần
+              </T>
+            ) : null}
           </Row>
         )}
       </View>
@@ -154,7 +161,9 @@ function Balances({
           <T variant="caption">Chờ đơn hoàn tất: {formatMoney(w.pendingWaitingCompletion)}</T>
           <T variant="caption">Chờ đối soát COD với GHN: {formatMoney(w.pendingWaitingCod)}</T>
           {w.pendingWaitingReturn > 0 ? (
-            <T variant="caption">Chờ xử lý yêu cầu trả hàng: {formatMoney(w.pendingWaitingReturn)}</T>
+            <T variant="caption">
+              Chờ xử lý yêu cầu trả hàng: {formatMoney(w.pendingWaitingReturn)}
+            </T>
           ) : null}
         </Card>
         {w.locked > 0 ? (
@@ -176,7 +185,11 @@ function Balances({
 /** Bốn chặng của tiền: dễ hiểu cho seller mới */
 function FlowSteps() {
   const steps: Array<{ icon: IconName; title: string; text: string }> = [
-    { icon: 'cash-outline', title: 'Có tiền', text: 'Trả trước: người mua đã thanh toán. COD: GHN đã giao hàng.' },
+    {
+      icon: 'cash-outline',
+      title: 'Có tiền',
+      text: 'Trả trước: người mua đã thanh toán. COD: GHN đã giao hàng.',
+    },
     {
       icon: 'hourglass-outline',
       title: 'Đang giữ',
@@ -187,10 +200,18 @@ function FlowSteps() {
       title: 'Khả dụng',
       text: 'Đơn hoàn tất, không còn yêu cầu trả hàng, tiền đã về sàn (COD: sau đối soát GHN).',
     },
-    { icon: 'business-outline', title: 'Rút tiền', text: 'Gửi yêu cầu (tiền bị khóa), sàn duyệt rồi chuyển khoản kèm biên lai.' },
+    {
+      icon: 'business-outline',
+      title: 'Rút tiền',
+      text: 'Gửi yêu cầu (tiền bị khóa), sàn duyệt rồi chuyển khoản kèm biên lai.',
+    },
   ];
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 8 }}
+    >
       {steps.map((s, i) => (
         <Card key={s.title} style={{ width: 200, gap: 4 }}>
           <Row gap={6}>
@@ -206,11 +227,21 @@ function FlowSteps() {
   );
 }
 
-function EarningsList({ header, onRefreshWallet }: { header: ReactElement; onRefreshWallet: () => void }) {
+function EarningsList({
+  header,
+  onRefreshWallet,
+}: {
+  header: ReactElement;
+  onRefreshWallet: () => void;
+}) {
   const [status, setStatus] = useState<EarningStatus | 'ALL'>('ALL');
-  const list = usePagedList<Earning>([...SELLER_WALLET_KEY, 'earnings'], `${API.payment}/shops/me/earnings`, {
-    status: status === 'ALL' ? undefined : status,
-  });
+  const list = usePagedList<Earning>(
+    [...SELLER_WALLET_KEY, 'earnings'],
+    `${API.payment}/shops/me/earnings`,
+    {
+      status: status === 'ALL' ? undefined : status,
+    },
+  );
   return (
     <FlatList
       data={list.items}
@@ -225,9 +256,18 @@ function EarningsList({ header, onRefreshWallet }: { header: ReactElement; onRef
       ListHeaderComponent={
         <View style={{ gap: 10 }}>
           {header}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 6 }}
+          >
             {EARNING_FILTERS.map((f) => (
-              <Chip key={f.value} label={f.label} active={status === f.value} onPress={() => setStatus(f.value)} />
+              <Chip
+                key={f.value}
+                label={f.label}
+                active={status === f.value}
+                onPress={() => setStatus(f.value)}
+              />
             ))}
           </ScrollView>
         </View>
@@ -238,7 +278,11 @@ function EarningsList({ header, onRefreshWallet }: { header: ReactElement; onRef
         ) : list.isError ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
         ) : (
-          <EmptyState icon="receipt-outline" title="Chưa có khoản tiền nào" description="Tiền của mỗi đơn hiện ở đây khi người mua đặt hàng." />
+          <EmptyState
+            icon="receipt-outline"
+            title="Chưa có khoản tiền nào"
+            description="Tiền của mỗi đơn hiện ở đây khi người mua đặt hàng."
+          />
         )
       }
       renderItem={({ item: e }) => {
@@ -274,7 +318,9 @@ function EarningsList({ header, onRefreshWallet }: { header: ReactElement; onRef
               </T>
             ) : null}
             {e.waitingFor ? <T variant="caption">{e.waitingFor}</T> : null}
-            {e.releasedAt ? <T variant="caption">Khả dụng lúc {formatDateTime(e.releasedAt)}</T> : null}
+            {e.releasedAt ? (
+              <T variant="caption">Khả dụng lúc {formatDateTime(e.releasedAt)}</T>
+            ) : null}
           </Card>
         );
       }}
@@ -282,7 +328,13 @@ function EarningsList({ header, onRefreshWallet }: { header: ReactElement; onRef
   );
 }
 
-function HistoryList({ header, onRefreshWallet }: { header: ReactElement; onRefreshWallet: () => void }) {
+function HistoryList({
+  header,
+  onRefreshWallet,
+}: {
+  header: ReactElement;
+  onRefreshWallet: () => void;
+}) {
   const list = usePagedList<WalletTransaction>(
     [...SELLER_WALLET_KEY, 'transactions'],
     `${API.payment}/shops/me/wallet/transactions`,
@@ -323,10 +375,14 @@ function HistoryList({ header, onRefreshWallet }: { header: ReactElement; onRefr
               style={{
                 width: 36,
                 height: 36,
-                borderRadius: 18,
+                borderRadius: radius.round,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: out ? colors.dangerSoft : into ? colors.successSoft : colors.primarySoft,
+                backgroundColor: out
+                  ? colors.dangerSoft
+                  : into
+                    ? colors.successSoft
+                    : colors.primarySoft,
               }}
             >
               <Ionicons name={type.icon} size={18} color={tone} />
@@ -334,7 +390,8 @@ function HistoryList({ header, onRefreshWallet }: { header: ReactElement; onRefr
             <View style={{ flex: 1, gap: 2 }}>
               <T bold>{type.label}</T>
               <T variant="caption">
-                {t.fromBucket ? BUCKET[t.fromBucket] : 'Ngoài ví'} → {t.toBucket ? BUCKET[t.toBucket] : 'Ra khỏi ví'}
+                {t.fromBucket ? BUCKET[t.fromBucket] : 'Ngoài ví'} →{' '}
+                {t.toBucket ? BUCKET[t.toBucket] : 'Ra khỏi ví'}
                 {t.type === 'ADJUSTMENT' && t.note ? ` · ${t.note}` : ''}
               </T>
               {t.shopOrderCode ? (
@@ -358,10 +415,19 @@ function HistoryList({ header, onRefreshWallet }: { header: ReactElement; onRefr
 }
 
 /** Lịch sử yêu cầu rút: trạng thái, tài khoản nhận, mã giao dịch; hủy được khi sàn chưa duyệt */
-function WithdrawalsList({ header, onRefreshWallet }: { header: ReactElement; onRefreshWallet: () => void }) {
+function WithdrawalsList({
+  header,
+  onRefreshWallet,
+}: {
+  header: ReactElement;
+  onRefreshWallet: () => void;
+}) {
   const queryClient = useQueryClient();
   const [cancelling, setCancelling] = useState<Withdrawal | null>(null);
-  const list = usePagedList<Withdrawal>([...SELLER_WALLET_KEY, 'withdrawals'], `${API.payment}/shops/me/withdrawals`);
+  const list = usePagedList<Withdrawal>(
+    [...SELLER_WALLET_KEY, 'withdrawals'],
+    `${API.payment}/shops/me/withdrawals`,
+  );
   const cancel = useMutation({
     mutationFn: (w: Withdrawal) =>
       api<Withdrawal>(`${API.payment}/shops/me/withdrawals/${w.id}/cancel`, { method: 'POST' }),
@@ -411,8 +477,8 @@ function WithdrawalsList({ header, onRefreshWallet }: { header: ReactElement; on
                 <Badge label={st.label} tone={st.tone} />
               </Row>
               <T variant="caption">
-                {w.bankAccount.bankName} · {w.bankAccount.accountNumber} · {w.bankAccount.accountName} · gửi{' '}
-                {formatDateTime(w.createdAt)}
+                {w.bankAccount.bankName} · {w.bankAccount.accountNumber} ·{' '}
+                {w.bankAccount.accountName} · gửi {formatDateTime(w.createdAt)}
               </T>
               {w.reason ? (
                 <T variant="caption" color={colors.danger}>
@@ -425,7 +491,12 @@ function WithdrawalsList({ header, onRefreshWallet }: { header: ReactElement; on
                 </T>
               ) : null}
               {w.canCancel ? (
-                <Button small variant="outline" title="Hủy yêu cầu" onPress={() => setCancelling(w)} />
+                <Button
+                  small
+                  variant="outline"
+                  title="Hủy yêu cầu"
+                  onPress={() => setCancelling(w)}
+                />
               ) : null}
             </Card>
           );
@@ -474,7 +545,11 @@ function WithdrawSheet({
   const tooBig = (amount ?? 0) > wallet.available;
   const submit = useMutation({
     mutationFn: () =>
-      api<Withdrawal>(`${API.payment}/shops/me/withdrawals`, { method: 'POST', idempotencyKey: key, body: { amount } }),
+      api<Withdrawal>(`${API.payment}/shops/me/withdrawals`, {
+        method: 'POST',
+        idempotencyKey: key,
+        body: { amount },
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: SELLER_WALLET_KEY });
       notify('Đã gửi yêu cầu rút tiền, chờ sàn duyệt.');
@@ -505,10 +580,14 @@ function WithdrawSheet({
         value={amount}
         onChange={setAmount}
         suffix="đ"
-        error={tooBig ? `Vượt số dư khả dụng ${formatMoney(wallet.available)}.` : undefined}
-        hint={
-          tooBig ? undefined : `Tối thiểu ${formatMoney(wallet.withdrawMin)}, tối đa ${formatMoney(wallet.available)}.`
+        error={
+          tooBig
+            ? `Vượt số dư khả dụng ${formatMoney(wallet.available)}.`
+            : tooSmall
+              ? `Rút tối thiểu ${formatMoney(wallet.withdrawMin)}.`
+              : undefined
         }
+        hint={`Tối thiểu ${formatMoney(wallet.withdrawMin)}, tối đa ${formatMoney(wallet.available)}.`}
       />
       <View style={{ backgroundColor: colors.bg, padding: 10, borderRadius: radius.md, gap: 2 }}>
         <T bold>Tài khoản nhận (theo hồ sơ shop)</T>

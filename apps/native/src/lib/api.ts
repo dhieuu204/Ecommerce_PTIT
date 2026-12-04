@@ -4,7 +4,8 @@
  * - Refresh token: máy chủ đặt cookie httpOnly `san_refresh`. App không có trình duyệt nên tự đọc cookie đó từ
  *   header Set-Cookie, lưu trong SecureStore và tự gửi lại (header Cookie) khi làm mới vé hoặc đăng xuất.
  *   Không dùng kho cookie của hệ điều hành (credentials: 'omit'), vì cookie có cờ Secure bị bỏ khi chạy http.
- * - Gặp 401 TOKEN_EXPIRED: tự làm mới vé một lần rồi gọi lại.
+ * - Gặp 401 TOKEN_EXPIRED: tự làm mới vé một lần rồi gọi lại (vé đã được yêu cầu khác làm mới thì gọi lại luôn).
+ * - Gặp 429 không có thân JSON (Traefik giới hạn theo IP): báo RATE_LIMITED.
  */
 import type { ErrorBody } from '@san/shared';
 import * as SecureStore from 'expo-secure-store';
@@ -117,8 +118,18 @@ export function clearSession() {
 let refreshing: Promise<boolean> | null = null;
 
 /**
+ * Làm mới thất bại vì mạng hoặc máy chủ (5xx): giữ phiên và refresh token để thử lại sau.
+ * Riêng lúc mở app (phiên còn "loading") thì coi như khách để màn hình không chờ mãi; refresh token vẫn giữ,
+ * lần sau mở app sẽ khôi phục được.
+ */
+function keepSessionAfterFailedRefresh() {
+  if (session.status === 'loading') setSession({ status: 'guest' });
+}
+
+/**
  * Lấy vé mới bằng refresh token đã lưu. Mỗi lần chỉ một yêu cầu làm mới (refresh token dùng một lần).
- * Gọi lúc mở app để khôi phục phiên.
+ * Gọi lúc mở app để khôi phục phiên. Chỉ xóa phiên khi không có refresh token hoặc máy chủ trả 401
+ * (refresh token hết hạn/bị thu hồi); lỗi mạng hay 5xx thì giữ nguyên phiên.
  */
 export function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
@@ -133,22 +144,50 @@ export function refreshSession(): Promise<boolean> {
         credentials: 'omit',
         headers: { Cookie: `${REFRESH_COOKIE}=${token}` },
       });
-      if (!res.ok) {
-        if (res.status === 401) await forgetRefreshToken();
+      if (res.status === 401) {
+        await forgetRefreshToken();
         clearSession();
+        return false;
+      }
+      if (!res.ok) {
+        keepSessionAfterFailedRefresh();
         return false;
       }
       await captureRefreshCookie(res);
       applyLogin((await res.json()) as LoginResult);
       return true;
     } catch {
-      clearSession();
+      keepSessionAfterFailedRefresh();
       return false;
     } finally {
       refreshing = null;
     }
   })();
   return refreshing;
+}
+
+/**
+ * Gặp 401 TOKEN_EXPIRED với vé `usedToken`: nếu một yêu cầu khác đã làm mới vé trong lúc chờ thì
+ * dùng luôn vé mới, khỏi làm mới lần nữa (refresh token dùng một lần).
+ */
+async function renewAfterExpired(usedToken: string | null): Promise<boolean> {
+  if (accessToken && accessToken !== usedToken) return true;
+  return refreshSession();
+}
+
+/** Dựng ApiError từ phản hồi lỗi (thân JSON dạng chung nếu có) */
+function toApiError(status: number, body: Partial<ErrorBody>): ApiError {
+  // Traefik chặn theo IP (tài liệu 24) trả 429 không có thân JSON
+  if (status === 429 && !body.code) {
+    return new ApiError(429, 'RATE_LIMITED', 'Bạn thao tác quá nhanh. Đợi một phút rồi thử lại.');
+  }
+  return new ApiError(
+    status,
+    body.code ?? 'INTERNAL_ERROR',
+    body.message ??
+      (status >= 500 ? 'Máy chủ đang bận hoặc chưa chạy, bạn thử lại sau.' : 'Có lỗi xảy ra.'),
+    body.details,
+  );
 }
 
 // ----- Gọi API -----
@@ -187,7 +226,8 @@ export async function api<T>(
   retried = false,
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const usedToken = accessToken;
+  if (usedToken) headers.Authorization = `Bearer ${usedToken}`;
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
   if (options.withDeviceId) {
@@ -232,23 +272,23 @@ export async function api<T>(
     // máy chủ trả lỗi không đúng dạng (ví dụ proxy báo service chưa chạy)
   }
   if (res.status === 401 && body.code === 'TOKEN_EXPIRED' && !retried) {
-    if (await refreshSession()) return api<T>(path, options, true);
+    if (await renewAfterExpired(usedToken)) return api<T>(path, options, true);
+    // Làm mới không được: refresh token hỏng thì refreshSession() đã xóa phiên; lỗi mạng/5xx thì giữ phiên
+    throw toApiError(res.status, body);
   }
   if (res.status === 401 && accessToken) clearSession();
-  throw new ApiError(
-    res.status,
-    body.code ?? 'INTERNAL_ERROR',
-    body.message ??
-      (res.status >= 500 ? 'Máy chủ đang bận hoặc chưa chạy, bạn thử lại sau.' : 'Có lỗi xảy ra.'),
-    body.details,
-  );
+  throw toApiError(res.status, body);
 }
 
 /**
  * Tạo phần file cho FormData từ ảnh chọn bằng expo-image-picker.
  * React Native gửi file bằng { uri, name, type } thay cho Blob.
  */
-export function fileField(asset: { uri: string; fileName?: string | null; mimeType?: string | null }) {
+export function fileField(asset: {
+  uri: string;
+  fileName?: string | null;
+  mimeType?: string | null;
+}) {
   const name = asset.fileName ?? asset.uri.split('/').pop() ?? 'image.jpg';
   return { uri: asset.uri, name, type: asset.mimeType ?? 'image/jpeg' } as unknown as Blob;
 }
@@ -276,7 +316,8 @@ export async function apiStream<E>(
     Accept: 'application/x-ndjson',
     'Content-Type': 'application/json',
   };
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const usedToken = accessToken;
+  if (usedToken) headers.Authorization = `Bearer ${usedToken}`;
   let res: Awaited<ReturnType<typeof streamFetch>>;
   try {
     res = await streamFetch(buildUrl(path), {
@@ -288,7 +329,11 @@ export async function apiStream<E>(
     });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    throw new ApiError(0, 'NETWORK_ERROR', 'Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại.');
+    throw new ApiError(
+      0,
+      'NETWORK_ERROR',
+      'Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại.',
+    );
   }
   if (!res.ok) {
     let err: Partial<ErrorBody> = {};
@@ -298,14 +343,12 @@ export async function apiStream<E>(
       // không đúng dạng lỗi chung
     }
     if (res.status === 401 && err.code === 'TOKEN_EXPIRED' && !retried) {
-      if (await refreshSession()) return apiStream(path, body, onEvent, signal, true);
+      if (await renewAfterExpired(usedToken)) return apiStream(path, body, onEvent, signal, true);
+      // như api(): phiên đã được refreshSession() xử lý
+      throw toApiError(res.status, err);
     }
-    throw new ApiError(
-      res.status,
-      err.code ?? 'INTERNAL_ERROR',
-      err.message ?? (res.status >= 500 ? 'Máy chủ đang bận hoặc chưa chạy, bạn thử lại sau.' : 'Có lỗi xảy ra.'),
-      err.details,
-    );
+    if (res.status === 401 && accessToken) clearSession();
+    throw toApiError(res.status, err);
   }
   const reader = res.body?.getReader();
   if (!reader) return;

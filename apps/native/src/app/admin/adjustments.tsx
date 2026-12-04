@@ -17,8 +17,11 @@ import {
   Sheet,
   T,
   type Tone,
+  MoneyRow,
 } from '@/components/ui';
-import { AdminList, FilterChips, MoneyField, MoneyRow, ReasonSheet } from '@/features/admin/parts';
+import { ReasonSheet } from '@/components/reason-sheet';
+import { useReasonLabels } from '@/hooks/use-reasons';
+import { AdminList, FilterChips, MoneyField } from '@/features/admin/parts';
 import type { Adjustment, AdjustmentStatus, ShopOrderMoney } from '@/lib/after-sales-types';
 import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
@@ -47,6 +50,7 @@ export default function AdjustmentsScreen() {
   const [creating, setCreating] = useState(false);
   const [reviewing, setReviewing] = useState<Adjustment | null>(null);
   const [rejecting, setRejecting] = useState<Adjustment | null>(null);
+  const rejectReasons = useReasonLabels('ADJUSTMENT_REJECT');
   const [busy, setBusy] = useState(false);
 
   async function decide(a: Adjustment, decision: 'APPROVE' | 'REJECT', reason?: string) {
@@ -57,11 +61,16 @@ export default function AdjustmentsScreen() {
         body: { decision, reason },
       });
       void qc.invalidateQueries({ queryKey: KEY });
-      notify(decision === 'APPROVE' ? 'Đã duyệt, hệ thống đang thực hiện điều chỉnh.' : 'Đã không duyệt.');
+      notify(
+        decision === 'APPROVE'
+          ? 'Đã duyệt, hệ thống đang thực hiện điều chỉnh.'
+          : 'Đã không duyệt.',
+      );
       setReviewing(null);
       setRejecting(null);
       // Chờ payment-service báo kết quả thực thi
-      if (decision === 'APPROVE') setTimeout(() => void qc.invalidateQueries({ queryKey: KEY }), 4000);
+      if (decision === 'APPROVE')
+        setTimeout(() => void qc.invalidateQueries({ queryKey: KEY }), 4000);
     } catch (e) {
       notifyError(e);
     } finally {
@@ -83,15 +92,18 @@ export default function AdjustmentsScreen() {
           <>
             <View style={{ backgroundColor: colors.card, padding: 12, gap: 8 }}>
               <T variant="caption">
-                Dùng khi phát hiện sai sót sau khi tiền đã khả dụng hoặc đã chi: cộng/trừ ví seller, hoàn thêm cho người
-                mua bằng chuyển khoản. Không sửa lịch sử cũ; trừ ví chỉ khi số dư khả dụng còn đủ.
+                Dùng khi phát hiện sai sót sau khi tiền đã khả dụng hoặc đã chi: cộng/trừ ví seller,
+                hoàn thêm cho người mua bằng chuyển khoản. Không sửa lịch sử cũ; trừ ví chỉ khi số
+                dư khả dụng còn đủ.
               </T>
               <Button title="Lập đề nghị" icon="add" small onPress={() => setCreating(true)} />
             </View>
             <FilterChips
               value={status}
               onChange={setStatus}
-              options={(['ALL', 'PENDING', 'APPROVED', 'EXECUTED', 'FAILED', 'REJECTED'] as const).map((s) => ({
+              options={(
+                ['ALL', 'PENDING', 'APPROVED', 'EXECUTED', 'FAILED', 'REJECTED'] as const
+              ).map((s) => ({
                 value: s,
                 label: s === 'ALL' ? 'Tất cả' : STATUS[s].label,
               }))}
@@ -120,7 +132,9 @@ export default function AdjustmentsScreen() {
               </T>
               <T variant="caption">
                 {a.reason} · lập bởi {a.createdByName} {formatDateTime(a.createdAt)}
-                {a.decidedByName ? ` · ${a.status === 'REJECTED' ? 'không duyệt' : 'duyệt'} bởi ${a.decidedByName}` : ''}
+                {a.decidedByName
+                  ? ` · ${a.status === 'REJECTED' ? 'không duyệt' : 'duyệt'} bởi ${a.decidedByName}`
+                  : ''}
               </T>
               {a.executionNote ? (
                 <T variant="caption" color={a.status === 'FAILED' ? colors.danger : colors.muted}>
@@ -129,13 +143,21 @@ export default function AdjustmentsScreen() {
               ) : null}
               {a.status === 'PENDING' && !mine && !involved ? (
                 <Row>
-                  <Button title="Không duyệt" variant="outline" small flex onPress={() => setRejecting(a)} />
+                  <Button
+                    title="Không duyệt"
+                    variant="outline"
+                    small
+                    flex
+                    onPress={() => setRejecting(a)}
+                  />
                   <Button title="Duyệt" small flex onPress={() => setReviewing(a)} />
                 </Row>
               ) : null}
               {a.status === 'PENDING' && (mine || involved) ? (
                 <T variant="caption" color={colors.warning}>
-                  {mine ? 'Chờ admin tài chính khác duyệt' : 'Bạn là người mua của đơn này nên không được duyệt'}
+                  {mine
+                    ? 'Chờ admin tài chính khác duyệt'
+                    : 'Bạn là người mua của đơn này nên không được duyệt'}
                 </T>
               ) : null}
             </Card>
@@ -148,7 +170,11 @@ export default function AdjustmentsScreen() {
         onClose={() => !busy && setReviewing(null)}
         title={`Duyệt điều chỉnh đơn ${reviewing?.shopOrderCode ?? ''}?`}
         footer={
-          <Button title="Duyệt" loading={busy} onPress={() => reviewing && void decide(reviewing, 'APPROVE')} />
+          <Button
+            title="Duyệt"
+            loading={busy}
+            onPress={() => reviewing && void decide(reviewing, 'APPROVE')}
+          />
         }
       >
         {reviewing ? (
@@ -161,8 +187,8 @@ export default function AdjustmentsScreen() {
             <MoneyRow label="Hoàn thêm cho người mua" value={reviewing.buyerRefund} />
             {reviewing.bankAccount ? (
               <T variant="caption">
-                Chuyển tới {reviewing.bankAccount.bankName} · {reviewing.bankAccount.accountNumber} ·{' '}
-                {reviewing.bankAccount.accountName}
+                Chuyển tới {reviewing.bankAccount.bankName} · {reviewing.bankAccount.accountNumber}{' '}
+                · {reviewing.bankAccount.accountName}
               </T>
             ) : null}
           </View>
@@ -171,8 +197,7 @@ export default function AdjustmentsScreen() {
       <ReasonSheet
         visible={!!rejecting}
         title="Không duyệt đề nghị?"
-        required
-        quick={['Chưa đủ căn cứ', 'Số tiền chưa đúng']}
+        reasons={rejectReasons}
         okText="Không duyệt"
         danger
         loading={busy}
@@ -210,7 +235,11 @@ function CreateSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
   async function lookup() {
     setLooking(true);
     try {
-      setMoney(await api<ShopOrderMoney>(`${API.payment}/admin/shop-orders/${encodeURIComponent(code.trim())}/money`));
+      setMoney(
+        await api<ShopOrderMoney>(
+          `${API.payment}/admin/shop-orders/${encodeURIComponent(code.trim())}/money`,
+        ),
+      );
     } catch (e) {
       setMoney(null);
       if (e instanceof ApiError && e.status === 404) notify('Không tìm thấy đơn con.');
@@ -224,7 +253,8 @@ function CreateSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
     !!money &&
     ((seller ?? 0) > 0 || (refund ?? 0) > 0) &&
     reason.trim().length >= 10 &&
-    (!refund || (!!bank.bankName && /^\d{6,20}$/.test(bank.accountNumber) && !!bank.accountName.trim()));
+    (!refund ||
+      (!!bank.bankName && /^\d{6,20}$/.test(bank.accountNumber) && !!bank.accountName.trim()));
 
   async function create() {
     if (!money) return;
@@ -262,11 +292,19 @@ function CreateSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
         onClose();
       }}
       title="Lập đề nghị điều chỉnh"
-      footer={<Button title="Lập đề nghị" loading={busy} disabled={!valid} onPress={() => void create()} />}
+      footer={
+        <Button
+          title="Lập đề nghị"
+          loading={busy}
+          disabled={!valid}
+          onPress={() => void create()}
+        />
+      }
     >
       <View style={{ gap: 10 }}>
         <T muted>
-          Đề nghị cần một admin tài chính khác duyệt. Người mua, chủ shop của đơn không được lập hay duyệt.
+          Đề nghị cần một admin tài chính khác duyệt. Người mua, chủ shop của đơn không được lập hay
+          duyệt.
         </T>
         <Row>
           <View style={{ flex: 1 }}>
@@ -292,9 +330,10 @@ function CreateSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
         </Row>
         {money ? (
           <T variant="caption" color={colors.info}>
-            Đơn {money.shopOrderCode} ({money.paymentMethod === 'COD' ? 'COD' : 'VNPay'}) · người mua đã trả{' '}
-            {formatMoney(money.buyerPaid)}, đã hoàn {formatMoney(money.refunded)} · seller nhận{' '}
-            {formatMoney(money.sellerReceives)} · ví khả dụng {formatMoney(money.wallet.available)}
+            Đơn {money.shopOrderCode} ({money.paymentMethod === 'COD' ? 'COD' : 'VNPay'}) · người
+            mua đã trả {formatMoney(money.buyerPaid)}, đã hoàn {formatMoney(money.refunded)} ·
+            seller nhận {formatMoney(money.sellerReceives)} · ví khả dụng{' '}
+            {formatMoney(money.wallet.available)}
           </T>
         ) : null}
         <Row gap={6}>
@@ -307,8 +346,18 @@ function CreateSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
             <Chip key={v} label={label} active={direction === v} onPress={() => setDirection(v)} />
           ))}
         </Row>
-        <MoneyField label="Cộng/trừ ví seller" value={seller} onChange={setSeller} hint="0 = không đổi ví" />
-        <MoneyField label="Hoàn thêm cho người mua" value={refund} onChange={setRefund} hint="0 = không hoàn" />
+        <MoneyField
+          label="Cộng/trừ ví seller"
+          value={seller}
+          onChange={setSeller}
+          hint="0 = không đổi ví"
+        />
+        <MoneyField
+          label="Hoàn thêm cho người mua"
+          value={refund}
+          onChange={setRefund}
+          hint="0 = không hoàn"
+        />
         {refund ? (
           <>
             <SelectField

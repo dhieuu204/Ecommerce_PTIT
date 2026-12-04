@@ -47,7 +47,12 @@ export function VoucherSheet({
       footer={
         <Row>
           <Button title="Không dùng voucher" variant="secondary" flex onPress={() => apply(null)} />
-          <Button title="Xác nhận" flex disabled={!picked} onPress={() => picked && apply(picked)} />
+          <Button
+            title="Xác nhận"
+            flex
+            disabled={!picked}
+            onPress={() => picked && apply(picked)}
+          />
         </Row>
       }
     >
@@ -63,7 +68,11 @@ export function VoucherSheet({
               autoCapitalize="characters"
               maxLength={20}
             />
-            <Button title="Áp dụng" disabled={!code.trim()} onPress={() => apply(code.trim().toUpperCase())} />
+            <Button
+              title="Áp dụng"
+              disabled={!code.trim()}
+              onPress={() => apply(code.trim().toUpperCase())}
+            />
           </Row>
         ) : null}
         {options.length === 0 ? <T muted>Hiện chưa có voucher nào.</T> : null}
@@ -77,7 +86,7 @@ export function VoucherSheet({
               style={{
                 borderWidth: 1,
                 borderColor: on ? colors.primary : colors.border,
-                backgroundColor: on ? colors.primarySoft : '#fff',
+                backgroundColor: on ? colors.primarySoft : colors.card,
                 borderRadius: radius.md,
                 padding: space.sm,
                 gap: 2,
@@ -94,7 +103,8 @@ export function VoucherSheet({
               </Row>
               <T variant="caption">{v.name}</T>
               <T variant="caption">
-                {voucherDiscountText(v)} · Đơn từ {formatMoney(v.minOrder)} · HSD {formatDate(v.endAt)}
+                {voucherDiscountText(v)} · Đơn từ {formatMoney(v.minOrder)} · HSD{' '}
+                {formatDate(v.endAt)}
               </T>
               {!v.eligible && v.reason ? (
                 <T variant="caption" color={colors.danger}>

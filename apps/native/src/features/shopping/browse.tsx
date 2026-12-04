@@ -37,7 +37,8 @@ export function BrowseToolbar({
   const [min, setMin] = useState('');
   const [max, setMax] = useState('');
   const [rating, setRating] = useState<number | undefined>(undefined);
-  const filtered = value.minPrice !== undefined || value.maxPrice !== undefined || value.minRating !== undefined;
+  const filtered =
+    value.minPrice !== undefined || value.maxPrice !== undefined || value.minRating !== undefined;
 
   const openSheet = () => {
     setMin(value.minPrice !== undefined ? formatNumber(value.minPrice) : '');
@@ -51,17 +52,32 @@ export function BrowseToolbar({
 
   return (
     <View style={{ gap: space.sm }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6 }}
+      >
         {sorts.map((s) => (
-          <Chip key={s} label={SORT_LABELS[s]} active={value.sort === s} onPress={() => onChange({ ...value, sort: s })} />
+          <Chip
+            key={s}
+            label={SORT_LABELS[s]}
+            active={value.sort === s}
+            onPress={() => onChange({ ...value, sort: s })}
+          />
         ))}
       </ScrollView>
       <Row between>
         <T variant="caption">{total !== undefined ? `${formatNumber(total)} sản phẩm` : ' '}</T>
         <Pressable onPress={openSheet} hitSlop={6}>
           <Row gap={4}>
-            <Ionicons name="funnel-outline" size={16} color={filtered ? colors.primary : colors.muted} />
-            <T color={filtered ? colors.primary : colors.text}>Lọc{filtered ? ' (đang lọc)' : ''}</T>
+            <Ionicons
+              name="funnel-outline"
+              size={16}
+              color={filtered ? colors.primary : colors.muted}
+            />
+            <T color={filtered ? colors.primary : colors.text}>
+              Lọc{filtered ? ' (đang lọc)' : ''}
+            </T>
           </Row>
         </Pressable>
       </Row>

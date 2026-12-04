@@ -16,17 +16,19 @@ import {
   Section,
   StatTile,
   T,
+  MoneyRow,
 } from '@/components/ui';
 import {
   CHECK_STATUS,
   isScored,
-  REJECT_REASONS,
   riskLabel,
   ruleText,
   SCORED_LABEL,
   VIA_LABEL,
 } from '@/features/admin/order-checks';
-import { MoneyRow, ReasonSheet, useCountdown } from '@/features/admin/parts';
+import { ReasonSheet } from '@/components/reason-sheet';
+import { useReasonLabels } from '@/hooks/use-reasons';
+import { useCountdown } from '@/hooks/use-countdown';
 import { API, api } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { OrderCheck } from '@/lib/order-types';
@@ -44,17 +46,30 @@ export default function OrderCheckDetailScreen() {
   });
   return (
     <RequirePermission any={['FINANCE']}>
-      <Stack.Screen options={{ title: detail.data ? `Đơn ${detail.data.orderCode}` : 'Duyệt đơn' }} />
+      <Stack.Screen
+        options={{ title: detail.data ? `Đơn ${detail.data.orderCode}` : 'Duyệt đơn' }}
+      />
       <QueryView query={detail}>
-        {(c) => <Detail c={c} refetch={() => void detail.refetch()} refreshing={detail.isRefetching} />}
+        {(c) => (
+          <Detail c={c} refetch={() => void detail.refetch()} refreshing={detail.isRefetching} />
+        )}
       </QueryView>
     </RequirePermission>
   );
 }
 
-function Detail({ c, refetch, refreshing }: { c: OrderCheck; refetch: () => void; refreshing: boolean }) {
+function Detail({
+  c,
+  refetch,
+  refreshing,
+}: {
+  c: OrderCheck;
+  refetch: () => void;
+  refreshing: boolean;
+}) {
   const qc = useQueryClient();
   const [rejecting, setRejecting] = useState(false);
+  const rejectReasons = useReasonLabels('ORDER_REJECT');
   const [busy, setBusy] = useState(false);
   const left = useCountdown(c.status === 'PENDING' ? c.deadline : null);
   const risk = riskLabel(c);
@@ -85,8 +100,19 @@ function Detail({ c, refetch, refreshing }: { c: OrderCheck; refetch: () => void
       footer={
         c.status === 'PENDING' ? (
           <Row>
-            <Button title="Từ chối" variant="outline" flex disabled={busy} onPress={() => setRejecting(true)} />
-            <Button title="Duyệt đơn" flex loading={busy} onPress={() => void decide({ decision: 'APPROVE' })} />
+            <Button
+              title="Từ chối"
+              variant="outline"
+              flex
+              disabled={busy}
+              onPress={() => setRejecting(true)}
+            />
+            <Button
+              title="Duyệt đơn"
+              flex
+              loading={busy}
+              onPress={() => void decide({ decision: 'APPROVE' })}
+            />
           </Row>
         ) : undefined
       }
@@ -119,11 +145,20 @@ function Detail({ c, refetch, refreshing }: { c: OrderCheck; refetch: () => void
             <View key={i} style={{ gap: 2 }}>
               <Row between>
                 <T bold style={{ flex: 1 }}>
-                  {isScored(r) ? SCORED_LABEL[r.rule] : r.rule === 'TOTAL' ? 'Đơn giá trị lớn' : 'Đơn COD giá trị lớn'}
+                  {isScored(r)
+                    ? SCORED_LABEL[r.rule]
+                    : r.rule === 'TOTAL'
+                      ? 'Đơn giá trị lớn'
+                      : 'Đơn COD giá trị lớn'}
                 </T>
-                <Badge label={isScored(r) ? `+${r.points} điểm` : 'Luật cứng'} tone={isScored(r) ? 'warning' : 'danger'} />
+                <Badge
+                  label={isScored(r) ? `+${r.points} điểm` : 'Luật cứng'}
+                  tone={isScored(r) ? 'warning' : 'danger'}
+                />
               </Row>
-              <T variant="caption">{isScored(r) ? r.detail : `Từ ${formatMoney(r.threshold)} luôn cần duyệt`}</T>
+              <T variant="caption">
+                {isScored(r) ? r.detail : `Từ ${formatMoney(r.threshold)} luôn cần duyệt`}
+              </T>
             </View>
           ))}
           {c.riskScore > 0 ? (
@@ -153,7 +188,9 @@ function Detail({ c, refetch, refreshing }: { c: OrderCheck; refetch: () => void
           <Divider />
           <MoneyRow label="Tiền hàng" value={so.subtotal} />
           {so.shopDiscount ? <MoneyRow label="Voucher shop" value={-so.shopDiscount} /> : null}
-          {so.platformDiscount ? <MoneyRow label="Voucher sàn" value={-so.platformDiscount} /> : null}
+          {so.platformDiscount ? (
+            <MoneyRow label="Voucher sàn" value={-so.platformDiscount} />
+          ) : null}
           <MoneyRow label="Phí vận chuyển" value={so.shippingFee} />
           <MoneyRow label="Buyer trả cho shop này" value={so.total} strong />
         </Section>
@@ -166,14 +203,22 @@ function Detail({ c, refetch, refreshing }: { c: OrderCheck; refetch: () => void
           <Row wrap>
             <StatTile label="Đơn trước" value={String(c.buyerStats.orders)} />
             <StatTile label="Tổng tiền" value={formatMoney(c.buyerStats.total)} />
-            <StatTile label="Bị từ chối" value={String(c.buyerStats.rejected)} tone={c.buyerStats.rejected > 0 ? 'danger' : undefined} />
+            <StatTile
+              label="Bị từ chối"
+              value={String(c.buyerStats.rejected)}
+              tone={c.buyerStats.rejected > 0 ? 'danger' : undefined}
+            />
             <StatTile label="Đã hoàn tất" value={String(c.buyerStats.completed)} />
             <StatTile
               label="Giao thất bại"
               value={String(c.buyerStats.deliveryFailed)}
               tone={c.buyerStats.deliveryFailed > 0 ? 'danger' : undefined}
             />
-            <StatTile label="Trả hàng" value={String(c.buyerStats.returned)} tone={c.buyerStats.returned > 0 ? 'danger' : undefined} />
+            <StatTile
+              label="Trả hàng"
+              value={String(c.buyerStats.returned)}
+              tone={c.buyerStats.returned > 0 ? 'danger' : undefined}
+            />
           </Row>
         ) : null}
       </Section>
@@ -181,8 +226,8 @@ function Detail({ c, refetch, refreshing }: { c: OrderCheck; refetch: () => void
       {c.linkedAccounts && c.linkedAccounts.length > 0 ? (
         <Section title="Tài khoản liên kết">
           <T variant="caption">
-            Dùng chung số điện thoại nhận, địa chỉ hoặc thiết bị với đơn này. Gia đình, công ty cũng có thể dùng chung:
-            hãy xem cả lịch sử trước khi quyết.
+            Dùng chung số điện thoại nhận, địa chỉ hoặc thiết bị với đơn này. Gia đình, công ty cũng
+            có thể dùng chung: hãy xem cả lịch sử trước khi quyết.
           </T>
           {c.linkedAccounts.map((a) => (
             <View key={a.buyerId} style={{ gap: 2 }}>
@@ -207,8 +252,7 @@ function Detail({ c, refetch, refreshing }: { c: OrderCheck; refetch: () => void
         visible={rejecting}
         title="Từ chối đơn này?"
         description="Mọi đơn con bị hủy; nếu người mua đã trả, sàn hoàn đủ tiền."
-        required
-        quick={REJECT_REASONS}
+        reasons={rejectReasons}
         okText="Từ chối đơn"
         danger
         loading={busy}

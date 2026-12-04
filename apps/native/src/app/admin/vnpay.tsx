@@ -18,9 +18,13 @@ import {
   type Tone,
 } from '@/components/ui';
 import { REFUND_REASON, REFUND_STATUS } from '@/features/admin/finance';
-import { ReasonSheet } from '@/features/admin/parts';
+import { ReasonSheet } from '@/components/reason-sheet';
 import { API, api } from '@/lib/api';
-import type { VnpayExceptionKind, VnpayPaymentException, VnpayReconciliation } from '@/lib/finance-types';
+import type {
+  VnpayExceptionKind,
+  VnpayPaymentException,
+  VnpayReconciliation,
+} from '@/lib/finance-types';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { colors } from '@/theme';
 
@@ -78,10 +82,13 @@ export default function VnpayReconciliationScreen() {
     if (!target) return;
     setSaving(true);
     try {
-      await api<VnpayPaymentException>(`${API.payment}/admin/vnpay-reconciliation/payments/${target.paymentId}/note`, {
-        method: 'POST',
-        body: { note: text },
-      });
+      await api<VnpayPaymentException>(
+        `${API.payment}/admin/vnpay-reconciliation/payments/${target.paymentId}/note`,
+        {
+          method: 'POST',
+          body: { note: text },
+        },
+      );
       void qc.invalidateQueries({ queryKey: KEY });
       notify('Đã ghi chú, khoản này đánh dấu đã xử lý.');
       setTarget(null);
@@ -101,8 +108,8 @@ export default function VnpayReconciliationScreen() {
           return (
             <Screen onRefresh={() => void view.refetch()} refreshing={view.isRefetching}>
               <T variant="caption">
-                Mỗi đêm lúc 2 giờ, hệ thống tra cứu lại các giao dịch thành công 2 ngày gần nhất. Khoản lệch, chưa rõ hoặc
-                tiền về muộn hiện ở đây.
+                Mỗi đêm lúc 2 giờ, hệ thống tra cứu lại các giao dịch thành công 2 ngày gần nhất.
+                Khoản lệch, chưa rõ hoặc tiền về muộn hiện ở đây.
               </T>
               {simulated ? <Badge label="Có giao dịch MÔ PHỎNG" tone="info" /> : null}
               <Card style={{ gap: 8 }}>
@@ -110,7 +117,12 @@ export default function VnpayReconciliationScreen() {
                   Lần đối soát gần nhất:{' '}
                   <T bold>{d.lastRunAt ? formatDateTime(d.lastRunAt) : 'chưa chạy lần nào'}</T>
                 </T>
-                <Button title="Chạy đối soát ngay" icon="refresh" loading={running} onPress={() => void run()} />
+                <Button
+                  title="Chạy đối soát ngay"
+                  icon="refresh"
+                  loading={running}
+                  onPress={() => void run()}
+                />
               </Card>
 
               <Section title={`Giao dịch cần xem (${d.payments.length})`}>
@@ -122,14 +134,25 @@ export default function VnpayReconciliationScreen() {
                   />
                 ) : (
                   d.payments.map((p) => (
-                    <PaymentRow key={p.paymentId} p={p} onNote={p.kind === 'UNKNOWN' ? undefined : () => setTarget(p)} />
+                    <PaymentRow
+                      key={p.paymentId}
+                      p={p}
+                      onNote={p.kind === 'UNKNOWN' ? undefined : () => setTarget(p)}
+                    />
                   ))
                 )}
               </Section>
 
               <Section
                 title={`Khoản hoàn chưa rõ / chờ hoàn tay (${d.refunds.length})`}
-                right={<Button title="Mở Hoàn tiền" variant="ghost" small onPress={() => router.push('/admin/refunds')} />}
+                right={
+                  <Button
+                    title="Mở Hoàn tiền"
+                    variant="ghost"
+                    small
+                    onPress={() => router.push('/admin/refunds')}
+                  />
+                }
               >
                 {d.refunds.length === 0 ? (
                   <T muted>Không có khoản hoàn cần xem.</T>
@@ -148,7 +171,10 @@ export default function VnpayReconciliationScreen() {
                           {r.lastError}
                         </T>
                       ) : null}
-                      <Badge label={REFUND_STATUS[r.status].label} tone={REFUND_STATUS[r.status].tone} />
+                      <Badge
+                        label={REFUND_STATUS[r.status].label}
+                        tone={REFUND_STATUS[r.status].tone}
+                      />
                     </View>
                   ))
                 )}
@@ -202,13 +228,19 @@ function PaymentRow({ p, onNote }: { p: VnpayPaymentException; onNote?: () => vo
       <T variant="caption">
         {p.gateway === 'MOCK' ? 'MÔ PHỎNG' : 'VNPay'} · {p.ref}
       </T>
-      {resolved ? <Badge label="Đã xử lý" tone="success" /> : <Badge label={k.label} tone={k.tone} />}
+      {resolved ? (
+        <Badge label="Đã xử lý" tone="success" />
+      ) : (
+        <Badge label={k.label} tone={k.tone} />
+      )}
       <T variant="caption">
         {resolved ? p.reconcileNote : k.text}
         {p.paidAt ? ` · trả lúc ${formatDateTime(p.paidAt)}` : ''}
         {p.transactionNo ? ` · GD ${p.transactionNo}` : ''}
       </T>
-      {onNote && !resolved ? <Button title="Ghi chú xử lý" variant="outline" small onPress={onNote} /> : null}
+      {onNote && !resolved ? (
+        <Button title="Ghi chú xử lý" variant="outline" small onPress={onNote} />
+      ) : null}
     </View>
   );
 }

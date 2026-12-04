@@ -2,12 +2,17 @@
  * Tìm kiếm (SRC-01): ô tìm ở đầu, chip danh mục cấp 1/cấp 2, sắp xếp, lọc giá và sao, lưới kết quả cuộn vô tận.
  * Tham số: ?q=&category=<slug>&sort=. Máy chủ tìm không dấu.
  */
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Chip, EmptyState, ErrorState, Ionicons, Loading, Row, T, TextInput } from '@/components/ui';
+import { Chip, EmptyState, ErrorState, Ionicons, Loading, TextInput } from '@/components/ui';
 import { BrowseToolbar, type BrowseFilter } from '@/features/shopping/browse';
-import { BROWSE_SORTS, findCategory, useCategories, useProductList } from '@/features/shopping/catalog';
+import {
+  BROWSE_SORTS,
+  findCategory,
+  useCategories,
+  useProductList,
+} from '@/features/shopping/catalog';
 import { ProductGrid } from '@/features/shopping/product-card';
 import type { ProductSort } from '@/lib/catalog-types';
 import { colors, radius, space } from '@/theme';
@@ -42,12 +47,19 @@ export default function SearchScreen() {
   );
   const sorts: ProductSort[] = q ? ['relevance', ...BROWSE_SORTS] : BROWSE_SORTS;
   const hasFilter =
-    !!selected || filter.minPrice !== undefined || filter.maxPrice !== undefined || filter.minRating !== undefined;
+    !!selected ||
+    filter.minPrice !== undefined ||
+    filter.maxPrice !== undefined ||
+    filter.minRating !== undefined;
 
   const header = (
     <View style={{ gap: space.sm, padding: space.md }}>
       {tree.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6 }}
+        >
           <Chip label="Tất cả danh mục" active={!found} onPress={() => setCategorySlug('')} />
           {tree.map((c) => {
             const active = found?.parent.id === c.id;
@@ -63,7 +75,11 @@ export default function SearchScreen() {
         </ScrollView>
       ) : null}
       {found && (found.parent.children?.length ?? 0) > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6 }}
+        >
           {found.parent.children!.map((c) => {
             const active = found.child?.id === c.id;
             return (
@@ -96,7 +112,7 @@ export default function SearchScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 6,
-                backgroundColor: '#fff',
+                backgroundColor: colors.card,
                 borderRadius: radius.md,
                 paddingHorizontal: 10,
                 width: 260,

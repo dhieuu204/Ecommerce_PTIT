@@ -1,3 +1,4 @@
+import { LIMITS } from '@/lib/limits';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -29,11 +30,11 @@ import { API, api, ApiError } from '@/lib/api';
 import { BANKS } from '@/lib/banks';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { Order } from '@/lib/order-types';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 /**
  * Đơn mua › Trả hàng/Hoàn tiền (RET-01): chọn món và số lượng, lý do (chỉ lỗi hàng/shop), mô tả,
- * 1–6 ảnh bằng chứng; đơn COD nhập thêm tài khoản nhận tiền hoàn
+ * Ảnh bằng chứng (số ảnh theo LIMITS); đơn COD nhập thêm tài khoản nhận tiền hoàn
  */
 /** Nhóm lý do trả hàng (giống apps/web/src/pages/account/return-request.tsx) */
 const RETURN_KINDS = [
@@ -96,7 +97,8 @@ function ReturnRequestForm() {
   });
 
   if (order.isPending) return <Loading />;
-  if (order.isError || !order.data) return <ErrorState error={order.error} onRetry={() => void order.refetch()} />;
+  if (order.isError || !order.data)
+    return <ErrorState error={order.error} onRetry={() => void order.refetch()} />;
   const o = order.data;
   const so = o.shopOrders.find((s) => s.id === shopOrderId);
   if (!so || !so.canRequestReturn) {
@@ -117,7 +119,8 @@ function ReturnRequestForm() {
     reason !== null &&
     description.trim().length >= 20 &&
     images.length > 0 &&
-    (!cod || (!!bank.bankName && /^\d{6,20}$/.test(bank.accountNumber) && !!bank.accountName.trim()));
+    (!cod ||
+      (!!bank.bankName && /^\d{6,20}$/.test(bank.accountNumber) && !!bank.accountName.trim()));
 
   return (
     <Screen
@@ -139,10 +142,13 @@ function ReturnRequestForm() {
     >
       <Section>
         <T>
-          Đơn {so.code} của <T bold>{so.shop.name}</T> · hạn gửi yêu cầu {formatDateTime(so.completeBefore)}
+          Đơn {so.code} của <T bold>{so.shop.name}</T> · hạn gửi yêu cầu{' '}
+          {formatDateTime(so.completeBefore)}
         </T>
         <T variant="caption">
-          Sàn hoàn đúng số bạn đã trả cho món trả (sau voucher), không gồm phí vận chuyển. Shop chấp nhận thì GHN tới lấy hàng tận nhà, bạn không trả phí gửi trả. Tiền được hoàn sau khi shop nhận lại hàng. Mỗi đơn chỉ gửi yêu cầu một lần.
+          Sàn hoàn đúng số bạn đã trả cho món trả (sau voucher), không gồm phí vận chuyển. Shop chấp
+          nhận thì GHN tới lấy hàng tận nhà, bạn không trả phí gửi trả. Tiền được hoàn sau khi shop
+          nhận lại hàng. Mỗi đơn chỉ gửi yêu cầu một lần.
         </T>
       </Section>
 
@@ -150,9 +156,17 @@ function ReturnRequestForm() {
         {so.items.map((it) => {
           const n = qty[it.id] ?? 0;
           return (
-            <Pressable key={it.id} onPress={() => setQty((q) => ({ ...q, [it.id]: n > 0 ? 0 : it.quantity }))} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-              <Ionicons name={n > 0 ? 'checkbox' : 'square-outline'} size={22} color={n > 0 ? colors.primary : colors.muted} />
-              <Img uri={it.image} size={48} style={{ borderRadius: 6 }} />
+            <Pressable
+              key={it.id}
+              onPress={() => setQty((q) => ({ ...q, [it.id]: n > 0 ? 0 : it.quantity }))}
+              style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}
+            >
+              <Ionicons
+                name={n > 0 ? 'checkbox' : 'square-outline'}
+                size={22}
+                color={n > 0 ? colors.primary : colors.muted}
+              />
+              <Img uri={it.image} size={48} style={{ borderRadius: radius.sm }} />
               <View style={{ flex: 1 }}>
                 <T numberOfLines={2}>{it.productName}</T>
                 <T variant="caption">
@@ -160,17 +174,32 @@ function ReturnRequestForm() {
                   {formatMoney(it.price)} × {it.quantity}
                 </T>
               </View>
-              {n > 0 && it.quantity > 1 ? <QtyStepper value={n} max={it.quantity} onChange={(v) => setQty((q) => ({ ...q, [it.id]: v }))} /> : null}
+              {n > 0 && it.quantity > 1 ? (
+                <QtyStepper
+                  value={n}
+                  max={it.quantity}
+                  onChange={(v) => setQty((q) => ({ ...q, [it.id]: v }))}
+                />
+              ) : null}
             </Pressable>
           );
         })}
-        {errors.items ? <T variant="caption" color={colors.danger}>{errors.items}</T> : null}
+        {errors.items ? (
+          <T variant="caption" color={colors.danger}>
+            {errors.items}
+          </T>
+        ) : null}
       </Section>
 
       <Section title="2. Lý do trả hàng">
         {reasons.isPending ? <Loading full={false} /> : null}
         {reasons.isError ? (
-          <Button title="Tải lại danh sách lý do" variant="outline" small onPress={() => void reasons.refetch()} />
+          <Button
+            title="Tải lại danh sách lý do"
+            variant="outline"
+            small
+            onPress={() => void reasons.refetch()}
+          />
         ) : null}
         {RETURN_KINDS.map(({ kind, label }) => {
           const list = reasons.items.filter((r) => r.kind === kind);
@@ -180,26 +209,52 @@ function ReturnRequestForm() {
               <T variant="caption">{label}</T>
               <Row wrap>
                 {list.map((r) => (
-                  <Chip key={r.code} label={r.label} active={reason === r.code} onPress={() => setReason(r.code)} />
+                  <Chip
+                    key={r.code}
+                    label={r.label}
+                    active={reason === r.code}
+                    onPress={() => setReason(r.code)}
+                  />
                 ))}
               </Row>
             </View>
           );
         })}
-        <T variant="caption">Sàn chỉ nhận trả hàng vì lỗi của hàng hoặc của shop, không nhận đổi ý.</T>
-        <StatementBox label="Mô tả vấn đề" value={description} onChange={setDescription} min={20} placeholder="Ví dụ: áo bị rách đường may ở vai, mở hộp đã thấy..." />
-        {errors.description ? <T variant="caption" color={colors.danger}>{errors.description}</T> : null}
+        <T variant="caption">
+          Sàn chỉ nhận trả hàng vì lỗi của hàng hoặc của shop, không nhận đổi ý.
+        </T>
+        <StatementBox
+          label="Mô tả vấn đề"
+          value={description}
+          onChange={setDescription}
+          min={20}
+          placeholder="Ví dụ: màn hình bị sọc ngang ngay khi mở hộp, đã thử khởi động lại..."
+        />
+        {errors.description ? (
+          <T variant="caption" color={colors.danger}>
+            {errors.description}
+          </T>
+        ) : null}
       </Section>
 
       <Section title="3. Ảnh bằng chứng">
-        <T variant="caption">1–6 ảnh JPG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB. Chỉ bạn, shop và quản trị viên hỗ trợ xem được.</T>
+        <T variant="caption">
+          1–{LIMITS.returnMaxImages} ảnh JPG, PNG hoặc WebP, mỗi ảnh tối đa{' '}
+          {LIMITS.returnImageMaxMb} MB. Chỉ bạn, shop và quản trị viên hỗ trợ xem được.
+        </T>
         <ReturnImagePicker value={images} onChange={setImages} disabled={submit.isPending} />
-        {errors.images ? <T variant="caption" color={colors.danger}>{errors.images}</T> : null}
+        {errors.images ? (
+          <T variant="caption" color={colors.danger}>
+            {errors.images}
+          </T>
+        ) : null}
       </Section>
 
       {cod ? (
         <Section title="4. Tài khoản nhận tiền hoàn">
-          <T variant="caption">Đơn trả khi nhận hàng (COD) nên sàn chuyển khoản tiền hoàn vào tài khoản này.</T>
+          <T variant="caption">
+            Đơn trả khi nhận hàng (COD) nên sàn chuyển khoản tiền hoàn vào tài khoản này.
+          </T>
           <SelectField
             label="Ngân hàng"
             searchable

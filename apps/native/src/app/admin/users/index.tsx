@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { RequirePermission } from '@/components/guards';
 import { Avatar, Badge, Card, Row, T } from '@/components/ui';
 import { PERMISSION_LABELS, USER_STATUS } from '@/features/admin/labels';
-import { AdminList, FilterChips, SearchBar, useDebounced } from '@/features/admin/parts';
+import { AdminList, FilterChips, SearchBar } from '@/features/admin/parts';
+import { useDebounced } from '@/hooks/use-debounced';
 import type { AdminUserRow, UserStatus } from '@/lib/admin-types';
 import { API } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
@@ -28,20 +29,31 @@ export default function UsersScreen() {
       <AdminList<AdminUserRow>
         queryKey={['admin', 'users']}
         path={`${API.user}/admin/users`}
-        query={{ q: q || undefined, status: status || undefined, permission: permission || undefined }}
+        query={{
+          q: q || undefined,
+          status: status || undefined,
+          permission: permission || undefined,
+        }}
         keyOf={(u) => u.id}
         emptyIcon="people-outline"
         emptyTitle={filtered ? 'Không có người dùng khớp bộ lọc' : 'Chưa có người dùng'}
         emptyText={filtered ? 'Thử từ khóa khác hoặc bỏ bớt bộ lọc.' : undefined}
         header={
           <>
-            <SearchBar value={search} onChange={setSearch} placeholder="Tìm theo email hoặc họ tên" />
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+              placeholder="Tìm theo email hoặc họ tên"
+            />
             <FilterChips
               value={status}
               onChange={setStatus}
               options={[
                 { value: '' as const, label: 'Mọi trạng thái' },
-                ...(Object.keys(USER_STATUS) as UserStatus[]).map((s) => ({ value: s, label: USER_STATUS[s].label })),
+                ...(Object.keys(USER_STATUS) as UserStatus[]).map((s) => ({
+                  value: s,
+                  label: USER_STATUS[s].label,
+                })),
               ]}
             />
             <FilterChips
@@ -49,7 +61,10 @@ export default function UsersScreen() {
               onChange={setPermission}
               options={[
                 { value: '' as const, label: 'Mọi bộ quyền' },
-                ...(Object.keys(PERMISSION_LABELS) as Permission[]).map((p) => ({ value: p, label: PERMISSION_LABELS[p] })),
+                ...(Object.keys(PERMISSION_LABELS) as Permission[]).map((p) => ({
+                  value: p,
+                  label: PERMISSION_LABELS[p],
+                })),
               ]}
             />
           </>
@@ -77,8 +92,8 @@ export default function UsersScreen() {
                   </Row>
                 ) : null}
                 <T variant="caption">
-                  Đăng nhập: {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Chưa đăng nhập'} · Đăng ký{' '}
-                  {formatDate(u.createdAt)}
+                  Đăng nhập: {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Chưa đăng nhập'} ·
+                  Đăng ký {formatDate(u.createdAt)}
                 </T>
               </View>
             </Row>

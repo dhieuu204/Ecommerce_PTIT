@@ -243,7 +243,7 @@ export function ReturnRequestPage() {
           value={description}
           onChange={setDescription}
           min={20}
-          placeholder="Ví dụ: áo bị rách đường may ở vai, mở hộp đã thấy..."
+          placeholder="Ví dụ: màn hình bị sọc ngang ngay khi mở hộp, đã thử khởi động lại..."
         />
         {errors.description && <p className="text-xs text-destructive">{errors.description}</p>}
       </section>

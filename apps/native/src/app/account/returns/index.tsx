@@ -9,7 +9,7 @@ import type { ReturnRequest, ReturnStatus } from '@/lib/after-sales-types';
 import { API } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { usePagedList } from '@/lib/paging';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 const FILTERS: Array<{ value: ReturnStatus | 'ALL'; label: string }> = [
   { value: 'ALL', label: 'Tất cả' },
@@ -32,7 +32,12 @@ export default function ReturnsScreen() {
 
 function ReturnList() {
   const [status, setStatus] = useState<ReturnStatus | 'ALL'>('ALL');
-  const list = usePagedList<ReturnRequest>([...RETURNS_KEY, 'list'], `${API.market}/returns`, { status: status === 'ALL' ? undefined : status }, { pageSize: 10 });
+  const list = usePagedList<ReturnRequest>(
+    [...RETURNS_KEY, 'list'],
+    `${API.market}/returns`,
+    { status: status === 'ALL' ? undefined : status },
+    { pageSize: 10 },
+  );
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Tabs value={status} options={FILTERS} onChange={setStatus} />
@@ -46,9 +51,25 @@ function ReturnList() {
           keyExtractor={(r) => r.id}
           contentContainerStyle={{ padding: 12, gap: 10 }}
           onEndReached={list.loadMore}
-          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} colors={[colors.primary]} />}
-          ListHeaderComponent={<T variant="caption">Gửi yêu cầu từ trang chi tiết đơn đã giao, trong hạn trước khi đơn tự hoàn tất.</T>}
-          ListEmptyComponent={<EmptyState icon="return-down-back-outline" title="Chưa có yêu cầu trả hàng" description="Khi bạn gửi yêu cầu trả hàng, tình hình xử lý hiện ở đây." />}
+          refreshControl={
+            <RefreshControl
+              refreshing={list.isRefetching}
+              onRefresh={() => void list.refetch()}
+              colors={[colors.primary]}
+            />
+          }
+          ListHeaderComponent={
+            <T variant="caption">
+              Gửi yêu cầu từ trang chi tiết đơn đã giao, trong hạn trước khi đơn tự hoàn tất.
+            </T>
+          }
+          ListEmptyComponent={
+            <EmptyState
+              icon="return-down-back-outline"
+              title="Chưa có yêu cầu trả hàng"
+              description="Khi bạn gửi yêu cầu trả hàng, tình hình xử lý hiện ở đây."
+            />
+          }
           ListFooterComponent={list.isFetchingNextPage ? <Loading full={false} /> : undefined}
           renderItem={({ item: r }) => (
             <Card onPress={() => router.push(`/account/returns/${r.id}`)} style={{ gap: 8 }}>
@@ -62,11 +83,13 @@ function ReturnList() {
                 <ReturnStatusBadge status={r.status} />
               </Row>
               <Row style={{ alignItems: 'flex-start' }}>
-                <Img uri={r.items[0]?.image} size={52} style={{ borderRadius: 6 }} />
+                <Img uri={r.items[0]?.image} size={52} style={{ borderRadius: radius.sm }} />
                 <View style={{ flex: 1 }}>
-                  <T numberOfLines={2}>{r.items.map((i) => `${i.productName} ×${i.quantity}`).join(', ')}</T>
+                  <T numberOfLines={2}>
+                    {r.items.map((i) => `${i.productName} ×${i.quantity}`).join(', ')}
+                  </T>
                   <T variant="caption">
-                    {r.code} · {(r.reasonLabel || r.reason)} · {formatDateTime(r.createdAt)}
+                    {r.code} · {r.reasonLabel || r.reason} · {formatDateTime(r.createdAt)}
                   </T>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>

@@ -9,7 +9,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Button, ErrorState, InfoRow, Ionicons, notify, Screen, Section, T } from '@/components/ui';
-import { useCountdown } from '@/features/shopping/countdown';
+import { useCountdown } from '@/hooks/use-countdown';
 import { openPayment, startPayment } from '@/features/shopping/payment';
 import { API, api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
@@ -32,7 +32,10 @@ export default function PaymentResultScreen() {
   const confirm = useQuery({
     queryKey: ['shopping', 'payment-return', ref],
     queryFn: () =>
-      api<OrderPayment>(`${API.payment}/payments/return`, { method: 'POST', body: { params: vnpParams } }),
+      api<OrderPayment>(`${API.payment}/payments/return`, {
+        method: 'POST',
+        body: { params: vnpParams },
+      }),
     enabled: !!ref,
     staleTime: Infinity,
     retry: false,
@@ -45,7 +48,8 @@ export default function PaymentResultScreen() {
     queryFn: () => api<OrderPayment>(`${API.payment}/orders/${orderId}/payment`),
     enabled: !!orderId && (!ref || confirm.isSuccess),
     initialData: confirm.data,
-    refetchInterval: (q) => (q.state.data?.status === 'UNPAID' && waiting(q.state.data) ? 2000 : false),
+    refetchInterval: (q) =>
+      q.state.data?.status === 'UNPAID' && waiting(q.state.data) ? 2000 : false,
   });
   // Đơn bên marketplace: biết đã qua kiểm tra chưa
   const order = useQuery({
@@ -70,13 +74,17 @@ export default function PaymentResultScreen() {
     }
   };
 
-  const title = <Stack.Screen options={{ title: 'Kết quả thanh toán', headerBackVisible: false }} />;
+  const title = (
+    <Stack.Screen options={{ title: 'Kết quả thanh toán', headerBackVisible: false }} />
+  );
 
   if (!ref && !orderIdParam) {
     return (
       <Screen>
         {title}
-        <ErrorState error={new Error('Thiếu thông tin giao dịch. Bạn xem trạng thái trong Đơn mua.')} />
+        <ErrorState
+          error={new Error('Thiếu thông tin giao dịch. Bạn xem trạng thái trong Đơn mua.')}
+        />
         <Actions />
       </Screen>
     );
@@ -239,7 +247,9 @@ function Actions({ orderId }: { orderId?: string }) {
       {orderId ? (
         <Button
           title="Xem đơn hàng"
-          onPress={() => router.replace({ pathname: '/account/orders/[id]', params: { id: orderId } })}
+          onPress={() =>
+            router.replace({ pathname: '/account/orders/[id]', params: { id: orderId } })
+          }
         />
       ) : (
         <Button title="Xem đơn mua" onPress={() => router.replace('/account/orders')} />

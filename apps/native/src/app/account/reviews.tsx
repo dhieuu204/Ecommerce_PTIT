@@ -4,21 +4,37 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { RequireAuth } from '@/components/guards';
-import { Button, Card, EmptyState, ErrorState, Img, Ionicons, Loading, notify, Row, Sheet, T, Tabs, TextInput } from '@/components/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Img,
+  Ionicons,
+  Loading,
+  notify,
+  Row,
+  Sheet,
+  T,
+  Tabs,
+  TextInput,
+} from '@/components/ui';
 import { Stars } from '@/features/shopping/engagement';
 import { API, api, ApiError, fileField } from '@/lib/api';
 import { REVIEW_LIMITS, type MyReview, type PendingReviewItem } from '@/lib/engagement-types';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { usePagedList } from '@/lib/paging';
 import type { Page } from '@/lib/types';
-import { colors } from '@/theme';
+import { blackAlpha, colors, radius } from '@/theme';
 
 const MY_REVIEWS_KEY = ['account', 'reviews'] as const;
 type Tab = 'PENDING' | 'DONE';
-type ReviewTarget = { mode: 'create'; item: PendingReviewItem } | { mode: 'edit'; review: MyReview };
+type ReviewTarget =
+  { mode: 'create'; item: PendingReviewItem } | { mode: 'edit'; review: MyReview };
 
 /** Số ngày còn lại tới hạn (làm tròn lên); 0 khi đã quá hạn */
-const daysLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000));
+const daysLeft = (iso: string) =>
+  Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000));
 /** Câu báo hạn: "Còn 5 ngày (đến 30/10/2026)" */
 const deadlineText = (iso: string) => {
   const d = daysLeft(iso);
@@ -41,12 +57,18 @@ export default function MyReviewsScreen() {
 function MyReviews() {
   const [tab, setTab] = useState<Tab>('PENDING');
   const [target, setTarget] = useState<ReviewTarget | null>(null);
-  const list = usePagedList<PendingReviewItem | MyReview>([...MY_REVIEWS_KEY, 'list'], `${API.market}/me/reviews`, { state: tab }, { pageSize: 10 });
+  const list = usePagedList<PendingReviewItem | MyReview>(
+    [...MY_REVIEWS_KEY, 'list'],
+    `${API.market}/me/reviews`,
+    { state: tab },
+    { pageSize: 10 },
+  );
   // Số trên tab còn lại (tải nhẹ: 1 dòng)
   const otherTab: Tab = tab === 'PENDING' ? 'DONE' : 'PENDING';
   const other = useQuery({
     queryKey: [...MY_REVIEWS_KEY, otherTab, 'count'],
-    queryFn: () => api<Page<unknown>>(`${API.market}/me/reviews`, { query: { state: otherTab, pageSize: 1 } }),
+    queryFn: () =>
+      api<Page<unknown>>(`${API.market}/me/reviews`, { query: { state: otherTab, pageSize: 1 } }),
   });
   const count = (t: Tab) => (t === tab ? list.total : other.data?.total) || undefined;
 
@@ -67,25 +89,56 @@ function MyReviews() {
       ) : (
         <FlatList
           data={list.items}
-          keyExtractor={(it) => ('orderItemId' in it && tab === 'PENDING' ? it.orderItemId : (it as MyReview).id)}
+          keyExtractor={(it) =>
+            'orderItemId' in it && tab === 'PENDING' ? it.orderItemId : (it as MyReview).id
+          }
           contentContainerStyle={{ padding: 12, gap: 10 }}
           onEndReached={list.loadMore}
-          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} colors={[colors.primary]} />}
-          ListHeaderComponent={<T variant="caption">Đánh giá các món của đơn đã hoàn tất, trong hạn kể từ lúc đơn hoàn tất. Mỗi đánh giá sửa được một lần.</T>}
+          refreshControl={
+            <RefreshControl
+              refreshing={list.isRefetching}
+              onRefresh={() => void list.refetch()}
+              colors={[colors.primary]}
+            />
+          }
+          ListHeaderComponent={
+            <T variant="caption">
+              Đánh giá các món của đơn đã hoàn tất, trong hạn kể từ lúc đơn hoàn tất. Mỗi đánh giá
+              sửa được một lần.
+            </T>
+          }
           ListEmptyComponent={
             <EmptyState
               icon={tab === 'PENDING' ? 'cube-outline' : 'chatbox-outline'}
-              title={tab === 'PENDING' ? 'Không có món nào chờ đánh giá' : 'Bạn chưa viết đánh giá nào'}
-              description={tab === 'PENDING' ? 'Khi đơn hoàn tất, các món trong đơn sẽ hiện ở đây để bạn đánh giá.' : 'Đánh giá của bạn giúp người mua khác chọn hàng tốt hơn.'}
-              action={<Button title="Xem đơn mua" variant="outline" onPress={() => router.push('/account/orders')} />}
+              title={
+                tab === 'PENDING' ? 'Không có món nào chờ đánh giá' : 'Bạn chưa viết đánh giá nào'
+              }
+              description={
+                tab === 'PENDING'
+                  ? 'Khi đơn hoàn tất, các món trong đơn sẽ hiện ở đây để bạn đánh giá.'
+                  : 'Đánh giá của bạn giúp người mua khác chọn hàng tốt hơn.'
+              }
+              action={
+                <Button
+                  title="Xem đơn mua"
+                  variant="outline"
+                  onPress={() => router.push('/account/orders')}
+                />
+              }
             />
           }
           ListFooterComponent={list.isFetchingNextPage ? <Loading full={false} /> : undefined}
           renderItem={({ item }) =>
             tab === 'PENDING' ? (
-              <PendingRow item={item as PendingReviewItem} onReview={() => setTarget({ mode: 'create', item: item as PendingReviewItem })} />
+              <PendingRow
+                item={item as PendingReviewItem}
+                onReview={() => setTarget({ mode: 'create', item: item as PendingReviewItem })}
+              />
             ) : (
-              <DoneRow review={item as MyReview} onEdit={() => setTarget({ mode: 'edit', review: item as MyReview })} />
+              <DoneRow
+                review={item as MyReview}
+                onEdit={() => setTarget({ mode: 'edit', review: item as MyReview })}
+              />
             )
           }
         />
@@ -95,10 +148,21 @@ function MyReviews() {
   );
 }
 
-function ShopLine({ shop, orderId, code }: { shop: { id: string; name: string }; orderId: string; code: string }) {
+function ShopLine({
+  shop,
+  orderId,
+  code,
+}: {
+  shop: { id: string; name: string };
+  orderId: string;
+  code: string;
+}) {
   return (
     <Row gap={6}>
-      <Pressable onPress={() => router.push(`/shop/${shop.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
+      <Pressable
+        onPress={() => router.push(`/shop/${shop.id}`)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}
+      >
         <Ionicons name="storefront-outline" size={14} color={colors.muted} />
         <T bold numberOfLines={1} style={{ flexShrink: 1 }}>
           {shop.name}
@@ -120,7 +184,7 @@ function PendingRow({ item, onReview }: { item: PendingReviewItem; onReview: () 
     <Card style={{ gap: 8 }}>
       <ShopLine shop={item.shop} orderId={item.orderId} code={item.shopOrderCode} />
       <Row style={{ alignItems: 'flex-start' }}>
-        <Img uri={item.image} size={60} style={{ borderRadius: 6 }} />
+        <Img uri={item.image} size={60} style={{ borderRadius: radius.sm }} />
         <View style={{ flex: 1, gap: 2 }}>
           <Pressable onPress={() => router.push(`/product/${item.productId}`)}>
             <T numberOfLines={2}>{item.productName}</T>
@@ -145,7 +209,7 @@ function DoneRow({ review: r, onEdit }: { review: MyReview; onEdit: () => void }
     <Card style={{ gap: 8 }}>
       <ShopLine shop={r.shop} orderId={r.orderId} code={r.shopOrderCode} />
       <Row style={{ alignItems: 'flex-start' }}>
-        <Img uri={r.image} size={60} style={{ borderRadius: 6 }} />
+        <Img uri={r.image} size={60} style={{ borderRadius: radius.sm }} />
         <View style={{ flex: 1, gap: 4 }}>
           <Pressable onPress={() => router.push(`/product/${r.productId}`)}>
             <T numberOfLines={2}>{r.productName}</T>
@@ -161,12 +225,14 @@ function DoneRow({ review: r, onEdit }: { review: MyReview; onEdit: () => void }
           {r.images.length > 0 ? (
             <Row wrap gap={6}>
               {r.images.map((u) => (
-                <Img key={u} uri={u} size={56} style={{ borderRadius: 6 }} />
+                <Img key={u} uri={u} size={56} style={{ borderRadius: radius.sm }} />
               ))}
             </Row>
           ) : null}
           {r.sellerReply ? (
-            <View style={{ backgroundColor: '#F3F4F6', borderRadius: 8, padding: 8 }}>
+            <View
+              style={{ backgroundColor: colors.neutralSoft, borderRadius: radius.sm, padding: 8 }}
+            >
               <T variant="label">Phản hồi của shop</T>
               <T>{r.sellerReply}</T>
             </View>
@@ -179,7 +245,9 @@ function DoneRow({ review: r, onEdit }: { review: MyReview; onEdit: () => void }
           <Button title="Sửa" variant="outline" small icon="create-outline" onPress={onEdit} />
         </Row>
       ) : (
-        <T variant="caption">{r.edited ? 'Bạn đã dùng lượt sửa của đánh giá này.' : 'Đã hết hạn sửa đánh giá.'}</T>
+        <T variant="caption">
+          {r.edited ? 'Bạn đã dùng lượt sửa của đánh giá này.' : 'Đã hết hạn sửa đánh giá.'}
+        </T>
       )}
     </Card>
   );
@@ -189,7 +257,13 @@ function DoneRow({ review: r, onEdit }: { review: MyReview; onEdit: () => void }
  * Bảng viết hoặc sửa đánh giá (ENG-01): chọn sao, nội dung (được để trống), tối đa 5 ảnh, báo còn mấy ngày.
  * Sửa chỉ được một lần nên có câu nhắc trước khi gửi.
  */
-function ReviewFormSheet({ target, onClose }: { target: ReviewTarget | null; onClose: () => void }) {
+function ReviewFormSheet({
+  target,
+  onClose,
+}: {
+  target: ReviewTarget | null;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const [rating, setRating] = useState(5);
   const [content, setContent] = useState('');
@@ -218,7 +292,10 @@ function ReviewFormSheet({ target, onClose }: { target: ReviewTarget | null; onC
       const body = { rating, content: content.trim(), images };
       return target?.mode === 'edit'
         ? api<MyReview>(`${API.market}/me/reviews/${target.review.id}`, { method: 'PUT', body })
-        : api<MyReview>(`${API.market}/me/reviews`, { method: 'POST', body: { ...body, orderItemId: target!.item.orderItemId } });
+        : api<MyReview>(`${API.market}/me/reviews`, {
+            method: 'POST',
+            body: { ...body, orderItemId: target!.item.orderItemId },
+          });
     },
     onSuccess: () => {
       notify(target?.mode === 'edit' ? 'Đã sửa đánh giá.' : 'Cảm ơn bạn đã đánh giá!');
@@ -227,9 +304,12 @@ function ReviewFormSheet({ target, onClose }: { target: ReviewTarget | null; onC
       onClose();
     },
     onError: (e) => {
-      setError(e instanceof ApiError ? (Object.values(e.fields)[0] ?? e.message) : 'Chưa gửi được.');
+      setError(
+        e instanceof ApiError ? (Object.values(e.fields)[0] ?? e.message) : 'Chưa gửi được.',
+      );
       // Hết lượt hoặc hết hạn: danh sách đã cũ, tải lại
-      if (e instanceof ApiError && e.status === 409) void qc.invalidateQueries({ queryKey: MY_REVIEWS_KEY });
+      if (e instanceof ApiError && e.status === 409)
+        void qc.invalidateQueries({ queryKey: MY_REVIEWS_KEY });
     },
   });
 
@@ -237,17 +317,26 @@ function ReviewFormSheet({ target, onClose }: { target: ReviewTarget | null; onC
   const pick = async () => {
     const room = max - latest.current.length;
     if (room <= 0) return;
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsMultipleSelection: true, selectionLimit: room });
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      allowsMultipleSelection: true,
+      selectionLimit: room,
+    });
     if (r.canceled) return;
     const list = r.assets.slice(0, room);
     if (r.assets.length > room) notify(`Tối đa ${max} ảnh.`);
     setUploading((n) => n + list.length);
     for (const a of list) {
       try {
-        if (a.fileSize && a.fileSize > REVIEW_LIMITS.imageMaxMb * 1024 * 1024) throw new Error(`Ảnh lớn hơn ${REVIEW_LIMITS.imageMaxMb} MB.`);
+        if (a.fileSize && a.fileSize > REVIEW_LIMITS.imageMaxMb * 1024 * 1024)
+          throw new Error(`Ảnh lớn hơn ${REVIEW_LIMITS.imageMaxMb} MB.`);
         const form = new FormData();
         form.append('file', fileField(a));
-        const { url } = await api<{ url: string }>(`${API.market}/uploads/review-image`, { method: 'POST', formData: form });
+        const { url } = await api<{ url: string }>(`${API.market}/uploads/review-image`, {
+          method: 'POST',
+          formData: form,
+        });
         const next = [...latest.current, url];
         latest.current = next;
         setImages(next);
@@ -261,9 +350,19 @@ function ReviewFormSheet({ target, onClose }: { target: ReviewTarget | null; onC
 
   const info =
     target?.mode === 'edit'
-      ? { name: target.review.productName, variant: target.review.variantName, image: target.review.image, deadline: target.review.editBefore }
+      ? {
+          name: target.review.productName,
+          variant: target.review.variantName,
+          image: target.review.image,
+          deadline: target.review.editBefore,
+        }
       : target
-        ? { name: target.item.productName, variant: target.item.variantName, image: target.item.image, deadline: target.item.reviewBefore }
+        ? {
+            name: target.item.productName,
+            variant: target.item.variantName,
+            image: target.item.image,
+            deadline: target.item.reviewBefore,
+          }
         : null;
   const busy = save.isPending || uploading > 0;
 
@@ -275,7 +374,13 @@ function ReviewFormSheet({ target, onClose }: { target: ReviewTarget | null; onC
       footer={
         <Row>
           <Button title="Để sau" variant="secondary" disabled={save.isPending} onPress={onClose} />
-          <Button title={target?.mode === 'edit' ? 'Lưu thay đổi' : 'Gửi đánh giá'} flex disabled={busy || !rating} loading={save.isPending} onPress={() => save.mutate()} />
+          <Button
+            title={target?.mode === 'edit' ? 'Lưu thay đổi' : 'Gửi đánh giá'}
+            flex
+            disabled={busy || !rating}
+            loading={save.isPending}
+            onPress={() => save.mutate()}
+          />
         </Row>
       }
     >
@@ -287,7 +392,7 @@ function ReviewFormSheet({ target, onClose }: { target: ReviewTarget | null; onC
         </T>
         {info ? (
           <Row>
-            <Img uri={info.image} size={48} style={{ borderRadius: 6 }} />
+            <Img uri={info.image} size={48} style={{ borderRadius: radius.sm }} />
             <View style={{ flex: 1 }}>
               <T numberOfLines={2}>{info.name}</T>
               {info.variant ? <T variant="caption">Phân loại: {info.variant}</T> : null}
@@ -297,14 +402,21 @@ function ReviewFormSheet({ target, onClose }: { target: ReviewTarget | null; onC
         <Row gap={6} style={{ justifyContent: 'center' }}>
           {[1, 2, 3, 4, 5].map((n) => (
             <Pressable key={n} onPress={() => setRating(n)} hitSlop={6} disabled={save.isPending}>
-              <Ionicons name={n <= rating ? 'star' : 'star-outline'} size={34} color="#F59E0B" />
+              <Ionicons
+                name={n <= rating ? 'star' : 'star-outline'}
+                size={34}
+                color={colors.star}
+              />
             </Pressable>
           ))}
         </Row>
         <View style={{ gap: 4 }}>
           <Row between>
             <T variant="label">Nội dung</T>
-            <T variant="caption" color={content.length > REVIEW_LIMITS.contentMax ? colors.danger : colors.muted}>
+            <T
+              variant="caption"
+              color={content.length > REVIEW_LIMITS.contentMax ? colors.danger : colors.muted}
+            >
               {content.length}/{REVIEW_LIMITS.contentMax}
             </T>
           </Row>
@@ -316,28 +428,55 @@ function ReviewFormSheet({ target, onClose }: { target: ReviewTarget | null; onC
             editable={!save.isPending}
             placeholder="Sản phẩm dùng thế nào, có đúng mô tả không, đóng gói ra sao... (không bắt buộc)"
             placeholderTextColor={colors.faint}
-            style={{ minHeight: 96, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 10, textAlignVertical: 'top', color: colors.text }}
+            style={{
+              minHeight: 96,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: radius.sm,
+              padding: 10,
+              textAlignVertical: 'top',
+              color: colors.text,
+            }}
           />
         </View>
         <T variant="label">
-          Hình ảnh <T variant="caption">(tối đa {max} ảnh, mỗi ảnh ≤ {REVIEW_LIMITS.imageMaxMb} MB)</T>
+          Hình ảnh{' '}
+          <T variant="caption">
+            (tối đa {max} ảnh, mỗi ảnh ≤ {REVIEW_LIMITS.imageMaxMb} MB)
+          </T>
         </T>
         <Row wrap gap={8}>
           {images.map((url) => (
             <View key={url}>
-              <Img uri={url} size={64} style={{ borderRadius: 6 }} />
+              <Img uri={url} size={64} style={{ borderRadius: radius.sm }} />
               <Pressable
                 onPress={() => setImages(images.filter((u) => u !== url))}
                 disabled={save.isPending}
                 hitSlop={6}
-                style={{ position: 'absolute', top: -6, right: -6, backgroundColor: '#0008', borderRadius: 10 }}
+                style={{
+                  position: 'absolute',
+                  top: -6,
+                  right: -6,
+                  backgroundColor: blackAlpha(0.55),
+                  borderRadius: radius.round,
+                }}
               >
-                <Ionicons name="close" size={16} color="#fff" />
+                <Ionicons name="close" size={16} color={colors.onPrimary} />
               </Pressable>
             </View>
           ))}
           {Array.from({ length: uploading }, (_, i) => (
-            <View key={`up-${i}`} style={{ width: 64, height: 64, borderRadius: 6, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}>
+            <View
+              key={`up-${i}`}
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: radius.sm,
+                backgroundColor: colors.neutralSoft,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               <ActivityIndicator color={colors.primary} />
             </View>
           ))}
@@ -345,7 +484,16 @@ function ReviewFormSheet({ target, onClose }: { target: ReviewTarget | null; onC
             <Pressable
               onPress={() => void pick()}
               disabled={save.isPending}
-              style={{ width: 64, height: 64, borderRadius: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: radius.sm,
+                borderWidth: 1,
+                borderStyle: 'dashed',
+                borderColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
               <Ionicons name="camera-outline" size={20} color={colors.muted} />
               <T variant="caption">Thêm ảnh</T>

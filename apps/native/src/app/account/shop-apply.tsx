@@ -5,7 +5,19 @@ import { router, Stack } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { RequireAuth } from '@/components/guards';
-import { Button, Field, Img, Ionicons, Loading, notify, Row, Screen, Section, SelectField, T } from '@/components/ui';
+import {
+  Button,
+  Field,
+  Img,
+  Ionicons,
+  Loading,
+  notify,
+  Row,
+  Screen,
+  Section,
+  SelectField,
+  T,
+} from '@/components/ui';
 import { apiFieldErrors, PHONE_PATTERN } from '@/features/account/form';
 import { LocationFields } from '@/features/account/location-fields';
 import { toCardName } from '@/features/account/shop-parts';
@@ -16,7 +28,7 @@ import { BANKS } from '@/lib/banks';
 import { formatDate } from '@/lib/format';
 import { LIMITS } from '@/lib/limits';
 import type { MyShop, ShopView } from '@/lib/types';
-import { colors } from '@/theme';
+import { colors, radius, whiteAlpha } from '@/theme';
 
 interface ApplyForm {
   name: string;
@@ -82,7 +94,8 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
   const [agree, setAgree] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
-  const set = <K extends keyof ApplyForm>(k: K, val: ApplyForm[K]) => setV((s) => ({ ...s, [k]: val }));
+  const set = <K extends keyof ApplyForm>(k: K, val: ApplyForm[K]) =>
+    setV((s) => ({ ...s, [k]: val }));
   // Mã chống gửi lặp: giữ nguyên khi bấm gửi lại cùng nội dung (mạng chập chờn), đổi khi nội dung đổi
   const attempt = useRef<{ key: string; payload: string } | null>(null);
 
@@ -103,9 +116,11 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
     else if (v.street.length > 200) e['pickupAddress.street'] = 'Địa chỉ tối đa 200 ký tự.';
     if (!v.bankName) e['bankAccount.bankName'] = 'Vui lòng chọn ngân hàng.';
     if (!v.accountNumber) e['bankAccount.accountNumber'] = 'Vui lòng nhập số tài khoản.';
-    else if (!/^\d{6,20}$/.test(v.accountNumber)) e['bankAccount.accountNumber'] = 'Số tài khoản gồm 6 đến 20 chữ số.';
+    else if (!/^\d{6,20}$/.test(v.accountNumber))
+      e['bankAccount.accountNumber'] = 'Số tài khoản gồm 6 đến 20 chữ số.';
     if (!v.accountName.trim()) e['bankAccount.accountName'] = 'Vui lòng nhập tên chủ tài khoản.';
-    else if (v.accountName.length > 100) e['bankAccount.accountName'] = 'Tên chủ tài khoản tối đa 100 ký tự.';
+    else if (v.accountName.length > 100)
+      e['bankAccount.accountName'] = 'Tên chủ tài khoản tối đa 100 ký tự.';
     if (!agree) e.agree = 'Bạn cần đồng ý quy định người bán để nộp hồ sơ.';
     return e;
   };
@@ -122,14 +137,28 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
       description: v.description.trim(),
       logoUrl: v.logoUrl,
       phone: v.phone.trim(),
-      pickupAddress: { provinceId: v.provinceId, districtId: v.districtId, wardCode: v.wardCode, street: v.street.trim() },
-      bankAccount: { bankName: v.bankName, accountNumber: v.accountNumber.trim(), accountName: toCardName(v.accountName.trim()) },
+      pickupAddress: {
+        provinceId: v.provinceId,
+        districtId: v.districtId,
+        wardCode: v.wardCode,
+        street: v.street.trim(),
+      },
+      bankAccount: {
+        bankName: v.bankName,
+        accountNumber: v.accountNumber.trim(),
+        accountName: toCardName(v.accountName.trim()),
+      },
     };
     const payload = JSON.stringify(body);
-    if (attempt.current?.payload !== payload) attempt.current = { key: Crypto.randomUUID(), payload };
+    if (attempt.current?.payload !== payload)
+      attempt.current = { key: Crypto.randomUUID(), payload };
     setSubmitting(true);
     try {
-      const result = await api<MyShop>(`${API.market}/shops/me/applications`, { method: 'POST', body, idempotencyKey: attempt.current.key });
+      const result = await api<MyShop>(`${API.market}/shops/me/applications`, {
+        method: 'POST',
+        body,
+        idempotencyKey: attempt.current.key,
+      });
       qc.setQueryData([...MY_SHOP_KEY, user?.id], result);
       notify('Đã nộp hồ sơ mở shop. Admin sẽ duyệt sớm.');
       router.replace('/account/my-shop');
@@ -151,27 +180,70 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
   };
 
   return (
-    <Screen footer={<Button title={submitting ? 'Đang nộp hồ sơ…' : 'Nộp hồ sơ'} icon="send-outline" loading={submitting} onPress={() => void submit()} />}>
+    <Screen
+      footer={
+        <Button
+          title={submitting ? 'Đang nộp hồ sơ…' : 'Nộp hồ sơ'}
+          icon="send-outline"
+          loading={submitting}
+          onPress={() => void submit()}
+        />
+      }
+    >
       <Stack.Screen options={{ title: resubmit ? 'Sửa hồ sơ mở shop' : 'Đăng ký mở shop' }} />
       <T muted>Điền đủ 3 phần rồi nộp. Admin duyệt xong là bạn bán được hàng.</T>
       {status === 'REJECTED' && app?.rejectReason ? (
-        <View style={{ flexDirection: 'row', gap: 8, backgroundColor: colors.dangerSoft, borderRadius: 8, padding: 10 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 8,
+            backgroundColor: colors.dangerSoft,
+            borderRadius: radius.sm,
+            padding: 10,
+          }}
+        >
           <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
           <T style={{ flex: 1 }}>
-            Hồ sơ phiên bản {app.version} bị từ chối{app.decidedAt ? ` ngày ${formatDate(app.decidedAt)}` : ''}. Lý do: {app.rejectReason}
+            Hồ sơ phiên bản {app.version} bị từ chối
+            {app.decidedAt ? ` ngày ${formatDate(app.decidedAt)}` : ''}. Lý do: {app.rejectReason}
           </T>
         </View>
       ) : null}
       {status === 'PENDING' ? (
-        <View style={{ flexDirection: 'row', gap: 8, backgroundColor: colors.infoSoft, borderRadius: 8, padding: 10 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 8,
+            backgroundColor: colors.infoSoft,
+            borderRadius: radius.sm,
+            padding: 10,
+          }}
+        >
           <Ionicons name="information-circle-outline" size={18} color={colors.info} />
-          <T style={{ flex: 1 }}>Hồ sơ phiên bản {app?.version} đang chờ duyệt. Nộp bản này sẽ thay bản đang chờ.</T>
+          <T style={{ flex: 1 }}>
+            Hồ sơ phiên bản {app?.version} đang chờ duyệt. Nộp bản này sẽ thay bản đang chờ.
+          </T>
         </View>
       ) : null}
 
       <Section title="1. Thông tin shop">
-        <Field label="Tên shop" placeholder="Ví dụ: Shop An Phát" value={v.name} onChangeText={(x) => set('name', x)} error={errors.name} hint="Tên là duy nhất trên sàn. Đổi tên sau này phải được duyệt lại." />
-        <Field label="Số điện thoại shop" placeholder="0912345678" keyboardType="phone-pad" maxLength={10} value={v.phone} onChangeText={(x) => set('phone', x.replace(/\D/g, ''))} error={errors.phone} />
+        <Field
+          label="Tên shop"
+          placeholder="Ví dụ: Shop An Phát"
+          value={v.name}
+          onChangeText={(x) => set('name', x)}
+          error={errors.name}
+          hint="Tên là duy nhất trên sàn. Đổi tên sau này phải được duyệt lại."
+        />
+        <Field
+          label="Số điện thoại shop"
+          placeholder="0912345678"
+          keyboardType="phone-pad"
+          maxLength={10}
+          value={v.phone}
+          onChangeText={(x) => set('phone', x.replace(/\D/g, ''))}
+          error={errors.phone}
+        />
         <LogoUpload
           value={v.logoUrl}
           error={errors.logoUrl}
@@ -205,9 +277,20 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
         <LocationFields
           value={{ provinceId: v.provinceId, districtId: v.districtId, wardCode: v.wardCode }}
           onChange={(loc) => setV((s) => ({ ...s, ...loc }))}
-          errors={{ provinceId: errors['pickupAddress.provinceId'], districtId: errors['pickupAddress.districtId'], wardCode: errors['pickupAddress.wardCode'] }}
+          errors={{
+            provinceId: errors['pickupAddress.provinceId'],
+            districtId: errors['pickupAddress.districtId'],
+            wardCode: errors['pickupAddress.wardCode'],
+          }}
         />
-        <Field label="Số nhà, tên đường" placeholder="Ví dụ: Số 8 Trần Thái Tông" maxLength={200} value={v.street} onChangeText={(x) => set('street', x)} error={errors['pickupAddress.street']} />
+        <Field
+          label="Số nhà, tên đường"
+          placeholder="Ví dụ: Số 8 Trần Thái Tông"
+          maxLength={200}
+          value={v.street}
+          onChangeText={(x) => set('street', x)}
+          error={errors['pickupAddress.street']}
+        />
       </Section>
 
       <Section title="3. Tài khoản ngân hàng nhận tiền bán hàng">
@@ -221,7 +304,15 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
           onChange={(x) => set('bankName', x)}
           error={errors['bankAccount.bankName']}
         />
-        <Field label="Số tài khoản" placeholder="6 đến 20 chữ số" keyboardType="number-pad" maxLength={20} value={v.accountNumber} onChangeText={(x) => set('accountNumber', x.replace(/\D/g, ''))} error={errors['bankAccount.accountNumber']} />
+        <Field
+          label="Số tài khoản"
+          placeholder="6 đến 20 chữ số"
+          keyboardType="number-pad"
+          maxLength={20}
+          value={v.accountNumber}
+          onChangeText={(x) => set('accountNumber', x.replace(/\D/g, ''))}
+          error={errors['bankAccount.accountNumber']}
+        />
         <Field
           label="Tên chủ tài khoản"
           placeholder="NGUYEN VAN AN"
@@ -235,9 +326,18 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
         />
       </Section>
 
-      <Pressable onPress={() => setAgree((a) => !a)} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-        <Ionicons name={agree ? 'checkbox' : 'square-outline'} size={22} color={agree ? colors.primary : errors.agree ? colors.danger : colors.muted} />
-        <T style={{ flex: 1 }}>Tôi đồng ý quy định người bán của HK Shop, gồm phí sàn 5% trên mỗi đơn giao thành công.</T>
+      <Pressable
+        onPress={() => setAgree((a) => !a)}
+        style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}
+      >
+        <Ionicons
+          name={agree ? 'checkbox' : 'square-outline'}
+          size={22}
+          color={agree ? colors.primary : errors.agree ? colors.danger : colors.muted}
+        />
+        <T style={{ flex: 1 }}>
+          Tôi đồng ý quy định người bán của HK Shop, gồm phí sàn 5% trên mỗi đơn giao thành công.
+        </T>
       </Pressable>
       {errors.agree && !agree ? (
         <T variant="caption" color={colors.danger}>
@@ -250,19 +350,39 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
 }
 
 /** Tải logo: bấm ô vuông chọn ảnh, tải lên ngay (POST /uploads/shop-logo) rồi hiện ảnh xem trước */
-function LogoUpload({ value, error, onUploaded, onError }: { value: string; error?: string; onUploaded: (url: string) => void; onError: (message: string) => void }) {
+function LogoUpload({
+  value,
+  error,
+  onUploaded,
+  onError,
+}: {
+  value: string;
+  error?: string;
+  onUploaded: (url: string) => void;
+  onError: (message: string) => void;
+}) {
   const [uploading, setUploading] = useState(false);
   const pick = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, allowsEditing: true, aspect: [1, 1] });
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.9,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
-    if (a.mimeType && !['image/jpeg', 'image/png', 'image/webp'].includes(a.mimeType)) return onError('Chỉ nhận ảnh JPG, PNG hoặc WebP.');
-    if (a.fileSize && a.fileSize > LIMITS.shopLogoMaxMb * 1024 * 1024) return onError(`Ảnh tối đa ${LIMITS.shopLogoMaxMb} MB.`);
+    if (a.mimeType && !['image/jpeg', 'image/png', 'image/webp'].includes(a.mimeType))
+      return onError('Chỉ nhận ảnh JPG, PNG hoặc WebP.');
+    if (a.fileSize && a.fileSize > LIMITS.shopLogoMaxMb * 1024 * 1024)
+      return onError(`Ảnh tối đa ${LIMITS.shopLogoMaxMb} MB.`);
     const form = new FormData();
     form.append('file', fileField(a));
     setUploading(true);
     try {
-      const { url } = await api<{ url: string }>(`${API.market}/uploads/shop-logo`, { method: 'POST', formData: form });
+      const { url } = await api<{ url: string }>(`${API.market}/uploads/shop-logo`, {
+        method: 'POST',
+        formData: form,
+      });
       onUploaded(url);
     } catch (e) {
       onError(e instanceof ApiError ? e.message : 'Chưa tải được ảnh, bạn thử lại.');
@@ -278,14 +398,14 @@ function LogoUpload({ value, error, onUploaded, onError }: { value: string; erro
         style={{
           width: 96,
           height: 96,
-          borderRadius: 16,
+          borderRadius: radius.lg,
           borderWidth: 2,
           borderStyle: value && !error ? 'solid' : 'dashed',
           borderColor: error ? colors.danger : colors.border,
           alignItems: 'center',
           justifyContent: 'center',
           overflow: 'hidden',
-          backgroundColor: '#FAFAFA',
+          backgroundColor: colors.subtle,
         }}
       >
         {value ? (
@@ -297,15 +417,39 @@ function LogoUpload({ value, error, onUploaded, onError }: { value: string; erro
           </View>
         )}
         {uploading ? (
-          <View style={{ position: 'absolute', inset: 0, backgroundColor: '#fff9', alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundColor: whiteAlpha(0.6),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
             <ActivityIndicator color={colors.primary} />
           </View>
         ) : null}
       </Pressable>
       <View style={{ flex: 1, gap: 6 }}>
         <T variant="label">Logo shop</T>
-        {error ? <T variant="caption" color={colors.danger}>{error}</T> : <T variant="caption">JPG, PNG hoặc WebP, tối đa {LIMITS.shopLogoMaxMb} MB. Nên dùng ảnh vuông.</T>}
-        {value ? <Button title="Đổi logo" variant="outline" small onPress={() => void pick()} disabled={uploading} /> : null}
+        {error ? (
+          <T variant="caption" color={colors.danger}>
+            {error}
+          </T>
+        ) : (
+          <T variant="caption">
+            JPG, PNG hoặc WebP, tối đa {LIMITS.shopLogoMaxMb} MB. Nên dùng ảnh vuông.
+          </T>
+        )}
+        {value ? (
+          <Button
+            title="Đổi logo"
+            variant="outline"
+            small
+            onPress={() => void pick()}
+            disabled={uploading}
+          />
+        ) : null}
       </View>
     </Row>
   );

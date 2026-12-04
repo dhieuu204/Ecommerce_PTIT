@@ -20,9 +20,14 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
         tabBarLabelStyle: { fontSize: 11, fontFamily: fontFiles.semibold, marginTop: 2 },
         tabBarStyle: { borderTopColor: colors.border, backgroundColor: colors.card, paddingTop: 4 },
-        tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#fff', fontSize: 10, fontFamily: fontFiles.bold },
-        headerTitleStyle: { fontSize: 17, fontFamily: fontFiles.bold, color: '#fff' },
-        headerTintColor: '#fff',
+        tabBarBadgeStyle: {
+          backgroundColor: colors.accent,
+          color: colors.onPrimary,
+          fontSize: 10,
+          fontFamily: fontFiles.bold,
+        },
+        headerTitleStyle: { fontSize: 17, fontFamily: fontFiles.bold, color: colors.onPrimary },
+        headerTintColor: colors.onPrimary,
         headerBackground: gradientHeaderBackground,
         headerShadowVisible: false,
         sceneStyle: { backgroundColor: colors.bg },
@@ -30,7 +35,11 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Trang chủ', headerShown: false, tabBarIcon: icon('home-outline', 'home') }}
+        options={{
+          title: 'Trang chủ',
+          headerShown: false,
+          tabBarIcon: icon('home-outline', 'home'),
+        }}
       />
       <Tabs.Screen
         name="categories"

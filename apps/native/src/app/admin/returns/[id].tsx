@@ -4,27 +4,37 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { RequirePermission } from '@/components/guards';
 import { Button, notify, notifyError, QueryView, Row, Screen, T } from '@/components/ui';
-import { ReasonSheet } from '@/features/admin/parts';
+import { ReasonSheet } from '@/components/reason-sheet';
 import { ReturnBody } from '@/features/admin/returns';
 import type { ReturnRequest } from '@/lib/after-sales-types';
 import { API, api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 /** Chi tiết một yêu cầu trả hàng; xác nhận kiện trả thất lạc, xử lý vận đơn trả lỗi quá hạn */
 export default function AdminReturnDetailScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const key = ['admin', 'returns', 'detail', id];
-  const detail = useQuery({ queryKey: key, queryFn: () => api<ReturnRequest>(`${API.market}/admin/returns/${id}`) });
+  const detail = useQuery({
+    queryKey: key,
+    queryFn: () => api<ReturnRequest>(`${API.market}/admin/returns/${id}`),
+  });
   const [lost, setLost] = useState(false);
   const [failed, setFailed] = useState<'CANCEL' | 'REFUND' | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function post(path: 'lost' | 'failed-shipment', body: object, done: (r: ReturnRequest) => string) {
+  async function post(
+    path: 'lost' | 'failed-shipment',
+    body: object,
+    done: (r: ReturnRequest) => string,
+  ) {
     setBusy(true);
     try {
-      const r = await api<ReturnRequest>(`${API.market}/admin/returns/${id}/${path}`, { method: 'POST', body });
+      const r = await api<ReturnRequest>(`${API.market}/admin/returns/${id}/${path}`, {
+        method: 'POST',
+        body,
+      });
       qc.setQueryData(key, r);
       void qc.invalidateQueries({ queryKey: ['admin', 'returns'] });
       notify(done(r));
@@ -68,14 +78,32 @@ export default function AdminReturnDetailScreen() {
                 text="Người mua chưa bấm tạo lại vận đơn. Liên hệ người mua rồi chọn: hủy yêu cầu (đơn hoàn tất, shop nhận tiền) hoặc hoàn tiền không cần gửi trả (shop bị trừ như khi tự chọn cách này)."
               >
                 <Row wrap>
-                  <Button title="Hủy yêu cầu" variant="outline" small onPress={() => setFailed('CANCEL')} />
-                  <Button title="Hoàn tiền, không cần gửi trả" small onPress={() => setFailed('REFUND')} />
+                  <Button
+                    title="Hủy yêu cầu"
+                    variant="outline"
+                    small
+                    onPress={() => setFailed('CANCEL')}
+                  />
+                  <Button
+                    title="Hoàn tiền, không cần gửi trả"
+                    small
+                    onPress={() => setFailed('REFUND')}
+                  />
                 </Row>
               </Banner>
             ) : null}
             {r.status === 'DISPUTED' ? (
-              <Banner tone="warning" title="Yêu cầu đang tranh chấp" text="Phân xử ở trang Tranh chấp.">
-                <Button title="Mở Tranh chấp" variant="ghost" small onPress={() => router.push('/admin/disputes')} />
+              <Banner
+                tone="warning"
+                title="Yêu cầu đang tranh chấp"
+                text="Phân xử ở trang Tranh chấp."
+              >
+                <Button
+                  title="Mở Tranh chấp"
+                  variant="ghost"
+                  small
+                  onPress={() => router.push('/admin/disputes')}
+                />
               </Banner>
             ) : null}
             <ReturnBody ret={r} />
@@ -88,7 +116,11 @@ export default function AdminReturnDetailScreen() {
               okText="Xác nhận"
               loading={busy}
               onSubmit={(note) =>
-                void post('lost', { note }, () => 'Đã xác nhận thất lạc: người mua được hoàn đủ, sàn chịu.')
+                void post(
+                  'lost',
+                  { note },
+                  () => 'Đã xác nhận thất lạc: người mua được hoàn đủ, sàn chịu.',
+                )
               }
               onClose={() => setLost(false)}
             />
@@ -138,7 +170,7 @@ function Banner({
       style={{
         backgroundColor: tone === 'danger' ? colors.dangerSoft : colors.warningSoft,
         padding: 12,
-        borderRadius: 10,
+        borderRadius: radius.card,
         gap: 6,
       }}
     >

@@ -1,16 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, FlatList, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, View } from 'react-native';
+import { PagedList } from '@/components/paged-list';
 import {
   Badge,
   Button,
   Card,
-  EmptyState,
-  ErrorState,
   Field,
   IconButton,
-  Loading,
   notify,
   notifyError,
   Row,
@@ -19,15 +17,15 @@ import {
   Tabs,
 } from '@/components/ui';
 import { StockAdjustSheet, StockHistorySheet } from '@/features/seller/stock';
+import { priceRange, ProductStatusBadge } from '@/features/seller/labels';
 import {
-  priceRange,
   productPath,
-  ProductStatusBadge,
-  ProductThumb,
   SELLER_PRODUCTS_KEY,
   sellerProductKey,
   useCategoryTree,
-} from '@/features/seller/shared';
+} from '@/features/seller/queries';
+import { ProductThumb } from '@/features/seller/ui';
+import { useDebounced } from '@/hooks/use-debounced';
 import { useMyShop } from '@/hooks/use-my-shop';
 import { API, api } from '@/lib/api';
 import type { ProductStatus, SellerProductRow } from '@/lib/catalog-types';
@@ -35,7 +33,7 @@ import { formatDateTime, formatNumber } from '@/lib/format';
 import { usePagedList } from '@/lib/paging';
 import { PRODUCT_LIMITS } from '@/lib/product-limits';
 import type { Page } from '@/lib/types';
-import { colors } from '@/theme';
+import { colors, space } from '@/theme';
 
 type Tab = ProductStatus | 'ALL';
 const TABS: Array<{ value: Tab; label: string }> = [
@@ -55,17 +53,12 @@ export default function SellerProductsScreen() {
   const [status, setStatus] = useState<Tab>('ALL');
   const [categoryId, setCategoryId] = useState('');
   const [search, setSearch] = useState('');
-  const [q, setQ] = useState('');
+  // Chờ gõ xong mới tìm
+  const q = useDebounced(search.trim());
   const [stockFor, setStockFor] = useState<string | null>(null);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const categories = useCategoryTree();
   const shop = useMyShop();
-
-  // Chờ gõ xong 400ms mới tìm
-  useEffect(() => {
-    const t = setTimeout(() => setQ(search.trim()), 400);
-    return () => clearTimeout(t);
-  }, [search]);
 
   const list = usePagedList<SellerProductRow>(
     [...SELLER_PRODUCTS_KEY, 'list'],
@@ -94,105 +87,96 @@ export default function SellerProductsScreen() {
     { value: '', label: 'Mọi danh mục' },
     ...(categories.data ?? []).flatMap((c) => [
       { value: c.id, label: `Tất cả ${c.name.toLowerCase()}` },
-      ...(c.children ?? []).map((ch) => ({ value: ch.id, label: `   ${ch.name}`, description: c.name })),
+      ...(c.children ?? []).map((ch) => ({
+        value: ch.id,
+        label: `   ${ch.name}`,
+        description: c.name,
+      })),
     ]),
   ];
   const filtered = !!(q || categoryId || status !== 'ALL');
   const shopActive = shop.data?.status === 'ACTIVE';
 
+  const clearFilters = () => {
+    setSearch('');
+    setCategoryId('');
+    setStatus('ALL');
+  };
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <>
       <Stack.Screen
         options={{
           title: 'Sản phẩm của shop',
           headerRight: () => (
-            <IconButton name="add" color="#fff" onPress={() => router.push('/seller/products/new')} />
+            <IconButton
+              name="add"
+              color={colors.onPrimary}
+              onPress={() => router.push('/seller/products/new')}
+            />
           ),
         }}
       />
-      <Tabs
-        value={status}
-        onChange={setStatus}
-        options={TABS.map((t) => ({ ...t, count: counts.data?.[t.value] }))}
-      />
-      <View style={{ padding: 12, gap: 8, backgroundColor: '#fff' }}>
-        <Field placeholder="Tìm tên sản phẩm…" value={search} onChangeText={setSearch} />
-        <SelectField
-          value={categoryId}
-          options={categoryOptions}
-          onChange={setCategoryId}
-          placeholder="Mọi danh mục"
-          searchable
-        />
-      </View>
-
-      {list.isPending ? (
-        <Loading />
-      ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-      ) : (
-        <FlatList
-          data={list.items}
-          keyExtractor={(p) => p.id}
-          contentContainerStyle={{ padding: 12, gap: 10, flexGrow: 1 }}
-          onEndReached={list.loadMore}
-          onEndReachedThreshold={0.4}
-          refreshing={list.isRefetching && !list.isFetchingNextPage}
-          onRefresh={() => {
-            void list.refetch();
-            void counts.refetch();
-          }}
-          ListEmptyComponent={
-            filtered ? (
-              <EmptyState
-                icon="search-outline"
-                title="Không có sản phẩm khớp bộ lọc"
-                description="Thử từ khóa khác, chọn danh mục khác hoặc tab Tất cả."
-                action={
-                  <Button
-                    title="Bỏ lọc"
-                    variant="outline"
-                    onPress={() => {
-                      setSearch('');
-                      setCategoryId('');
-                      setStatus('ALL');
-                    }}
-                  />
-                }
-              />
-            ) : (
-              <EmptyState
-                icon="cube-outline"
-                title="Shop chưa có sản phẩm nào"
-                description="Thêm ảnh, giá, phân loại và tồn kho. Đăng xong là hàng lên sàn ngay."
-                action={
-                  <Button title="Thêm sản phẩm đầu tiên" icon="add" onPress={() => router.push('/seller/products/new')} />
-                }
-              />
-            )
-          }
-          ListFooterComponent={
-            list.items.length ? (
-              <T variant="caption" style={{ marginTop: 4 }}>
-                "Còn bán" = tồn kho trừ số đang giữ cho đơn chưa thanh toán. Tô vàng khi còn bán từ{' '}
-                {PRODUCT_LIMITS.lowStock} trở xuống.
-              </T>
-            ) : undefined
-          }
-          renderItem={({ item }) => (
-            <ProductCard
-              row={item}
-              shopActive={shopActive}
-              onStock={() => setStockFor(item.id)}
-              onHistory={() => setHistoryFor(item.id)}
+      <PagedList
+        list={list}
+        keyOf={(p) => p.id}
+        onRefresh={() => void counts.refetch()}
+        header={
+          <>
+            <Tabs
+              value={status}
+              onChange={setStatus}
+              options={TABS.map((t) => ({ ...t, count: counts.data?.[t.value] }))}
             />
-          )}
-        />
-      )}
+            <View style={{ padding: space.md, gap: space.sm, backgroundColor: colors.card }}>
+              <Field placeholder="Tìm tên sản phẩm…" value={search} onChangeText={setSearch} />
+              <SelectField
+                value={categoryId}
+                options={categoryOptions}
+                onChange={setCategoryId}
+                placeholder="Mọi danh mục"
+                searchable
+              />
+            </View>
+          </>
+        }
+        emptyIcon={filtered ? 'search-outline' : 'cube-outline'}
+        emptyTitle={filtered ? 'Không có sản phẩm khớp bộ lọc' : 'Shop chưa có sản phẩm nào'}
+        emptyText={
+          filtered
+            ? 'Thử từ khóa khác, chọn danh mục khác hoặc tab Tất cả.'
+            : 'Thêm ảnh, giá, phân loại và tồn kho. Đăng xong là hàng lên sàn ngay.'
+        }
+        emptyAction={
+          filtered ? (
+            <Button title="Bỏ lọc" variant="outline" onPress={clearFilters} />
+          ) : (
+            <Button
+              title="Thêm sản phẩm đầu tiên"
+              icon="add"
+              onPress={() => router.push('/seller/products/new')}
+            />
+          )
+        }
+        listFooter={
+          <T variant="caption" style={{ marginTop: 4 }}>
+            "Còn bán" = tồn kho trừ số đang giữ cho đơn chưa thanh toán. Tô vàng khi còn bán từ{' '}
+            {PRODUCT_LIMITS.lowStock} trở xuống.
+          </T>
+        }
+        renderItem={(item) => (
+          <ProductCard
+            row={item}
+            shopActive={shopActive}
+            onStock={() => setStockFor(item.id)}
+            onHistory={() => setHistoryFor(item.id)}
+          />
+        )}
+      />
 
       <StockAdjustSheet productId={stockFor} onClose={() => setStockFor(null)} />
       <StockHistorySheet productId={historyFor} onClose={() => setHistoryFor(null)} />
-    </View>
+    </>
   );
 }
 
@@ -232,11 +216,13 @@ function ProductCard({
 
   /** Menu "⋯": lịch sử tồn, ẩn/hiện, xem trên sàn */
   const openMenu = () => {
-    const buttons: Array<{ text: string; onPress?: () => void; style?: 'cancel' | 'destructive' }> = [
-      { text: 'Lịch sử tồn kho', onPress: onHistory },
-    ];
+    const buttons: Array<{ text: string; onPress?: () => void; style?: 'cancel' | 'destructive' }> =
+      [{ text: 'Lịch sử tồn kho', onPress: onHistory }];
     if (p.status !== 'REMOVED') {
-      buttons.push({ text: hide ? 'Ẩn khỏi sàn' : 'Hiện lại (bán tiếp)', onPress: () => void toggle() });
+      buttons.push({
+        text: hide ? 'Ẩn khỏi sàn' : 'Hiện lại (bán tiếp)',
+        onPress: () => void toggle(),
+      });
     }
     if (p.status === 'ACTIVE' && shopActive) {
       buttons.push({ text: 'Xem trên sàn', onPress: () => router.push(`/product/${p.id}`) });
@@ -269,12 +255,20 @@ function ProductCard({
         <ProductStatusBadge status={p.status} />
         <T variant="caption">
           Còn bán{' '}
-          <T variant="caption" bold color={out ? colors.danger : low ? colors.warning : colors.text}>
+          <T
+            variant="caption"
+            bold
+            color={out ? colors.danger : low ? colors.warning : colors.text}
+          >
             {p.totalAvailable}
           </T>
           /{p.totalStock}
         </T>
-        {out ? <Badge label="Hết hàng" tone="danger" /> : low ? <Badge label="Sắp hết" tone="warning" /> : null}
+        {out ? (
+          <Badge label="Hết hàng" tone="danger" />
+        ) : low ? (
+          <Badge label="Sắp hết" tone="warning" />
+        ) : null}
         <T variant="caption">Đã bán {formatNumber(p.soldCount)}</T>
       </Row>
       {p.status === 'REMOVED' && p.removedReason ? (
@@ -284,9 +278,30 @@ function ProductCard({
       ) : null}
       <T variant="caption">Sửa {formatDateTime(p.updatedAt)}</T>
       <Row gap={8}>
-        <Button flex small title="Sửa" icon="create-outline" variant="secondary" onPress={() => router.push(`/seller/products/${p.id}`)} />
-        <Button flex small title="Tồn kho" icon="cube-outline" variant="secondary" onPress={onStock} />
-        <Button small title="" icon="ellipsis-horizontal" variant="secondary" loading={busy} onPress={openMenu} />
+        <Button
+          flex
+          small
+          title="Sửa"
+          icon="create-outline"
+          variant="secondary"
+          onPress={() => router.push(`/seller/products/${p.id}`)}
+        />
+        <Button
+          flex
+          small
+          title="Tồn kho"
+          icon="cube-outline"
+          variant="secondary"
+          onPress={onStock}
+        />
+        <Button
+          small
+          title=""
+          icon="ellipsis-horizontal"
+          variant="secondary"
+          loading={busy}
+          onPress={openMenu}
+        />
       </Row>
     </Card>
   );

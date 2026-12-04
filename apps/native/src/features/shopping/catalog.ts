@@ -12,6 +12,15 @@ import { usePagedList } from '@/lib/paging';
 
 export const CATEGORIES_KEY = ['shopping', 'categories'] as const;
 
+/** Khóa chi tiết sản phẩm (GET /products/:id). Làm mới mọi sản phẩm: invalidate PRODUCT_KEY */
+export const PRODUCT_KEY = ['shopping', 'product'] as const;
+/**
+ * Chi tiết một sản phẩm theo người xem: máy chủ trả `liked` của người đang đăng nhập nên khóa có mã người dùng,
+ * đổi tài khoản là tải bản đúng người.
+ */
+export const productKey = (id: string, userId: string | null) =>
+  [...PRODUCT_KEY, id, userId ?? 'guest'] as const;
+
 /** Cây danh mục công khai (GET /categories) */
 export function useCategories() {
   return useQuery({
@@ -76,7 +85,13 @@ export const SORT_LABELS: Record<ProductSort, string> = {
 };
 
 /** Các mức sắp xếp của trang danh mục, tìm kiếm, shop (có từ khóa thì thêm "Liên quan" ở đầu) */
-export const BROWSE_SORTS: ProductSort[] = ['newest', 'best_selling', 'rating', 'price_asc', 'price_desc'];
+export const BROWSE_SORTS: ProductSort[] = [
+  'newest',
+  'best_selling',
+  'rating',
+  'price_asc',
+  'price_desc',
+];
 
 export const PRICE_PRESETS: Array<{ label: string; min?: number; max?: number }> = [
   { label: 'Dưới 1 triệu', max: 1_000_000 },
@@ -120,7 +135,10 @@ async function loadRecent() {
   try {
     const raw = await SecureStore.getItemAsync(RECENT_KEY);
     if (raw) {
-      recent = raw.split(',').filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, RECENT_MAX);
+      recent = raw
+        .split(',')
+        .filter((x) => /^[0-9a-f-]{36}$/.test(x))
+        .slice(0, RECENT_MAX);
       emitRecent();
     }
   } catch {

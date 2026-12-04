@@ -6,8 +6,17 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { ErrorState, Ionicons, Loading, notify, Screen, Section, T, type IconName } from '@/components/ui';
-import { useCountdown } from '@/features/shopping/countdown';
+import {
+  ErrorState,
+  Ionicons,
+  Loading,
+  notify,
+  Screen,
+  Section,
+  T,
+  type IconName,
+} from '@/components/ui';
+import { useCountdown } from '@/hooks/use-countdown';
 import { queryParams } from '@/features/shopping/payment';
 import { API, api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
@@ -23,7 +32,13 @@ interface MockInfo {
 
 type Result = 'SUCCESS' | 'FAILED' | 'PAID_NO_NOTICE';
 
-const CHOICES: Array<{ result: Result; icon: IconName; color: string; title: string; text: string }> = [
+const CHOICES: Array<{
+  result: Result;
+  icon: IconName;
+  color: string;
+  title: string;
+  text: string;
+}> = [
   {
     result: 'SUCCESS',
     icon: 'checkmark-circle-outline',
@@ -56,13 +71,19 @@ export default function MockGatewayScreen() {
   });
   const complete = useMutation({
     mutationFn: (result: Result) =>
-      api<{ returnUrl: string }>(`${API.payment}/mock-gateway/payments/${encodeURIComponent(ref)}`, {
-        method: 'POST',
-        body: { result },
-      }),
+      api<{ returnUrl: string }>(
+        `${API.payment}/mock-gateway/payments/${encodeURIComponent(ref)}`,
+        {
+          method: 'POST',
+          body: { result },
+        },
+      ),
     // returnUrl là trang kết quả của web (/thanh-toan/ket-qua?vnp_TxnRef=...): chuyển tham số sang màn kết quả
     onSuccess: (r) =>
-      router.replace({ pathname: '/payment-result', params: { ...queryParams(r.returnUrl), ...(orderId ? { orderId } : {}) } }),
+      router.replace({
+        pathname: '/payment-result',
+        params: { ...queryParams(r.returnUrl), ...(orderId ? { orderId } : {}) },
+      }),
     onError: (e) => notify(e.message),
   });
   const left = useCountdown(info.data?.payBefore);
@@ -70,7 +91,9 @@ export default function MockGatewayScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Thanh toán' }} />
-      <View style={{ backgroundColor: colors.warningSoft, borderRadius: radius.md, padding: space.sm }}>
+      <View
+        style={{ backgroundColor: colors.warningSoft, borderRadius: radius.md, padding: space.sm }}
+      >
         <T variant="caption" center color={colors.warning} bold>
           CỔNG THANH TOÁN MÔ PHỎNG · KHÔNG CÓ TIỀN THẬT
         </T>
@@ -107,7 +130,7 @@ export default function MockGatewayScreen() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: space.md,
-                    backgroundColor: '#fff',
+                    backgroundColor: colors.card,
                     borderRadius: radius.md,
                     borderWidth: 1,
                     borderColor: colors.border,
@@ -131,7 +154,8 @@ export default function MockGatewayScreen() {
         </>
       )}
       <T variant="caption" center>
-        Điền VNPAY_TMN_CODE và VNPAY_HASH_SECRET vào services/payment-service/.env để dùng VNPay sandbox thật.
+        Điền VNPAY_TMN_CODE và VNPAY_HASH_SECRET vào services/payment-service/.env để dùng VNPay
+        sandbox thật.
       </T>
     </Screen>
   );

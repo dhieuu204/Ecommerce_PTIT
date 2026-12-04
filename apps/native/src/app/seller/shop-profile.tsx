@@ -22,7 +22,8 @@ import {
   T,
 } from '@/components/ui';
 import { LocationFields } from '@/features/account/location-fields';
-import { checkImage, pickImages, uploadError, uploadImage } from '@/features/seller/shared';
+import { checkImage } from '@/lib/image-check';
+import { pickImages, uploadError, uploadImage } from '@/lib/image-upload';
 import { MY_SHOP_KEY, useMyShop } from '@/hooks/use-my-shop';
 import type { BankAccount } from '@/lib/after-sales-types';
 import { API, ApiError, api } from '@/lib/api';
@@ -30,7 +31,7 @@ import { useCurrentUser } from '@/lib/auth';
 import { BANKS } from '@/lib/banks';
 import { formatDate, formatDateTime, maskAccount } from '@/lib/format';
 import type { MyShop, ShopView } from '@/lib/types';
-import { colors, radius } from '@/theme';
+import { colors, radius, whiteAlpha } from '@/theme';
 
 /** Logo: JPG/PNG/WebP, tối đa 2 MB (máy chủ kiểm lại theo cấu hình của nó) */
 const LOGO_MAX_MB = 2;
@@ -60,7 +61,8 @@ function defaults(shop: ShopView): EditForm {
   };
 }
 
-const bankText = (b: BankAccount) => `${b.bankName} · ${maskAccount(b.accountNumber)} · ${b.accountName}`;
+const bankText = (b: BankAccount) =>
+  `${b.bankName} · ${maskAccount(b.accountNumber)} · ${b.accountName}`;
 
 /**
  * Kênh người bán › Hồ sơ shop (SHP-03).
@@ -81,7 +83,10 @@ export default function ShopProfileScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Hồ sơ shop' }} />
-        <ErrorState error={shop.error ?? new Error('Không tìm thấy shop.')} onRetry={() => void shop.refetch()} />
+        <ErrorState
+          error={shop.error ?? new Error('Không tìm thấy shop.')}
+          onRetry={() => void shop.refetch()}
+        />
       </>
     );
   }
@@ -96,7 +101,11 @@ export default function ShopProfileScreen() {
         <T variant="caption">Thông tin người mua nhìn thấy và dùng khi giao hàng, nhận tiền.</T>
         <ShopHero shop={current} />
         <ChangeRequestBanner data={data} />
-        <EditNowCard key={`${current.id}-${current.description}-${current.phone}-${current.logoUrl}-${current.pickupAddress?.fullText}`} shop={current} suspended={suspended} />
+        <EditNowCard
+          key={`${current.id}-${current.description}-${current.phone}-${current.logoUrl}-${current.pickupAddress?.fullText}`}
+          shop={current}
+          suspended={suspended}
+        />
         <CodCard shop={current} suspended={suspended} />
         <ReviewCard data={data} suspended={suspended} />
       </View>
@@ -107,11 +116,17 @@ export default function ShopProfileScreen() {
 /** Dải đầu trang: logo, tên shop, trạng thái */
 function ShopHero({ shop }: { shop: ShopView }) {
   return (
-    <View style={{ backgroundColor: colors.primary, borderRadius: radius.lg, padding: 16, gap: 10 }}>
+    <View
+      style={{ backgroundColor: colors.primary, borderRadius: radius.lg, padding: 16, gap: 10 }}
+    >
       <Row gap={12}>
-        <Img uri={shop.logoUrl} size={64} style={{ borderRadius: radius.md, backgroundColor: '#fff' }} />
+        <Img
+          uri={shop.logoUrl}
+          size={64}
+          style={{ borderRadius: radius.md, backgroundColor: colors.card }}
+        />
         <View style={{ flex: 1, gap: 4 }}>
-          <T variant="title" color="#fff" numberOfLines={2}>
+          <T variant="title" color={colors.onPrimary} numberOfLines={2}>
             {shop.name}
           </T>
           <Badge
@@ -120,11 +135,11 @@ function ShopHero({ shop }: { shop: ShopView }) {
           />
         </View>
       </Row>
-      <T color="#fff">Mở shop từ {formatDate(shop.createdAt)}</T>
-      {shop.phone ? <T color="#fff">☎ {shop.phone}</T> : null}
-      {shop.pickupAddress ? <T color="#fff">📍 {shop.pickupAddress.fullText}</T> : null}
+      <T color={colors.onPrimary}>Mở shop từ {formatDate(shop.createdAt)}</T>
+      {shop.phone ? <T color={colors.onPrimary}>☎ {shop.phone}</T> : null}
+      {shop.pickupAddress ? <T color={colors.onPrimary}>📍 {shop.pickupAddress.fullText}</T> : null}
       {shop.status === 'SUSPENDED' && shop.suspendReason ? (
-        <T color="#fff">Lý do đình chỉ: {shop.suspendReason}</T>
+        <T color={colors.onPrimary}>Lý do đình chỉ: {shop.suspendReason}</T>
       ) : null}
     </View>
   );
@@ -182,7 +197,14 @@ function ChangeRequestBanner({ data }: { data: MyShop }) {
   if (!req) return null;
   if (req.status === 'PENDING') {
     return (
-      <View style={{ backgroundColor: colors.warningSoft, borderRadius: radius.md, padding: 12, gap: 2 }}>
+      <View
+        style={{
+          backgroundColor: colors.warningSoft,
+          borderRadius: radius.md,
+          padding: 12,
+          gap: 2,
+        }}
+      >
         <Row gap={8}>
           <Ionicons name="time-outline" size={20} color={colors.warning} />
           <T bold style={{ flex: 1 }}>
@@ -190,8 +212,8 @@ function ChangeRequestBanner({ data }: { data: MyShop }) {
           </T>
         </Row>
         <T variant="caption">
-          Phiên bản {req.version} · gửi lúc {formatDateTime(req.submittedAt)}. Shop vẫn bán bằng thông tin cũ cho tới khi
-          được duyệt.
+          Phiên bản {req.version} · gửi lúc {formatDateTime(req.submittedAt)}. Shop vẫn bán bằng
+          thông tin cũ cho tới khi được duyệt.
         </T>
         <ChangeLines shop={shop} change={req.change} />
       </View>
@@ -199,7 +221,9 @@ function ChangeRequestBanner({ data }: { data: MyShop }) {
   }
   if (req.status === 'REJECTED') {
     return (
-      <View style={{ backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: 12, gap: 4 }}>
+      <View
+        style={{ backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: 12, gap: 4 }}
+      >
         <Row gap={8}>
           <Ionicons name="close-circle-outline" size={20} color={colors.danger} />
           <T bold style={{ flex: 1 }}>
@@ -210,8 +234,8 @@ function ChangeRequestBanner({ data }: { data: MyShop }) {
           <T bold>Lý do:</T> {req.rejectReason}
         </T>
         <T variant="caption">
-          Phiên bản {req.version} · quyết định lúc {formatDateTime(req.decidedAt)}. Bạn có thể sửa và gửi yêu cầu mới ở
-          mục "Thông tin cần duyệt lại".
+          Phiên bản {req.version} · quyết định lúc {formatDateTime(req.decidedAt)}. Bạn có thể sửa
+          và gửi yêu cầu mới ở mục "Thông tin cần duyệt lại".
         </T>
         <T variant="caption" bold>
           Bạn đã yêu cầu đổi thành:
@@ -228,7 +252,8 @@ function ChangeRequestBanner({ data }: { data: MyShop }) {
   return (
     <View style={{ backgroundColor: colors.successSoft, borderRadius: radius.md, padding: 12 }}>
       <T>
-        Yêu cầu đổi thông tin (phiên bản {req.version}) đã được duyệt lúc {formatDateTime(req.decidedAt)}.
+        Yêu cầu đổi thông tin (phiên bản {req.version}) đã được duyệt lúc{' '}
+        {formatDateTime(req.decidedAt)}.
       </T>
     </View>
   );
@@ -330,7 +355,11 @@ function EditNowCard({ shop, suspended }: { shop: ShopView; suspended: boolean }
       <T variant="caption">Lưu là áp dụng luôn, không cần chờ duyệt.</T>
       <Row gap={12}>
         <Pressable onPress={() => void pickLogo()} disabled={uploading || suspended}>
-          <Img uri={v.logoUrl || null} size={80} style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }} />
+          <Img
+            uri={v.logoUrl || null}
+            size={80}
+            style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }}
+          />
           {uploading ? (
             <View
               style={{
@@ -338,7 +367,7 @@ function EditNowCard({ shop, suspended }: { shop: ShopView; suspended: boolean }
                 inset: 0,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: 'rgba(255,255,255,0.7)',
+                backgroundColor: whiteAlpha(0.7),
               }}
             >
               <ActivityIndicator color={colors.primary} />
@@ -346,7 +375,14 @@ function EditNowCard({ shop, suspended }: { shop: ShopView; suspended: boolean }
           ) : null}
         </Pressable>
         <View style={{ flex: 1, gap: 6 }}>
-          <Button small variant="outline" icon="camera-outline" title="Đổi logo" disabled={uploading || suspended} onPress={() => void pickLogo()} />
+          <Button
+            small
+            variant="outline"
+            icon="camera-outline"
+            title="Đổi logo"
+            disabled={uploading || suspended}
+            onPress={() => void pickLogo()}
+          />
           <T variant="caption">JPG, PNG hoặc WebP, tối đa {LOGO_MAX_MB} MB.</T>
           {changed.logoUrl ? (
             <T variant="caption" bold color={colors.warning}>
@@ -403,7 +439,9 @@ function EditNowCard({ shop, suspended }: { shop: ShopView; suspended: boolean }
           label="Số nhà, tên đường *"
           value={p.street}
           maxLength={200}
-          onChangeText={(t) => setV((x) => ({ ...x, pickupAddress: { ...x.pickupAddress, street: t } }))}
+          onChangeText={(t) =>
+            setV((x) => ({ ...x, pickupAddress: { ...x.pickupAddress, street: t } }))
+          }
           error={errors['pickupAddress.street']}
         />
       </View>
@@ -441,7 +479,10 @@ function CodCard({ shop, suspended }: { shop: ShopView; suspended: boolean }) {
   const toggle = async (on: boolean) => {
     setSaving(true);
     try {
-      const result = await api<MyShop>(`${API.market}/shops/me`, { method: 'PATCH', body: { codEnabled: on } });
+      const result = await api<MyShop>(`${API.market}/shops/me`, {
+        method: 'PATCH',
+        body: { codEnabled: on },
+      });
       queryClient.setQueryData([...MY_SHOP_KEY, user?.id], result);
       notify(on ? 'Đã bật nhận COD.' : 'Đã tắt nhận COD.');
     } catch (e) {
@@ -454,13 +495,15 @@ function CodCard({ shop, suspended }: { shop: ShopView; suspended: boolean }) {
   return (
     <Section title="Thanh toán khi nhận hàng (COD)">
       <T variant="caption">
-        Người mua trả tiền mặt cho GHN khi nhận hàng; sàn đối soát với GHN rồi chuyển tiền vào ví của shop.
+        Người mua trả tiền mặt cho GHN khi nhận hàng; sàn đối soát với GHN rồi chuyển tiền vào ví
+        của shop.
       </T>
       <Row gap={10}>
         <View style={{ flex: 1 }}>
           <T bold>Nhận đơn COD</T>
           <T variant="caption">
-            Tắt thì người mua chỉ trả trước được qua VNPay khi mua hàng của shop. Đơn COD đã đặt vẫn giữ nguyên.
+            Tắt thì người mua chỉ trả trước được qua VNPay khi mua hàng của shop. Đơn COD đã đặt vẫn
+            giữ nguyên.
           </T>
         </View>
         {saving ? <ActivityIndicator color={colors.muted} /> : null}
@@ -483,12 +526,17 @@ function ReviewCard({ data, suspended }: { data: MyShop; suspended: boolean }) {
   const pendingFields = pending?.change?.fields ?? [];
   const rows: Array<{ field: ChangeField; label: string; value: string }> = [
     { field: 'name', label: 'Tên shop', value: shop.name ?? '' },
-    { field: 'bankAccount', label: 'Tài khoản ngân hàng', value: shop.bankAccount ? bankText(shop.bankAccount) : 'Chưa có' },
+    {
+      field: 'bankAccount',
+      label: 'Tài khoản ngân hàng',
+      value: shop.bankAccount ? bankText(shop.bankAccount) : 'Chưa có',
+    },
   ];
   return (
     <Section title="Thông tin cần duyệt lại">
       <T variant="caption">
-        Đổi tên shop hoặc tài khoản nhận tiền phải được admin duyệt. Trong lúc chờ, shop vẫn dùng thông tin cũ.
+        Đổi tên shop hoặc tài khoản nhận tiền phải được admin duyệt. Trong lúc chờ, shop vẫn dùng
+        thông tin cũ.
       </T>
       {rows.map((r, i) => (
         <View key={r.field} style={{ gap: 6 }}>
@@ -496,8 +544,16 @@ function ReviewCard({ data, suspended }: { data: MyShop; suspended: boolean }) {
           <T variant="caption">{r.label.toUpperCase()}</T>
           <T>{r.value}</T>
           <Row gap={8} wrap>
-            {pendingFields.includes(r.field) ? <Badge label="Đang chờ duyệt đổi" tone="warning" /> : null}
-            <Button small variant="outline" title="Yêu cầu đổi" disabled={suspended} onPress={() => setDialog(r.field)} />
+            {pendingFields.includes(r.field) ? (
+              <Badge label="Đang chờ duyệt đổi" tone="warning" />
+            ) : null}
+            <Button
+              small
+              variant="outline"
+              title="Yêu cầu đổi"
+              disabled={suspended}
+              onPress={() => setDialog(r.field)}
+            />
           </Row>
         </View>
       ))}
@@ -511,14 +567,26 @@ function ReviewCard({ data, suspended }: { data: MyShop; suspended: boolean }) {
  * Hộp "Yêu cầu đổi" tên shop hoặc tài khoản ngân hàng (SHP-03).
  * Yêu cầu mới thay yêu cầu đang chờ, nên mục đang chờ khác được gửi kèm để không bị mất.
  */
-function ChangeRequestSheet({ field, data, onClose }: { field: ChangeField | null; data: MyShop; onClose: () => void }) {
+function ChangeRequestSheet({
+  field,
+  data,
+  onClose,
+}: {
+  field: ChangeField | null;
+  data: MyShop;
+  onClose: () => void;
+}) {
   const user = useCurrentUser();
   const queryClient = useQueryClient();
   const shop = data.shop!;
   const pending = data.changeRequest?.status === 'PENDING' ? data.changeRequest.change : undefined;
   const keyRef = useRef(Crypto.randomUUID());
   const [name, setName] = useState('');
-  const [bank, setBank] = useState<BankAccount>({ bankName: '', accountNumber: '', accountName: '' });
+  const [bank, setBank] = useState<BankAccount>({
+    bankName: '',
+    accountNumber: '',
+    accountName: '',
+  });
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
   const [lastField, setLastField] = useState<ChangeField | null>(null);
@@ -528,7 +596,10 @@ function ChangeRequestSheet({ field, data, onClose }: { field: ChangeField | nul
     setLastField(field);
     if (field) {
       setName(pending?.name ?? shop.name ?? '');
-      setBank(pending?.bankAccount ?? shop.bankAccount ?? { bankName: '', accountNumber: '', accountName: '' });
+      setBank(
+        pending?.bankAccount ??
+          shop.bankAccount ?? { bankName: '', accountNumber: '', accountName: '' },
+      );
       setErrors({});
       keyRef.current = Crypto.randomUUID();
     }
@@ -545,9 +616,11 @@ function ChangeRequestSheet({ field, data, onClose }: { field: ChangeField | nul
       if (t.length < 3 || t.length > 80) e.name = 'Tên shop từ 3 đến 80 ký tự.';
     } else {
       if (!bank.bankName) e.bankName = 'Vui lòng chọn ngân hàng.';
-      if (!/^\d{6,20}$/.test(bank.accountNumber.trim())) e.accountNumber = 'Số tài khoản gồm 6 đến 20 chữ số.';
+      if (!/^\d{6,20}$/.test(bank.accountNumber.trim()))
+        e.accountNumber = 'Số tài khoản gồm 6 đến 20 chữ số.';
       if (!bank.accountName.trim()) e.accountName = 'Vui lòng nhập tên chủ tài khoản.';
-      else if (bank.accountName.trim().length > 100) e.accountName = 'Tên chủ tài khoản tối đa 100 ký tự.';
+      else if (bank.accountName.trim().length > 100)
+        e.accountName = 'Tên chủ tài khoản tối đa 100 ký tự.';
     }
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -577,7 +650,8 @@ function ChangeRequestSheet({ field, data, onClose }: { field: ChangeField | nul
       if (err instanceof ApiError) {
         if (err.code === 'NOTHING_TO_CHANGE') {
           setErrors({
-            [field === 'name' ? 'name' : 'accountNumber']: 'Giá trị mới đang giống thông tin hiện tại, bạn sửa lại nhé.',
+            [field === 'name' ? 'name' : 'accountNumber']:
+              'Giá trị mới đang giống thông tin hiện tại, bạn sửa lại nhé.',
           });
           return;
         }
@@ -618,7 +692,8 @@ function ChangeRequestSheet({ field, data, onClose }: { field: ChangeField | nul
     >
       <View style={{ gap: 12 }}>
         <T variant="caption">
-          Admin duyệt xong thông tin mới mới được dùng. Trong lúc chờ, shop vẫn bán bằng thông tin cũ.
+          Admin duyệt xong thông tin mới mới được dùng. Trong lúc chờ, shop vẫn bán bằng thông tin
+          cũ.
         </T>
         <View style={{ backgroundColor: colors.primarySoft, padding: 10, borderRadius: radius.md }}>
           <T>
@@ -627,7 +702,13 @@ function ChangeRequestSheet({ field, data, onClose }: { field: ChangeField | nul
           </T>
         </View>
         {field === 'name' ? (
-          <Field label="Tên shop mới *" value={name} maxLength={80} onChangeText={setName} error={errors.name} />
+          <Field
+            label="Tên shop mới *"
+            value={name}
+            maxLength={80}
+            onChangeText={setName}
+            error={errors.name}
+          />
         ) : (
           <>
             <SelectField
@@ -659,7 +740,9 @@ function ChangeRequestSheet({ field, data, onClose }: { field: ChangeField | nul
           </>
         )}
         {keepName || keepBank || (field && pending?.fields.includes(field)) ? (
-          <View style={{ backgroundColor: colors.warningSoft, padding: 10, borderRadius: radius.md }}>
+          <View
+            style={{ backgroundColor: colors.warningSoft, padding: 10, borderRadius: radius.md }}
+          >
             <T variant="caption">
               Bạn đang có một yêu cầu đổi chờ duyệt. Gửi yêu cầu này sẽ thay yêu cầu cũ.
               {keepName ? ` Tên shop mới "${pending?.name}" vẫn được giữ trong yêu cầu.` : ''}

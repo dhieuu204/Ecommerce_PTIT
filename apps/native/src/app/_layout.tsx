@@ -15,6 +15,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfirmHost, GradientView } from '@/components/ui';
 import { RealtimeConnector } from '@/features/chat/realtime';
+import { PublicConfigLoader } from '@/hooks/use-public-config';
 import { refreshSession } from '@/lib/api';
 import { useSession } from '@/lib/auth';
 import { queryClient } from '@/lib/query';
@@ -27,8 +28,8 @@ export const gradientHeaderBackground = () => <GradientView style={{ flex: 1 }} 
 
 /** Tiêu đề mặc định của các màn hình xếp chồng: nền gradient cam, chữ trắng */
 export const stackScreenOptions = {
-  headerTintColor: '#fff',
-  headerTitleStyle: { fontSize: 17, fontFamily: fontFiles.bold, color: '#fff' },
+  headerTintColor: colors.onPrimary,
+  headerTitleStyle: { fontSize: 17, fontFamily: fontFiles.bold, color: colors.onPrimary },
   headerBackground: gradientHeaderBackground,
   headerShadowVisible: false,
   headerBackButtonDisplayMode: 'minimal' as const,
@@ -76,6 +77,8 @@ export default function RootLayout() {
           <StatusBar style="light" />
           {/* Socket.IO: thông báo và tin nhắn mới cập nhật ở mọi màn hình */}
           <RealtimeConnector />
+          {/* Giới hạn nhập liệu (cỡ ảnh, số ảnh, giá...) lấy từ cấu hình của từng service */}
+          <PublicConfigLoader />
           <Stack screenOptions={stackScreenOptions}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Trang chủ' }} />
             <Stack.Screen name="seller" options={{ headerShown: false }} />
