@@ -361,3 +361,9 @@ Mẫu một mục:
 - Mới trong `kustomization.yaml`: `security/network-policies.yaml`, `security/rate-limit.yaml`; `monitoring/network-policies.yaml`. Job sao lưu, nạp dữ liệu, thử tải có thêm nhãn `app`: Job `seed-demo`, `loadtest-prepare` cũ phải xóa trước khi apply lại (mẫu pod của Job không sửa được), như hướng dẫn sẵn có.
 - **Thứ tự:** NetworkPolicy và giới hạn theo IP lên cùng lần `pg-ha.sh migrate` (hoặc Argo CD tự áp). Cloudflare làm tay sau (tài liệu 24 mục 4), rồi Cloud Shell: `bash infra/k8s/security/gcp-firewall.sh cloudflare` và `direct`; san-master: `bash infra/k8s/security/check.sh all`.
 - Đã thử trên cụm k3s trong Docker: cả sàn và bộ theo dõi chạy bình thường dưới tường lửa; `check.sh firewall` 19/19 ĐẠT; giết bản chính PostgreSQL thì đổi sau 22 giây như cũ; giới hạn theo IP đúng (giả header Cloudflare). Chưa thử được Cloudflare thật và tường lửa Google Cloud.
+
+### 04/12/2026: Đổi tag sang `104cb57` (câu báo lỗi 429 ở web)
+
+- CI cho `104cb57` xanh, đủ 5 image. Đổi `newTag` từ `3a8078b` sang `104cb57` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
+- Khác `3a8078b` chỉ ở web: Traefik chặn theo IP (429) thì hiện "Bạn thao tác quá nhanh. Đợi một phút rồi thử lại." Service không đổi code, không có migration, không có khóa Secret mới.
+- Thứ tự khi cụm bật lại giữ nguyên: `52d1f27` → `pg-ha.sh migrate` (lên luôn `104cb57` cùng NetworkPolicy) → bộ theo dõi → Argo CD → Cloudflare và tường lửa Google Cloud.
