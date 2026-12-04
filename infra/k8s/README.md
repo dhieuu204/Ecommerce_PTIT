@@ -21,6 +21,7 @@ Dùng khi chạy thử và demo (DEPLOY-01); khi code hằng ngày dùng `infra/
 | `monitoring/`, `load-test/`                                | Prometheus, Grafana (2 bảng: thử tải Flash Sale, diễn tập sự cố), Job chuẩn bị thử tải; apply riêng                                                                                                    |
 | `drill/drill.sh`                                           | Diễn tập sự cố: xóa pod, tắt RabbitMQ, tắt máy, giết bản chính PostgreSQL, rồi kiểm không mất đơn                                                                                                      |
 | `argocd/`                                                  | Argo CD: cụm tự đồng bộ theo `main` (Application `hkshop`, `monitoring`), giao diện `https://hktech.space/argocd`, script `argocd.sh`                                                                  |
+| `security/`                                                | NetworkPolicy (chặn vào mặc định), giới hạn theo IP các đường đăng nhập/đăng ký, script kiểm `check.sh`, khóa tường lửa Google Cloud `gcp-firewall.sh`                                                 |
 
 Bố trí: dữ liệu ghim vào máy `san-data` (nhãn `hkshop/role=data`, lưu ở ổ `/data` riêng), riêng PostgreSQL có thêm bản phụ ở `san-worker-1`; ứng dụng chạy trên 2 worker (nhãn `hkshop/role=app`); `san-master` chỉ điều khiển và nhận cổng 80/443. Không có mật khẩu hay khóa nào trong các file YAML: tất cả nằm trong Secret tạo trên `san-master`.
 
@@ -164,6 +165,20 @@ bash infra/k8s/argocd/argocd.sh drift          # diễn: hạ tay approval-servi
 ```
 
 Gỡ Argo CD (sàn vẫn chạy nguyên): `kubectl -n argocd delete application hkshop monitoring && kubectl delete -k infra/k8s/argocd`.
+
+## Cloudflare, giới hạn theo IP, tường lửa giữa các pod
+
+Tài liệu 24. `security/network-policies.yaml` (namespace `san`) và `monitoring/network-policies.yaml`: mặc định không pod nào nhận kết nối vào, mở đúng đường cần (bảng ở tài liệu 24 mục 3). `security/rate-limit.yaml`: giới hạn theo IP đăng nhập, đăng ký, gửi mã, quên mật khẩu; chỉ có hiệu lực khi đã đi qua Cloudflare. Cả hai nằm trong `kustomization.yaml` (Argo CD tự áp).
+
+Bật Cloudflare làm tay theo tài liệu 24 mục 4, rồi:
+
+```bash
+bash infra/k8s/security/gcp-firewall.sh cloudflare   # CLOUD SHELL: cổng 80/443 chỉ nhận từ Cloudflare (tự dừng nếu chưa qua Cloudflare)
+bash infra/k8s/security/gcp-firewall.sh direct       # CLOUD SHELL: vào thẳng IP máy phải bị chặn
+bash infra/k8s/security/check.sh all                 # SAN-MASTER: tường lửa giữa các pod + giới hạn theo IP, in ĐẠT/KHÔNG ĐẠT
+```
+
+Quay lui: `bash infra/k8s/security/gcp-firewall.sh open` (Cloud Shell). Thêm pod mới cần vào database, RabbitMQ, MinIO: thêm nhãn `app` của nó vào luật tương ứng trong `security/network-policies.yaml`.
 
 ## Đổi tên miền
 

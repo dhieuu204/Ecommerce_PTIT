@@ -11,6 +11,7 @@ resources:
   - prometheus.yaml
   - grafana.yaml
   - ingress.yaml
+  - network-policies.yaml
 configMapGenerator:
   - name: grafana-dashboards
     files:

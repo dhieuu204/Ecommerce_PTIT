@@ -1,0 +1,84 @@
+# Quyết định: Cloudflare, giới hạn theo IP, tường lửa giữa các pod (việc 6 của "chứng minh trước hội đồng")
+
+Chủ đồ án chốt ngày 04/12/2026 qua bảng câu hỏi. Mục tiêu: bảo vệ sàn theo nhiều lớp, mỗi lớp chứng minh được bằng lệnh.
+
+| Lớp | Chặn cái gì | Ở đâu |
+| --- | --- | --- |
+| 1. Cloudflare (proxy) | DDoS, ẩn IP máy, có IP thật của khách | Trang Cloudflare (làm tay) |
+| 2. Tường lửa Google Cloud | Cổng 80/443 chỉ nhận từ Cloudflare, không ai đánh thẳng vào IP máy | `security/gcp-firewall.sh` (Cloud Shell) |
+| 3. Giới hạn theo IP (Traefik) | Dò mật khẩu, spam đăng ký / gửi mã | `security/rate-limit.yaml` |
+| 4. NetworkPolicy | Pod bị chiếm không với được database, RabbitMQ... | `security/network-policies.yaml`, `monitoring/network-policies.yaml` |
+| 5. Ứng dụng (đã có) | Khóa tài khoản 15 phút sau 5 lần sai, giới hạn gửi mã email, trợ lý AI giới hạn câu/ngày | 4 service |
+
+## 1. Đã chốt
+
+| # | Câu hỏi | Chốt |
+| --- | --- | --- |
+| 1 | Cloudflare | **Proxy qua Cloudflare (gói miễn phí) + khóa tường lửa Google Cloud** chỉ nhận cổng 80/443 từ dải IP của Cloudflare. |
+| 2 | Giới hạn theo IP | **Traefik, chỉ đường nhạy cảm:** đăng nhập mỗi IP 20 lần/phút, dồn tối đa 300 (đủ cho bài thử tải đăng nhập 200 tài khoản từ một máy); đăng ký, xác minh email, gửi lại mã, quên/đặt lại mật khẩu mỗi IP 5 lần/phút, dồn tối đa 10. Trang khác không giới hạn. Nằm trong Git, Argo CD quản lý. |
+| 3 | NetworkPolicy | **Chặn chiều vào mặc định**, mở đúng đường cần; chiều ra Internet để nguyên (VNPay, GHN, Gemini, Gmail, Google đổi IP thường xuyên). |
+| 4 | Chứng minh | **Script kiểm** `security/check.sh`: pod lạ thử nối vào từng thành phần, đúng thành phần thì vào được, gọi liên tục tới khi bị 429; in ĐẠT/KHÔNG ĐẠT. |
+
+## 2. Điểm Claude tự quyết (chủ đồ án có thể đổi)
+
+1. **Vì sao cần Cloudflare mới chặn được theo IP:** ServiceLB trên `san-master` chuyển yêu cầu sang Traefik ở 2 worker và đổi IP nguồn thành IP máy, nên Traefik không thấy IP khách. Cloudflare gắn IP thật vào header `CF-Connecting-IP`; tường lửa chỉ nhận từ Cloudflare nên header này không giả được. Cách khác (Traefik chạy trên `san-master` bằng mạng của máy) là đổi kiến trúc, không làm.
+2. **Giới hạn chỉ áp cho yêu cầu có header `CF-Connecting-IP`** (IngressRoute của Traefik có điều kiện header). Lý do: Traefik gom mọi yêu cầu thiếu header vào một bộ đếm chung; nếu áp luôn thì trong lúc chưa bật Cloudflare, cả sàn chung 20 lần đăng nhập/phút. Khi đã bật Cloudflare và khóa tường lửa, mọi yêu cầu đều có header nên không né được.
+3. **Đăng ký, xác minh, gửi mã, quên, đặt lại mật khẩu chung một bộ đếm mỗi IP.** Mỗi bản Traefik (2 bản) đếm riêng nên mức thật tối đa gấp đôi; đủ chặn dò hàng loạt, không cần Redis cho Traefik.
+4. **Traefik trả 429 không có thân JSON**, nên web đổi thành lỗi `RATE_LIMITED` với câu "Bạn thao tác quá nhanh. Đợi một phút rồi thử lại." (`apps/web/src/lib/api.ts`, có test). 429 do ứng dụng trả (mã riêng như `RESEND_TOO_SOON`) giữ nguyên.
+5. **NetworkPolicy theo nhãn `app`.** Job sao lưu, nạp dữ liệu demo, chuẩn bị/kiểm thử tải được gắn thêm nhãn `app` để vào được database, MinIO. Thêm pod mới cần vào database thì thêm nhãn của nó vào luật.
+6. **Mở cho cert-manager**: pod xác minh tên miền khi gia hạn chứng chỉ (khoảng 2 tháng một lần) phải nhận được Traefik ở cổng 8089, ở cả `san` và `monitoring`. Quên luật này thì chứng chỉ hết hạn sau 90 ngày mà không ai biết.
+7. **Mở cho CloudNativePG**: operator vào cổng 8000 của PostgreSQL (hỏi tình trạng, ra lệnh đổi bản chính); 2 bản PostgreSQL vào nhau tự do (sao chép, dựng bản phụ).
+8. **Namespace `argocd` không thêm luật**: Argo CD có sẵn NetworkPolicy của riêng nó.
+9. **Tường lửa của k3s (kube-router) từ chối ngay** (ECONNREFUSED) chứ không im lặng bỏ gói; `check.sh` coi cả hai là bị chặn. Cùng cổng đó từ đúng pod thì mở, nên bị từ chối là do tường lửa chứ không phải service tắt.
+10. **Script khóa tường lửa tự dừng nếu chưa thấy header `cf-ray`** (chưa đi qua Cloudflare), vì khóa lúc đó là tắt sàn với mọi người.
+
+## 3. Đường được mở (mọi đường khác bị chặn)
+
+| Đích | Ai được vào |
+| --- | --- |
+| `web` :80 | Traefik |
+| 4 service :3001–3004 | `web`, 4 service (gọi REST lẫn nhau) |
+| PostgreSQL :5432 | 4 service, Job `postgres-backup`, `seed-demo`, `loadtest-prepare`, `loadtest-verify`; Grafana (tài khoản chỉ đọc) |
+| PostgreSQL (mọi cổng) | 2 bản PostgreSQL với nhau, Job của CloudNativePG |
+| PostgreSQL :8000 / :9187 | Operator CloudNativePG / Prometheus |
+| RabbitMQ :5672 | 4 service |
+| Redis :6379 | Chỉ `marketplace-service` (Socket.IO) |
+| MinIO :9000 | Traefik (`/san-public`), `marketplace-service`, `payment-service`, Job nạp dữ liệu và thử tải |
+| Grafana :3000 | Traefik |
+| Prometheus :9090 | Traefik (k6 gửi số liệu, có Basic Auth), Grafana |
+| kube-state-metrics :8080 | Prometheus |
+| Pod cert-manager :8089 | Traefik |
+
+## 4. Bật Cloudflare (chủ đồ án làm tay, khoảng 30 phút + chờ nameserver)
+
+1. Tạo tài khoản Cloudflare, **Add a domain** `hktech.space`, chọn gói **Free**.
+2. **DNS:** bản ghi `A` tên `hktech.space` trỏ IP tĩnh `san-ip`, **Proxy status: Proxied** (đám mây cam). Giữ các bản ghi khác nếu có (ví dụ email); xóa bản ghi lạ Cloudflare tự quét được.
+3. **SSL/TLS → Overview: Full (strict)** (máy đã có chứng chỉ Let's Encrypt thật). **Edge Certificates: Always Use HTTPS: Off** (Traefik đã tự chuyển HTTPS; để Off cho đường gia hạn chứng chỉ qua HTTP đi thẳng).
+4. **Security → Bots: Bot Fight Mode: Off.** Bật sẽ chặn thông báo thanh toán của VNPay (IPN), webhook GHN và bài thử tải k6.
+5. Ở nơi mua tên miền: đổi **nameserver** sang 2 nameserver Cloudflare đưa. Chờ Cloudflare báo **Active** (vài phút tới 24 giờ).
+6. Kiểm (Cloud Shell): `curl -sI https://hktech.space | grep -i cf-ray` phải có dòng `cf-ray`.
+7. Khóa tường lửa (Cloud Shell, ở thư mục repo): `bash infra/k8s/security/gcp-firewall.sh cloudflare`, rồi `bash infra/k8s/security/gcp-firewall.sh direct` phải báo ĐẠT.
+8. Kiểm toàn bộ (SSH `san-master`, `~/hkshop`): `bash infra/k8s/security/check.sh all`.
+
+**Lưu ý sau khi bật:**
+
+- **Bài thử tải đi qua Cloudflare.** Nếu Cloudflare thách thức (challenge) k6: trên trang Cloudflare thêm luật **Security → WAF → Custom rules: Skip** cho IP máy chạy k6 (không ghi IP vào Git).
+- Gói miễn phí của Cloudflare hỗ trợ WebSocket (chat) và tải lên dưới 100 MB (ảnh). Bật xong thì thử lại tay: chat, trợ lý AI (trả dần từng đoạn), thanh toán VNPay sandbox, tải ảnh sản phẩm.
+- **Quay lui:** `bash infra/k8s/security/gcp-firewall.sh open` (Cloud Shell), rồi trên Cloudflare đổi bản ghi sang **DNS only** (đám mây xám) hoặc đổi nameserver về chỗ cũ.
+
+## 5. Đã thử trên cụm k3s 4 máy trong Docker (04/12/2026)
+
+Cùng phiên bản k3s v1.37.2, cùng nhãn và taint như cụm thật; NetworkPolicy bật ngay từ đầu.
+
+- Toàn bộ sàn dựng lên bình thường dưới tường lửa: 2 bản PostgreSQL sao chép đồng bộ (`streaming`, `quorum`), 4 service, web, RabbitMQ, Redis, MinIO đều Ready (kubelet kiểm tra sống không bị chặn).
+- `check.sh firewall`: **19/19 ĐẠT**. Pod lạ bị chặn ở cả 9 thành phần; `user-service` vào được PostgreSQL, RabbitMQ, `marketplace-service` nhưng không vào được Redis, MinIO; `marketplace-service` vào được Redis, MinIO; `web` gọi được service; trang `/` và JWKS qua Traefik trả 200.
+- **Giết bản chính PostgreSQL dưới tường lửa:** bản phụ lên thay sau **22 giây** (bằng lúc chưa có tường lửa, tài liệu 21), cụm về 2/2, service nối lại được.
+- Bộ theo dõi: Prometheus lấy được số liệu của cả 2 bản PostgreSQL, kube-state-metrics, 4 máy; Grafana nối được 4 database và Prometheus; `/grafana` qua Traefik trả 200; `/prom/api/v1/write` vẫn bắt mật khẩu (401).
+- Giới hạn theo IP (giả header Cloudflare): IP A gọi "quên mật khẩu" lần 11 bị 429, IP B vẫn qua; đăng nhập đếm riêng (40 lần liền vẫn qua); trang thường không giới hạn; yêu cầu không có header không bị giới hạn.
+- Chưa thử được: Cloudflare thật, tường lửa Google Cloud, gia hạn chứng chỉ (cụm thử không có cert-manager; đã mở đúng nhãn pod của cert-manager).
+
+## 6. Thứ tự trên cụm thật
+
+NetworkPolicy và giới hạn theo IP nằm trong `infra/k8s` nên đi cùng lần apply chuyển PostgreSQL 2 bản (`pg-ha.sh migrate`) hoặc Argo CD tự áp. Cloudflare và tường lửa Google Cloud làm sau, theo mục 4.
+
+**Quay lui về PostgreSQL cũ** (`postgres-0`) sau khi đã có NetworkPolicy: `postgres-0` không nằm trong luật nên service không vào được; xóa luật trước (`kubectl -n san delete networkpolicy --all`; đã cài Argo CD thì tạm tắt tự sửa).

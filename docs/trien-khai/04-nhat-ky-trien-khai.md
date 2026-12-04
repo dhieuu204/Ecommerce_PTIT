@@ -354,3 +354,10 @@ Mẫu một mục:
 - **Thứ tự khi cụm bật lại:** (1) commit `52d1f27` trên PostgreSQL cũ; (2) `pg-ha.sh migrate`; (3) bộ theo dõi; (4) `bash infra/k8s/argocd/argocd.sh install`, `password`, `status`. Từ đó lên bản mới chỉ cần commit đổi tag.
 - Thêm chứng chỉ `hktech-space-tls-argocd` (cert-manager tự xin). RAM thêm khoảng 230 MB, nằm ở 2 worker.
 - Đã thử trên cụm k3s trong Docker: Synced ngay lần đầu, không pod nào bị thay, không đồng bộ lặp; `drift` đưa về sau 3 giây; `drill.sh b` đúng cả khi bị ngắt giữa chừng (lỗi trap đã sửa); `/argocd` qua Traefik và đăng nhập chạy. Chi tiết: tài liệu 23 mục 5.
+
+### 04/12/2026: Cloudflare, giới hạn theo IP, NetworkPolicy (tài liệu 24), chưa apply
+
+- Chủ đồ án duyệt: proxy qua Cloudflare (gói miễn phí) + tường lửa Google Cloud chỉ nhận 80/443 từ Cloudflare; Traefik giới hạn theo IP các đường đăng nhập, đăng ký, gửi mã, quên mật khẩu; NetworkPolicy chặn chiều vào mặc định ở `san` và `monitoring`; script kiểm `security/check.sh`. Image không đổi (vẫn `3a8078b`; web có sửa câu báo lỗi 429, lên cùng lần đổi tag sau).
+- Mới trong `kustomization.yaml`: `security/network-policies.yaml`, `security/rate-limit.yaml`; `monitoring/network-policies.yaml`. Job sao lưu, nạp dữ liệu, thử tải có thêm nhãn `app`: Job `seed-demo`, `loadtest-prepare` cũ phải xóa trước khi apply lại (mẫu pod của Job không sửa được), như hướng dẫn sẵn có.
+- **Thứ tự:** NetworkPolicy và giới hạn theo IP lên cùng lần `pg-ha.sh migrate` (hoặc Argo CD tự áp). Cloudflare làm tay sau (tài liệu 24 mục 4), rồi Cloud Shell: `bash infra/k8s/security/gcp-firewall.sh cloudflare` và `direct`; san-master: `bash infra/k8s/security/check.sh all`.
+- Đã thử trên cụm k3s trong Docker: cả sàn và bộ theo dõi chạy bình thường dưới tường lửa; `check.sh firewall` 19/19 ĐẠT; giết bản chính PostgreSQL thì đổi sau 22 giây như cũ; giới hạn theo IP đúng (giả header Cloudflare). Chưa thử được Cloudflare thật và tường lửa Google Cloud.

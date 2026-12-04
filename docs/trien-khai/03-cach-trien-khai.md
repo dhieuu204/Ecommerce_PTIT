@@ -123,6 +123,7 @@ Ký hiệu: **[Bạn]** chủ đồ án làm, **[Claude]** viết file, đưa l�
 | `jobs/seed-demo.yaml` | Nạp dữ liệu demo |
 | `secrets/create-secrets.sh`, `secrets/*.env.example` | Tạo Secret: tự sinh mật khẩu và khóa JWT, đọc khóa bên ngoài từ file `.env` không commit |
 | `argocd/` | Argo CD: cụm tự đồng bộ theo `main` (tài liệu 23) |
+| `security/` | NetworkPolicy, giới hạn theo IP qua Cloudflare, khóa tường lửa Google Cloud (tài liệu 24) |
 | `README.md` | Các bước triển khai lần đầu, cập nhật bản mới, lệnh hay dùng |
 
 Lệnh cài k3s cho từng máy đã ghi trong `04-nhat-ky-trien-khai.md` (giai đoạn 2, 3).

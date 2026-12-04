@@ -51,6 +51,8 @@ kubectl -n san logs -f job/loadtest-verify                               # KẾT
 
 Dọn đơn thử. **Chạy ở: Cloud Shell hoặc laptop**: `k6 run -e BASE_URL=https://hktech.space -e PASSWORD="$P" load-test/cleanup.js`.
 
+Sau khi bật Cloudflare (tài liệu 24), k6 đi qua Cloudflare như khách thật. Đăng nhập 200 tài khoản nằm trong mức cho phép mỗi IP (dồn tối đa 300 lần); chạy lại ngay lần hai thì chờ vài phút cho bộ đếm hồi. Cloudflare thách thức (challenge) máy chạy k6 thì thêm luật WAF "Skip" cho IP máy đó trên trang Cloudflare.
+
 ## Xem trong lúc chạy
 
 | Màn                                                                | Thấy gì                                                                                                  |

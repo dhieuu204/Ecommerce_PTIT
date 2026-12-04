@@ -1,0 +1,177 @@
+# Tường lửa giữa các pod trong namespace san (tài liệu 24). k3s có sẵn bộ thực thi NetworkPolicy (kube-router).
+# Mặc định không pod nào nhận kết nối VÀO; mỗi luật dưới đây mở đúng một đường cần. Chiều RA để nguyên
+# (service gọi VNPay, GHN, Gemini, Gmail, Google; IP của họ hay đổi nên không lọc được theo IP).
+# Kubelet kiểm tra sống (probe) đi từ chính máy chủ của pod, không bị chặn.
+# Thêm pod mới cần vào database/RabbitMQ/MinIO thì thêm nhãn app của nó vào luật tương ứng.
+#
+#   Internet → Traefik (kube-system) → web :80, MinIO :9000 (/san-public)
+#   web → 4 service ; service ↔ service (REST)
+#   service, Job sao lưu / nạp dữ liệu / thử tải → PostgreSQL :5432 ; Grafana → PostgreSQL :5432 (chỉ đọc)
+#   service → RabbitMQ :5672 ; marketplace → Redis :6379 ; service, Job → MinIO :9000
+#   operator CloudNativePG → PostgreSQL :8000 ; 2 bản PostgreSQL ↔ nhau ; Prometheus → PostgreSQL :9187
+#   Traefik → pod xác minh tên miền của cert-manager :8089 (gia hạn chứng chỉ)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web-from-traefik
+spec:
+  podSelector:
+    matchLabels: { app: web }
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports: [{ port: 80 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: services-from-web-and-services
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [user-service, marketplace-service, payment-service, approval-service]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [web, user-service, marketplace-service, payment-service, approval-service]
+      ports: [{ port: 3001 }, { port: 3002 }, { port: 3003 }, { port: 3004 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector:
+    matchLabels: { cnpg.io/cluster: pg }
+  ingress:
+    # Ứng dụng và Job chạy tay
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - user-service
+                  - marketplace-service
+                  - payment-service
+                  - approval-service
+                  - postgres-backup
+                  - seed-demo
+                  - loadtest-prepare
+                  - loadtest-verify
+      ports: [{ port: 5432 }]
+    # Hai bản PostgreSQL với nhau (sao chép, dựng bản phụ) và các Job của CloudNativePG
+    - from:
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: pg }
+    # Operator hỏi tình trạng từng bản, ra lệnh đổi bản chính
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: cnpg-system }
+      ports: [{ port: 8000 }]
+    # Grafana đọc số liệu (tài khoản grafana_ro chỉ đọc)
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+          podSelector:
+            matchLabels: { app: grafana }
+      ports: [{ port: 5432 }]
+    # Prometheus lấy số liệu PostgreSQL
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+          podSelector:
+            matchLabels: { app: prometheus }
+      ports: [{ port: 9187 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq-from-services
+spec:
+  podSelector:
+    matchLabels: { app: rabbitmq }
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [user-service, marketplace-service, payment-service, approval-service]
+      ports: [{ port: 5672 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-from-marketplace
+spec:
+  podSelector:
+    matchLabels: { app: redis }
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: marketplace-service }
+      ports: [{ port: 6379 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: minio
+spec:
+  podSelector:
+    matchLabels: { app: minio }
+  ingress:
+    # Ảnh công khai /san-public qua Traefik
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports: [{ port: 9000 }]
+    # Service và Job ghi/đọc ảnh, bằng chứng, biên lai
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  [
+                    marketplace-service,
+                    payment-service,
+                    seed-demo,
+                    loadtest-prepare,
+                    loadtest-verify,
+                  ]
+      ports: [{ port: 9000 }]
+---
+# cert-manager tạo pod xác minh tên miền khi gia hạn chứng chỉ Let's Encrypt (khoảng 2 tháng một lần)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: acme-solver-from-traefik
+spec:
+  podSelector:
+    matchLabels: { acme.cert-manager.io/http01-solver: 'true' }
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports: [{ port: 8089 }]

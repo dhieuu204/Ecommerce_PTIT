@@ -13,6 +13,8 @@ spec:
     spec:
       backoffLimit: 1
       template:
+        metadata:
+          labels: { app: postgres-backup } # nhãn app: NetworkPolicy (security/network-policies.yaml) cho vào database theo nhãn này
         spec:
           restartPolicy: Never
           nodeSelector:
