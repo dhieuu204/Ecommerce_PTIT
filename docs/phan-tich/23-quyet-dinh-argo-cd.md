@@ -21,7 +21,7 @@ Argo CD là dự án CNCF đã tốt nghiệp (graduated). Trên OpenShift, nó 
 4. **Nhận lại cụm đang chạy, không dựng lại:** lần đồng bộ đầu Argo CD chỉ gắn nhãn theo dõi lên tài nguyên đã apply bằng `kubectl`; trên cụm thử không pod nào bị thay (mỗi Deployment vẫn một ReplicaSet).
 5. **Không bao giờ tự xóa dữ liệu:** namespace `san`, 3 PV, StorageClass, cụm PostgreSQL, 4 Database, StatefulSet RabbitMQ và MinIO mang nhãn `Prune=false,Delete=false` (patch cuối `infra/k8s/kustomization.yaml`). Lỡ xóa chúng khỏi Git hay xóa Application thì Argo CD cũng không xóa trên cụm. Application **không có finalizer**: xóa Application chỉ ngừng đồng bộ, sàn vẫn chạy.
 6. **Application không tự quản lý chính nó** (không dùng app-of-apps): `applications.yaml` apply bằng script. Nhờ vậy tạm tắt tự sửa bằng `kubectl patch` không bị Argo CD đè lại.
-7. **Thứ tự trên cụm thật:** chuyển PostgreSQL 2 bản (tài liệu 21, `pg-ha.sh migrate`) **trước**, cài Argo CD **sau**. `migrate` tắt 4 service bằng tay; Argo CD đang chạy sẽ bật lại ngay. Script `migrate` tự dừng nếu thấy Argo CD đã cài.
+7. **Thứ tự trên cụm thật:** chuyển PostgreSQL 2 bản (tài liệu 21, `data-ha.sh migrate`) **trước**, cài Argo CD **sau**. `migrate` tắt 4 service bằng tay; Argo CD đang chạy sẽ bật lại ngay. Script `migrate` tự dừng nếu thấy Argo CD đã cài.
 8. **Thêm một chứng chỉ Let's Encrypt** (`hktech-space-tls-argocd`) vì Ingress chỉ đọc Secret cùng namespace. Cùng tên miền nay có 3 chứng chỉ, dưới giới hạn 5 chứng chỉ trùng mỗi tuần của Let's Encrypt; đừng xóa rồi tạo lại nhiều lần trong một tuần.
 9. **Trong kịch bản C** (tắt `san-worker-2`): nếu application-controller của Argo CD nằm trên máy đó thì Argo CD tạm ngừng tới khi máy bật lại (StatefulSet không được dựng chỗ khác khi máy chỉ mất liên lạc). Sàn không bị ảnh hưởng; chỉ là trong lúc đó không tự sửa.
 
@@ -62,4 +62,4 @@ Cùng phiên bản k3s v1.37.2 và cùng nhãn, taint như cụm thật; sàn ap
 | Script: install, password, status, refresh, selfheal, drift | `infra/k8s/argocd/argocd.sh` |
 | Nhãn chống xóa dữ liệu | patch cuối `infra/k8s/kustomization.yaml` |
 | Diễn tập B tạm tắt tự sửa | `infra/k8s/drill/drill.sh` |
-| `migrate` dừng nếu Argo CD đã cài | `infra/k8s/data/pg-ha.sh` |
+| `migrate` dừng nếu Argo CD đã cài | `infra/k8s/data/data-ha.sh` |

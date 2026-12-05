@@ -1,0 +1,62 @@
+# BẢN CŨ (1 nút trên san-data), không nằm trong kustomization.yaml từ tài liệu 25. Giữ để quay lui:
+#   kubectl -n san apply -f infra/k8s/data/rabbitmq-old.yaml  (Service trỏ lại về bản cũ, dữ liệu cũ còn nguyên)
+# RabbitMQ: chuyển sự kiện giữa 4 service (outbox/inbox). Ghim vào san-data, dữ liệu ở /data/rabbitmq.
+# Tắt chế độ "chờ bận" của Erlang (+sbwt none…): mặc định nó giữ CPU 100% lúc rảnh, ăn hết CPU máy 2 vCPU.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+spec:
+  selector: { app: rabbitmq }
+  ports:
+    - { name: amqp, port: 5672, targetPort: 5672 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  selector:
+    matchLabels: { app: rabbitmq }
+  template:
+    metadata:
+      labels: { app: rabbitmq }
+    spec:
+      nodeSelector:
+        hkshop/role: data
+      tolerations:
+        - { key: hkshop/role, operator: Equal, value: data, effect: NoSchedule }
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:3.13-alpine
+          ports:
+            - containerPort: 5672
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: username } }
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: password } }
+            # Tên nút phải theo tên pod: StatefulSet luôn đặt hostname là rabbitmq-0 (giữ nguyên khi khởi động lại nên
+            # tìm lại đúng dữ liệu cũ). Đặt rabbit@rabbitmq sẽ trỏ sang IP của Service và RabbitMQ không khởi động được.
+            - { name: RABBITMQ_NODENAME, value: rabbit@rabbitmq-0 }
+            - name: RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS
+              value: '+sbwt none +sbwtdcpu none +sbwtdio none'
+          readinessProbe:
+            exec: { command: ['rabbitmq-diagnostics', '-q', 'ping'] }
+            periodSeconds: 10
+            timeoutSeconds: 10
+          livenessProbe:
+            exec: { command: ['rabbitmq-diagnostics', '-q', 'status'] }
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/rabbitmq }
+      volumes:
+        - name: data
+          hostPath: { path: /data/rabbitmq, type: DirectoryOrCreate }

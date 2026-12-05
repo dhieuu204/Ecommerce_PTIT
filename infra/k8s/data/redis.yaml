@@ -26,6 +26,19 @@ spec:
         hkshop/role: data
       tolerations:
         - { key: hkshop/role, operator: Equal, value: data, effect: NoSchedule }
+        # Máy chết thì dựng lại ở máy dữ liệu khác sau 30 giây thay vì 5 phút (tài liệu 25)
+        - {
+            key: node.kubernetes.io/not-ready,
+            operator: Exists,
+            effect: NoExecute,
+            tolerationSeconds: 30,
+          }
+        - {
+            key: node.kubernetes.io/unreachable,
+            operator: Exists,
+            effect: NoExecute,
+            tolerationSeconds: 30,
+          }
       containers:
         - name: redis
           image: redis:7-alpine

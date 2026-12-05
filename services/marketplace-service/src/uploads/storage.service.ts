@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { Client } from 'minio';
 import type { Readable } from 'node:stream';
 import { AppConfig } from '../config';
@@ -9,13 +9,25 @@ import { AppConfig } from '../config';
  * Bucket riêng tư (P5: ảnh bằng chứng trả hàng) không ai mở thẳng được, chỉ xem qua API có kiểm quyền.
  */
 @Injectable()
-export class StorageService {
+export class StorageService implements OnApplicationBootstrap {
   private readonly logger = new Logger(StorageService.name);
   private client?: Client;
   private bucketReady = false;
   private privateReady = false;
 
   constructor(private readonly config: AppConfig) {}
+
+  /**
+   * Đặt quyền đọc công khai cho bucket ảnh ngay khi khởi động, không đợi lần tải ảnh đầu tiên. Ảnh được chép sang
+   * MinIO mới (tài liệu 25) không kèm quyền của bucket; không đặt lại thì mọi ảnh sản phẩm báo 403 cho tới khi có
+   * người tải ảnh lên. Không chặn khởi động: MinIO chưa sẵn sàng thì lần tải ảnh đầu tiên sẽ đặt lại.
+   */
+  onApplicationBootstrap(): void {
+    if (process.env.NODE_ENV === 'test') return;
+    void this.publicBucket().catch((e: Error) =>
+      this.logger.warn(`Chưa đặt được quyền đọc công khai cho bucket ảnh: ${e.message}`),
+    );
+  }
 
   /** Lưu file công khai, trả đường dẫn đầy đủ để hiển thị */
   async putPublic(key: string, body: Buffer, contentType: string): Promise<string> {

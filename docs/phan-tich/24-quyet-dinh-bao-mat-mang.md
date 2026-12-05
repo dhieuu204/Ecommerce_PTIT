@@ -63,6 +63,8 @@ Chủ đồ án chốt ngày 04/12/2026 qua bảng câu hỏi. Mục tiêu: bả
 
 **Lưu ý sau khi bật:**
 
+- **Sau mức 2 (tài liệu 25):** IP công khai nằm ở Network Load Balancer, máy nhận khách là 2 worker (nhãn mạng `san-ingress`). `gcp-firewall.sh` vẫn đổi đúng luật `san-allow-web`; luật `san-allow-lb-health` (cho máy kiểm sức khỏe của Google) phải để nguyên, khóa nó là Load Balancer coi cả 2 worker là chết.
+
 - **Bài thử tải đi qua Cloudflare.** Nếu Cloudflare thách thức (challenge) k6: trên trang Cloudflare thêm luật **Security → WAF → Custom rules: Skip** cho IP máy chạy k6 (không ghi IP vào Git).
 - Gói miễn phí của Cloudflare hỗ trợ WebSocket (chat) và tải lên dưới 100 MB (ảnh). Bật xong thì thử lại tay: chat, trợ lý AI (trả dần từng đoạn), thanh toán VNPay sandbox, tải ảnh sản phẩm.
 - **Quay lui:** `bash infra/k8s/security/gcp-firewall.sh open` (Cloud Shell), rồi trên Cloudflare đổi bản ghi về **DNS only** (đám mây xám). Phải mở tường lửa trước khi tắt proxy, nếu không sàn sẽ không vào được.
@@ -80,6 +82,6 @@ Cùng phiên bản k3s v1.37.2, cùng nhãn và taint như cụm thật; Network
 
 ## 6. Thứ tự trên cụm thật
 
-NetworkPolicy và giới hạn theo IP nằm trong `infra/k8s` nên đi cùng lần apply chuyển PostgreSQL 2 bản (`pg-ha.sh migrate`) hoặc Argo CD tự áp. Cloudflare và tường lửa Google Cloud làm sau, theo mục 4.
+NetworkPolicy và giới hạn theo IP nằm trong `infra/k8s` nên đi cùng lần apply chuyển PostgreSQL 2 bản (`data-ha.sh migrate`) hoặc Argo CD tự áp. Cloudflare và tường lửa Google Cloud làm sau, theo mục 4.
 
 **Quay lui về PostgreSQL cũ** (`postgres-0`) sau khi đã có NetworkPolicy: `postgres-0` không nằm trong luật nên service không vào được; xóa luật trước (`kubectl -n san delete networkpolicy --all`; đã cài Argo CD thì tạm tắt tự sửa).

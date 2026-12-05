@@ -1,0 +1,110 @@
+# Ổ dữ liệu của RabbitMQ và MinIO trên 3 máy dữ liệu (tài liệu 25): mỗi máy một PersistentVolume cho mỗi thứ (lớp ổ riêng để không nhận nhầm
+# ổ của nhau), gắn chặt với máy đó. StatefulSet xin ổ qua volumeClaimTemplates: lần đầu pod "-0" nhận ổ ở máy nào thì mãi ở máy đó. Máy chết
+# thì pod của nó đứng chờ (Pending) chứ không chạy sang máy khác mở nhầm ổ của nút khác (RabbitMQ, MinIO nhận ra ổ
+# lạ và lỗi). Không dùng hostPath gắn thẳng vào pod vì kiểu đó không giữ được "pod nào ở máy nào".
+# PostgreSQL có PersistentVolume riêng trong postgres-ha.yaml (lớp pg-local).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: rabbitmq-local
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: minio-local
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rabbitmq-san-data
+spec:
+  capacity: { storage: 5Gi }
+  accessModes: [ReadWriteOnce]
+  storageClassName: rabbitmq-local
+  persistentVolumeReclaimPolicy: Retain
+  hostPath: { path: /data/rabbitmq-ha, type: DirectoryOrCreate }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [san-data] }]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rabbitmq-san-data-2
+spec:
+  capacity: { storage: 5Gi }
+  accessModes: [ReadWriteOnce]
+  storageClassName: rabbitmq-local
+  persistentVolumeReclaimPolicy: Retain
+  hostPath: { path: /data/rabbitmq-ha, type: DirectoryOrCreate }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [san-data-2] }]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rabbitmq-san-data-3
+spec:
+  capacity: { storage: 5Gi }
+  accessModes: [ReadWriteOnce]
+  storageClassName: rabbitmq-local
+  persistentVolumeReclaimPolicy: Retain
+  hostPath: { path: /data/rabbitmq-ha, type: DirectoryOrCreate }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [san-data-3] }]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: minio-san-data
+spec:
+  capacity: { storage: 20Gi }
+  accessModes: [ReadWriteOnce]
+  storageClassName: minio-local
+  persistentVolumeReclaimPolicy: Retain
+  hostPath: { path: /data/minio-ha, type: DirectoryOrCreate }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [san-data] }]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: minio-san-data-2
+spec:
+  capacity: { storage: 20Gi }
+  accessModes: [ReadWriteOnce]
+  storageClassName: minio-local
+  persistentVolumeReclaimPolicy: Retain
+  hostPath: { path: /data/minio-ha, type: DirectoryOrCreate }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [san-data-2] }]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: minio-san-data-3
+spec:
+  capacity: { storage: 20Gi }
+  accessModes: [ReadWriteOnce]
+  storageClassName: minio-local
+  persistentVolumeReclaimPolicy: Retain
+  hostPath: { path: /data/minio-ha, type: DirectoryOrCreate }
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [san-data-3] }]

@@ -384,3 +384,11 @@ Mẫu một mục:
 - Migration: đếm trong bảng `_prisma_migrations` market 20, user 2, payment 7, approval 8, khớp số thư mục migration của `cb3c389`. Lưu ý: `kubectl logs deploy/<tên>` ngay sau khi thay pod có thể đọc trúng pod cũ đang tắt, nên kiểm migration bằng database chứ không bằng log.
 - Nạp lại dữ liệu demo (Job `seed-demo` image `cb3c389`): không tạo trùng; lưu 4 voucher mới cho `buyer@example.com`; Flash Sale 211 phân loại vào các khung tới hết ngày mai.
 - Tạm dừng trước bước chuyển PostgreSQL 2 bản: chủ đồ án quyết định nâng tài khoản Google Cloud và làm "mức 2" (thêm máy, cửa vào qua Load Balancer, k3s nhiều máy điều khiển) trước, để chuyển database thẳng sang bố trí cuối cùng.
+
+### 05/12/2026: Mức 2 (tài liệu 25): code xong, đã thử trên cụm k3s 8 máy trong Docker, chưa làm trên cụm thật
+
+- Chủ đồ án duyệt: 8 máy (thêm `san-master-2`, `san-master-3`, `san-data-2`, `san-data-3`), k3s 3 máy điều khiển (etcd), PostgreSQL/RabbitMQ/MinIO mỗi thứ 3 bản trên 3 máy dữ liệu, hàng đợi quorum, cửa vào qua Network Load Balancer. Chủ đồ án tự nâng tài khoản và xin giới hạn vCPU.
+- Mới: `infra/gcp/level2.sh` (Cloud Shell: quota, vms, prep, etcd, join, dns, lb, switch, rollback, status); `infra/k8s/data/data-ha.sh` (đổi tên từ `pg-ha.sh`; một lần bảo trì chuyển RabbitMQ, ảnh, 4 database); `data/data-volumes.yaml` (ổ gắn chặt từng máy); `rabbitmq-old.yaml`, `minio-old.yaml` để quay lui.
+- Thử từ đúng tình trạng cụm thật (bản `52d1f27`, dữ liệu demo): đổi etcd, thêm máy, `migrate`, tắt máy dữ liệu, tắt máy điều khiển đều đạt sau khi sửa 4 lỗi (ổ không gắn chặt máy, mất quyền công khai của bucket ảnh, MinIO đọc chậm 10 giây khi thiếu nút, CoreDNS 1 bản trên `san-master`). Chi tiết: tài liệu 25 mục 8.
+- **Cụm thật hiện tại cũng mắc lỗi CoreDNS 1 bản trên `san-master`**: sửa bằng `level2.sh dns` (làm trong bước `join`).
+- Thứ tự trên cụm thật: `infra/k8s/README.md` mục "Mức 2". `main` phải đổi tag image sang bản có hàng đợi quorum và bản sửa quyền bucket trước khi chạy `data-ha.sh migrate`.

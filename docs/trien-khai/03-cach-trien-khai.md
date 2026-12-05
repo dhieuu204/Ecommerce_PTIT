@@ -28,6 +28,8 @@ Mã việc: **DEPLOY-01**. Lệnh tạo máy trên Google Cloud ở `05-tao-may-
 
 ## 2. Máy ảo trên Google Cloud: 4 máy, đúng 8 vCPU
 
+> **Từ 05/12/2026 chuyển sang "mức 2": 8 máy, 16 vCPU, 52 GB RAM** (chủ đồ án nâng tài khoản, bỏ giới hạn 8 vCPU): thêm `san-master-2`, `san-master-3` (máy điều khiển, k3s + etcd), `san-data-2`, `san-data-3` (máy dữ liệu); PostgreSQL, RabbitMQ, MinIO mỗi thứ 3 bản; khách vào qua Network Load Balancer của Google trỏ vào 2 worker thay vì IP gắn vào `san-master`. Bố trí, lý do, kết quả thử: `docs/phan-tich/25-quyet-dinh-ha-muc-2.md`. Bảng dưới là bố trí 4 máy ban đầu.
+
 Tài khoản dùng thử chỉ cho chạy **tối đa 8 vCPU cùng lúc**, nên bỏ máy `san-gateway` riêng của phương án công ty: trên Google Cloud mỗi máy ra Internet được, cửa vào gộp vào `san-master`.
 
 | Tên máy | Loại máy | vCPU | RAM | Ổ | IP nội bộ | Chạy gì |
