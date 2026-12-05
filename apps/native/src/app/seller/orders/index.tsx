@@ -2,8 +2,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { PagedList } from '@/components/paged-list';
-import { Badge, Card, Field, Ionicons, Row, T, Tabs } from '@/components/ui';
-import { OrdersBulkBar, SelectBox } from '@/features/seller/bulk';
+import { Badge, Card, Field, IconButton, Ionicons, Row, T, Tabs } from '@/components/ui';
+import { ExportOrdersSheet, OrdersBulkBar, SelectBox } from '@/features/seller/bulk';
 import { ProductThumb } from '@/features/seller/ui';
 import { RefundBadge, ShopOrderStatusBadge } from '@/features/seller/labels';
 import { SELLER_ORDERS_KEY } from '@/features/seller/queries';
@@ -54,6 +54,7 @@ export default function SellerOrdersScreen() {
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim());
   const [selected, setSelected] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
 
   const list = usePagedList<SellerOrder>(
     [...SELLER_ORDERS_KEY, 'list'],
@@ -85,7 +86,19 @@ export default function SellerOrdersScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack.Screen options={{ title: 'Đơn hàng' }} />
+      <Stack.Screen
+        options={{
+          title: 'Đơn hàng',
+          headerRight: () => (
+            <IconButton
+              name="document-text-outline"
+              color={colors.onPrimary}
+              accessibilityLabel="Xuất Excel"
+              onPress={() => setExporting(true)}
+            />
+          ),
+        }}
+      />
       <PagedList
         list={list}
         keyOf={(o) => o.id}
@@ -123,6 +136,7 @@ export default function SellerOrdersScreen() {
         )}
       />
       <OrdersBulkBar ids={chosen} onClear={() => setSelected([])} />
+      <ExportOrdersSheet visible={exporting} onClose={() => setExporting(false)} />
     </View>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * Thao tác nhiều sản phẩm / nhiều đơn một lần (SHP-12), như products-bulk.tsx và orders-bulk.tsx của web: thanh
  * dưới màn hình khi có mục được chọn, hộp chọn nhóm, hộp tăng giảm giá, danh sách mục không đổi được.
- * Máy chủ tự kiểm từng mục (chỉ sản phẩm / đơn của shop mình) và trả về mục bỏ qua kèm lý do.
+ * Có cả xuất Excel đơn hàng. Máy chủ tự kiểm từng mục (chỉ sản phẩm / đơn của shop mình) và trả về mục bỏ qua kèm lý do.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -10,9 +10,12 @@ import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Chip, Field, Ionicons, notify, Row, SelectField, Sheet, T } from '@/components/ui';
 import { SELLER_ORDERS_KEY, SELLER_PRODUCTS_KEY } from '@/features/seller/queries';
-import { API, api } from '@/lib/api';
+import { API, ApiError, api } from '@/lib/api';
 import type { BulkResult, SellerGroup } from '@/lib/catalog-types';
 import { errorMessage } from '@/lib/query';
+import { shareExcel } from '@/lib/download';
+import type { ShopOrderStatus } from '@/lib/order-types';
+import { addDays, fullDayLabel, parseDay, vnToday } from '@/lib/vn-time';
 import { colors, space } from '@/theme';
 
 /** Ô chọn ở đầu thẻ khi đang chọn nhiều */
@@ -404,5 +407,102 @@ export function OrdersBulkBar({ ids, onClear }: { ids: string[]; onClear: () => 
         onClose={() => setFailed([])}
       />
     </>
+  );
+}
+
+const EXPORT_STATUSES: Array<{ value: ShopOrderStatus | ''; label: string }> = [
+  { value: '', label: 'Mọi trạng thái' },
+  { value: 'TO_CONFIRM', label: 'Chờ xác nhận' },
+  { value: 'CONFIRMED', label: 'Chờ lấy hàng' },
+  { value: 'SHIPPING', label: 'Đang giao' },
+  { value: 'DELIVERED', label: 'Đã giao' },
+  { value: 'COMPLETED', label: 'Hoàn tất' },
+  { value: 'CANCELLED', label: 'Đã hủy' },
+  { value: 'FAILED', label: 'Giao thất bại' },
+];
+
+/**
+ * Xuất Excel đơn theo khoảng ngày và trạng thái, như ExportOrdersButton của web. App không có bộ chọn ngày nên
+ * nhập ngày dạng DD/MM/YYYY; tải xong mở bảng chia sẻ để lưu hoặc gửi file.
+ */
+export function ExportOrdersSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const [from, setFrom] = useState(() => fullDayLabel(addDays(vnToday(), -29)));
+  const [to, setTo] = useState(() => fullDayLabel(vnToday()));
+  const [status, setStatus] = useState<ShopOrderStatus | ''>('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async () => {
+    if (busy) return;
+    const f = parseDay(from);
+    const t = parseDay(to);
+    if (!f || !t) return setError('Nhập ngày dạng DD/MM/YYYY.');
+    if (f > t) return setError('Ngày đầu phải trước hoặc bằng ngày cuối.');
+    setBusy(true);
+    try {
+      await shareExcel(
+        `${API.market}/shops/me/orders/export`,
+        { from: f, to: t, status: status || undefined },
+        `don-hang-${f}-${t}.xlsx`,
+        'Xuất Excel đơn hàng',
+      );
+      onClose();
+    } catch (e) {
+      setError(
+        e instanceof ApiError && e.status !== 0
+          ? 'Chưa tải được. Khoảng ngày tối đa 366 ngày và 5.000 đơn.'
+          : errorMessage(e),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      visible={visible}
+      onClose={() => !busy && onClose()}
+      title="Xuất Excel đơn hàng"
+      footer={<Button title="Tải file" loading={busy} onPress={() => void submit()} />}
+    >
+      <View style={{ gap: space.md }}>
+        <T muted>Mỗi sản phẩm trong đơn là một dòng.</T>
+        <Row gap={space.sm} style={{ alignItems: 'flex-start' }}>
+          <View style={{ flex: 1 }}>
+            <Field
+              label="Đặt từ ngày"
+              placeholder="DD/MM/YYYY"
+              keyboardType="numbers-and-punctuation"
+              maxLength={10}
+              value={from}
+              onChangeText={(x) => {
+                setFrom(x);
+                setError('');
+              }}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Field
+              label="Đến ngày"
+              placeholder="DD/MM/YYYY"
+              keyboardType="numbers-and-punctuation"
+              maxLength={10}
+              value={to}
+              onChangeText={(x) => {
+                setTo(x);
+                setError('');
+              }}
+            />
+          </View>
+        </Row>
+        <SelectField
+          label="Trạng thái"
+          value={status}
+          options={EXPORT_STATUSES}
+          onChange={setStatus}
+          error={error || undefined}
+        />
+      </View>
+    </Sheet>
   );
 }

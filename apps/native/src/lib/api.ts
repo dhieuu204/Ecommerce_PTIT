@@ -396,3 +396,37 @@ export async function apiStream<E>(
   buffer += decoder.decode();
   flush(true);
 }
+
+/**
+ * Tải nội dung nhị phân cần đăng nhập (ví dụ file Excel), như apiBlob của web. Xử lý lỗi và làm mới phiên như
+ * api(); không có hẹn giờ 30 giây vì file lớn có thể tải lâu hơn.
+ */
+export async function apiBytes(
+  path: string,
+  query?: RequestOptions['query'],
+  retried = false,
+): Promise<Uint8Array> {
+  const { fetch: binFetch } = await import('expo/fetch');
+  const headers: Record<string, string> = {};
+  const usedToken = accessToken;
+  if (usedToken) headers.Authorization = `Bearer ${usedToken}`;
+  let res: Awaited<ReturnType<typeof binFetch>>;
+  try {
+    res = await binFetch(buildUrl(path, query), { method: 'GET', headers, credentials: 'omit' });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', NETWORK_MESSAGE);
+  }
+  if (res.ok) return new Uint8Array(await res.arrayBuffer());
+  let err: Partial<ErrorBody> = {};
+  try {
+    err = (await res.json()) as ErrorBody;
+  } catch {
+    // không đúng dạng lỗi chung
+  }
+  if (res.status === 401 && err.code === 'TOKEN_EXPIRED' && !retried) {
+    if (await renewAfterExpired(usedToken)) return apiBytes(path, query, true);
+    throw toApiError(res.status, err);
+  }
+  if (res.status === 401 && accessToken) clearSession();
+  throw toApiError(res.status, err);
+}
