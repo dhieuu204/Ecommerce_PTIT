@@ -29,6 +29,7 @@ const TOOLS: Array<{ icon: IconName; title: string; href: Href }> = [
   { icon: 'receipt-outline', title: 'Đơn hàng', href: '/seller/orders' },
   { icon: 'return-down-back-outline', title: 'Trả hàng', href: '/seller/returns' },
   { icon: 'pricetags-outline', title: 'Voucher', href: '/seller/vouchers' },
+  { icon: 'link-outline', title: 'Tiếp thị liên kết', href: '/seller/affiliate' },
   { icon: 'star-outline', title: 'Đánh giá', href: '/seller/reviews' },
   { icon: 'chatbubbles-outline', title: 'Tin nhắn', href: '/seller/chat' },
   { icon: 'wallet-outline', title: 'Tài chính', href: '/seller/finance' },

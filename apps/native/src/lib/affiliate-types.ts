@@ -85,3 +85,15 @@ export interface Commission {
   releasedAt: string | null;
   createdAt: string;
 }
+
+/** Đơn qua cộng tác viên trong Kênh người bán (GET /shops/me/affiliate-orders) */
+export interface SellerAffiliateOrder {
+  id: string;
+  code: string;
+  status: string;
+  createdAt: string;
+  affiliateName: string;
+  subtotal: number;
+  shopDiscount: number;
+  commission: number;
+}
