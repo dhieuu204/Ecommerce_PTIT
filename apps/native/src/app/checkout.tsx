@@ -241,7 +241,7 @@ function CheckoutScreen() {
     setPlacing('PAY');
     try {
       const link = await startPayment(order.orderId);
-      await openPayment(link, order.orderId, true);
+      openPayment(link, order.orderId, true);
     } catch (e) {
       notify(
         `Đã đặt hàng nhưng chưa mở được trang thanh toán. ${e instanceof Error ? e.message : ''} Bạn thanh toán lại trong Đơn mua.`,

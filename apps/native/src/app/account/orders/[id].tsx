@@ -117,7 +117,7 @@ function OrderDetail() {
     setPaying(true);
     try {
       const link = await startPayment(orderId);
-      await openPayment(link, orderId);
+      openPayment(link, orderId);
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Chưa mở được trang thanh toán.');
     } finally {

@@ -227,7 +227,7 @@ Kiểm tĩnh trên mã nguồn cùng ngày, chưa kiểm APK.
 | CRYPTO | Đạt | `Crypto.randomUUID()` cho mã thiết bị và khóa chống làm lặp; không có khóa bí mật trong code. |
 | AUTH | Đạt | Server tự kiểm JWT và quyền; có `RequireAuth`/`RequirePermission`; đăng xuất thu hồi phía server. |
 | NETWORK | Cần sửa | `app.json` bật `usesCleartextTraffic` và `NSAllowsArbitraryLoads` cho mọi bản build, máy chủ mặc định `http://`; không gắn chứng chỉ. Chỉ nên bật HTTP ở bản dev. |
-| PLATFORM | Lưu ý | Deep link `hkshop://` không tự thao tác khi chưa bấm; tham số VNPay có chữ ký; không WebView. App khác có thể đăng ký trùng `hkshop://`. |
+| PLATFORM | Lưu ý | Deep link `hkshop://` không tự thao tác khi chưa bấm; tham số VNPay có chữ ký. WebView chỉ dùng ở màn `vnpay-gateway` để mở trang VNPay: không nạp mã JS của app, không nhận tin nhắn từ trang, chỉ chạy `http/https` (đường dẫn khác giao cho hệ điều hành); trang trả về bị chặn lại và payment-service vẫn kiểm chữ ký, tra cứu VNPay trước khi ghi đã trả. App khác có thể đăng ký trùng `hkshop://`. |
 | CODE | Lưu ý | `buildUrl` (`src/lib/api.ts`) dùng nguyên đường dẫn bắt đầu bằng `http` mà vẫn gắn token; nên chỉ cho phép `SERVER_URL`. |
 | RESILIENCE | Chưa có | Không phát hiện root/jailbreak, không làm rối code; cần duyệt thêm thư viện nếu muốn làm. |
 | PRIVACY | Đạt | Mã thiết bị là UUID ngẫu nhiên; không có thư viện theo dõi; chỉ xin quyền thư viện ảnh. |

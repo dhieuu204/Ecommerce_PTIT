@@ -1,6 +1,6 @@
 /**
- * Kết quả thanh toán (PAY-01): nhận tham số cổng trả về (cổng mô phỏng) hoặc chỉ mã đơn (sau khi đóng trình
- * duyệt VNPay), báo payment-service rồi hỏi trạng thái mỗi 2 giây tới khi rõ. Giống
+ * Kết quả thanh toán (PAY-01): nhận tham số cổng trả về (cổng mô phỏng, cổng VNPay nhúng) hoặc chỉ mã đơn (rời
+ * cổng giữa chừng), báo payment-service rồi hỏi trạng thái mỗi 2 giây tới khi rõ. Giống
  * apps/web/src/pages/checkout/payment-result.tsx.
  * Tham số: ?orderId= và/hoặc các tham số vnp_* (vnp_TxnRef...).
  */
@@ -66,7 +66,7 @@ export default function PaymentResultScreen() {
     setRetrying(true);
     try {
       const link = await startPayment(orderId);
-      await openPayment(link, orderId, true);
+      openPayment(link, orderId, true);
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Chưa mở được trang thanh toán.');
     } finally {
