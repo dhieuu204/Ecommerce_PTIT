@@ -9,6 +9,7 @@ import {
   Card,
   Field,
   IconButton,
+  Ionicons,
   notify,
   notifyError,
   Row,
@@ -16,6 +17,7 @@ import {
   T,
   Tabs,
 } from '@/components/ui';
+import { ProductsBulkBar, SelectBox } from '@/features/seller/bulk';
 import { StockAdjustSheet, StockHistorySheet } from '@/features/seller/stock';
 import { priceRange, ProductStatusBadge } from '@/features/seller/labels';
 import {
@@ -46,8 +48,8 @@ const TABS: Array<{ value: Tab; label: string }> = [
 const variantText = (n: number) => (n > 1 ? `${n} phân loại` : 'Không phân loại');
 
 /**
- * Kênh người bán › Sản phẩm (CAT-02, INV-01): lọc theo trạng thái, danh mục, tên; ẩn/hiện, điều chỉnh
- * tồn, xem lịch sử tồn.
+ * Kênh người bán › Sản phẩm (CAT-02, INV-01, SHP-12): lọc theo trạng thái, danh mục, tên; ẩn/hiện, ghim lên
+ * trang shop, điều chỉnh tồn, xem lịch sử tồn; chọn nhiều để làm một lần.
  */
 export default function SellerProductsScreen() {
   // ?status= mở sẵn một trạng thái (mục "Việc đang chờ" ở trang đầu Kênh người bán)
@@ -61,6 +63,8 @@ export default function SellerProductsScreen() {
   const q = useDebounced(search.trim());
   const [stockFor, setStockFor] = useState<string | null>(null);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const categories = useCategoryTree();
   const shop = useMyShop();
 
@@ -98,6 +102,16 @@ export default function SellerProductsScreen() {
       })),
     ]),
   ];
+  // Chỉ giữ lựa chọn còn nhìn thấy trong danh sách đang lọc
+  const rows = list.items;
+  const chosen = picking ? selected.filter((id) => rows.some((p) => p.id === id)) : [];
+  const allChosen = rows.length > 0 && chosen.length === rows.length;
+  const toggle = (id: string) =>
+    setSelected((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
+  const stopPicking = () => {
+    setPicking(false);
+    setSelected([]);
+  };
   const filtered = !!(q || categoryId || status !== 'ALL');
   const shopActive = shop.data?.status === 'ACTIVE';
 
@@ -108,7 +122,7 @@ export default function SellerProductsScreen() {
   };
 
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <Stack.Screen
         options={{
           title: 'Sản phẩm của shop',
@@ -141,6 +155,26 @@ export default function SellerProductsScreen() {
                 placeholder="Mọi danh mục"
                 searchable
               />
+              {rows.length > 0 ? (
+                <Row between>
+                  {picking ? (
+                    <SelectBox
+                      checked={allChosen}
+                      label={`Chọn cả ${rows.length} đang hiện`}
+                      onPress={() => setSelected(allChosen ? [] : rows.map((p) => p.id))}
+                    />
+                  ) : (
+                    <View />
+                  )}
+                  <Button
+                    small
+                    variant="ghost"
+                    icon={picking ? 'close' : 'checkbox-outline'}
+                    title={picking ? 'Thôi chọn' : 'Chọn nhiều'}
+                    onPress={picking ? stopPicking : () => setPicking(true)}
+                  />
+                </Row>
+              ) : null}
             </View>
           </>
         }
@@ -171,6 +205,8 @@ export default function SellerProductsScreen() {
         renderItem={(item) => (
           <ProductCard
             row={item}
+            picked={picking ? chosen.includes(item.id) : undefined}
+            onPick={() => toggle(item.id)}
             shopActive={shopActive}
             onStock={() => setStockFor(item.id)}
             onHistory={() => setHistoryFor(item.id)}
@@ -180,17 +216,23 @@ export default function SellerProductsScreen() {
 
       <StockAdjustSheet productId={stockFor} onClose={() => setStockFor(null)} />
       <StockHistorySheet productId={historyFor} onClose={() => setHistoryFor(null)} />
-    </>
+      <ProductsBulkBar ids={chosen} onClear={() => setSelected([])} />
+    </View>
   );
 }
 
 function ProductCard({
   row: p,
+  picked,
+  onPick,
   shopActive,
   onStock,
   onHistory,
 }: {
   row: SellerProductRow;
+  /** Đang chọn nhiều: true/false; không chọn: undefined */
+  picked?: boolean;
+  onPick: () => void;
   shopActive: boolean;
   onStock: () => void;
   onHistory: () => void;
@@ -218,10 +260,26 @@ function ProductCard({
     }
   }
 
-  /** Menu "⋯": lịch sử tồn, ẩn/hiện, xem trên sàn */
+  async function togglePin() {
+    setBusy(true);
+    try {
+      await api(`${productPath(p.id)}/pin`, { method: 'PATCH', body: { pinned: !p.pinned } });
+      await queryClient.invalidateQueries({ queryKey: SELLER_PRODUCTS_KEY });
+      notify(p.pinned ? 'Đã bỏ ghim.' : 'Đã ghim lên đầu trang shop.');
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Menu "⋯": lịch sử tồn, ghim, ẩn/hiện, xem trên sàn */
   const openMenu = () => {
     const buttons: Array<{ text: string; onPress?: () => void; style?: 'cancel' | 'destructive' }> =
-      [{ text: 'Lịch sử tồn kho', onPress: onHistory }];
+      [
+        { text: 'Lịch sử tồn kho', onPress: onHistory },
+        { text: p.pinned ? 'Bỏ ghim' : 'Ghim lên trang shop', onPress: () => void togglePin() },
+      ];
     if (p.status !== 'REMOVED') {
       buttons.push({
         text: hide ? 'Ẩn khỏi sàn' : 'Hiện lại (bán tiếp)',
@@ -240,7 +298,13 @@ function ProductCard({
   };
 
   return (
-    <Card onPress={() => router.push(`/seller/products/${p.id}`)} style={{ gap: 10 }}>
+    <Card
+      onPress={picked === undefined ? () => router.push(`/seller/products/${p.id}`) : onPick}
+      style={{ gap: 10 }}
+    >
+      {picked !== undefined ? (
+        <SelectBox checked={picked} label={picked ? 'Đã chọn' : 'Chọn'} onPress={onPick} />
+      ) : null}
       <Row gap={10} style={{ alignItems: 'flex-start' }}>
         <ProductThumb url={p.image} size={72} />
         <View style={{ flex: 1, gap: 2 }}>
@@ -257,6 +321,14 @@ function ProductCard({
       </Row>
       <Row wrap gap={8}>
         <ProductStatusBadge status={p.status} />
+        {p.pinned ? (
+          <Row gap={2}>
+            <Ionicons name="pin" size={13} color={colors.primary} />
+            <T variant="caption" bold color={colors.primary}>
+              Ghim
+            </T>
+          </Row>
+        ) : null}
         <T variant="caption">
           Còn bán{' '}
           <T

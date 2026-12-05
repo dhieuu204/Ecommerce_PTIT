@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { PagedList } from '@/components/paged-list';
 import { Badge, Card, Field, Ionicons, Row, T, Tabs } from '@/components/ui';
+import { OrdersBulkBar, SelectBox } from '@/features/seller/bulk';
 import { ProductThumb } from '@/features/seller/ui';
 import { RefundBadge, ShopOrderStatusBadge } from '@/features/seller/labels';
 import { SELLER_ORDERS_KEY } from '@/features/seller/queries';
@@ -40,7 +41,10 @@ const NEXT_ACTION: Partial<Record<ShopOrderStatus, string>> = {
   RETURNED: 'Nhận hàng hoàn',
 };
 
-/** Kênh người bán › Đơn hàng (ORD-02, ORD-03): đơn con của shop theo trạng thái */
+/**
+ * Kênh người bán › Đơn hàng (ORD-02, ORD-03, SHP-12): đơn con của shop theo trạng thái; ở tab Chờ xác nhận chọn
+ * nhiều đơn để xác nhận một lần.
+ */
 export default function SellerOrdersScreen() {
   // ?status= mở sẵn một trạng thái (ô "Việc cần làm" ở trang đầu Kênh người bán)
   const params = useLocalSearchParams<{ status?: Tab }>();
@@ -49,6 +53,7 @@ export default function SellerOrdersScreen() {
   );
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim());
+  const [selected, setSelected] = useState<string[]>([]);
 
   const list = usePagedList<SellerOrder>(
     [...SELLER_ORDERS_KEY, 'list'],
@@ -68,8 +73,18 @@ export default function SellerOrdersScreen() {
     count: t.value === 'ALL' ? total : counts?.[t.value],
   }));
 
+  // Xác nhận nhiều đơn: chỉ ở tab Chờ xác nhận, chỉ giữ lựa chọn còn nhìn thấy
+  const picking = status === 'TO_CONFIRM';
+  const rows = list.items;
+  const chosen = picking
+    ? selected.filter((id) => rows.some((o) => o.id === id && o.status === 'TO_CONFIRM'))
+    : [];
+  const allChosen = rows.length > 0 && chosen.length === rows.length;
+  const toggle = (id: string) =>
+    setSelected((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
+
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <Stack.Screen options={{ title: 'Đơn hàng' }} />
       <PagedList
         list={list}
@@ -84,19 +99,44 @@ export default function SellerOrdersScreen() {
                 onChangeText={setSearch}
                 autoCapitalize="characters"
               />
+              {picking && rows.length > 0 ? (
+                <View style={{ marginTop: space.sm }}>
+                  <SelectBox
+                    checked={allChosen}
+                    label={`Chọn cả ${rows.length} đơn đang hiện`}
+                    onPress={() => setSelected(allChosen ? [] : rows.map((o) => o.id))}
+                  />
+                </View>
+              ) : null}
             </View>
           </>
         }
         emptyIcon="clipboard-outline"
         emptyTitle={q ? 'Không có đơn khớp mã này' : 'Chưa có đơn nào ở mục này'}
         emptyText="Đơn mới sẽ hiện ở tab Chờ xác nhận khi người mua đã thanh toán hoặc chọn COD."
-        renderItem={(item) => <OrderCard order={item} />}
+        renderItem={(item) => (
+          <OrderCard
+            order={item}
+            picked={picking && item.status === 'TO_CONFIRM' ? chosen.includes(item.id) : undefined}
+            onPick={() => toggle(item.id)}
+          />
+        )}
       />
-    </>
+      <OrdersBulkBar ids={chosen} onClear={() => setSelected([])} />
+    </View>
   );
 }
 
-function OrderCard({ order }: { order: SellerOrder }) {
+function OrderCard({
+  order,
+  picked,
+  onPick,
+}: {
+  order: SellerOrder;
+  /** Đang chọn nhiều: true/false; không chọn: undefined */
+  picked?: boolean;
+  onPick: () => void;
+}) {
   const first = order.items[0];
   const more = order.items.length - 1;
   // Hạn đang đếm: xác nhận (Chờ xác nhận) hoặc bàn giao cho GHN (Chờ lấy hàng)
@@ -110,6 +150,9 @@ function OrderCard({ order }: { order: SellerOrder }) {
   const action = NEXT_ACTION[order.status];
   return (
     <Card onPress={() => router.push(`/seller/orders/${order.id}`)} style={{ gap: 10 }}>
+      {picked !== undefined ? (
+        <SelectBox checked={picked} label={picked ? 'Đã chọn' : 'Chọn'} onPress={onPick} />
+      ) : null}
       <Row between wrap gap={6}>
         <T variant="caption" style={{ flex: 1 }} numberOfLines={1}>
           <T variant="caption" bold color={colors.text}>
