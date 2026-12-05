@@ -53,7 +53,7 @@ Kết quả cần đạt: một lần checkout → hai đơn con → trả trư�
 | payment | `platform_fee_percent_x100` | 500 | Phí sàn tính trên tiền hàng sau voucher shop (500 = 5,00%) |
 | payment | `max_payment_attempts` | 3 | Số lần thanh toán tối đa của một đơn |
 | payment | `refund_max_tries` | 3 | Số lần tự gửi lại lệnh hoàn trước khi chuyển hoàn tay |
-| approval | `review_total_threshold` | 10.000.000 | Đơn tổng từ mức này cần admin duyệt (đồng) |
+| approval | `review_total_threshold` | 10.000.000 | Đơn tổng từ mức này cần admin duyệt (đồng). Bỏ ngày 06/12/2026, thay bằng luật theo rủi ro (tài liệu 27) |
 | approval | `review_cod_threshold` | 3.000.000 | Đơn COD từ mức này cần admin duyệt (dùng từ P4) |
 | approval | `review_timeout_hours` | 24 | Quá hạn này chưa duyệt thì tự hủy (giờ) |
 

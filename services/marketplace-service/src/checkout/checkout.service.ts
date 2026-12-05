@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AppError, EventBus, SettingsService, type AuthUser } from '@san/nest-common';
-import { ORDER_PLACED } from '@san/shared';
+import { ORDER_PLACED, type BuyerHistory } from '@san/shared';
 import { randomInt, randomUUID } from 'node:crypto';
 import { lineCommissions, pickClick } from '../affiliates/commission';
 import { AppConfig } from '../config';
@@ -591,7 +591,10 @@ export class CheckoutService {
       if (affiliate) await this.notifier.affiliateOrder(tx, affiliate.userId, so.code, commission);
     }
 
+    // Lịch sử mua để approval-service xét rủi ro (tài liệu 27); chỉ đơn COD mới cần, đơn trả trước không bị giữ
+    const buyerHistory = cod ? await this.buyerHistory(tx, buyer.id, order.id, now) : undefined;
     await this.events.publish(tx, ORDER_PLACED, {
+      ...(buyerHistory ? { buyerHistory } : {}),
       orderId: order.id,
       code,
       buyer: { userId: buyer.id, name: buyer.name, email: buyer.email },
@@ -613,6 +616,52 @@ export class CheckoutService {
     });
     await this.claim(tx, d, cod, buyer.id, order.id, codLines, lowStock);
     return { orderId: order.id, code, total: order.total, payBefore };
+  }
+
+  /**
+   * Lịch sử mua của người mua trước đơn này (tài liệu 27): đơn đã nhận hàng, các lần bỏ đơn COD trong 365 ngày (lúc
+   * đơn chuyển sang giao thất bại), đơn COD khác đang mở.
+   */
+  private async buyerHistory(
+    tx: Prisma.TransactionClient,
+    buyerId: string,
+    orderId: string,
+    now: Date,
+  ): Promise<BuyerHistory> {
+    const [deliveredOrders, failed, openCodOrders] = await Promise.all([
+      tx.order.count({
+        where: { buyerId, shopOrders: { some: { status: { in: ['DELIVERED', 'COMPLETED'] } } } },
+      }),
+      tx.orderHistory.findMany({
+        where: {
+          toStatus: 'RETURNING',
+          createdAt: { gte: new Date(now.getTime() - 365 * 86_400_000) },
+          shopOrder: { order: { buyerId, paymentMethod: 'COD' } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: { createdAt: true },
+      }),
+      tx.order.count({
+        where: {
+          buyerId,
+          paymentMethod: 'COD',
+          id: { not: orderId },
+          shopOrders: {
+            some: {
+              status: {
+                in: ['PENDING', 'TO_CONFIRM', 'CONFIRMED', 'CANCEL_REQUESTED', 'SHIPPING'],
+              },
+            },
+          },
+        },
+      }),
+    ]);
+    return {
+      deliveredOrders,
+      failedCodAt: failed.map((h) => h.createdAt.toISOString()),
+      openCodOrders,
+    };
   }
 
   /**

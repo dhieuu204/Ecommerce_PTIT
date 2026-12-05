@@ -109,6 +109,7 @@ Kiểu: `packages/shared/src/events/order.ts` (đơn, kiểm tra đơn) và `pay
 | `shippingProvince` | Tên tỉnh nhận hàng (admin xem khi duyệt) |
 | `shopOrders` | Mỗi đơn con: `shopOrderId`, `code`, `shopId`, `shopName`, `ownerId` (chủ shop, để chặn tự duyệt), `subtotal`, `shopDiscount`, `platformDiscount`, `shippingFee`, `total`, `items` (`name`, `variant`, `price`, `quantity`) |
 | `placedAt` | Lúc đặt |
+| `buyerHistory` | Chỉ đơn COD (thêm 06/12/2026, tài liệu 27): `deliveredOrders` (số đơn đã giao thành công), `failedCodAt` (lúc các đơn COD giao thất bại trong 365 ngày, tối đa 20), `openCodOrders` (số đơn COD khác đang mở). approval-service dùng để xét rủi ro; tin cũ không có thì coi như không có dấu hiệu |
 
 payment-service lưu mỗi đơn con thành một dòng `seller_earnings` (chụp phí sàn đang dùng) để biết số tiền cần thu; approval-service chạy luật kiểm tra đơn. Nhận trùng thì bỏ qua (khóa `shop_order_id` / `order_id`).
 

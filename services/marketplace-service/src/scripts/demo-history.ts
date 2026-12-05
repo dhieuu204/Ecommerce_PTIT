@@ -7,7 +7,7 @@
  * ví seller và báo cáo tài chính (payment-service) không có các đơn này.
  * Chạy lại không tạo trùng: chỉ tạo cho sản phẩm demo (`demoNames`) chưa có đánh giá của người mua demo.
  */
-import { DEMO_REVIEWERS, DEMO_SHOPS, type DemoCity } from '@san/shared';
+import { DEMO_REVIEWERS, DEMO_SHOPS, DEMO_USERS, type DemoCity } from '@san/shared';
 import { randomUUID } from 'node:crypto';
 import type { PrismaService } from '../prisma.service';
 import type { Prisma } from '../../generated/prisma';
@@ -495,4 +495,142 @@ export async function seedDemoReviewImages(prisma: PrismaService): Promise<void>
     updated++;
   }
   if (updated) console.log(`Thêm ảnh cho ${updated} đánh giá demo.`);
+}
+
+/** Số đơn đã hoàn tất của buyer@example.com: đủ để đơn COD lớn của tài khoản này không bị giữ (tài liệu 27) */
+const BUYER_PAST_ORDERS = 3;
+
+/**
+ * Lịch sử mua của buyer@example.com (tài liệu 27): vài đơn COD đã giao thành công cách đây 90–150 ngày, để khi trình
+ * diễn đơn COD lớn của tài khoản này tự qua kiểm tra. Tài khoản khachmoi@example.com cố ý không có lịch sử (đơn COD
+ * lớn bị giữ chờ admin). Không kèm đánh giá (đã quá hạn đánh giá). Đã có đủ đơn hoàn tất thì bỏ qua.
+ */
+export async function seedDemoBuyerHistory(prisma: PrismaService): Promise<void> {
+  const buyer = DEMO_USERS.buyer;
+  const done = await prisma.order.count({
+    where: {
+      buyerId: buyer.id,
+      shopOrders: { some: { status: { in: ['DELIVERED', 'COMPLETED'] } } },
+    },
+  });
+  if (done >= BUYER_PAST_ORDERS) return;
+  const ward = await prisma.ward.findFirst({
+    where: { district: { province: { name: { contains: 'Hà Nội' } } } },
+    include: { district: { include: { province: true } } },
+    orderBy: { code: 'asc' },
+  });
+  if (!ward) throw new Error('Chưa có danh sách tỉnh/huyện/xã để tạo đơn demo.');
+  const rnd = seededRandom('buyer-history');
+  const now = Date.now();
+  const shops = Object.values(DEMO_SHOPS).slice(0, BUYER_PAST_ORDERS - done);
+  for (const [i, shop] of shops.entries()) {
+    const product = await prisma.product.findFirst({
+      where: { shopId: shop.id, status: 'ACTIVE' },
+      include: {
+        variants: { where: { active: true }, orderBy: { sort: 'asc' }, take: 1 },
+        images: { orderBy: { sort: 'asc' }, take: 1 },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    const v = product?.variants[0];
+    if (!product || !v) continue;
+    const created = new Date(now - (90 + i * 25) * DAY);
+    const confirmed = new Date(created.getTime() + 2 * HOUR);
+    const picked = new Date(created.getTime() + DAY);
+    const delivered = new Date(picked.getTime() + 2 * DAY);
+    const completed = new Date(delivered.getTime() + 3 * DAY);
+    const shippingFee = 35_000;
+    const total = v.price + shippingFee;
+    const fee = Math.floor((v.price * FEE_RATE) / 10_000);
+    let code = orderCode(created, rnd);
+    while (await prisma.order.findUnique({ where: { code } })) code = orderCode(created, rnd);
+    const orderId = randomUUID();
+    const shopOrderId = randomUUID();
+    const steps: Array<[Prisma.OrderHistoryCreateManyInput['toStatus'], Date, boolean]> = [
+      ['TO_CONFIRM', created, false],
+      ['CONFIRMED', confirmed, true],
+      ['SHIPPING', picked, false],
+      ['DELIVERED', delivered, false],
+      ['COMPLETED', completed, false],
+    ];
+    await prisma.$transaction(async (tx) => {
+      await tx.order.create({
+        data: {
+          id: orderId,
+          code,
+          buyerId: buyer.id,
+          buyerName: buyer.fullName,
+          buyerEmail: buyer.email,
+          paymentMethod: 'COD',
+          receiverName: buyer.fullName,
+          receiverPhone: buyer.phone,
+          provinceId: ward.district.province.id,
+          districtId: ward.district.id,
+          wardCode: ward.code,
+          address: `12 Tràng Tiền, ${ward.name}, ${ward.district.name}, ${ward.district.province.name}`,
+          subtotal: v.price,
+          shippingFee,
+          total,
+          paymentStatus: 'COD',
+          checkStatus: 'PASSED',
+          createdAt: created,
+          updatedAt: completed,
+        },
+      });
+      await tx.shopOrder.create({
+        data: {
+          id: shopOrderId,
+          code: `${code}-1`,
+          orderId,
+          shopId: shop.id,
+          shopName: shop.name,
+          status: 'COMPLETED',
+          subtotal: v.price,
+          shippingFee,
+          shippingFeeSource: 'FIXED',
+          total,
+          platformFeeRate: FEE_RATE,
+          platformFee: fee,
+          sellerAmount: v.price - fee,
+          codAmount: total,
+          confirmedAt: confirmed,
+          pickedAt: picked,
+          deliveredAt: delivered,
+          completedAt: completed,
+          createdAt: created,
+          updatedAt: completed,
+        },
+      });
+      await tx.orderItem.create({
+        data: {
+          shopOrderId,
+          productId: product.id,
+          variantId: v.id,
+          productName: product.name.slice(0, 120),
+          variantName: [v.option1Value, v.option2Value].filter(Boolean).join(', ').slice(0, 80),
+          image: product.images[0]?.url ?? null,
+          price: v.price,
+          originalPrice: v.originalPrice,
+          quantity: 1,
+          weight: product.weight,
+        },
+      });
+      let from: Prisma.OrderHistoryCreateManyInput['fromStatus'] = null;
+      for (const [to, at, bySeller] of steps) {
+        await tx.orderHistory.create({
+          data: {
+            shopOrderId,
+            fromStatus: from,
+            toStatus: to,
+            actorType: bySeller ? 'SELLER' : 'SYSTEM',
+            actorId: bySeller ? shop.owner.id : null,
+            actorName: bySeller ? shop.owner.fullName : null,
+            createdAt: at,
+          },
+        });
+        from = to;
+      }
+    });
+  }
+  console.log(`${buyer.email}: thêm lịch sử ${shops.length} đơn COD đã giao thành công.`);
 }

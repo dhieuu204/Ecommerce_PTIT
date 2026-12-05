@@ -24,7 +24,12 @@ import { PrismaService } from '../prisma.service';
 import { StorageService } from '../uploads/storage.service';
 import { productImagePrefix, shopCoverPrefix, shopLogoPrefix } from '../uploads/uploads.controller';
 import { seedDemoFlashSales } from './demo-flash-sales';
-import { seedDemoFollows, seedDemoHistory, seedDemoReviewImages } from './demo-history';
+import {
+  seedDemoFollows,
+  seedDemoBuyerHistory,
+  seedDemoHistory,
+  seedDemoReviewImages,
+} from './demo-history';
 import { deriveListings, type DemoProduct } from './demo-listings';
 
 const SEED_DIR = join(__dirname, '..', '..', 'seed');
@@ -280,6 +285,7 @@ async function main() {
     await seedDemoVouchers(prisma);
 
     await seedDemoHistory(prisma, new Set(products.map((p) => p.name)));
+    await seedDemoBuyerHistory(prisma);
     await seedDemoReviewImages(prisma);
     await seedDemoFollows(prisma);
     await seedDemoFlashSales(prisma, config);

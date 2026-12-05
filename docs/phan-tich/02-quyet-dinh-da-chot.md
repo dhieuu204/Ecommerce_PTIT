@@ -34,7 +34,7 @@ Lưu ý: quyết định 6 kéo "phí theo vùng/trọng lượng" (trước đ�
 | # | Chủ đề | Quyết định |
 | --- | --- | --- |
 | 1 | Kiểm tra đơn | Trên đơn tổng, chạy song song với thanh toán. Seller chỉ xác nhận khi đã trả (hoặc COD) và đã qua kiểm tra. |
-| 2 | Luật khởi điểm | Đơn tổng ≥ 10.000.000đ hoặc đơn COD ≥ 3.000.000đ thì cần admin duyệt. Ngưỡng cấu hình có phiên bản ở approval-service. |
+| 2 | Luật kiểm tra | **Đổi ngày 06/12/2026 (tài liệu 27):** đơn trả trước không bị giữ; đơn COD từ 50.000.000đ chỉ chờ admin duyệt khi người mua có dấu hiệu rủi ro (chưa từng nhận hàng, bỏ đơn COD trong 90 ngày, đang có từ 2 đơn COD khác chưa xong). Ngưỡng và số ngày là cấu hình có phiên bản ở approval-service. Luật cũ (đơn tổng ≥ 10 triệu hoặc COD ≥ 3 triệu) bỏ. |
 | 3 | Chờ duyệt quá lâu | Không bao giờ tự duyệt. Quá 24 giờ: tự hủy, nhả tồn, hoàn tiền nếu đã thu, báo buyer. |
 | 4 | Số lần thử thanh toán | Tối đa 3 lần trong 15 phút, mỗi lần một mã VNPay riêng; không tạo lần mới khi lần trước đang "không rõ". |
 | 5 | Phí cổng khi hoàn | Sàn chịu; buyer nhận lại đủ số đã trả. |

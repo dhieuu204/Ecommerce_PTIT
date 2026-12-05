@@ -72,6 +72,21 @@ export interface OrderPlacedPayload {
   shippingProvince: string;
   shopOrders: PlacedShopOrder[];
   placedAt: string;
+  /**
+   * Lịch sử mua của người mua trước đơn này (tài liệu 27), chỉ có với đơn COD: approval-service xét rủi ro.
+   * Không có (đơn trả trước, hoặc tin cũ) thì coi như không có dấu hiệu rủi ro.
+   */
+  buyerHistory?: BuyerHistory;
+}
+
+/** Lịch sử mua để xét rủi ro đơn COD (tài liệu 27). marketplace tính, không gồm đơn đang đặt. */
+export interface BuyerHistory {
+  /** Số đơn tổng có ít nhất một đơn con đã giao thành công (DELIVERED, COMPLETED) */
+  deliveredOrders: number;
+  /** Lúc các đơn COD giao thất bại (bỏ đơn, từ chối nhận) trong 365 ngày, mới nhất trước, tối đa 20 */
+  failedCodAt: string[];
+  /** Số đơn COD khác đang mở (chưa giao xong, chưa hủy) */
+  openCodOrders: number;
 }
 
 /** marketplace-service → payment-service, approval-service: một đơn con bị hủy. */

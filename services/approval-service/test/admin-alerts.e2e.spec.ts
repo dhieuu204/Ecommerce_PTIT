@@ -38,6 +38,7 @@ describeDb('Báo admin có việc chờ (tài liệu 26)', () => {
     payBefore: paymentMethod === 'COD' ? null : new Date(Date.now() + 15 * 60_000).toISOString(),
     shippingProvince: 'Hà Nội',
     placedAt: new Date().toISOString(),
+    buyerHistory: { deliveredOrders: 0, failedCodAt: [], openCodOrders: 0 },
     shopOrders: [
       {
         shopOrderId: randomUUID(),
@@ -55,8 +56,8 @@ describeDb('Báo admin có việc chờ (tài liệu 26)', () => {
     ],
   });
 
-  it('đơn COD lớn bị giữ: phát order_check.held cho marketplace và báo admin FINANCE', async () => {
-    const p = order(35_083_500, 'COD');
+  it('đơn COD lớn có dấu hiệu rủi ro bị giữ: phát order_check.held và báo admin FINANCE kèm việc cần kiểm', async () => {
+    const p = order(65_083_500, 'COD');
     await run((tx) => t.app.get(OrderChecksService).onPlaced(p, tx));
     const check = await t.prisma.orderCheck.findFirstOrThrow();
 
@@ -67,11 +68,11 @@ describeDb('Báo admin có việc chờ (tài liệu 26)', () => {
     expect(alert).toMatchObject({
       ref: check.id,
       permissions: ['FINANCE'],
-      title: `Đơn ${p.code} cần duyệt`,
+      title: `Đơn COD ${p.code} có dấu hiệu rủi ro, cần duyệt`,
       link: `/quan-tri/duyet-don/${check.id}`,
     });
-    expect(alert!.content).toContain('35.083.500đ (COD)');
-    expect(alert!.content).toContain('đơn COD lớn');
+    expect(alert!.content).toContain('65.083.500đ trả khi nhận hàng (COD)');
+    expect(alert!.content).toContain('(1) Người mua chưa từng nhận hàng thành công');
   });
 
   it('đơn nhỏ tự qua: không giữ, không báo admin', async () => {

@@ -25,6 +25,16 @@ export const DEMO_USERS = {
     fullName: 'Nguyễn Văn An',
     phone: '0901000003',
   },
+  /**
+   * Khách mới chưa có lịch sử mua (tài liệu 27): đơn COD từ ngưỡng của tài khoản này bị giữ chờ admin duyệt,
+   * dùng để trình diễn kiểm tra đơn theo rủi ro. buyer@example.com thì có sẵn đơn đã nhận nên tự qua.
+   */
+  newBuyer: {
+    id: '00000000-0000-4000-8000-0000000000c2',
+    email: 'khachmoi@example.com',
+    fullName: 'Phạm Thu Trang',
+    phone: '0901000099',
+  },
   /** Admin có đủ 4 bộ quyền, để trình diễn khu quản trị */
   admin: {
     id: '00000000-0000-4000-8000-0000000000d1',

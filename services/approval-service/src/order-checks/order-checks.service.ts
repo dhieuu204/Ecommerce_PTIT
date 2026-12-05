@@ -23,10 +23,24 @@ import type { OrderCheck, OrderCheckStatus, Prisma } from '../../generated/prism
 
 type Tx = Prisma.TransactionClient;
 
-/** Một luật đã chạm, kèm ngưỡng lúc kiểm */
-export interface RuleHit {
-  rule: 'TOTAL' | 'COD';
-  threshold: number;
+/**
+ * Một luật hoặc dấu hiệu rủi ro đã chạm (tài liệu 27). COD: đơn COD từ ngưỡng; NO_DELIVERED: chưa từng nhận hàng;
+ * COD_FAILED: đã bỏ `count` đơn COD trong `days` ngày; OPEN_COD: đang có `count` đơn COD khác chưa giao xong.
+ * TOTAL: luật cũ (trước 06/12/2026), chỉ còn trong hồ sơ đã lưu.
+ */
+export type RuleHit =
+  | { rule: 'TOTAL' | 'COD'; threshold: number }
+  | { rule: 'NO_DELIVERED' }
+  | { rule: 'COD_FAILED'; count: number; days: number }
+  | { rule: 'OPEN_COD'; count: number; limit: number };
+
+export interface RiskRules {
+  /** Đơn COD từ mức này mới xét rủi ro */
+  cod: number;
+  /** Số ngày xét đơn COD bị bỏ */
+  codFailedDays: number;
+  /** Từ ngần này đơn COD khác đang mở là rủi ro */
+  openCodLimit: number;
 }
 
 export interface OrderCheckView {
@@ -49,17 +63,41 @@ export interface OrderCheckView {
   buyerStats?: { orders: number; total: number; rejected: number };
 }
 
-/** Luật khởi điểm (FLOW-03 quyết định 2): đơn tổng ≥ ngưỡng, hoặc đơn COD ≥ ngưỡng COD */
+/**
+ * Luật giữ đơn theo rủi ro (tài liệu 27, chủ đồ án chốt 06/12/2026). Đơn trả trước không bao giờ bị giữ (tiền đã
+ * về sàn). Đơn COD từ ngưỡng chỉ bị giữ khi chạm ít nhất một dấu hiệu rủi ro; trả về luật COD kèm các dấu hiệu.
+ * Không có lịch sử (tin cũ) thì coi như không có dấu hiệu. Rỗng = tự qua.
+ */
 export function evaluateRules(
-  order: Pick<OrderPlacedPayload, 'total' | 'paymentMethod'>,
-  t: { total: number; cod: number },
+  order: Pick<OrderPlacedPayload, 'total' | 'paymentMethod' | 'buyerHistory'>,
+  r: RiskRules,
+  now = new Date(),
 ): RuleHit[] {
-  const hits: RuleHit[] = [];
-  if (order.total >= t.total) hits.push({ rule: 'TOTAL', threshold: t.total });
-  if (order.paymentMethod === 'COD' && order.total >= t.cod) {
-    hits.push({ rule: 'COD', threshold: t.cod });
+  if (order.paymentMethod !== 'COD' || order.total < r.cod || !order.buyerHistory) return [];
+  const h = order.buyerHistory;
+  const risks: RuleHit[] = [];
+  if (h.deliveredOrders === 0) risks.push({ rule: 'NO_DELIVERED' });
+  const since = now.getTime() - r.codFailedDays * 86_400_000;
+  const failed = h.failedCodAt.filter((at) => new Date(at).getTime() >= since).length;
+  if (failed > 0) risks.push({ rule: 'COD_FAILED', count: failed, days: r.codFailedDays });
+  if (h.openCodOrders >= r.openCodLimit) {
+    risks.push({ rule: 'OPEN_COD', count: h.openCodOrders, limit: r.openCodLimit });
   }
-  return hits;
+  return risks.length ? [{ rule: 'COD', threshold: r.cod }, ...risks] : [];
+}
+
+/** Câu mô tả dấu hiệu và việc admin cần kiểm, cho thư gửi admin (tài liệu 27) */
+export function riskAdvice(hit: RuleHit): string | null {
+  switch (hit.rule) {
+    case 'NO_DELIVERED':
+      return 'Người mua chưa từng nhận hàng thành công trên sàn: gọi xác nhận số điện thoại và địa chỉ nhận hàng.';
+    case 'COD_FAILED':
+      return `Đã bỏ ${hit.count} đơn COD trong ${hit.days} ngày qua: xem lịch sử đơn, cân nhắc đề nghị người mua trả trước.`;
+    case 'OPEN_COD':
+      return `Đang có ${hit.count} đơn COD khác chưa giao xong: kiểm tra có đặt trùng hay đặt hộ người khác không.`;
+    default:
+      return null;
+  }
 }
 
 /**
@@ -81,8 +119,9 @@ export class OrderChecksService {
     if (await tx.orderCheck.findUnique({ where: { orderId: p.orderId } })) return;
     const s = await this.settings.values();
     const hits = evaluateRules(p, {
-      total: s[ApprovalSetting.totalThreshold]!,
       cod: s[ApprovalSetting.codThreshold]!,
+      codFailedDays: s[ApprovalSetting.codFailedDays]!,
+      openCodLimit: s[ApprovalSetting.openCodLimit]!,
     });
     const now = new Date();
     const pending = hits.length > 0;
@@ -122,12 +161,12 @@ export class OrderChecksService {
       checkId: check.id,
       deadline: check.deadline!.toISOString(),
     });
-    const why = hits.map((h) => (h.rule === 'COD' ? 'đơn COD lớn' : 'đơn tổng lớn')).join(', ');
+    const advice = hits.map(riskAdvice).filter((x): x is string => !!x);
     await alertAdmins(this.events, tx, {
       ref: check.id,
       permissions: ['FINANCE'],
-      title: `Đơn ${p.code} cần duyệt`,
-      content: `Đơn ${p.code} của ${p.buyer.name}, ${money(p.total)} (${p.paymentMethod === 'COD' ? 'COD' : 'trả trước'}), bị giữ lại vì ${why}. Duyệt trước ${vnTime(check.deadline!)}, quá hạn đơn sẽ bị hủy.`,
+      title: `Đơn COD ${p.code} có dấu hiệu rủi ro, cần duyệt`,
+      content: `Đơn ${p.code} của ${p.buyer.name}, ${money(p.total)} trả khi nhận hàng (COD). Cần xem xét: ${advice.map((a, i) => `(${i + 1}) ${a}`).join(' ')} Duyệt trước ${vnTime(check.deadline!)}, quá hạn đơn sẽ bị hủy.`,
       link: `/quan-tri/duyet-don/${check.id}`,
     });
   }

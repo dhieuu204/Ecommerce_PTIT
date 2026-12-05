@@ -364,7 +364,13 @@ export interface OrderCheck {
   buyer: { id: string; name: string; email: string };
   amount: number;
   paymentMethod: string;
-  rulesHit: Array<{ rule: 'TOTAL' | 'COD'; threshold: number }>;
+  /** Luật và dấu hiệu rủi ro đã chạm (tài liệu 27); TOTAL chỉ còn ở hồ sơ trước 06/12/2026 */
+  rulesHit: Array<
+    | { rule: 'TOTAL' | 'COD'; threshold: number }
+    | { rule: 'NO_DELIVERED' }
+    | { rule: 'COD_FAILED'; count: number; days: number }
+    | { rule: 'OPEN_COD'; count: number; limit: number }
+  >;
   status: OrderCheckStatus;
   deadline: string | null;
   reason: string | null;

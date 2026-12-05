@@ -221,7 +221,7 @@ Phần này đặc tả bốn use case quan trọng nhất của giai đoạn hi
 | **Tác nhân chính** | Quản trị viên Tài chính/rủi ro |
 | **Tác nhân phụ** | Hệ thống (tự hủy khi quá hạn) |
 | **Mô tả** | Đơn chạm luật kiểm tra rủi ro phải được quản trị viên duyệt trước khi shop được xử lý. Việc kiểm tra chạy song song với thanh toán. |
-| **Điều kiện trước** | Đơn tổng vừa được tạo và chạm ít nhất một luật: tổng tiền từ 10.000.000đ, hoặc đơn COD từ 3.000.000đ. |
+| **Điều kiện trước** | Đơn COD vừa được tạo, tổng từ 50.000.000đ, và người mua có ít nhất một dấu hiệu rủi ro: chưa từng nhận hàng, bỏ đơn COD trong 90 ngày, hoặc đang có từ 2 đơn COD khác chưa xong (đổi ngày 06/12/2026, tài liệu 27). |
 | **Điều kiện sau** | Duyệt: đơn được đánh dấu đã qua kiểm tra; nếu đã thanh toán thì các đơn con chuyển sang "Chờ shop xác nhận". Từ chối hoặc quá hạn: mọi đơn con bị hủy, người mua được hoàn tiền nếu đã trả. |
 | **Luồng chính** | 1. Quản trị viên mở danh sách đơn chờ duyệt (đơn chờ lâu nhất lên đầu, kèm thời gian còn lại).<br>2. Quản trị viên xem chi tiết: luật đã chạm, các shop và sản phẩm trong đơn, tỉnh nhận hàng, lịch sử mua của người mua (số đơn trước đó, tổng tiền, số đơn bị từ chối).<br>3. Quản trị viên chọn "Duyệt".<br>4. Hệ thống ghi quyết định, người duyệt, thời điểm, ghi nhật ký và thông báo cho phần đơn hàng. |
 | **Luồng thay thế** | 3a. Quản trị viên chọn "Từ chối" và bắt buộc nhập lý do; mọi đơn con bị hủy, người mua được hoàn tiền nếu đã thanh toán.<br>3b. Quản trị viên là người mua hoặc chủ một shop trong đơn: hệ thống không cho phép quyết định.<br>3c. Hai quản trị viên quyết định cùng lúc: chỉ quyết định đầu tiên có hiệu lực, người sau được báo "đã được xử lý".<br>4a. Quá 24 giờ chưa có quyết định: hệ thống tự hủy đơn (không bao giờ tự duyệt).<br>4b. Người mua tự hủy đơn trong lúc chờ duyệt: hồ sơ được đóng, quản trị viên không phải xử lý. |
@@ -264,7 +264,7 @@ Sau khi đặt hàng, hai việc chạy song song:
 
 **Kiểm tra đơn:**
 
-1. Hệ thống áp luật kiểm tra trên đơn tổng: đơn từ 10.000.000đ, hoặc đơn COD từ 3.000.000đ, phải được quản trị viên Tài chính duyệt.
+1. Hệ thống áp luật kiểm tra trên đơn tổng: đơn COD từ 50.000.000đ của người mua có dấu hiệu rủi ro phải được quản trị viên Tài chính duyệt; đơn trả trước không bị giữ (tài liệu 27).
 2. Đơn không chạm luật được thông qua ngay.
 3. Hệ thống **không bao giờ tự duyệt**: quá 24 giờ chưa có quyết định thì đơn tự hủy và người mua được hoàn tiền nếu đã trả.
 

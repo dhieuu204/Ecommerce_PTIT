@@ -26,10 +26,9 @@ function useCheckRule(): string {
     queryFn: () => api<Array<{ key: string; value: number }>>(`${API.approval}/admin/settings`),
   }).data;
   const value = (key: string) => settings?.find((s) => s.key === key)?.value;
-  const total = value('review_total_threshold');
   const cod = value('review_cod_threshold');
-  if (total === undefined || cod === undefined) return 'Đơn chạm luật kiểm tra';
-  return `Đơn từ ${formatMoney(total)} (COD từ ${formatMoney(cod)})`;
+  if (cod === undefined) return 'Đơn COD có dấu hiệu rủi ro';
+  return `Đơn COD từ ${formatMoney(cod)} có dấu hiệu rủi ro`;
 }
 const TABS: Array<{ value: OrderCheckStatus; label: string }> = [
   { value: 'PENDING', label: 'Chờ duyệt' },
@@ -52,10 +51,35 @@ const STATUS: Record<
 
 const checksKey = ['admin', 'order-checks'] as const;
 
-const ruleText = (r: OrderCheck['rulesHit'][number]) =>
-  r.rule === 'TOTAL'
-    ? `Đơn từ ${formatMoney(r.threshold)}`
-    : `Đơn COD từ ${formatMoney(r.threshold)}`;
+/** Luật và dấu hiệu rủi ro (tài liệu 27) */
+function ruleText(r: OrderCheck['rulesHit'][number]): string {
+  switch (r.rule) {
+    case 'TOTAL':
+      return `Đơn từ ${formatMoney(r.threshold)}`;
+    case 'COD':
+      return `Đơn COD từ ${formatMoney(r.threshold)}`;
+    case 'NO_DELIVERED':
+      return 'Chưa từng nhận hàng';
+    case 'COD_FAILED':
+      return `Bỏ ${r.count} đơn COD trong ${r.days} ngày`;
+    case 'OPEN_COD':
+      return `${r.count} đơn COD khác đang mở`;
+  }
+}
+
+/** Việc admin cần kiểm cho từng dấu hiệu rủi ro (giống thư gửi admin, tài liệu 27) */
+function adviceText(r: OrderCheck['rulesHit'][number]): string | null {
+  switch (r.rule) {
+    case 'NO_DELIVERED':
+      return 'Gọi xác nhận số điện thoại và địa chỉ nhận hàng.';
+    case 'COD_FAILED':
+      return 'Xem lịch sử đơn của người mua, cân nhắc đề nghị trả trước.';
+    case 'OPEN_COD':
+      return 'Kiểm tra có đặt trùng hay đặt hộ người khác không.';
+    default:
+      return null;
+  }
+}
 
 /** Quản trị › Duyệt đơn lớn (RSK-01, bộ quyền FINANCE) */
 export function OrderChecksPage() {
@@ -216,6 +240,18 @@ export function OrderCheckDetailPage() {
             <div className="font-semibold">
               Đơn chạm luật: {c.rulesHit.map(ruleText).join(', ')}
             </div>
+            {c.rulesHit.some((r) => adviceText(r)) && (
+              <ul className="my-1 list-disc space-y-0.5 pl-5">
+                {c.rulesHit.map((r) => {
+                  const advice = adviceText(r);
+                  return advice ? (
+                    <li key={r.rule}>
+                      {ruleText(r)}: {advice}
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+            )}
             <div>
               Còn <b className="tabular-nums">{left ?? '00:00'}</b> để quyết định, quá hạn đơn tự
               hủy.
