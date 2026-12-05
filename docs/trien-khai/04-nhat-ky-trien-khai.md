@@ -405,3 +405,5 @@ Mẫu một mục:
 - Cloud Shell chưa có repo (trước giờ repo chỉ ở `san-master`): tải `git clone --depth 1 … ~/hkshop`.
 - Lỗi: `level2.sh quota` dùng `--filter` với lệnh `gcloud compute regions describe` (lệnh này không nhận), và kiểu `table` in thành dạng dọc khi Cloud Shell bật chế độ đọc màn hình. Sửa: đọc bằng kiểu `value()` rồi lọc bằng awk, kiểm thêm `E2_CPUS`, `CPUS_ALL_REGIONS`, `SSD_TOTAL_GB`, `INSTANCES`; thử với `gcloud` giả (đủ: ĐẠT, thiếu ổ: báo dòng THIẾU và dừng).
 - Chi phí ước tính (sửa con số đã nói nhầm): 8 máy bật 24/7 khoảng 15,5 USD/ngày (~465 USD/tháng); bật 5 tiếng/ngày khoảng 5 USD/ngày (~150 USD/tháng), trong đó ~2,3 USD/ngày là ổ đĩa, IP, Load Balancer tính cả khi tắt máy.
+- Cụm thật: `prep` đạt (4 máy mới ra Internet, giờ đồng bộ, không swap; 2 ổ `/data` 30 GB), `etcd` đạt (đã sao lưu `state.db` trước khi đổi), `join` đạt: 8 node `Ready`, 3 máy điều khiển mang vai `control-plane,etcd`, etcd khỏe; CoreDNS 2 bản trên san-worker-1 và san-master-2.
+- Lỗi phát hiện trước khi chạy `lb`: đếm worker khỏe bằng `grep -c HEALTHY` thì dòng `UNHEALTHY` cũng được đếm, một worker hỏng vẫn báo ĐẠT. Sửa thành `grep -cx HEALTHY` (khớp nguyên dòng).

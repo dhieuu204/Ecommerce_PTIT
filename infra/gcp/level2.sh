@@ -191,7 +191,7 @@ cmd_lb() {
   }
   say 'Chờ Google thấy 2 worker khỏe (tối đa 3 phút)'
   for _ in $(seq 1 36); do
-    n=$(gcloud compute backend-services get-health san-web-backend --region="$REGION" --format='value(status.healthStatus[].healthState)' | tr ';' '\n' | grep -c HEALTHY || true)
+    n=$(gcloud compute backend-services get-health san-web-backend --region="$REGION" --format='value(status.healthStatus[].healthState)' | tr ';' '\n' | grep -cx HEALTHY || true)
     [ "$n" = 2 ] && { echo 'ĐẠT: 2/2 worker khỏe. Chạy tiếp: bash infra/gcp/level2.sh switch'; return; }
     sleep 5
   done
