@@ -54,6 +54,65 @@ export interface PublicSection {
   shops?: ShopSummary[];
 }
 
+/** Một khối trong trình dựng trang (GET /shops/me/sections); id null = khối của bố cục mặc định */
+export interface AdminSection {
+  id: string | null;
+  type: SectionType;
+  title: string | null;
+  config: SectionConfig;
+  hidden: boolean;
+}
+
+export interface SectionInfo {
+  label: string;
+  text: string;
+  /** Có ô tiêu đề */
+  titled: boolean;
+  /** Mỗi trang chỉ một khối loại này */
+  single: boolean;
+  /** Có cấu hình để sửa */
+  editable: boolean;
+}
+
+/** Các loại khối của trang shop (SHP-08), như SHOP_SECTION_INFO của web */
+export const SHOP_SECTION_INFO: Partial<Record<SectionType, SectionInfo>> = {
+  VOUCHERS: {
+    label: 'Mã giảm giá',
+    text: 'Voucher đang chạy của shop.',
+    titled: false,
+    single: true,
+    editable: false,
+  },
+  CATEGORIES: {
+    label: 'Danh mục của shop',
+    text: 'Các danh mục và nhóm hàng shop đang bán.',
+    titled: false,
+    single: true,
+    editable: false,
+  },
+  PRODUCTS: {
+    label: 'Hàng sản phẩm',
+    text: 'Theo danh mục, hàng ghim, nhóm hàng hoặc tự chọn.',
+    titled: true,
+    single: false,
+    editable: true,
+  },
+  IMAGES: {
+    label: 'Ảnh quảng cáo',
+    text: '1 đến 4 ảnh có link.',
+    titled: true,
+    single: false,
+    editable: true,
+  },
+  TEXT: {
+    label: 'Đoạn chữ',
+    text: 'Chữ định dạng đơn giản: tiêu đề, danh sách, link.',
+    titled: true,
+    single: false,
+    editable: true,
+  },
+};
+
 /** Chỗ hiện banner trên trang chủ */
 export type BannerSlot = 'HERO' | 'SIDE' | 'LAPTOP';
 
