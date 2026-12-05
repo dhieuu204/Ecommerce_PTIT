@@ -36,6 +36,7 @@ const TOOLS: Array<{ icon: IconName; title: string; href: Href }> = [
   { icon: 'bar-chart-outline', title: 'Báo cáo', href: '/seller/reports' },
   { icon: 'storefront-outline', title: 'Hồ sơ shop', href: '/seller/shop-profile' },
   { icon: 'grid-outline', title: 'Trang shop', href: '/seller/shop-page' },
+  { icon: 'flash-outline', title: 'Flash Sale', href: '/seller/flash-sales' },
   { icon: 'settings-outline', title: 'Cài đặt bán hàng', href: '/seller/sales-settings' },
 ];
 

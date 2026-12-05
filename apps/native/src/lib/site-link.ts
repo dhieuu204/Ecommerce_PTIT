@@ -85,6 +85,7 @@ const RULES: Rule[] = [
   [/^\/kenh-nguoi-ban\/san-pham$/, () => '/seller/products'],
   [/^\/kenh-nguoi-ban\/cai-dat-ban-hang$/, () => '/seller/sales-settings'],
   [/^\/kenh-nguoi-ban\/trang-shop$/, () => '/seller/shop-page'],
+  [/^\/kenh-nguoi-ban\/flash-sale$/, () => '/seller/flash-sales'],
   [/^\/kenh-nguoi-ban\/tiep-thi-lien-ket$/, () => '/seller/affiliate'],
   [/^\/kenh-nguoi-ban\/voucher$/, () => '/seller/vouchers'],
   [/^\/kenh-nguoi-ban\/danh-gia$/, () => '/seller/reviews'],

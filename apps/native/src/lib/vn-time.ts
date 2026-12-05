@@ -68,3 +68,28 @@ export function parseDay(text: string): string | null {
   const d = `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`;
   return Number.isNaN(toMs(d)) || new Date(toMs(d)).toISOString().slice(0, 10) !== d ? null : d;
 }
+
+const WEEKDAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+const vnDayNumber = (t: number) => Math.floor((t + VN_OFFSET_MS) / DAY_MS);
+
+/** Khung Flash Sale, như flashDayLabel của web: "Hôm nay", "Ngày mai" hoặc "Thứ bảy, 28/11" */
+export function flashDayLabel(iso: string, now = Date.now()): string {
+  const t = Date.parse(iso);
+  const diff = vnDayNumber(t) - vnDayNumber(now);
+  if (diff === 0) return 'Hôm nay';
+  if (diff === 1) return 'Ngày mai';
+  const d = new Date(t + VN_OFFSET_MS);
+  return `${WEEKDAYS[d.getUTCDay()]}, ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}`;
+}
+
+/** "12:00 – 15:00" theo giờ Việt Nam; không có giờ kết thúc thì "12:00" */
+export function flashRange(s: { startAt: string; endAt?: string }): string {
+  const hm = (iso: string) => {
+    const d = new Date(Date.parse(iso) + VN_OFFSET_MS);
+    return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  };
+  return [s.startAt, s.endAt]
+    .filter((x): x is string => !!x)
+    .map(hm)
+    .join(' – ');
+}
