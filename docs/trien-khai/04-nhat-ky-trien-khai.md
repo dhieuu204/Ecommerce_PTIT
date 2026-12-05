@@ -392,3 +392,8 @@ Mẫu một mục:
 - Thử từ đúng tình trạng cụm thật (bản `52d1f27`, dữ liệu demo): đổi etcd, thêm máy, `migrate`, tắt máy dữ liệu, tắt máy điều khiển đều đạt sau khi sửa 4 lỗi (ổ không gắn chặt máy, mất quyền công khai của bucket ảnh, MinIO đọc chậm 10 giây khi thiếu nút, CoreDNS 1 bản trên `san-master`). Chi tiết: tài liệu 25 mục 8.
 - **Cụm thật hiện tại cũng mắc lỗi CoreDNS 1 bản trên `san-master`**: sửa bằng `level2.sh dns` (làm trong bước `join`).
 - Thứ tự trên cụm thật: `infra/k8s/README.md` mục "Mức 2". `main` phải đổi tag image sang bản có hàng đợi quorum và bản sửa quyền bucket trước khi chạy `data-ha.sh migrate`.
+
+### 05/12/2026: Đổi tag sang `014671d` (mức 2: hàng đợi quorum, quyền bucket ảnh khi khởi động)
+
+- CI cho `014671d` xanh (đủ test 4 service), đủ 5 image. Đổi `newTag` từ `1db28ad` sang `014671d` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
+- Đây là bản `data-ha.sh migrate` cần: service khai báo hàng đợi kiểu quorum (hàng cũ còn trống tự đổi), marketplace đặt quyền đọc công khai cho bucket ảnh khi khởi động. Không có migration database, không có khóa Secret mới (khóa `erlang-cookie` do `data-ha.sh secrets` tự sinh).

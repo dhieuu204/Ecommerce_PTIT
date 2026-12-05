@@ -5,5 +5,5 @@ namespace: san
 resources:
   - loadtest-prepare.yaml
 images:
-  - { name: ghcr.io/dhieuu204/hkshop-user-service, newTag: 1db28ad }
-  - { name: ghcr.io/dhieuu204/hkshop-marketplace-service, newTag: 1db28ad }
+  - { name: ghcr.io/dhieuu204/hkshop-user-service, newTag: 014671d }
+  - { name: ghcr.io/dhieuu204/hkshop-marketplace-service, newTag: 014671d }

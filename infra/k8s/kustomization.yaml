@@ -25,11 +25,11 @@ resources:
   - security/network-policies.yaml
   - security/rate-limit.yaml
 images:
-  - { name: ghcr.io/dhieuu204/hkshop-user-service, newTag: 1db28ad }
-  - { name: ghcr.io/dhieuu204/hkshop-marketplace-service, newTag: 1db28ad }
-  - { name: ghcr.io/dhieuu204/hkshop-payment-service, newTag: 1db28ad }
-  - { name: ghcr.io/dhieuu204/hkshop-approval-service, newTag: 1db28ad }
-  - { name: ghcr.io/dhieuu204/hkshop-web, newTag: 1db28ad }
+  - { name: ghcr.io/dhieuu204/hkshop-user-service, newTag: 014671d }
+  - { name: ghcr.io/dhieuu204/hkshop-marketplace-service, newTag: 014671d }
+  - { name: ghcr.io/dhieuu204/hkshop-payment-service, newTag: 014671d }
+  - { name: ghcr.io/dhieuu204/hkshop-approval-service, newTag: 014671d }
+  - { name: ghcr.io/dhieuu204/hkshop-web, newTag: 014671d }
 # Argo CD không bao giờ tự xóa namespace, database, ổ dữ liệu, kể cả khi lỡ bỏ chúng khỏi file này
 # (Prune=false) hay khi xóa Application (Delete=false). Muốn xóa thật thì làm tay bằng kubectl.
 patches:
