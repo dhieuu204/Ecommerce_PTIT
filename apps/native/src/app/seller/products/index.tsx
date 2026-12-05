@@ -30,6 +30,7 @@ import { ProductThumb } from '@/features/seller/ui';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useMyShop } from '@/hooks/use-my-shop';
 import { API, api } from '@/lib/api';
+import { shareExcel } from '@/lib/download';
 import type { ProductStatus, SellerProductRow } from '@/lib/catalog-types';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { usePagedList } from '@/lib/paging';
@@ -64,6 +65,7 @@ export default function SellerProductsScreen() {
   const [stockFor, setStockFor] = useState<string | null>(null);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const categories = useCategoryTree();
   const shop = useMyShop();
@@ -112,6 +114,22 @@ export default function SellerProductsScreen() {
     setPicking(false);
     setSelected([]);
   };
+  /** Xuất Excel mọi sản phẩm của shop (như web), mở bảng chia sẻ để lưu hoặc gửi */
+  async function exportExcel() {
+    setExporting(true);
+    try {
+      await shareExcel(
+        `${API.market}/shops/me/products/export`,
+        undefined,
+        'san-pham.xlsx',
+        'Xuất Excel sản phẩm',
+      );
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      setExporting(false);
+    }
+  }
   const filtered = !!(q || categoryId || status !== 'ALL');
   const shopActive = shop.data?.status === 'ACTIVE';
 
@@ -127,11 +145,20 @@ export default function SellerProductsScreen() {
         options={{
           title: 'Sản phẩm của shop',
           headerRight: () => (
-            <IconButton
-              name="add"
-              color={colors.onPrimary}
-              onPress={() => router.push('/seller/products/new')}
-            />
+            <Row gap={2}>
+              <IconButton
+                name="document-text-outline"
+                color={colors.onPrimary}
+                accessibilityLabel="Xuất Excel"
+                onPress={exporting ? undefined : () => void exportExcel()}
+              />
+              <IconButton
+                name="add"
+                color={colors.onPrimary}
+                accessibilityLabel="Thêm sản phẩm"
+                onPress={() => router.push('/seller/products/new')}
+              />
+            </Row>
           ),
         }}
       />

@@ -29,6 +29,8 @@ export interface SectionConfig {
   /** Dải gian hàng: các shop admin chọn (trống = shop bán chạy) */
   shopIds?: string[];
   limit?: number;
+  /** Sản phẩm tiêu điểm admin chọn (null = tự lấy hàng bán chạy có nhiều màu) */
+  productId?: string | null;
   productIds?: string[];
   categoryId?: string | null;
   sort?: ProductSort;

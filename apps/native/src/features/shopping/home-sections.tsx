@@ -1,7 +1,7 @@
 /**
  * Trang chủ theo các khối admin xếp (ADM-04, GET /home-sections) và banner admin đặt (ADM-03, GET /banners), giống
  * apps/web/src/pages/home.tsx và components/home/home-blocks.tsx. Chưa tùy chỉnh thì máy chủ trả bố cục mặc định.
- * Khối app chưa có (shop nổi bật, sản phẩm tiêu điểm) thì bỏ qua, không hiện nút chết.
+ * Loại khối app chưa biết thì bỏ qua, không hiện nút chết.
  */
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -15,6 +15,7 @@ import { openSiteLink } from '@/lib/site-link';
 import { cardStyle, radius, space } from '@/theme';
 import { useCategories, useProductRow, type ProductSearchParams } from './catalog';
 import { FlashSaleSection } from './flash';
+import { FeaturedShops, ProductSpotlight } from './home-featured';
 import { HERO_BANNERS } from './home-art';
 import {
   CategoryShowcase,
@@ -216,6 +217,10 @@ export function HomeBlock({ section: s }: { section: PublicSection }) {
       );
     case 'VOUCHERS':
       return <HomeVoucherStrip title={s.title} />;
+    case 'FEATURED_SHOPS':
+      return <FeaturedShops title={s.title} />;
+    case 'SPOTLIGHT':
+      return <ProductSpotlight productId={s.config.productId ?? null} />;
     case 'IMAGES':
       return <ImagesBlock section={s} />;
     case 'TEXT':
@@ -228,8 +233,7 @@ export function HomeBlock({ section: s }: { section: PublicSection }) {
         </View>
       ) : null;
     default:
-      // FEATURED_SHOPS, SPOTLIGHT: app chưa có (README "Việc còn lại" mục 2);
-      // loại khối mới mà bản app này chưa biết cũng bỏ qua
+      // Loại khối mới mà bản app này chưa biết thì bỏ qua
       return null;
   }
 }
