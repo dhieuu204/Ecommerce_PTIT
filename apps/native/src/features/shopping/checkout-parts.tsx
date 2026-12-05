@@ -8,7 +8,6 @@ import { Pressable, View } from 'react-native';
 import { Badge, Field, Ionicons, QtyStepper, T, type IconName } from '@/components/ui';
 import { LinkRow, ShopHeader, Thumb, VariantChip } from '@/features/shopping/checkout-ui';
 import { ChangeVariantSheet } from '@/features/shopping/variant-picker';
-import type { FreeShipView } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
 import { SHIPPING_SOURCE } from '@/lib/order-labels';
 import type {
@@ -19,6 +18,7 @@ import type {
 } from '@/lib/order-types';
 import { cardStyle, colors, radius, space } from '@/theme';
 import { FlashLineTag } from './flash';
+import { freeShipText } from './shop-policy';
 
 /** Chờ khách bấm xong +/− rồi mới lưu, tránh tính lại phí GHN sau mỗi lần bấm */
 export const QUANTITY_SAVE_DELAY = 400;
@@ -35,12 +35,6 @@ export interface LineEdit {
   trackSaving: (delta: 1 | -1) => void;
   saveQuantity: (line: CheckoutLine, quantity: number) => Promise<void>;
   changeVariant: (line: CheckoutLine, variantId: string) => void;
-}
-
-/** "Miễn phí vận chuyển đơn từ 300.000đ, tối đa 30.000đ" (SHP-10) */
-function freeShipText(f: FreeShipView): string {
-  const from = f.minOrder > 0 ? ` đơn từ ${formatMoney(f.minOrder)}` : '';
-  return `Miễn phí vận chuyển${from}${f.max === null ? '' : `, tối đa ${formatMoney(f.max)}`}`;
 }
 
 /** Thẻ địa chỉ nhận hàng, bấm để đổi */

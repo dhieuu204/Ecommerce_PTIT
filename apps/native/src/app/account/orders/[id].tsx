@@ -1,3 +1,4 @@
+import { REORDERABLE, ReorderButton } from '@/features/account/reorder';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
@@ -624,6 +625,7 @@ function ShopOrderCard({
           />
         ) : null}
         {so.canConfirmReceived ? <Button title="Đã nhận hàng" small onPress={onReceived} /> : null}
+        {REORDERABLE.includes(so.status) ? <ReorderButton shopOrderId={so.id} /> : null}
       </Row>
 
       {showHistory && so.history ? <OrderTimeline history={so.history} paid={paid} /> : null}

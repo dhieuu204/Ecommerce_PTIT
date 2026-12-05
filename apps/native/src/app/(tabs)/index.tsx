@@ -26,6 +26,8 @@ import {
   useProductList,
   useRecentlyViewedIds,
 } from '@/features/shopping/catalog';
+import { PLATFORM_VOUCHERS_KEY } from '@/features/shopping/vouchers';
+import { SHOPS_KEY } from '@/features/shopping/shop-card';
 import { FLASH_KEY } from '@/features/shopping/flash';
 import {
   BANNERS_KEY,
@@ -200,8 +202,15 @@ export default function HomeScreen() {
           }
           refreshing={sections.isRefetching || more.isRefetching}
           onRefresh={() => {
-            // Kéo xuống để tải lại: bố cục, banner, danh mục, Flash Sale và các hàng sản phẩm
-            for (const queryKey of [HOME_SECTIONS_KEY, BANNERS_KEY, CATEGORIES_KEY, FLASH_KEY]) {
+            // Kéo xuống để tải lại: bố cục, banner, danh mục, Flash Sale, mã giảm giá, gian hàng, hàng sản phẩm
+            for (const queryKey of [
+              HOME_SECTIONS_KEY,
+              BANNERS_KEY,
+              CATEGORIES_KEY,
+              FLASH_KEY,
+              PLATFORM_VOUCHERS_KEY,
+              SHOPS_KEY,
+            ]) {
               void qc.invalidateQueries({ queryKey });
             }
             void qc.invalidateQueries({ queryKey: ['shopping', 'product-row'] });

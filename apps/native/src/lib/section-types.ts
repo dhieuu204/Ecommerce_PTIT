@@ -1,8 +1,8 @@
 /**
- * Khối trang chủ do admin xếp (ADM-04) và banner (ADM-03), phần công khai của apps/web/src/lib/section-types.ts
+ * Khối trang chủ do admin xếp (ADM-04), khối trang shop do shop xếp (SHP-08) và banner (ADM-03), phần công khai của apps/web/src/lib/section-types.ts
  * và hooks/use-banners.ts.
  */
-import type { ProductCardData, ProductSort } from './catalog-types';
+import type { ProductCardData, ProductSort, ShopSummary } from './catalog-types';
 
 export type SectionType =
   | 'HERO'
@@ -26,11 +26,16 @@ export interface SectionImage {
 
 /** Cấu hình của một khối; mỗi loại dùng một phần các trường */
 export interface SectionConfig {
+  /** Dải gian hàng: các shop admin chọn (trống = shop bán chạy) */
+  shopIds?: string[];
   limit?: number;
   productIds?: string[];
   categoryId?: string | null;
   sort?: ProductSort;
   rows?: 1 | 2;
+  /** Trang shop: nhóm hàng của shop, hoặc hàng ghim (SHP-08) */
+  groupId?: string | null;
+  pinned?: boolean;
   imageUrl?: string | null;
   heading?: string | null;
   text?: string | null;
@@ -46,6 +51,7 @@ export interface PublicSection {
   title: string | null;
   config: SectionConfig;
   products?: ProductCardData[];
+  shops?: ShopSummary[];
 }
 
 /** Chỗ hiện banner trên trang chủ */

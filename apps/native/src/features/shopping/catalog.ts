@@ -3,12 +3,19 @@
  * nhãn sắp xếp, khoảng giá, sản phẩm vừa xem. Giống apps/web/src/hooks/use-catalog.ts và
  * components/catalog/browse-query.ts.
  */
-import { useQuery } from '@tanstack/react-query';
+import type { Page } from '@san/shared';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 import { API, api } from '@/lib/api';
-import type { CategoryNode, ProductCardData, ProductSort } from '@/lib/catalog-types';
+import type {
+  CategoryFilters,
+  CategoryNode,
+  ProductCardData,
+  ProductSort,
+  SearchMeta,
+} from '@/lib/catalog-types';
 import { usePagedList } from '@/lib/paging';
 
 /** Mở trang chi tiết sản phẩm */
@@ -57,12 +64,25 @@ export interface ProductSearchParams {
   maxPrice?: number;
   /** Sao trung bình từ số này trở lên (1–5) */
   minRating?: number;
+  /** Nhóm hàng của shop, chỉ hàng shop ghim (SHP-08) */
+  groupId?: string;
+  pinned?: 'true';
+  /** Hãng (CAT-05): nhiều mã cách nhau bởi dấu phẩy, ví dụ "samsung,xiaomi" */
+  brand?: string;
+  /** Thông số (CAT-06): JSON {"ram":["8 GB"]} */
+  specs?: string;
+  /** Nơi bán, hàng mới/cũ, còn hàng, shop chính hãng, tìm đúng chữ đã gõ: chỉ có tác dụng khi có q (SRC-02) */
+  location?: string;
+  condition?: 'new' | 'used';
+  inStock?: 'true';
+  official?: 'true';
+  exact?: 'true';
   sort?: ProductSort;
 }
 
-/** Danh sách sản phẩm đang bán, tải thêm khi cuộn (GET /products) */
+/** Danh sách sản phẩm đang bán, tải thêm khi cuộn (GET /products); có từ khóa thì `firstPage.search` là SRC-02 */
 export function useProductList(params: ProductSearchParams, enabled = true) {
-  return usePagedList<ProductCardData>(
+  return usePagedList<ProductCardData, Page<ProductCardData> & { search?: SearchMeta }>(
     ['shopping', 'products'],
     `${API.market}/products`,
     { ...params },
@@ -78,6 +98,21 @@ export function useProductRow(params: ProductSearchParams, pageSize = 10) {
       api<{ items: ProductCardData[]; total: number }>(`${API.market}/products`, {
         query: { ...params, pageSize },
       }),
+  });
+}
+
+/** Hãng và thông số lọc được của danh mục, đếm theo bộ lọc đang chọn (GET /products/filters) */
+export function useCategoryFilters(
+  params: Pick<
+    ProductSearchParams,
+    'categoryId' | 'brand' | 'specs' | 'minPrice' | 'maxPrice' | 'minRating'
+  >,
+) {
+  return useQuery({
+    queryKey: ['shopping', 'product-filters', params],
+    queryFn: () => api<CategoryFilters>(`${API.market}/products/filters`, { query: params }),
+    placeholderData: keepPreviousData,
+    enabled: !!params.categoryId,
   });
 }
 
@@ -97,13 +132,6 @@ export const BROWSE_SORTS: ProductSort[] = [
   'rating',
   'price_asc',
   'price_desc',
-];
-
-export const PRICE_PRESETS: Array<{ label: string; min?: number; max?: number }> = [
-  { label: 'Dưới 1 triệu', max: 1_000_000 },
-  { label: '1–5 triệu', min: 1_000_000, max: 5_000_000 },
-  { label: '5–15 triệu', min: 5_000_000, max: 15_000_000 },
-  { label: 'Trên 15 triệu', min: 15_000_000 },
 ];
 
 /** Phần trăm giảm so với giá gốc (0 nếu không giảm) */

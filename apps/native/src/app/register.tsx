@@ -1,3 +1,4 @@
+import { openSiteLink } from '@/lib/site-link';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -107,7 +108,23 @@ export default function RegisterScreen() {
             color={agree ? colors.primary : colors.muted}
           />
           <T style={{ flex: 1 }}>
-            Tôi đồng ý với Điều khoản sử dụng và Chính sách bảo mật của sàn.
+            Tôi đồng ý với{' '}
+            <T
+              bold
+              color={colors.primary}
+              onPress={() => openSiteLink('/trang/dieu-khoan-su-dung')}
+            >
+              Điều khoản sử dụng
+            </T>{' '}
+            và{' '}
+            <T
+              bold
+              color={colors.primary}
+              onPress={() => openSiteLink('/trang/chinh-sach-bao-mat')}
+            >
+              Chính sách bảo mật
+            </T>{' '}
+            của sàn.
           </T>
         </Pressable>
         {errors.agree ? (

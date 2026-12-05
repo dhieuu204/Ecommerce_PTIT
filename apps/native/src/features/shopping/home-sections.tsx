@@ -1,7 +1,7 @@
 /**
  * Trang chủ theo các khối admin xếp (ADM-04, GET /home-sections) và banner admin đặt (ADM-03, GET /banners), giống
  * apps/web/src/pages/home.tsx và components/home/home-blocks.tsx. Chưa tùy chỉnh thì máy chủ trả bố cục mặc định.
- * Khối app chưa có màn hình tương ứng (mã giảm giá, gian hàng, sản phẩm tiêu điểm) thì bỏ qua, không hiện nút chết.
+ * Khối app chưa có (shop nổi bật, sản phẩm tiêu điểm) thì bỏ qua, không hiện nút chết.
  */
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -24,6 +24,8 @@ import {
   type HeroSlide,
 } from './home-blocks';
 import { ProductStrip } from './product-card';
+import { ShopStrip } from './shop-card';
+import { HomeVoucherStrip } from './vouchers';
 
 export const HOME_SECTIONS_KEY = ['shopping', 'home-sections'] as const;
 export const BANNERS_KEY = ['shopping', 'banners'] as const;
@@ -163,7 +165,7 @@ function PromoProductsBlock({
 }
 
 /** Ảnh quảng cáo có link (1 đến 4 ảnh), xếp dọc trên điện thoại */
-function ImagesBlock({ section: s }: { section: PublicSection }) {
+export function ImagesBlock({ section: s }: { section: PublicSection }) {
   const { width } = useWindowDimensions();
   const images = s.config.images ?? [];
   if (images.length === 0) return null;
@@ -204,6 +206,16 @@ export function HomeBlock({ section: s }: { section: PublicSection }) {
       return <ProductsBlock section={s} tree={categories.data} />;
     case 'PROMO_PRODUCTS':
       return <PromoProductsBlock section={s} tree={categories.data} />;
+    case 'SHOPS':
+      return (
+        <ShopStrip
+          title={s.title ?? 'Gian hàng'}
+          limit={s.config.limit ?? 10}
+          shops={s.config.shopIds?.length ? (s.shops ?? []) : undefined}
+        />
+      );
+    case 'VOUCHERS':
+      return <HomeVoucherStrip title={s.title} />;
     case 'IMAGES':
       return <ImagesBlock section={s} />;
     case 'TEXT':
@@ -216,7 +228,7 @@ export function HomeBlock({ section: s }: { section: PublicSection }) {
         </View>
       ) : null;
     default:
-      // VOUCHERS, SHOPS, FEATURED_SHOPS, SPOTLIGHT: app chưa có màn hình (README "Việc còn lại" mục 2);
+      // FEATURED_SHOPS, SPOTLIGHT: app chưa có (README "Việc còn lại" mục 2);
       // loại khối mới mà bản app này chưa biết cũng bỏ qua
       return null;
   }

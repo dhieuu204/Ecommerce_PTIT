@@ -1,3 +1,4 @@
+import { REORDERABLE, ReorderButton } from '@/features/account/reorder';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
@@ -152,6 +153,11 @@ function OrderCard({ order }: { order: Order }) {
               <T variant="caption">và {so.items.length - 2} sản phẩm khác</T>
             ) : null}
           </Pressable>
+          {REORDERABLE.includes(so.status) ? (
+            <View style={{ alignItems: 'flex-end', paddingHorizontal: 12, paddingBottom: 12 }}>
+              <ReorderButton shopOrderId={so.id} />
+            </View>
+          ) : null}
         </View>
       ))}
       <Divider />

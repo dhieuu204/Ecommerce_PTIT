@@ -36,6 +36,23 @@ export function withoutSpecs(description: string): string {
     .trim();
 }
 
+// ----- Bộ lọc thông số (gửi API dạng ?specs={"ram":["8 GB"]}) -----
+
+export type SpecSelection = Record<string, string[]>;
+
+/** undefined khi không chọn gì, để bỏ khỏi tham số */
+export function writeSpecSelection(selection: SpecSelection): string | undefined {
+  const entries = Object.entries(selection).filter(([, v]) => v.length > 0);
+  return entries.length ? JSON.stringify(Object.fromEntries(entries)) : undefined;
+}
+
+export function toggleSpec(selection: SpecSelection, key: string, value: string): SpecSelection {
+  const now = selection[key] ?? [];
+  const next = now.includes(value) ? now.filter((v) => v !== value) : [...now, value];
+  const rest = Object.fromEntries(Object.entries(selection).filter(([k]) => k !== key));
+  return next.length ? { ...rest, [key]: next } : rest;
+}
+
 // ----- Các dòng thông số đang nhập ở form sản phẩm -----
 
 /** Một dòng đang nhập; có `key` là ô của mẫu danh mục */

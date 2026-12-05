@@ -7,14 +7,10 @@ import { Linking, View } from 'react-native';
 import { T } from '@/components/ui';
 import { useApprovalConfig, useMarketConfig, usePaymentConfig } from '@/hooks/use-public-config';
 import { BRAND } from '@/lib/brand';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, ratePercent } from '@/lib/format';
 import { fillVariables, parseRichText, type Inline, type RichTextValues } from '@/lib/rich-text';
 import { openSiteLink } from '@/lib/site-link';
 import { colors, space } from '@/theme';
-
-/** Phần vạn → "5%" */
-const ratePercent = (x100: number) =>
-  `${(x100 / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
 
 /** Giá trị các biến {{…}} lấy từ cấu hình đang dùng (như usePolicyValues của web) */
 function usePolicyValues(): RichTextValues {

@@ -6,7 +6,7 @@ import { useQueries } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import { ErrorState, Img, Ionicons, Loading, SectionTitle, T } from '@/components/ui';
+import { Chip, ErrorState, Img, Ionicons, Loading, SectionTitle, T } from '@/components/ui';
 import { useCategories, useProductRow } from '@/features/shopping/catalog';
 import { CategoryArt, categoryShortName, openCategory } from '@/features/shopping/home-blocks';
 import { ProductCard } from '@/features/shopping/product-card';
@@ -47,6 +47,21 @@ export default function CategoriesScreen() {
         <Ionicons name="search" size={18} color={colors.faint} />
         <T muted>Tìm trong {tree.length} danh mục…</T>
       </Pressable>
+      {/* Lối vào trang Gian hàng (GET /shops) */}
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: 6,
+          paddingHorizontal: space.md,
+          paddingBottom: space.sm,
+        }}
+      >
+        <Chip
+          label="Gian hàng chính hãng"
+          onPress={() => router.push({ pathname: '/shops', params: { official: 'true' } })}
+        />
+        <Chip label="Tất cả gian hàng" onPress={() => router.push('/shops')} />
+      </View>
 
       <View style={{ flex: 1, flexDirection: 'row' }}>
         {/* Cột trái: danh mục cấp 1 */}

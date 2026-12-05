@@ -199,6 +199,7 @@ function AccountMenu() {
               title: 'Trả hàng / hoàn tiền',
               onPress: go('/account/returns'),
             },
+            { icon: 'ticket-outline', title: 'Kho voucher', onPress: go('/account/vouchers') },
             { icon: 'heart-outline', title: 'Sản phẩm yêu thích', onPress: go('/account/liked') },
             {
               icon: 'storefront-outline',

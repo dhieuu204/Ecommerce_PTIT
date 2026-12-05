@@ -40,6 +40,8 @@ const RULES: Rule[] = [
     (m, q) => withQuery(`/category/${encodeURIComponent(m[1]!)}`, q, ['sort']),
   ],
   [/^\/tim-kiem$/, (_, q) => withQuery('/search', q, ['q', 'category', 'sort'])],
+  [/^\/gian-hang$/, (_, q) => withQuery('/shops', q, ['q', 'official'])],
+  [/^\/trang\/([a-z0-9-]+)$/, (m) => `/page/${m[1]}`],
   [
     /^\/tai-khoan\/don-mua\/([^/]+)\/tra-hang\/([^/]+)$/,
     (m) => `/account/orders/${m[1]}/return/${m[2]}`,
@@ -50,6 +52,7 @@ const RULES: Rule[] = [
   [/^\/tai-khoan\/tra-hang$/, () => '/account/returns'],
   [/^\/tai-khoan\/danh-gia$/, () => '/account/reviews'],
   [/^\/tai-khoan\/yeu-thich$/, () => '/account/liked'],
+  [/^\/tai-khoan\/kho-voucher$/, () => '/account/vouchers'],
   [/^\/tai-khoan\/shop-theo-doi$/, () => '/account/followed-shops'],
   [/^\/tai-khoan\/thong-bao$/, () => '/notifications'],
   [/^\/tai-khoan\/shop\/dang-ky$/, () => '/account/shop-apply'],

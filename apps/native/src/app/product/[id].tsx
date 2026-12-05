@@ -33,10 +33,10 @@ import {
   LikeButton,
   ReportButton,
   ReviewsSection,
-  ShopVouchers,
   Stars,
   useRequireLogin,
 } from '@/features/shopping/engagement';
+import { ShopVouchers } from '@/features/shopping/vouchers';
 import {
   Block,
   Description,
@@ -47,7 +47,9 @@ import {
   Specs,
 } from '@/features/shopping/product-parts';
 import { effectivePrice, FlashBadge, FlashStrip } from '@/features/shopping/flash';
+import { OtherSellers } from '@/features/shopping/other-sellers';
 import { ProductStrip } from '@/features/shopping/product-card';
+import { FreeShipLine, OfficialBadge, VacationNotice } from '@/features/shopping/shop-policy';
 import { VariantOptions } from '@/features/shopping/variant-picker';
 import { API, api, ApiError } from '@/lib/api';
 import type { ProductDetail, ProductRecommendations } from '@/lib/catalog-types';
@@ -93,7 +95,9 @@ function ProductView({ product }: { product: ProductDetail }) {
   const [qty, setQty] = useState(1);
   const variant = findVariant(variants, sel) ?? variants[0]!;
   const available = variant.available;
-  const canBuy = available > 0;
+  // Shop tạm nghỉ (SHP-09): vẫn xem và nhắn tin được, không mua được (máy chủ cũng chặn)
+  const { vacation } = product.shop;
+  const canBuy = available > 0 && !vacation;
   // Giá đang bán: giá Flash khi khung đang chạy và phân loại còn suất (máy chủ tính đúng giá này ở giỏ)
   const price = effectivePrice(variant, product.flashSale);
   const percent = discountPercent(price.price, price.originalPrice);
@@ -182,14 +186,7 @@ function ProductView({ product }: { product: ProductDetail }) {
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {/* Chỉ shop được sàn gắn nhãn "Chính hãng" (SHP-05), như web */}
-            {product.shop.official ? (
-              <>
-                <Ionicons name="shield-checkmark" size={13} color={colors.success} />
-                <T variant="caption" color={colors.success} bold>
-                  Chính hãng ·
-                </T>
-              </>
-            ) : null}
+            {product.shop.official ? <OfficialBadge /> : null}
             <T variant="caption" numberOfLines={1} style={{ flex: 1 }}>
               {product.category.parent ? `${product.category.parent.name} › ` : ''}
               {product.category.name}
@@ -264,6 +261,8 @@ function ProductView({ product }: { product: ProductDetail }) {
           {product.flashSale ? (
             <FlashStrip flash={product.flashSale} variantId={variant.id} onTimeUp={reloadProduct} />
           ) : null}
+          <FreeShipLine freeShip={product.shop.freeShip} />
+          <VacationNotice vacation={vacation} />
         </View>
 
         {/* Chọn phiên bản và số lượng ngay trên trang */}
@@ -273,7 +272,9 @@ function ProductView({ product }: { product: ProductDetail }) {
             <View style={{ gap: 2 }}>
               {hasOptions ? <T variant="label">Số lượng</T> : null}
               <T variant="caption" color={canBuy ? colors.muted : colors.danger}>
-                {canBuy ? `Còn ${formatNumber(available)} sản phẩm` : 'Phân loại này tạm hết hàng'}
+                {available > 0
+                  ? `Còn ${formatNumber(available)} sản phẩm`
+                  : 'Phân loại này tạm hết hàng'}
               </T>
             </View>
             <QtyStepper
@@ -313,6 +314,7 @@ function ProductView({ product }: { product: ProductDetail }) {
         </View>
 
         <ShopCard product={product} />
+        <OtherSellers productId={product.id} />
         <Specs product={product} variantText={variantText} />
         <Description text={withoutSpecs(product.description)} />
 
@@ -438,7 +440,7 @@ function ProductView({ product }: { product: ProductDetail }) {
           onPress={addToCart}
         />
         <Button
-          title={canBuy ? 'Mua ngay' : 'Hết hàng'}
+          title={canBuy ? 'Mua ngay' : vacation ? 'Shop tạm nghỉ' : 'Hết hàng'}
           flex
           disabled={!canBuy}
           loading={buy.isPending}

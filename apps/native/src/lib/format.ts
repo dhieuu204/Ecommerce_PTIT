@@ -32,6 +32,10 @@ export const formatNumber = (n: number) =>
 /** Tiền VND: 12.990.000đ */
 export const formatMoney = (vnd: number) => `${formatNumber(vnd)}đ`;
 
+/** Tỉ lệ lưu theo phần vạn: 500 → "5%", 1250 → "12,5%" */
+export const ratePercent = (x100: number) =>
+  `${(x100 / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
+
 /** Chữ cái đầu của họ tên để làm ảnh đại diện: "Nguyễn Văn An" → "NA" */
 export function initials(fullName: string): string {
   const parts = fullName.trim().split(/\s+/);

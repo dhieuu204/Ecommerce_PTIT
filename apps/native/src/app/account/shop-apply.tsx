@@ -1,3 +1,5 @@
+import { openSiteLink } from '@/lib/site-link';
+import { usePaymentConfig } from '@/hooks/use-public-config';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
@@ -25,7 +27,7 @@ import { MY_SHOP_KEY, useMyShop } from '@/hooks/use-my-shop';
 import { API, api, ApiError, fileField } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import { BANKS } from '@/lib/banks';
-import { formatDate } from '@/lib/format';
+import { formatDate, ratePercent } from '@/lib/format';
 import { LIMITS } from '@/lib/limits';
 import type { MyShop, ShopView } from '@/lib/types';
 import { colors, radius, whiteAlpha } from '@/theme';
@@ -92,6 +94,8 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
   const resubmit = status === 'REJECTED' || status === 'PENDING';
   const [v, setV] = useState<ApplyForm>(() => fromShop(resubmit ? (myShop?.shop ?? null) : null));
   const [agree, setAgree] = useState(false);
+  /** Phí sàn đang áp dụng (cấu hình payment-service), không ghi cứng */
+  const fee = usePaymentConfig()?.settings.platform_fee_percent_x100;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const set = <K extends keyof ApplyForm>(k: K, val: ApplyForm[K]) =>
@@ -336,7 +340,11 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
           color={agree ? colors.primary : errors.agree ? colors.danger : colors.muted}
         />
         <T style={{ flex: 1 }}>
-          Tôi đồng ý quy định người bán của HK Shop, gồm phí sàn 5% trên mỗi đơn giao thành công.
+          Tôi đồng ý{' '}
+          <T bold color={colors.primary} onPress={() => openSiteLink('/trang/quy-dinh-nguoi-ban')}>
+            Quy định người bán
+          </T>{' '}
+          và phí sàn{fee === undefined ? '' : ` ${ratePercent(fee)}`} trên mỗi đơn giao thành công.
         </T>
       </Pressable>
       {errors.agree && !agree ? (

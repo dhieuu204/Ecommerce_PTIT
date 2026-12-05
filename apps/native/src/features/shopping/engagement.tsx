@@ -3,7 +3,6 @@
  * voucher của shop. Giống apps/web/src/components/reviews/*, moderation/report-button.tsx, catalog/voucher-ticket.tsx.
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -25,14 +24,14 @@ import { FOLLOWED_KEY, LIKED_KEY, MY_REPORTS_KEY } from '@/features/account/keys
 import { useMyShop } from '@/hooks/use-my-shop';
 import { API, api, ApiError } from '@/lib/api';
 import { useCurrentUser, useSession } from '@/lib/auth';
-import type { ProductDetail, PublicShop, Voucher } from '@/lib/catalog-types';
+import type { ProductDetail, PublicShop } from '@/lib/catalog-types';
 import type {
   FollowState,
   LikeState,
   PublicReview,
   PublicReviewPage,
 } from '@/lib/engagement-types';
-import { formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber } from '@/lib/format';
 import { useReasons } from '@/hooks/use-reasons';
 import type { ReportTarget } from '@/lib/moderation-types';
 import { colors, radius, space } from '@/theme';
@@ -323,72 +322,6 @@ function ReviewItem({ review: r, showProduct }: { review: PublicReview; showProd
 }
 
 // ----- Voucher của shop -----
-
-/** "Giảm 500.000đ" hoặc "Giảm 10% tối đa 300.000đ" */
-export function voucherDiscountText(v: Pick<Voucher, 'discountType' | 'value' | 'maxDiscount'>) {
-  if (v.discountType === 'PERCENT') {
-    return `Giảm ${v.value}%${v.maxDiscount ? ` tối đa ${formatMoney(v.maxDiscount)}` : ''}`;
-  }
-  return `Giảm ${formatMoney(v.value)}`;
-}
-
-/** Voucher đang chạy của shop (cuộn ngang); bấm "Lưu" là chép mã để dán khi thanh toán */
-export function ShopVouchers({ shopId }: { shopId: string }) {
-  const q = useQuery({
-    queryKey: ['shopping', 'shop-vouchers', shopId],
-    queryFn: () => api<Voucher[]>(`${API.market}/shops/${shopId}/vouchers`),
-  });
-  const items = q.data ?? [];
-  if (items.length === 0) return null;
-  return (
-    <View style={{ gap: 6 }}>
-      <T variant="label">Voucher của shop</T>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: space.sm }}
-      >
-        {items.map((v) => (
-          <View
-            key={v.id}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: space.sm,
-              borderWidth: 1,
-              borderColor: colors.primary,
-              borderStyle: 'dashed',
-              backgroundColor: colors.primarySoft,
-              borderRadius: radius.md,
-              padding: space.sm,
-            }}
-          >
-            <View>
-              <T bold color={colors.primary}>
-                {voucherDiscountText(v)}
-              </T>
-              <T variant="caption">
-                Đơn từ {formatMoney(v.minOrder)} · HSD {formatDate(v.endAt)}
-              </T>
-            </View>
-            <Button
-              small
-              title="Lưu"
-              onPress={async () => {
-                try {
-                  await Clipboard.setStringAsync(v.code);
-                  notify(`Đã lưu mã ${v.code}. Dùng khi thanh toán đơn của shop.`);
-                } catch {
-                  notify(`Không lưu được. Mã voucher là ${v.code}.`);
-                }
-              }}
-            />
-          </View>
-        ))}
-      </ScrollView>
-    </View>
-  );
-}
 
 // ----- Báo cáo vi phạm -----
 
