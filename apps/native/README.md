@@ -33,7 +33,7 @@ iOS: cần macOS + Xcode (`expo prebuild --platform ios`) hoặc EAS Build; bund
 - Các khối "Gợi ý hôm nay", "Thường được mua cùng", "Phụ kiện đi kèm" gọi API gợi ý sản phẩm (`/recommendations/*`, `/products/{id}/recommendations`). marketplace-service hiện **không có** các API này (web cũng không gọi), nên ba khối luôn ẩn; khi backend có thì tự hiện.
 - Không có đăng nhập Google (chỉ email + mật khẩu), cố ý giống bản Capacitor.
 - Trang chủ dựng theo các khối admin xếp (`GET /home-sections`) và banner admin đặt (`GET /banners`, chưa có thì dùng ảnh đóng gói), xem `features/shopping/home-sections.tsx`. Có đủ các loại khối của web, kể cả shop nổi bật và sản phẩm tiêu điểm (`features/shopping/home-featured.tsx`).
-- Link của sàn (thông báo, banner, khối ảnh, khối chữ) đổi sang màn hình app ở `lib/site-link.ts`; link app chưa có màn hình thì không mở gì.
+- Link của sàn (thông báo, banner, khối ảnh, khối chữ) đổi sang màn hình app ở `lib/site-link.ts`; link app chưa có màn hình thì không mở gì. Id trong link chỉ nhận chữ, số, `_`, `-`.
 - Trợ lý AI cần `GEMINI_API_KEY` ở marketplace-service; chưa có thì app báo "chưa được cấu hình".
 - VNPay mở trong màn `vnpay-gateway` (WebView nhúng, `react-native-webview`), không dùng trình duyệt rời: màn này bắt đường dẫn VNPay trả về (`…/thanh-toan/ket-qua?vnp_…`) rồi chuyển sang `/payment-result`, nên thanh toán được ghi nhận ngay bằng phiên của app.
 
@@ -75,7 +75,7 @@ Hiện link trong email (đơn hàng, trả hàng…) mở bằng trình duyệt
    ```
    Kiểm nginx trong `apps/web/Dockerfile` có trả thư mục bắt đầu bằng dấu chấm. Sau đó build image web và deploy lại.
 3. **app.json** thêm `android.intentFilters`: `action: VIEW`, `autoVerify: true`, `data` gồm `scheme: https`, `host: hktech.space` và các `pathPrefix` cần mở trong app (`/tai-khoan`, `/san-pham`, `/shop`, `/tin-nhan`, `/gio-hang`, `/kenh-nguoi-ban`, `/quan-tri`). Không đưa `/thanh-toan` vào.
-4. **Đổi đường dẫn web sang màn app**: thêm `src/app/+native-intent.tsx` (expo-router, hàm `redirectSystemPath`) dùng lại `webLinkToRoute` ở `lib/site-link.ts` (bổ sung bảng cho đủ); không khớp thì về trang chủ.
+4. **Đổi đường dẫn web sang màn app**: `src/app/+native-intent.tsx` đã có (05/12/2026), hiện chỉ lọc deep link `hkshop://` bằng `safeAppPath` (đoạn đường dẫn lạ như `..`, `%2F` thì về trang chủ, vì tham số màn hình được ghép vào đường dẫn API). Khi bật App Links thì thêm bước đổi link `https://hktech.space/...` bằng `webLinkToRoute` ở `lib/site-link.ts` trước khi lọc; không khớp thì về trang chủ.
 5. **Link cộng tác viên `?aff=`**: app đã ghi lượt bấm khi màn sản phẩm/shop có `aff` và `webLinkToRoute` giữ lại `aff`, nên chỉ cần `+native-intent.tsx` dùng `webLinkToRoute` là đơn qua link mở trong app vẫn tính hoa hồng.
 6. Thử: `adb shell pm get-app-links vn.hkshop.mobile` (phải `verified`), `adb shell am start -a android.intent.action.VIEW -d https://hktech.space/tai-khoan/don-mua`.
 

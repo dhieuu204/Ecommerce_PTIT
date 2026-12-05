@@ -36,9 +36,9 @@ import {
 } from '@/lib/variants';
 import { cardStyle, colors, radius, space } from '@/theme';
 import { notifyCartError, useAddToCart, useBuyNow } from './cart';
-import { discountPercent, formatRating, formatSold, openProduct } from './catalog';
+import { discountPercent, formatRating, formatSold, joinedFor, openProduct } from './catalog';
 import { useRequireLogin, useShopFollow } from './engagement';
-import { openShop } from './shop-card';
+import { openShop, Stat } from './shop-card';
 import { OfficialBadge } from './shop-policy';
 
 /** Hàng bán chạy dùng chung cho hai khối, như HOME_BEST_SELLING của web */
@@ -54,14 +54,6 @@ function useBestSelling(enabled = true) {
 }
 
 // ----- Shop nổi bật -----
-
-/** "Mới tham gia", "5 tháng", "2 năm" */
-function joinedFor(joinedAt: string): string {
-  const months = Math.floor((Date.now() - new Date(joinedAt).getTime()) / (30.44 * 86_400_000));
-  if (months < 1) return 'Mới tham gia';
-  if (months < 12) return `${months} tháng`;
-  return `${Math.floor(months / 12)} năm`;
-}
 
 /** Các shop có hàng bán chạy nhất (tối đa 3); shop nào cũng đã được sàn duyệt */
 export function FeaturedShops({ title }: { title: string | null }) {
@@ -169,19 +161,6 @@ function FeaturedShopCard({ shop, products }: { shop: PublicShop; products: Prod
           </>
         ) : null}
       </View>
-    </View>
-  );
-}
-
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={{ alignItems: 'center', flex: 1 }}>
-      <T bold numberOfLines={1}>
-        {value}
-      </T>
-      <T variant="caption" numberOfLines={1}>
-        {label}
-      </T>
     </View>
   );
 }

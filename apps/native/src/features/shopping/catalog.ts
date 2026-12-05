@@ -147,6 +147,14 @@ export function formatSold(n: number): string {
 }
 
 /** Sao trung bình: 4.5 → "4,5" */
+/** Thời gian shop đã tham gia sàn: "Mới tham gia", "5 tháng", "2 năm" */
+export function joinedFor(joinedAt: string): string {
+  const months = Math.floor((Date.now() - new Date(joinedAt).getTime()) / (30.44 * 86_400_000));
+  if (months < 1) return 'Mới tham gia';
+  if (months < 12) return `${months} tháng`;
+  return `${Math.floor(months / 12)} năm`;
+}
+
 export const formatRating = (n: number) => n.toFixed(1).replace('.', ',');
 
 // ----- Sản phẩm vừa xem (lưu trên máy, gửi kèm khi lấy gợi ý trang chủ) -----

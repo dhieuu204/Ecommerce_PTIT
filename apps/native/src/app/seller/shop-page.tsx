@@ -33,6 +33,7 @@ import type { ProductSort, SellerGroup } from '@/lib/catalog-types';
 import { checkImage } from '@/lib/image-check';
 import { pickImages, uploadError, uploadImage } from '@/lib/image-upload';
 import { LIMITS } from '@/lib/limits';
+import { moveItem } from '@/lib/list';
 import { errorMessage } from '@/lib/query';
 import {
   SHOP_SECTION_INFO,
@@ -141,8 +142,11 @@ function LayoutTab() {
   const sections = list.data?.sections ?? [];
   const customized = list.data?.customized ?? false;
   const move = (i: number, by: -1 | 1) => {
-    const ids = sections.map((s) => s.id!);
-    [ids[i], ids[i + by]] = [ids[i + by]!, ids[i]!];
+    const ids = moveItem(
+      sections.map((s) => s.id!),
+      i,
+      by,
+    );
     void run(() => api(`${PATH}/order`, { method: 'PUT', body: { ids } })).catch(() => {});
   };
 
@@ -739,8 +743,11 @@ function GroupsTab() {
     }
   };
   const move = (i: number, by: -1 | 1) => {
-    const ids = groups.map((g) => g.id);
-    [ids[i], ids[i + by]] = [ids[i + by]!, ids[i]!];
+    const ids = moveItem(
+      groups.map((g) => g.id),
+      i,
+      by,
+    );
     void run(() => api(`${GROUPS_PATH}/order`, { method: 'PUT', body: { ids } }));
   };
 

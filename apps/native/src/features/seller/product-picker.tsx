@@ -10,6 +10,7 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { API, api } from '@/lib/api';
 import type { SellerProduct, SellerProductRow } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
+import { moveItem } from '@/lib/list';
 import type { Page } from '@/lib/types';
 import { colors, radius, space } from '@/theme';
 
@@ -56,11 +57,7 @@ export function SellerProductPicker({
       data: r?.data ? { id, name: r.data.name, image: r.data.images[0]?.url ?? null } : null,
     };
   };
-  const move = (i: number, by: -1 | 1) => {
-    const next = [...ids];
-    [next[i], next[i + by]] = [next[i + by]!, next[i]!];
-    onChange(next);
-  };
+  const move = (i: number, by: -1 | 1) => onChange(moveItem(ids, i, by));
   const add = (p: SellerProductRow) => {
     setSeen((s) => ({ ...s, [p.id]: { id: p.id, name: p.name, image: p.image } }));
     onChange([...ids, p.id]);

@@ -10,22 +10,21 @@ import { API, api } from '@/lib/api';
 import type { ShopListPage, ShopSummary } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
 import { cardStyle, colors, radius, space } from '@/theme';
-import { formatRating, formatSold, openProduct } from './catalog';
+import { formatRating, formatSold, joinedFor, openProduct } from './catalog';
 import { OfficialBadge } from './shop-policy';
+
+/** "Tham gia 5 tháng" (thẻ gian hàng); mới vào thì "Mới tham gia" */
+const joinedText = (joinedAt: string) => {
+  const age = joinedFor(joinedAt);
+  return age === 'Mới tham gia' ? age : `Tham gia ${age}`;
+};
 
 export const SHOPS_KEY = ['shopping', 'shops'] as const;
 
 export const openShop = (id: string) => router.push({ pathname: '/shop/[id]', params: { id } });
 
-/** "Mới tham gia", "5 tháng", "2 năm" */
-function joinedFor(joinedAt: string): string {
-  const months = Math.floor((Date.now() - new Date(joinedAt).getTime()) / (30.44 * 86_400_000));
-  if (months < 1) return 'Mới tham gia';
-  if (months < 12) return `Tham gia ${months} tháng`;
-  return `Tham gia ${Math.floor(months / 12)} năm`;
-}
-
-function Stat({ value, label }: { value: string; label: string }) {
+/** Một ô số liệu của shop: số ở trên, nhãn ở dưới */
+export function Stat({ value, label }: { value: string; label: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <T bold style={{ fontSize: 13, color: colors.heading }}>
@@ -54,7 +53,7 @@ export function ShopCard({ shop, searching }: { shop: ShopSummary; searching?: b
               {shop.official ? <OfficialBadge /> : null}
             </Row>
             <T variant="caption" numberOfLines={1}>
-              {[shop.location, joinedFor(shop.joinedAt)].filter(Boolean).join(' · ')}
+              {[shop.location, joinedText(shop.joinedAt)].filter(Boolean).join(' · ')}
             </T>
             {searching ? (
               <T variant="caption" color={colors.primary}>
