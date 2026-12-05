@@ -125,3 +125,45 @@ export interface AdminFinanceReport {
   payable: BalanceView;
   daily: Array<{ date: string; collected: number; refunded: number; platformFee: number }>;
 }
+
+export interface OrderFigure {
+  orderCount: number;
+  orderValue: number;
+}
+
+/** Đơn và tiền hàng hôm nay, 7 ngày, kèm theo ngày và sản phẩm bán chạy (trang Tổng quan) */
+export interface SalesFigures {
+  today: OrderFigure;
+  yesterday: OrderFigure;
+  week: OrderFigure;
+  previousWeek: OrderFigure;
+  daily: DailyOperations[];
+  topProducts: TopProduct[];
+}
+
+/** GET /shops/me/reports/overview (RPT-03) */
+export interface ShopOverview {
+  shop: {
+    id: string;
+    name: string;
+    status: string;
+    vacation: { note: string | null; until: string | null } | null;
+    ratingAvg: number | null;
+    ratingCount: number;
+    followerCount: number;
+    activeProducts: number;
+  };
+  todo: {
+    toConfirm: number;
+    cancelRequested: number;
+    toShip: number;
+    returnsToAnswer: number;
+    returnsToCheck: number;
+    returnedParcels: number;
+    unreadChats: number;
+    unrepliedReviews: number;
+    outOfStock: number;
+    removedProducts: number;
+  };
+  sales: SalesFigures;
+}

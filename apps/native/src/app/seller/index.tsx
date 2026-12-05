@@ -4,21 +4,24 @@ import { Pressable, View } from 'react-native';
 import {
   Badge,
   CountBadge,
+  ErrorState,
+  GradientView,
   Img,
   Ionicons,
+  Loading,
   Screen,
   SectionTitle,
   T,
   type IconName,
 } from '@/components/ui';
-import { GradientView } from '@/components/ui';
 import { useChatUnread } from '@/features/chat/hooks';
-import { SELLER_ORDERS_KEY } from '@/features/seller/queries';
+import { SalesOverview, ShopStats, TodoList, VacationBanner } from '@/features/seller/overview';
+import { SELLER_WALLET_KEY } from '@/features/seller/queries';
 import { useMyShop } from '@/hooks/use-my-shop';
 import { API, api } from '@/lib/api';
-import { formatNumber } from '@/lib/format';
-import type { SellerOrderPage, ShopOrderStatus } from '@/lib/order-types';
-import { cardStyle, colors, radius, rowBetween, space, whiteAlpha } from '@/theme';
+import type { Wallet } from '@/lib/finance-types';
+import type { ShopOverview } from '@/lib/report-types';
+import { cardStyle, colors, radius, space, whiteAlpha } from '@/theme';
 
 /** Các chức năng của Kênh người bán, xếp thành lưới */
 const TOOLS: Array<{ icon: IconName; title: string; href: Href }> = [
@@ -31,37 +34,33 @@ const TOOLS: Array<{ icon: IconName; title: string; href: Href }> = [
   { icon: 'wallet-outline', title: 'Tài chính', href: '/seller/finance' },
   { icon: 'bar-chart-outline', title: 'Báo cáo', href: '/seller/reports' },
   { icon: 'storefront-outline', title: 'Hồ sơ shop', href: '/seller/shop-profile' },
+  { icon: 'settings-outline', title: 'Cài đặt bán hàng', href: '/seller/sales-settings' },
 ];
 
-/** Ô "Việc cần làm": số đơn con theo trạng thái cần shop xử lý */
-const TODO: Array<{ status: ShopOrderStatus; label: string }> = [
-  { status: 'TO_CONFIRM', label: 'Chờ xác nhận' },
-  { status: 'CONFIRMED', label: 'Chờ lấy hàng' },
-  { status: 'CANCEL_REQUESTED', label: 'Yêu cầu hủy' },
-  { status: 'RETURNED', label: 'Hàng hoàn về' },
-];
-
-/** Trang đầu Kênh người bán: thẻ shop, việc cần làm, lưới chức năng */
+/** Trang đầu Kênh người bán: thẻ shop, tổng quan (việc đang chờ, doanh số), lưới chức năng */
 export default function SellerHome() {
   const shop = useMyShop();
   const chat = useChatUnread();
-  // Chỉ cần số đếm theo trạng thái (counts) nên lấy trang 1 với 1 dòng
-  const orders = useQuery({
-    queryKey: [...SELLER_ORDERS_KEY, 'counts'],
-    queryFn: () =>
-      api<SellerOrderPage>(`${API.market}/shops/me/orders`, { query: { pageSize: 1 } }),
+  const overview = useQuery({
+    queryKey: ['seller', 'overview'],
+    queryFn: () => api<ShopOverview>(`${API.market}/shops/me/reports/overview`),
+    refetchInterval: 60_000,
+  });
+  const wallet = useQuery({
+    queryKey: [...SELLER_WALLET_KEY, 'balance'],
+    queryFn: () => api<Wallet>(`${API.payment}/shops/me/wallet`),
   });
   const s = shop.data?.shop;
   const suspended = shop.data?.status === 'SUSPENDED';
-  const counts = orders.data?.counts;
 
   return (
     <Screen
       onRefresh={() => {
         void shop.refetch();
-        void orders.refetch();
+        void overview.refetch();
+        void wallet.refetch();
       }}
-      refreshing={shop.isRefetching || orders.isRefetching}
+      refreshing={shop.isRefetching || overview.isRefetching}
     >
       <Stack.Screen options={{ title: 'Kênh người bán' }} />
 
@@ -118,40 +117,19 @@ export default function SellerHome() {
         ) : null}
       </GradientView>
 
-      {/* Việc cần làm */}
-      <View style={[cardStyle, { gap: space.md }]}>
-        <Pressable onPress={() => router.push('/seller/orders')} style={rowBetween}>
-          <SectionTitle title="Việc cần làm" />
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <T variant="caption">Tất cả đơn</T>
-            <Ionicons name="chevron-forward" size={14} color={colors.faint} />
-          </View>
-        </Pressable>
-        <View style={{ flexDirection: 'row' }}>
-          {TODO.map((t, i) => {
-            const n = counts?.[t.status] ?? 0;
-            return (
-              <Pressable
-                key={t.status}
-                onPress={() =>
-                  router.push({ pathname: '/seller/orders', params: { status: t.status } })
-                }
-                style={[
-                  { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 4 },
-                  i > 0 && { borderLeftWidth: 1, borderLeftColor: colors.border },
-                ]}
-              >
-                <T variant="title" color={n > 0 ? colors.primary : colors.faint}>
-                  {orders.isPending ? '–' : formatNumber(n)}
-                </T>
-                <T variant="caption" center style={{ fontSize: 11 }}>
-                  {t.label}
-                </T>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      {/* Tổng quan (RPT-03) */}
+      {overview.isPending ? (
+        <Loading full={false} />
+      ) : overview.isError ? (
+        <ErrorState error={overview.error} onRetry={() => void overview.refetch()} />
+      ) : (
+        <>
+          {overview.data.shop.vacation ? (
+            <VacationBanner until={overview.data.shop.vacation.until} />
+          ) : null}
+          <TodoList todo={overview.data.todo} />
+        </>
+      )}
 
       {/* Lưới chức năng */}
       <View style={[cardStyle, { gap: space.md }]}>
@@ -189,6 +167,12 @@ export default function SellerHome() {
           ))}
         </View>
       </View>
+      {overview.data ? (
+        <>
+          <SalesOverview sales={overview.data.sales} />
+          <ShopStats shop={overview.data.shop} wallet={wallet.data} />
+        </>
+      ) : null}
     </Screen>
   );
 }

@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { PagedList } from '@/components/paged-list';
 import { Badge, Card, Ionicons, Row, T, Tabs } from '@/components/ui';
@@ -24,7 +24,11 @@ const TABS: Array<{ value: Tab; label: string }> = [
 
 /** Kênh người bán › Trả hàng (RET-02): yêu cầu trả hàng của shop, chờ trả lời sắp hết hạn lên đầu */
 export default function SellerReturnsScreen() {
-  const [status, setStatus] = useState<Tab>('ALL');
+  // ?status= mở sẵn một trạng thái (mục "Việc đang chờ" ở trang đầu Kênh người bán)
+  const params = useLocalSearchParams<{ status?: Tab }>();
+  const [status, setStatus] = useState<Tab>(
+    TABS.some((t) => t.value === params.status) ? (params.status as Tab) : 'ALL',
+  );
   const list = usePagedList<ReturnRequest>(
     [...SELLER_RETURNS_KEY, 'list'],
     `${API.market}/shops/me/returns`,

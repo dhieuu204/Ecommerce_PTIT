@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { PagedList } from '@/components/paged-list';
@@ -50,7 +50,9 @@ function Stars({ value, size = 14 }: { value: number; size?: number }) {
  */
 export default function SellerReviewsScreen() {
   const [rating, setRating] = useState<number | undefined>(undefined);
-  const [replied, setReplied] = useState<Replied>('');
+  // ?replied=false mở sẵn đánh giá chưa trả lời (trang đầu Kênh người bán)
+  const params = useLocalSearchParams<{ replied?: string }>();
+  const [replied, setReplied] = useState<Replied>(params.replied === 'false' ? 'false' : '');
   const [replying, setReplying] = useState<SellerReview | null>(null);
   const list = usePagedList<SellerReview>(
     [...SELLER_REVIEWS_KEY, 'list'],

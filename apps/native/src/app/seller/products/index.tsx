@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { PagedList } from '@/components/paged-list';
@@ -50,7 +50,11 @@ const variantText = (n: number) => (n > 1 ? `${n} phân loại` : 'Không phân 
  * tồn, xem lịch sử tồn.
  */
 export default function SellerProductsScreen() {
-  const [status, setStatus] = useState<Tab>('ALL');
+  // ?status= mở sẵn một trạng thái (mục "Việc đang chờ" ở trang đầu Kênh người bán)
+  const params = useLocalSearchParams<{ status?: Tab }>();
+  const [status, setStatus] = useState<Tab>(
+    TABS.some((t) => t.value === params.status) ? (params.status as Tab) : 'ALL',
+  );
   const [categoryId, setCategoryId] = useState('');
   const [search, setSearch] = useState('');
   // Chờ gõ xong mới tìm
