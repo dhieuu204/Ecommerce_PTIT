@@ -425,3 +425,9 @@ Mẫu một mục:
 - VNPay: cổng sandbox mới là "VNPAYGW SIT Testing" (`sandbox.vnpayment.vn/vnpaygw-sit-testing`), mục Cấu hình IPN URL, khai `https://hktech.space/api/payment/v1/webhooks/vnpay/ipn` cho terminal của sàn. Khóa `vnp_TmnCode`, `vnp_HashSecret` chỉ có trong email đăng ký, không hiện trên cổng.
 - GHN: webhook khai ở Developer Portal (giao diện mới có Endpoint, Header, Quyền theo loại sự kiện), URL có `?token=`; sàn xử lý `create`, `switch_status`, loại khác trả 200 bỏ qua. Phí vận chuyển GHN dev tính đúng trên đơn thật (93.500đ). Đơn 35 triệu COD bị giữ chờ admin duyệt (ngưỡng COD 3 triệu) đúng luật.
 - Lên `9d998c4` bằng Argo CD: chủ shop nhận thêm email khi có đơn mới, khách xin hủy, yêu cầu trả hàng (tài liệu P6). CI xanh, đủ 5 image.
+
+### 06/12/2026: Bộ thông báo đầy đủ, đổi tag sang `b081f46`
+
+- VNPay sandbox: đi trọn vòng trên cụm thật (trả bằng thẻ test, đơn sang đã thanh toán).
+- Lên `b081f46` bằng Argo CD: bộ thông báo đầy đủ (tài liệu 26). 2 migration chỉ thêm cột (`users.muted_email_groups`, `shops.low_stock_threshold`), mỗi service tự chạy `prisma migrate deploy` lúc khởi động; pod cũ vẫn chạy được với cột mới nên không tắt sàn. CI xanh, đủ 5 image.
+- Tắt bản dữ liệu cũ (`data-ha.sh retire`): chủ đồ án chọn làm luôn. Lệnh chỉ hạ `postgres`, `rabbitmq`, `minio` cũ về 0 bản, dữ liệu cũ còn ở `/data/postgres`, `/data/rabbitmq`, `/data/minio` trên `san-data` (bật lại được). Ba bản cũ không nằm trong `infra/k8s/kustomization.yaml` nên Argo CD không bật lại. Sao lưu hằng ngày đã đọc `pg-rw`.
