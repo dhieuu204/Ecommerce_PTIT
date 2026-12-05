@@ -1,4 +1,5 @@
 import { AppConfig } from '../src/config';
+import { googlePicture } from '../src/auth/google.client';
 import { createTestApp, describeDb, refreshCookie, resetDb, signUp, type TestApp } from './helpers';
 
 const API = '/api/user/v1';
@@ -417,6 +418,7 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
       email: 'an@gmail.com',
       emailVerified: true,
       name: 'An Google',
+      picture: null as string | null,
     };
 
     async function callback(profile = google, returnTo = '/gio-hang') {
@@ -437,6 +439,39 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
       expect(refreshCookie(res)).toBeDefined();
       const user = await t.prisma.user.findUniqueOrThrow({ where: { email: 'an@gmail.com' } });
       expect(user).toMatchObject({ status: 'ACTIVE', googleId: 'g-123', passwordHash: null });
+    });
+
+    it('ảnh Google: tài khoản chưa có ảnh thì lấy; đã có ảnh thì giữ; báo marketplace', async () => {
+      const pic = 'https://lh3.googleusercontent.com/a/anh-an=s96-c';
+      await callback({ ...google, picture: pic });
+      const user = await t.prisma.user.findUniqueOrThrow({ where: { email: 'an@gmail.com' } });
+      expect(user.avatarUrl).toBe(pic);
+      // Lần sau Google đổi ảnh: giữ ảnh đang có
+      await callback({ ...google, picture: 'https://lh3.googleusercontent.com/a/anh-moi' });
+      const again = await t.prisma.user.findUniqueOrThrow({ where: { email: 'an@gmail.com' } });
+      expect(again.avatarUrl).toBe(pic);
+    });
+
+    it('tài khoản Google cũ chưa có ảnh: lần đăng nhập sau lấy ảnh Google và phát user.profile_updated', async () => {
+      await callback();
+      const pic = 'https://lh3.googleusercontent.com/a/anh-an';
+      await callback({ ...google, picture: pic });
+      const user = await t.prisma.user.findUniqueOrThrow({ where: { email: 'an@gmail.com' } });
+      expect(user.avatarUrl).toBe(pic);
+      const events = await t.prisma.outboxEvent.findMany({
+        where: { type: 'user.profile_updated' },
+      });
+      expect(events).toHaveLength(1);
+    });
+
+    it('ảnh không phải máy chủ ảnh của Google hoặc không phải https thì bỏ qua', () => {
+      expect(googlePicture('https://lh3.googleusercontent.com/a/x')).toBe(
+        'https://lh3.googleusercontent.com/a/x',
+      );
+      expect(googlePicture('http://lh3.googleusercontent.com/a/x')).toBeNull();
+      expect(googlePicture('https://evil.example.com/a.png')).toBeNull();
+      expect(googlePicture('https://googleusercontent.com.evil.vn/a')).toBeNull();
+      expect(googlePicture(undefined)).toBeNull();
     });
 
     it('email đã có tài khoản mật khẩu → tự gộp, đăng nhập được cả hai cách', async () => {

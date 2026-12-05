@@ -1,12 +1,14 @@
 import { Controller, Get, Logger, Query, Req, Res } from '@nestjs/common';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
-import { Public } from '@san/nest-common';
+import { EventBus, Public } from '@san/nest-common';
+import { USER_PROFILE_UPDATED } from '@san/shared';
 import type { Request, Response } from 'express';
 import { randomBytes } from 'node:crypto';
 import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
 import { readCookie, SessionService } from '../sessions/session.service';
 import { GoogleClient, type GoogleProfile } from './google.client';
+import type { User } from '../../generated/prisma';
 
 const STATE_COOKIE = 'san_google';
 const STATE_COOKIE_PATH = '/api/user/v1/auth/google';
@@ -31,6 +33,7 @@ export class GoogleController {
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly config: AppConfig,
+    private readonly events: EventBus,
   ) {}
 
   /** Bắt đầu: chuyển sang trang chọn tài khoản Google. returnTo: trang web quay về sau khi xong */
@@ -106,25 +109,48 @@ export class GoogleController {
    */
   async findOrCreate(profile: GoogleProfile) {
     const byGoogle = await this.prisma.user.findUnique({ where: { googleId: profile.googleId } });
-    if (byGoogle) return byGoogle;
+    if (byGoogle) return this.takeGooglePicture(byGoogle, profile);
 
     const byEmail = await this.prisma.user.findUnique({ where: { email: profile.email } });
     if (byEmail) {
-      return this.prisma.user.update({
+      const linked = await this.prisma.user.update({
         where: { id: byEmail.id },
         data: {
           googleId: profile.googleId,
           ...(byEmail.status === 'UNVERIFIED' ? { status: 'ACTIVE', passwordHash: null } : {}),
         },
       });
+      return this.takeGooglePicture(linked, profile);
     }
     return this.prisma.user.create({
       data: {
         email: profile.email,
         googleId: profile.googleId,
         fullName: profile.name,
+        avatarUrl: profile.picture,
         status: 'ACTIVE',
       },
+    });
+  }
+
+  /**
+   * Tài khoản chưa có ảnh đại diện thì lấy ảnh Google (chủ đồ án chốt 06/12/2026). Đã có ảnh (tự tải lên hoặc
+   * lấy lần trước) thì giữ nguyên. Báo marketplace để đánh giá và chat hiện ảnh mới.
+   */
+  private async takeGooglePicture(user: User, profile: GoogleProfile): Promise<User> {
+    if (user.avatarUrl || !profile.picture) return user;
+    return this.prisma.$transaction(async (tx) => {
+      const after = await tx.user.update({
+        where: { id: user.id },
+        data: { avatarUrl: profile.picture },
+      });
+      await this.events.publish(tx, USER_PROFILE_UPDATED, {
+        userId: after.id,
+        fullName: after.fullName,
+        avatarUrl: after.avatarUrl,
+        version: after.updatedAt.getTime(),
+      });
+      return after;
     });
   }
 }

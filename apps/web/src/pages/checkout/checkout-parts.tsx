@@ -1,7 +1,6 @@
 import { IconCheck, IconMapPin, IconPlus, IconTicket } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { shortValue, voucherDiscountText } from '@/components/catalog/voucher-ticket';
 import { Button } from '@/components/ui/button';
@@ -93,11 +92,14 @@ export function AddressDialog({
   onOpenChange,
   currentId,
   onPick,
+  onAddNew,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   currentId: string | undefined;
   onPick: (id: string) => void;
+  /** Mở form thêm địa chỉ ngay trong trang đặt hàng */
+  onAddNew: () => void;
 }) {
   const list = useQuery({
     queryKey: ['me', 'addresses'],
@@ -148,12 +150,13 @@ export function AddressDialog({
                   </span>
                 </button>
               ))}
-          <Link
-            to="/tai-khoan/dia-chi"
+          <button
+            type="button"
+            onClick={onAddNew}
             className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-ink/20 p-3 text-sm font-semibold text-navy transition hover:border-navy/40 hover:bg-champagne-50"
           >
             <IconPlus className="size-4 [stroke-width:2]" /> Thêm địa chỉ mới
-          </Link>
+          </button>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

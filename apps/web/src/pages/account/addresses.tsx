@@ -196,7 +196,7 @@ export function AddressesPage() {
         </ul>
       )}
 
-      <AddressDialog
+      <AddressFormDialog
         key={editing === null ? 'closed' : editing === 'new' ? 'new' : editing.id}
         editing={editing}
         isFirst={items.length === 0}
@@ -253,8 +253,8 @@ interface AddressForm {
   isDefault: boolean;
 }
 
-/** Cửa sổ thêm/sửa địa chỉ */
-function AddressDialog({
+/** Cửa sổ thêm/sửa địa chỉ. Trang đặt hàng cũng dùng để thêm địa chỉ tại chỗ (không rời trang) */
+export function AddressFormDialog({
   editing,
   isFirst,
   onClose,
@@ -263,7 +263,8 @@ function AddressDialog({
   editing: Address | 'new' | null;
   isFirst: boolean;
   onClose: () => void;
-  onSaved: () => Promise<unknown>;
+  /** Gọi sau khi lưu; thêm mới thì kèm địa chỉ vừa tạo */
+  onSaved: (created?: Address) => Promise<unknown>;
 }) {
   const current = editing && editing !== 'new' ? editing : null;
   const user = useCurrentUser();
@@ -327,18 +328,19 @@ function AddressDialog({
       street: v.street.trim(),
     };
     try {
+      let created: Address | undefined;
       if (current) {
         await api(`${API.user}/me/addresses/${current.id}`, { method: 'PATCH', body });
         if (v.isDefault && !current.isDefault) {
           await api(`${API.user}/me/addresses/${current.id}/default`, { method: 'POST' });
         }
       } else {
-        await api(`${API.user}/me/addresses`, {
+        created = await api<Address>(`${API.user}/me/addresses`, {
           method: 'POST',
           body: { ...body, isDefault: v.isDefault },
         });
       }
-      await onSaved();
+      await onSaved(created);
       toast.success(current ? 'Đã lưu địa chỉ.' : 'Đã thêm địa chỉ.');
       onClose();
     } catch (e) {

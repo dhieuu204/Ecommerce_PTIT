@@ -9,6 +9,19 @@ export interface GoogleProfile {
   email: string;
   emailVerified: boolean;
   name: string;
+  /** Ảnh đại diện Google (https, máy chủ ảnh của Google); null nếu không có hoặc lạ */
+  picture: string | null;
+}
+
+/** Chỉ nhận ảnh https trên máy chủ ảnh của Google, vừa cột avatar_url (500 ký tự) */
+export function googlePicture(url: string | undefined): string | null {
+  if (!url || url.length > 500) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && u.hostname.endsWith('.googleusercontent.com') ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Gọi Google OAuth 2.0 (đăng nhập Google, ACC-01/02). Tách riêng để test thay bằng bản giả. */
@@ -61,6 +74,7 @@ export class GoogleClient {
       email?: string;
       email_verified?: boolean;
       name?: string;
+      picture?: string;
     };
     const issuerOk =
       claims.iss === 'https://accounts.google.com' || claims.iss === 'accounts.google.com';
@@ -72,6 +86,7 @@ export class GoogleClient {
       email: claims.email.toLowerCase(),
       emailVerified: claims.email_verified === true,
       name: (claims.name || claims.email.split('@')[0]!).slice(0, 100),
+      picture: googlePicture(claims.picture),
     };
   }
 

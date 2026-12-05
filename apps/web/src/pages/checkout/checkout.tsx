@@ -60,6 +60,7 @@ import {
   VoucherDialog,
 } from './checkout-parts';
 import { useTitle } from '@/hooks/use-site';
+import { AddressFormDialog } from '@/pages/account/addresses';
 
 /** Lựa chọn của buyer gửi lên bản xem trước. undefined = để máy chủ tự chọn voucher tốt nhất */
 interface Choices {
@@ -156,6 +157,21 @@ export function CheckoutPage() {
   });
 
   const [addressOpen, setAddressOpen] = useState(false);
+  // Thêm địa chỉ ngay tại trang (chủ đồ án chốt 06/12/2026): lưu xong dùng luôn địa chỉ vừa thêm
+  const [addingAddress, setAddingAddress] = useState(false);
+  const addressForm = (
+    <AddressFormDialog
+      key={addingAddress ? 'new' : 'closed'}
+      editing={addingAddress ? 'new' : null}
+      isFirst={preview.error instanceof ApiError && preview.error.code === 'ADDRESS_REQUIRED'}
+      onClose={() => setAddingAddress(false)}
+      onSaved={async (created) => {
+        await qc.invalidateQueries({ queryKey: ['me', 'addresses'] });
+        if (created) setChoices((c) => ({ ...c, addressId: created.id }));
+        else await preview.refetch();
+      }}
+    />
+  );
   const [voucherFor, setVoucherFor] = useState<CheckoutShop | 'PLATFORM' | 'SHIPPING' | null>(null);
   const [placing, setPlacing] = useState<null | 'ORDER' | 'PAY'>(null);
   const [changed, setChanged] = useState<string[] | null>(null);
@@ -343,13 +359,14 @@ export function CheckoutPage() {
           <Notice
             icon={IconMapPin}
             title="Bạn chưa có địa chỉ nhận hàng"
-            text="Thêm một địa chỉ trong Sổ địa chỉ rồi quay lại đặt hàng."
-            to="/tai-khoan/dia-chi"
+            text="Thêm địa chỉ nhận hàng để tiếp tục đặt hàng."
+            onAction={() => setAddingAddress(true)}
             action="Thêm địa chỉ"
           />
         ) : (
           <LoadError className={CARD} message={e.message} onRetry={() => preview.refetch()} />
         )}
+        {addressForm}
       </Shell>
     );
   }
@@ -618,7 +635,12 @@ export function CheckoutPage() {
         onOpenChange={setAddressOpen}
         currentId={data.address.id}
         onPick={(id) => setChoices((c) => ({ ...c, addressId: id }))}
+        onAddNew={() => {
+          setAddressOpen(false);
+          setAddingAddress(true);
+        }}
       />
+      {addressForm}
       <VoucherDialog
         open={voucherFor !== null}
         onOpenChange={(o) => !o && setVoucherFor(null)}
@@ -745,12 +767,15 @@ function Notice({
   title,
   text,
   to,
+  onAction,
   action,
 }: {
   icon: typeof IconShoppingBag;
   title: string;
   text: string;
-  to: string;
+  /** Trang mở khi bấm; hoặc onAction để làm tại chỗ */
+  to?: string;
+  onAction?: () => void;
   action: string;
 }) {
   return (
@@ -760,12 +785,22 @@ function Notice({
       </span>
       <h2 className="mt-5 text-lg font-bold text-charcoal">{title}</h2>
       <p className="mt-1.5 max-w-sm text-sm text-ink/60">{text}</p>
-      <Link
-        to={to}
-        className={cn(PRIMARY_BUTTON, 'mt-6 inline-flex h-11 items-center px-7 text-sm')}
-      >
-        {action}
-      </Link>
+      {onAction ? (
+        <button
+          type="button"
+          onClick={onAction}
+          className={cn(PRIMARY_BUTTON, 'mt-6 inline-flex h-11 items-center px-7 text-sm')}
+        >
+          {action}
+        </button>
+      ) : (
+        <Link
+          to={to ?? '/'}
+          className={cn(PRIMARY_BUTTON, 'mt-6 inline-flex h-11 items-center px-7 text-sm')}
+        >
+          {action}
+        </Link>
+      )}
     </div>
   );
 }
