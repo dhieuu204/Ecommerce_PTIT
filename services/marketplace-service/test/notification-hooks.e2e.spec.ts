@@ -142,6 +142,11 @@ describeDb('Thông báo theo từng việc nghiệp vụ (P6: MSG-02)', () => {
     });
     expect(shopNotes[0]!.content).toContain(`Đơn ${so.code} (200.000đ tiền hàng)`);
     expect(await notes(buyer.id)).toHaveLength(0);
+    // Đơn mới gửi thêm email cho chủ shop (phải xác nhận trong hạn)
+    expect((await created()).find((e) => e.type === 'SHOP_ORDER_NEW')).toMatchObject({
+      userId: seller.id,
+      email: true,
+    });
 
     await t.http().post(`${API}/shops/me/orders/${so.id}/confirm`).set(auth(seller)).expect(200);
     const sh = await t.prisma.shipment.findUniqueOrThrow({

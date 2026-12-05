@@ -63,10 +63,10 @@ Mỗi thông báo có tiêu đề, nội dung ngắn và đường dẫn mở đ
 | `RETURN_REJECTED` | Người mua | Shop từ chối yêu cầu trả hàng | |
 | `RETURN_REFUNDING` | Người mua | Đã quyết hoàn tiền cho yêu cầu trả hàng | |
 | `RETURN_CLOSED` | Người mua | Yêu cầu đóng không hoàn tiền | |
-| `SHOP_ORDER_NEW` | Chủ shop | Có đơn chờ xác nhận | |
-| `SHOP_ORDER_CANCEL_REQUESTED` | Chủ shop | Người mua xin hủy đơn đã xác nhận | |
+| `SHOP_ORDER_NEW` | Chủ shop | Có đơn chờ xác nhận | Có |
+| `SHOP_ORDER_CANCEL_REQUESTED` | Chủ shop | Người mua xin hủy đơn đã xác nhận | Có |
 | `SHOP_ORDER_CANCELLED` | Chủ shop | Đơn con bị hủy bởi người mua, hệ thống hoặc admin | |
-| `SHOP_RETURN_REQUESTED` | Chủ shop | Có yêu cầu trả hàng mới | |
+| `SHOP_RETURN_REQUESTED` | Chủ shop | Có yêu cầu trả hàng mới | Có |
 | `SHOP_RETURN_RESULT` | Chủ shop | Admin phân xử tranh chấp của shop | |
 | `SHOP_REVIEW_NEW` | Chủ shop | Có đánh giá mới | |
 | `SHOP_APPROVED` / `SHOP_REJECTED` | Chủ shop | Hồ sơ mở shop hoặc đổi thông tin được duyệt / bị từ chối | Có |
@@ -78,6 +78,8 @@ Mỗi thông báo có tiêu đề, nội dung ngắn và đường dẫn mở đ
 | `CHAT_MESSAGE` | Bên còn lại | Cuộc trò chuyện có tin chưa đọc đầu tiên (xem mục 2 số 8) | |
 
 Danh sách loại nằm trong code ở `services/marketplace-service/src/notifications/notification-types.ts`.
+
+Ngày 06/12/2026 chủ đồ án chốt thêm email cho 3 loại của chủ shop: `SHOP_ORDER_NEW`, `SHOP_ORDER_CANCEL_REQUESTED`, `SHOP_RETURN_REQUESTED` (việc shop phải xử lý trong hạn, khi chưa có app hay bot báo về điện thoại).
 
 ## 4. Báo cáo: định nghĩa các con số
 

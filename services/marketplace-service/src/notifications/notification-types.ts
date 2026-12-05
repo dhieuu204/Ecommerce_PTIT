@@ -17,10 +17,11 @@ export const NOTIFICATION_TYPES = {
   RETURN_CLOSED: { email: false },
   RETURN_REFUNDING: { email: false },
   // ----- Seller: đơn, trả hàng, đánh giá -----
-  SHOP_ORDER_NEW: { email: false },
-  SHOP_ORDER_CANCEL_REQUESTED: { email: false },
+  // Đơn mới, xin hủy, trả hàng gửi thêm email: shop phải xử lý trong hạn (chủ đồ án chốt 06/12/2026)
+  SHOP_ORDER_NEW: { email: true },
+  SHOP_ORDER_CANCEL_REQUESTED: { email: true },
   SHOP_ORDER_CANCELLED: { email: false },
-  SHOP_RETURN_REQUESTED: { email: false },
+  SHOP_RETURN_REQUESTED: { email: true },
   SHOP_RETURN_RESULT: { email: false },
   SHOP_REVIEW_NEW: { email: false },
   // ----- Seller: shop, tiền, kiểm duyệt -----
