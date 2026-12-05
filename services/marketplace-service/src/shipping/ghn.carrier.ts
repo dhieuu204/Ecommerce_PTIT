@@ -62,8 +62,9 @@ export class GhnCarrier implements ShippingCarrier {
         from_name: input.from.name,
         from_phone: input.from.phone,
         from_address: input.from.address,
+        // Không gửi mã phường/xã: tài khoản GHN tạo sau 22/09/2026 bị từ chối mã phường/xã cũ (trước sáp
+        // nhập) mà danh sách địa chỉ GHN vẫn trả về; gửi tên thì GHN tự tìm, tài khoản cũ cũng nhận.
         from_district_id: input.from.districtId,
-        from_ward_code: input.from.wardCode,
         from_ward_name: from.ward,
         from_district_name: from.district,
         from_province_name: from.province,
@@ -71,7 +72,6 @@ export class GhnCarrier implements ShippingCarrier {
         to_phone: input.to.phone,
         to_address: input.to.address,
         to_district_id: input.to.districtId,
-        to_ward_code: input.to.wardCode,
         to_ward_name: to.ward,
         to_district_name: to.district,
         to_province_name: to.province,

@@ -71,6 +71,9 @@ describe('GhnCarrier', () => {
       service_type_id: 2,
     });
     expect(init.headers).toMatchObject({ Token: 'token-test', ShopId: '123' });
+    // Mã phường/xã cũ bị GHN từ chối với tài khoản mới: chỉ gửi tên
+    expect(body).not.toHaveProperty('from_ward_code');
+    expect(body).not.toHaveProperty('to_ward_code');
   });
 
   it('thiếu tên địa chỉ thì từ chối, không gọi GHN (tránh lấy hàng sai chỗ)', async () => {
