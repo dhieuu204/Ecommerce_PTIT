@@ -159,6 +159,17 @@ cmd_join() {
   on san-master 'kubectl get --raw "/readyz?verbose" | grep etcd'
 }
 
+# Chờ Google báo đủ 2 worker khỏe (tối đa 3 phút). Google chỉ kiểm khi đã có cửa trước (forwarding rule san-web).
+wait_healthy() {
+  local n
+  for _ in $(seq 1 36); do
+    n=$(gcloud compute backend-services get-health san-web-backend --region="$REGION" --format='value(status.healthStatus[].healthState)' | tr ';' '\n' | grep -cx HEALTHY || true)
+    [ "$n" = 2 ] && return 0
+    sleep 5
+  done
+  return 1
+}
+
 cmd_lb() {
   say 'Tường lửa: cho máy kiểm sức khỏe của Google vào cổng 80/443 của 2 worker'
   gcloud compute firewall-rules describe san-allow-lb-health >/dev/null 2>&1 ||
@@ -189,13 +200,14 @@ cmd_lb() {
     gcloud compute backend-services add-backend san-web-backend --region="$REGION" \
       --instance-group=san-ingress-ig --instance-group-zone="$ZONE"
   }
-  say 'Chờ Google thấy 2 worker khỏe (tối đa 3 phút)'
-  for _ in $(seq 1 36); do
-    n=$(gcloud compute backend-services get-health san-web-backend --region="$REGION" --format='value(status.healthStatus[].healthState)' | tr ';' '\n' | grep -cx HEALTHY || true)
-    [ "$n" = 2 ] && { echo 'ĐẠT: 2/2 worker khỏe. Chạy tiếp: bash infra/gcp/level2.sh switch'; return; }
-    sleep 5
-  done
-  die 'chưa thấy đủ 2 worker khỏe; xem: gcloud compute backend-services get-health san-web-backend --region='"$REGION"
+  if gcloud compute forwarding-rules describe san-web --region="$REGION" >/dev/null 2>&1; then
+    say 'Chờ Google thấy 2 worker khỏe (tối đa 3 phút)'
+    wait_healthy || die 'chưa thấy đủ 2 worker khỏe; xem: gcloud compute backend-services get-health san-web-backend --region='"$REGION"
+    echo 'ĐẠT: 2/2 worker khỏe.'
+  else
+    echo 'ĐẠT: Load Balancer đã dựng. Google chỉ kiểm sức khỏe khi có cửa trước, nên việc này để bước switch: tạo cửa trước bằng san-ip, thử trang qua Load Balancer, không mở được thì dừng và chỉ cách quay lui.'
+    echo 'Chạy tiếp: bash infra/gcp/level2.sh switch'
+  fi
 }
 
 cmd_switch() {
@@ -224,6 +236,10 @@ cmd_switch() {
   say 'san-master thôi nhận khách'
   kc 'label node san-master svccontroller.k3s.cattle.io/enablelb-'
   gcloud compute instances remove-tags san-master --zone="$ZONE" --tags=san-ingress
+  say 'Chờ Google thấy 2 worker khỏe (tối đa 3 phút)'
+  if wait_healthy; then echo 'ĐẠT: 2/2 worker khỏe.'; else
+    echo 'CẢNH BÁO: trang đã mở nhưng Google chưa báo đủ 2 worker khỏe; xem: gcloud compute backend-services get-health san-web-backend --region='"$REGION"
+  fi
 }
 
 cmd_rollback() {
