@@ -4,6 +4,8 @@
  * Trang chủ shop (khối shop tự xếp), tab Sản phẩm (nhóm hàng, danh mục, sắp xếp, lọc, cuộn vô tận) và tab Đánh giá.
  * Shop bị đình chỉ thì ẩn hàng.
  */
+import { useAffiliateLanding } from '@/features/affiliate/hooks';
+import { AffiliateLinkButton } from '@/features/affiliate/link-button';
 import { useQuery } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -38,7 +40,9 @@ import { formatNumber } from '@/lib/format';
 import { colors, radius, space } from '@/theme';
 
 export default function ShopScreen() {
-  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const { id = '', aff } = useLocalSearchParams<{ id: string; aff?: string }>();
+  // Link shop của cộng tác viên: ghi lượt bấm (AFF-03)
+  useAffiliateLanding(aff, id ? { shopId: id } : null);
   const shop = useQuery({
     queryKey: ['shopping', 'public-shop', id],
     queryFn: () => api<PublicShop>(`${API.market}/shops/${id}`),
@@ -170,6 +174,11 @@ function ShopView({ shop, onRefresh }: { shop: PublicShop; onRefresh: () => void
   const top = (
     <View style={{ gap: space.sm }}>
       <ShopHeader shop={shop} />
+      {!shop.suspended ? (
+        <View style={{ paddingHorizontal: space.md }}>
+          <AffiliateLinkButton target={{ shopId: shop.id }} shopId={shop.id} />
+        </View>
+      ) : null}
       {shop.vacation || shop.freeShip ? (
         <View style={{ paddingHorizontal: space.md, gap: space.sm }}>
           <VacationNotice vacation={shop.vacation} />

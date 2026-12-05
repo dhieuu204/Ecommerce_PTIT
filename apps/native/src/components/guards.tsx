@@ -4,10 +4,11 @@
  */
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
+import { useMyAffiliate } from '@/features/affiliate/hooks';
 import { useMyShop } from '@/hooks/use-my-shop';
 import { hasAnyPermission, useSession } from '@/lib/auth';
 import type { Permission } from '@/lib/types';
-import { Button, EmptyState, Loading } from './ui';
+import { Button, EmptyState, ErrorState, Loading } from './ui';
 
 /** Lời mời đăng nhập cho khách */
 function LoginPrompt() {
@@ -47,6 +48,33 @@ export function RequireActiveShop({ children }: { children: ReactNode }) {
         title="Bạn chưa có shop đang hoạt động"
         description="Đăng ký mở shop và chờ quản trị viên duyệt để vào Kênh người bán."
         action={<Button title="Shop của tôi" onPress={() => router.replace('/account/my-shop')} />}
+      />
+    );
+  }
+  return <>{children}</>;
+}
+
+/**
+ * Khu Cộng tác viên (P7): đã được duyệt (bị khóa vẫn vào xem được); chưa thì mời sang đăng ký. Dùng bên trong
+ * RequireAuth.
+ */
+export function RequireActiveAffiliate({ children }: { children: ReactNode }) {
+  const me = useMyAffiliate();
+  if (me.isPending) return <Loading />;
+  if (me.isError) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
+  const status = me.data.status;
+  if (status !== 'ACTIVE' && status !== 'SUSPENDED') {
+    return (
+      <EmptyState
+        icon="link-outline"
+        title={status === 'PENDING' ? 'Hồ sơ đang chờ duyệt' : 'Bạn chưa là cộng tác viên'}
+        description="Đăng ký cộng tác viên để lấy link tiếp thị và nhận hoa hồng."
+        action={
+          <Button
+            title={status === 'PENDING' ? 'Xem hồ sơ' : 'Đăng ký cộng tác viên'}
+            onPress={() => router.replace('/affiliate-apply')}
+          />
+        }
       />
     );
   }

@@ -82,15 +82,24 @@ export function IconButton({
   color = colors.text,
   size = 22,
   badge,
+  accessibilityLabel,
 }: {
   name: IconName;
   onPress?: () => void;
   color?: string;
   size?: number;
   badge?: number;
+  /** Nhãn cho trình đọc màn hình (nút chỉ có icon) */
+  accessibilityLabel?: string;
 }) {
   return (
-    <Pressable onPress={onPress} hitSlop={8} style={{ padding: 4 }}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      style={{ padding: 4 }}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+    >
       <Ionicons name={name} size={size} color={color} />
       {badge ? (
         <CountBadge count={badge} style={{ position: 'absolute', top: -2, right: -4 }} />

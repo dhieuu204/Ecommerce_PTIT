@@ -3,6 +3,8 @@
  * mô tả, thông số, đánh giá, gợi ý (P7), hàng khác của shop. Cùng dữ liệu với apps/web/src/pages/catalog/product.tsx;
  * giao diện kiểu cửa hàng đồ điện tử: ảnh lớn trên nền xám nhạt, chọn phiên bản ngay trên trang (không qua bảng trượt).
  */
+import { useAffiliateLanding } from '@/features/affiliate/hooks';
+import { AffiliateLinkButton } from '@/features/affiliate/link-button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -60,7 +62,9 @@ import { findVariant, initialSelection, type Selection } from '@/lib/variants';
 import { cardStyle, colors, radius, rowBetween, space } from '@/theme';
 
 export default function ProductScreen() {
-  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const { id = '', aff } = useLocalSearchParams<{ id: string; aff?: string }>();
+  // Link tiếp thị của cộng tác viên: ghi lượt bấm để đơn đặt sau đó tính hoa hồng (AFF-03)
+  useAffiliateLanding(aff, id ? { productId: id } : null);
   const session = useSession();
   const userId = session.status === 'user' ? session.user.id : null;
   // Chờ biết người xem rồi mới tải: máy chủ trả `liked` của đúng người đó
@@ -263,6 +267,12 @@ function ProductView({ product }: { product: ProductDetail }) {
           ) : null}
           <FreeShipLine freeShip={product.shop.freeShip} />
           <VacationNotice vacation={vacation} />
+          <AffiliateLinkButton
+            target={{ productId: product.id }}
+            shopId={product.shop.id}
+            rate={product.commissionRate}
+            price={product.minPrice}
+          />
         </View>
 
         {/* Chọn phiên bản và số lượng ngay trên trang */}

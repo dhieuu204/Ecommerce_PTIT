@@ -82,6 +82,7 @@ export default function RootLayout() {
           <Stack screenOptions={stackScreenOptions}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Trang chủ' }} />
             <Stack.Screen name="seller" options={{ headerShown: false }} />
+            <Stack.Screen name="affiliate" options={{ headerShown: false }} />
             <Stack.Screen name="admin" options={{ headerShown: false }} />
             <Stack.Screen name="login" options={{ title: 'Đăng nhập', presentation: 'modal' }} />
           </Stack>

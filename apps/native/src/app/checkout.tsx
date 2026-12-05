@@ -4,6 +4,7 @@
  * sang cổng thanh toán (VNPay/mô phỏng) hoặc tới trang đơn (COD). Giống apps/web/src/pages/checkout/checkout.tsx.
  * Tham số: ?items=<mã dòng giỏ, cách nhau dấu phẩy>.
  */
+import { affiliateClickIds } from '@/lib/affiliate-link';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -213,6 +214,8 @@ function CheckoutScreen() {
           notes: data.shops
             .map((s) => ({ shopId: s.shop.id, note: (notes[s.shop.id] ?? '').trim() }))
             .filter((n) => n.note),
+          // Lượt bấm link cộng tác viên còn hạn: máy chủ gắn đơn với CTV (AFF-04)
+          affiliateClickIds: await affiliateClickIds(),
         },
         withDeviceId: true,
       });

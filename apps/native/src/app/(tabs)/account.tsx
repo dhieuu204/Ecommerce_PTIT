@@ -1,3 +1,4 @@
+import { useMyAffiliate } from '@/features/affiliate/hooks';
 import { router, type Href } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,12 +92,15 @@ function GuestView() {
 function AccountMenu() {
   const user = useCurrentUser();
   const shop = useMyShop();
+  const affiliate = useMyAffiliate();
   const chatUnread = useChatUnread();
   const notiUnread = useUnreadNotifications();
   if (!user) return null;
   const isAdmin = user.permissions.length > 0;
   const shopStatus = shop.data?.status;
   const hasShop = shopStatus === 'ACTIVE' || shopStatus === 'SUSPENDED';
+  const affiliateStatus = affiliate.data?.status;
+  const isAffiliate = affiliateStatus === 'ACTIVE' || affiliateStatus === 'SUSPENDED';
   const go = (href: Href) => () => router.push(href);
 
   return (
@@ -200,6 +204,11 @@ function AccountMenu() {
               onPress: go('/account/returns'),
             },
             { icon: 'ticket-outline', title: 'Kho voucher', onPress: go('/account/vouchers') },
+            {
+              icon: 'link-outline',
+              title: 'Cộng tác viên',
+              onPress: go(isAffiliate ? '/affiliate' : '/affiliate-apply'),
+            },
             { icon: 'heart-outline', title: 'Sản phẩm yêu thích', onPress: go('/account/liked') },
             {
               icon: 'storefront-outline',

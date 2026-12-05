@@ -1,3 +1,4 @@
+import { BankAccountFields, checkBank } from '@/features/account/bank-account-fields';
 import { openSiteLink } from '@/lib/site-link';
 import { usePaymentConfig } from '@/hooks/use-public-config';
 import { useQueryClient } from '@tanstack/react-query';
@@ -17,7 +18,6 @@ import {
   Row,
   Screen,
   Section,
-  SelectField,
   T,
 } from '@/components/ui';
 import { apiFieldErrors, PHONE_PATTERN } from '@/features/account/form';
@@ -26,7 +26,6 @@ import { toCardName } from '@/features/account/shop-parts';
 import { MY_SHOP_KEY, useMyShop } from '@/hooks/use-my-shop';
 import { API, api, ApiError, fileField } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
-import { BANKS } from '@/lib/banks';
 import { formatDate, ratePercent } from '@/lib/format';
 import { LIMITS } from '@/lib/limits';
 import type { MyShop, ShopView } from '@/lib/types';
@@ -118,13 +117,7 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
     if (!v.wardCode) e['pickupAddress.wardCode'] = 'Vui lòng chọn phường/xã.';
     if (!v.street.trim()) e['pickupAddress.street'] = 'Vui lòng nhập số nhà, tên đường.';
     else if (v.street.length > 200) e['pickupAddress.street'] = 'Địa chỉ tối đa 200 ký tự.';
-    if (!v.bankName) e['bankAccount.bankName'] = 'Vui lòng chọn ngân hàng.';
-    if (!v.accountNumber) e['bankAccount.accountNumber'] = 'Vui lòng nhập số tài khoản.';
-    else if (!/^\d{6,20}$/.test(v.accountNumber))
-      e['bankAccount.accountNumber'] = 'Số tài khoản gồm 6 đến 20 chữ số.';
-    if (!v.accountName.trim()) e['bankAccount.accountName'] = 'Vui lòng nhập tên chủ tài khoản.';
-    else if (v.accountName.length > 100)
-      e['bankAccount.accountName'] = 'Tên chủ tài khoản tối đa 100 ký tự.';
+    Object.assign(e, checkBank(v));
     if (!agree) e.agree = 'Bạn cần đồng ý quy định người bán để nộp hồ sơ.';
     return e;
   };
@@ -299,34 +292,10 @@ function ApplyFormView({ myShop }: { myShop: MyShop | null }) {
 
       <Section title="3. Tài khoản ngân hàng nhận tiền bán hàng">
         <T variant="caption">Đổi tài khoản sau này phải được duyệt lại.</T>
-        <SelectField
-          label="Ngân hàng"
-          searchable
-          placeholder="Chọn ngân hàng"
-          value={v.bankName || null}
-          options={BANKS.map((b) => ({ value: b as string, label: b }))}
-          onChange={(x) => set('bankName', x)}
-          error={errors['bankAccount.bankName']}
-        />
-        <Field
-          label="Số tài khoản"
-          placeholder="6 đến 20 chữ số"
-          keyboardType="number-pad"
-          maxLength={20}
-          value={v.accountNumber}
-          onChangeText={(x) => set('accountNumber', x.replace(/\D/g, ''))}
-          error={errors['bankAccount.accountNumber']}
-        />
-        <Field
-          label="Tên chủ tài khoản"
-          placeholder="NGUYEN VAN AN"
-          autoCapitalize="characters"
-          autoCorrect={false}
-          maxLength={100}
-          value={v.accountName}
-          onChangeText={(x) => set('accountName', toCardName(x))}
-          error={errors['bankAccount.accountName']}
-          hint="Viết hoa không dấu, như trên thẻ."
+        <BankAccountFields
+          value={v}
+          onChange={(bank) => setV((old) => ({ ...old, ...bank }))}
+          errors={errors}
         />
       </Section>
 

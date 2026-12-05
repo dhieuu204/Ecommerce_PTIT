@@ -45,12 +45,12 @@ App viết xong 03/12 và đã ghép `main` ngày 04/12, nên backend và web tr
 
 Flash Sale (giá Flash trên thẻ và trang sản phẩm, dải đếm ngược, khối trang chủ, nhãn ở giỏ và đặt hàng: `features/shopping/flash.tsx`), banner và khối trang chủ theo admin, thông số lấy `product.specs` trước, đổi email và ảnh đại diện ở Hồ sơ, GET chờ tối đa 30 giây, ảnh bằng chứng khi báo cáo vi phạm, ảnh bìa gian hàng, nhãn "Chính hãng" chỉ hiện với shop được sàn gắn.
 
-Còn lại: link thông báo tới màn app chưa có (`/kenh-nguoi-ban/flash-sale`, `/cong-tac-vien/*`) chỉ đánh dấu đã đọc; làm xong màn ở mục 2 thì thêm vào bảng trong `lib/site-link.ts`.
+Còn lại: link thông báo tới màn app chưa có (`/kenh-nguoi-ban/flash-sale`) chỉ đánh dấu đã đọc; làm xong màn ở mục 2 thì thêm vào bảng trong `lib/site-link.ts`.
 
 ### 2. Tính năng web có, app chưa có
 
 - **Người mua: đã làm (05/12/2026)**: lọc hãng (nhiều hãng), thông số, mức giá của danh mục (`GET /products/filters`, `features/shopping/browse.tsx`); bộ lọc tìm kiếm (nơi bán, mới/cũ, còn hàng, shop chính hãng), câu "đang hiện kết quả cho …", "Shop liên quan"; "Người bán khác" (`other-sellers.tsx`); shop tạm nghỉ (chặn mua), miễn phí ship, nhãn chính hãng (`shop-policy.tsx`); trang shop có tab Trang chủ theo khối shop xếp, lọc nhóm hàng/danh mục, ảnh bìa (`shop-home.tsx`); Gian hàng (`app/shops.tsx`, khối gian hàng ở trang chủ); kho voucher (`app/account/vouchers.tsx`), nút "Lưu" vào kho thật (trước đây chỉ chép mã), "Lưu và dùng" ở bước đặt hàng, khối mã giảm giá trang chủ (`features/shopping/vouchers.tsx`); Mua lại (`features/account/reorder.tsx`); trang nội dung `/trang/*` (`app/page/[slug].tsx`, link điều khoản ở Đăng ký và Mở shop); phí sàn ở form mở shop lấy từ cấu hình thay vì ghi cứng 5%.
-- **Người mua: còn lại**: khu cộng tác viên (`/affiliates/me/*`) và ghi lượt bấm link `?aff=` (`/affiliate-clicks`).
+- **Cộng tác viên: đã làm (05/12/2026)**: đăng ký, chờ duyệt, nộp lại (`app/affiliate-apply.tsx`); khu `app/affiliate/` gồm hiệu quả tiếp thị, sản phẩm có hoa hồng (sao chép link sản phẩm/shop), đơn qua link, ví và rút tiền, hồ sơ (đổi tài khoản nhận tiền); dải báo khi bị khóa; nút "Lấy link tiếp thị" ở trang sản phẩm và shop; mở `/product/<id>?aff=` hoặc `/shop/<id>?aff=` thì ghi lượt bấm, mã lượt bấm lưu trên máy (`lib/affiliate-link.ts`, tối đa 20 như máy chủ) và gửi kèm khi đặt hàng. Phần ví 3 ngăn dùng chung với Kênh người bán (`features/finance/wallet-parts.tsx`), form tài khoản ngân hàng dùng chung với Mở shop (`features/account/bank-account-fields.tsx`).
 - **Người bán**: cài đặt bán hàng (tạm nghỉ, miễn phí ship, trả lời tự động), trang shop, Flash Sale, tiếp thị liên kết, thao tác hàng loạt và xuất file, tổng quan (`/shops/me/reports/overview`).
 - **Quản trị**: thương hiệu, kiểm duyệt sản phẩm và đánh giá, trang chủ, banner, trang nội dung, thông tin sàn, thông báo chung, Flash Sale và phòng theo dõi, lý do, duyệt cộng tác viên, sức khỏe hệ thống, trợ lý AI, cấu hình approval, hủy đơn và báo sự cố, trả hàng thất lạc, gắn nhãn chính hãng. Quản trị có thể để trên web; nếu vậy ghi rõ trong tài liệu, không để nút chết.
 
@@ -75,7 +75,7 @@ Hiện link trong email (đơn hàng, trả hàng…) mở bằng trình duyệt
    Kiểm nginx trong `apps/web/Dockerfile` có trả thư mục bắt đầu bằng dấu chấm. Sau đó build image web và deploy lại.
 3. **app.json** thêm `android.intentFilters`: `action: VIEW`, `autoVerify: true`, `data` gồm `scheme: https`, `host: hktech.space` và các `pathPrefix` cần mở trong app (`/tai-khoan`, `/san-pham`, `/shop`, `/tin-nhan`, `/gio-hang`, `/kenh-nguoi-ban`, `/quan-tri`). Không đưa `/thanh-toan` vào.
 4. **Đổi đường dẫn web sang màn app**: thêm `src/app/+native-intent.tsx` (expo-router, hàm `redirectSystemPath`) dùng lại `webLinkToRoute` ở `lib/site-link.ts` (bổ sung bảng cho đủ); không khớp thì về trang chủ.
-5. **Link cộng tác viên `?aff=`**: khi link sản phẩm/shop mở vào app thì app phải ghi lượt bấm và gửi `affiliateClickIds` lúc đặt hàng như web (`apps/web/src/lib/affiliate-link.ts`), nếu không đơn sẽ mất hoa hồng của CTV.
+5. **Link cộng tác viên `?aff=`**: app đã ghi lượt bấm khi màn sản phẩm/shop có `aff` và `webLinkToRoute` giữ lại `aff`, nên chỉ cần `+native-intent.tsx` dùng `webLinkToRoute` là đơn qua link mở trong app vẫn tính hoa hồng.
 6. Thử: `adb shell pm get-app-links vn.hkshop.mobile` (phải `verified`), `adb shell am start -a android.intent.action.VIEW -d https://hktech.space/tai-khoan/don-mua`.
 
 iPhone (Universal Links) cần tài khoản Apple Developer, chưa làm.

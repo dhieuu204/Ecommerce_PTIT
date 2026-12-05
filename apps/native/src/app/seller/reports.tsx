@@ -1,3 +1,4 @@
+import { DailyBars } from '@/features/reports/daily-bars';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
@@ -19,21 +20,10 @@ import { ReportRangePicker, useReportRange } from '@/features/reports/range';
 import { API, api } from '@/lib/api';
 import { formatMoney, formatNumber } from '@/lib/format';
 import type { SellerFinanceReport, ShopOperationsReport } from '@/lib/report-types';
-import { dayLabel } from '@/lib/vn-time';
 import { colors, radius, whiteAlpha } from '@/theme';
 
 /** Phần nghìn → phần trăm: 125 → "12,5%" */
 const formatPerMille = (v: number) => `${(v / 10).toFixed(1).replace('.', ',').replace(',0', '')}%`;
-/** Tiền gọn: 1.250.000 → "1,3tr" */
-function compactMoney(vnd: number): string {
-  const fmt = (n: number) => n.toFixed(1).replace('.', ',').replace(',0', '');
-  const abs = Math.abs(vnd);
-  if (abs >= 1e9) return `${fmt(vnd / 1e9)} tỷ`;
-  if (abs >= 1e6) return `${fmt(vnd / 1e6)}tr`;
-  if (abs >= 1e3) return `${fmt(vnd / 1e3)}k`;
-  return String(vnd);
-}
-
 type Tab = 'OPS' | 'FIN';
 
 /** Kênh người bán › Báo cáo (RPT-01 vận hành, RPT-02 tài chính) của shop mình */
@@ -87,51 +77,6 @@ export default function SellerReportsScreen() {
           ) : null}
         </View>
       </Screen>
-    </View>
-  );
-}
-
-/** Biểu đồ cột đơn giản bằng View: mỗi ngày một cột, nhãn ngày thưa dần khi nhiều ngày */
-function DailyBars({ points }: { points: Array<{ date: string; value: number; sub?: string }> }) {
-  const max = Math.max(1, ...points.map((p) => p.value));
-  if (points.every((p) => p.value === 0)) {
-    return <EmptyState icon="bar-chart-outline" title="Chưa có số liệu" />;
-  }
-  const labelEvery = Math.max(1, Math.ceil(points.length / 6));
-  const best = points.reduce((a, b) => (b.value > a.value ? b : a));
-  return (
-    <View style={{ gap: 6 }}>
-      <T variant="caption">
-        Cao nhất {compactMoney(best.value)} ngày {dayLabel(best.date)}
-      </T>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-end',
-          height: 120,
-          gap: points.length > 45 ? 0.5 : 2,
-        }}
-      >
-        {points.map((p) => (
-          <View
-            key={p.date}
-            style={{
-              flex: 1,
-              height: `${Math.max(p.value > 0 ? 3 : 0, (p.value / max) * 100)}%`,
-              backgroundColor: colors.primary,
-            }}
-          />
-        ))}
-      </View>
-      <Row between>
-        {points
-          .filter((_, i) => i % labelEvery === 0)
-          .map((p) => (
-            <T key={p.date} variant="caption" style={{ fontSize: 10 }}>
-              {dayLabel(p.date)}
-            </T>
-          ))}
-      </Row>
     </View>
   );
 }
