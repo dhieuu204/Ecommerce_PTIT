@@ -1,37 +1,62 @@
-# MinIO: lưu ảnh sản phẩm, logo, ảnh bìa (bucket công khai san-public) và bằng chứng, biên lai (bucket riêng
-# tư). Ghim vào san-data, dữ liệu ở /data/minio. Service tự tạo bucket khi khởi động. Ảnh công khai ra Internet
-# qua Ingress https://<tên miền>/san-public/... ; bucket riêng tư chỉ đọc qua API có kiểm quyền.
+# MinIO phân tán 3 nút × 1 ổ trên 3 máy dữ liệu (tài liệu 25): lưu ảnh sản phẩm, logo, ảnh bìa (bucket công khai
+# san-public) và bằng chứng, biên lai (bucket riêng tư). Mỗi file chia 2 phần dữ liệu + 1 phần dự phòng trên 3 ổ:
+# mất 1 máy vẫn đọc và ghi được (cần 2/3 ổ). Ảnh công khai ra Internet qua Ingress https://<tên miền>/san-public/...
+#
+# 4 service và Ingress dùng Service "minio" như trước, không phải đổi gì. Các nút gọi nhau qua Service không đầu
+# "minio-nodes". Dữ liệu ở /data/minio-ha (khác thư mục bản 1 nút cũ /data/minio; MinIO phân tán ghi định dạng khác
+# nên chép ảnh sang bằng data-ha.sh migrate, bản cũ còn nguyên để quay lui).
 apiVersion: v1
 kind: Service
 metadata:
   name: minio
 spec:
-  selector: { app: minio }
+  selector: { app: minio-ha }
   ports:
     - { name: api, port: 9000, targetPort: 9000 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio-nodes
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: minio-ha }
+  ports:
+    - { name: api, port: 9000 }
 ---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: minio
+  name: minio-ha
 spec:
-  serviceName: minio
-  replicas: 1
+  serviceName: minio-nodes
+  replicas: 3
+  # Các nút phải cùng chạy mới lập được bộ ổ phân tán
+  podManagementPolicy: Parallel
   selector:
-    matchLabels: { app: minio }
+    matchLabels: { app: minio-ha }
   template:
     metadata:
-      labels: { app: minio }
+      labels: { app: minio-ha }
     spec:
       nodeSelector:
         hkshop/role: data
       tolerations:
         - { key: hkshop/role, operator: Equal, value: data, effect: NoSchedule }
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels: { app: minio-ha }
+              topologyKey: kubernetes.io/hostname
       containers:
         - name: minio
           # Bản minio/minio trên Docker Hub đã bị gỡ (2025); dùng bản build cộng đồng như docker-compose
           image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
-          args: ['server', '/data']
+          args:
+            - server
+            - http://minio-ha-{0...2}.minio-nodes.san.svc.cluster.local/data
           ports:
             - containerPort: 9000
           env:
@@ -39,18 +64,26 @@ spec:
               valueFrom: { secretKeyRef: { name: minio, key: access-key } }
             - name: MINIO_ROOT_PASSWORD
               valueFrom: { secretKeyRef: { name: minio, key: secret-key } }
+            # Ổ của nút khác không trả lời trong 5 giây thì coi là hỏng, đọc từ 2 ổ còn lại. Để mặc định (30 giây) thì
+            # khi mất 1 máy, MỖI lần đọc ảnh chờ ~10 giây; đặt 5 giây thì còn ~10 ms (đo trên cụm thử, tài liệu 25).
+            # Không đặt thấp hơn: máy bận lúc thử tải có thể làm thao tác ổ hợp lệ chậm vài giây.
+            - { name: MINIO_DRIVE_MAX_TIMEOUT, value: 5s }
           readinessProbe:
             httpGet: { path: /minio/health/ready, port: 9000 }
             periodSeconds: 10
           livenessProbe:
             httpGet: { path: /minio/health/live, port: 9000 }
-            initialDelaySeconds: 20
+            initialDelaySeconds: 30
             periodSeconds: 20
           resources:
             requests: { cpu: 50m, memory: 256Mi }
             limits: { memory: 1Gi }
           volumeMounts:
             - { name: data, mountPath: /data }
-      volumes:
-        - name: data
-          hostPath: { path: /data/minio, type: DirectoryOrCreate }
+  # Ổ gắn chặt với máy (data-volumes.yaml): pod "-N" luôn ở máy giữ ổ của nó
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: minio-local
+        resources: { requests: { storage: 20Gi } }

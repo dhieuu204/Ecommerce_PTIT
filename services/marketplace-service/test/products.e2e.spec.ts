@@ -323,16 +323,16 @@ describeDb('Sản phẩm của seller và tồn kho (CAT-02, CAT-03, INV-01)', (
       expect(res.body).toMatchObject({ code: 'DUPLICATE_VARIANT', details: { index: 3 } });
     });
 
-    it('kiểm ảnh: 1–9 ảnh chung, ảnh theo lựa chọn phải có trong biến thể và mỗi lựa chọn 1 ảnh', async () => {
+    it('kiểm ảnh: ít nhất 1 ảnh bất kỳ, tối đa 9 ảnh chung, ảnh theo lựa chọn phải có trong biến thể và mỗi lựa chọn 1 ảnh', async () => {
       const body = phoneBody(seller.id, cat('iphone'));
-      const none = await post({
-        ...body,
-        images: [{ url: img(seller.id), option1Value: 'Đen' }],
-      }).expect(400);
-      expect(fields(none).images).toBe('Cần từ 1 đến 9 ảnh chung.');
+      // Chỉ có ảnh theo màu (như sản phẩm mẫu) vẫn lưu được (Test 3, DM-04)
+      await post({ ...body, images: [{ url: img(seller.id), option1Value: 'Đen' }] }).expect(201);
+      expect(fields(await post({ ...body, images: [] }).expect(400)).images).toBeDefined();
 
       const ten = Array.from({ length: 10 }, (_, i) => ({ url: img(seller.id, `g${i}`) }));
-      expect(fields(await post({ ...body, images: ten }).expect(400)).images).toBeDefined();
+      expect(fields(await post({ ...body, images: ten }).expect(400)).images).toBe(
+        'Tối đa 9 ảnh chung.',
+      );
       await post({ ...body, images: ten.slice(0, 9) }).expect(201);
 
       const unknownValue = await post({

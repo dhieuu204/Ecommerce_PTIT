@@ -130,10 +130,13 @@ export class ProductSearchQuery extends PageQuery {
   @Max(5, { message: 'Số sao phải là số nguyên từ 1 đến 5.' })
   minRating?: number;
 
-  /** Lọc theo hãng (mã trong `search.facets.brands` hoặc GET /products/filters) */
+  /**
+   * Lọc theo hãng: một hoặc nhiều mã cách nhau bởi dấu phẩy, tối đa 10 ("samsung,xiaomi"; mã trong
+   * `search.facets.brands` hoặc GET /products/filters). Hàng của hãng nào trong số đã chọn cũng ra.
+   */
   @IsOptional()
   @IsString()
-  @MaxLength(60)
+  @MaxLength(700)
   brand?: string;
 
   /** Lọc theo thông số (CAT-06): JSON mã ô → các giá trị, ví dụ {"ram":["8 GB","12 GB"]} */
@@ -185,9 +188,10 @@ export class ProductFiltersQuery {
   @IsUUID('all', { message: 'Danh mục không hợp lệ.' })
   categoryId!: string;
 
+  /** Như tham số `brand` của GET /products (nhiều mã cách nhau bởi dấu phẩy) */
   @IsOptional()
   @IsString()
-  @MaxLength(60)
+  @MaxLength(700)
   brand?: string;
 
   /** Như tham số `specs` của GET /products */

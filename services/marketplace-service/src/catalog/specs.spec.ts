@@ -3,6 +3,7 @@ import {
   displaySpecs,
   normalizeSpecs,
   parseDescriptionSpecs,
+  parseBrandList,
   parseSpecSelection,
   priceRangesOf,
   specsFromDescription,
@@ -151,7 +152,7 @@ describe('bộ lọc danh mục', () => {
   ];
 
   it('đếm hãng và thông số lọc được, số nhỏ đứng trước', () => {
-    const f = buildCategoryFilters(rows, TEMPLATE, { specs: {} });
+    const f = buildCategoryFilters(rows, TEMPLATE, { brands: [], specs: {} });
     expect(f.brands).toEqual([
       { value: 'a', label: 'A', count: 2 },
       { value: 'b', label: 'B', count: 1 },
@@ -164,7 +165,7 @@ describe('bộ lọc danh mục', () => {
   });
 
   it('mỗi bộ lọc đếm trên các bộ lọc còn lại', () => {
-    const f = buildCategoryFilters(rows, TEMPLATE, { brand: 'a', specs: { ram: ['8 GB'] } });
+    const f = buildCategoryFilters(rows, TEMPLATE, { brands: ['a'], specs: { ram: ['8 GB'] } });
     // Hãng: chỉ áp RAM 8 GB
     expect(f.brands.map((b) => [b.value, b.count])).toEqual([
       ['a', 1],
@@ -175,7 +176,7 @@ describe('bộ lọc danh mục', () => {
   });
 
   it('giá trị đang chọn vẫn hiện khi không còn hàng, để bỏ chọn được', () => {
-    const f = buildCategoryFilters(rows, TEMPLATE, { specs: { ram: ['64 GB'] } });
+    const f = buildCategoryFilters(rows, TEMPLATE, { brands: [], specs: { ram: ['64 GB'] } });
     expect(f.specs.find((s) => s.key === 'ram')!.values).toContainEqual({
       value: '64 GB',
       label: '64 GB',
@@ -183,9 +184,50 @@ describe('bộ lọc danh mục', () => {
     });
   });
 
-  it('thông số chỉ có một giá trị thì không hiện bộ lọc', () => {
-    const f = buildCategoryFilters([row('a', '8 GB'), row('b', '8 GB')], TEMPLATE, { specs: {} });
+  it('thông số chỉ có một giá trị mà mọi hàng đều có thì không hiện bộ lọc (lọc vô ích)', () => {
+    const f = buildCategoryFilters([row('a', '8 GB'), row('b', '8 GB')], TEMPLATE, {
+      brands: [],
+      specs: {},
+    });
     expect(f.specs).toEqual([]);
+  });
+
+  it('thông số một giá trị nhưng chỉ vài hàng có (ô mới thêm) vẫn hiện vì lọc ra được (Test 3, DM-04)', () => {
+    // Chỉ 1 trong 3 hàng chọn "Android": chọn giá trị này thu hẹp từ 3 còn 1
+    const f = buildCategoryFilters(
+      [row('a', '8 GB', 'Android'), row('a', '16 GB'), row('b', '8 GB')],
+      TEMPLATE,
+      {
+        brands: [],
+        specs: {},
+      },
+    );
+    expect(f.specs.find((s) => s.key === 'os')!.values).toEqual([
+      { value: 'Android', label: 'Android', count: 1 },
+    ]);
+  });
+
+  it('chọn nhiều hãng: thông số đếm trên hàng của mọi hãng đã chọn (Test 3, DM-01)', () => {
+    const f = buildCategoryFilters(rows, TEMPLATE, { brands: ['a', 'b'], specs: {} });
+    // 3 hàng của a và b: 8 GB x2, 16 GB x1; hàng không gắn hãng bị loại
+    expect(f.specs.find((s) => s.key === 'ram')!.values.map((v) => [v.value, v.count])).toEqual([
+      ['8 GB', 2],
+      ['16 GB', 1],
+    ]);
+    // Danh sách hãng vẫn đủ để chọn thêm hay bỏ bớt
+    expect(f.brands.map((b) => b.value)).toEqual(['a', 'b']);
+  });
+});
+
+describe('tham số brand', () => {
+  it('một hoặc nhiều mã cách nhau bởi dấu phẩy; bỏ mã sai dạng, mã trùng; tối đa 10', () => {
+    expect(parseBrandList('samsung')).toEqual(['samsung']);
+    expect(parseBrandList(' samsung , Xiaomi,samsung ')).toEqual(['samsung', 'xiaomi']);
+    expect(parseBrandList("apple,<script>,a b,'")).toEqual(['apple']);
+    expect(parseBrandList('')).toEqual([]);
+    expect(parseBrandList(undefined)).toEqual([]);
+    const many = Array.from({ length: 15 }, (_, i) => `h${i}`).join(',');
+    expect(parseBrandList(many)).toHaveLength(10);
   });
 });
 

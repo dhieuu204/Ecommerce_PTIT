@@ -8,6 +8,7 @@
 #   web → 4 service ; service ↔ service (REST)
 #   service, Job sao lưu / nạp dữ liệu / thử tải → PostgreSQL :5432 ; Grafana → PostgreSQL :5432 (chỉ đọc)
 #   service → RabbitMQ :5672 ; marketplace → Redis :6379 ; service, Job → MinIO :9000
+#   RabbitMQ ↔ RabbitMQ (4369, 25672, 5672) ; MinIO ↔ MinIO :9000 ; Job chép ảnh → MinIO cũ và mới :9000 (tài liệu 25)
 #   operator CloudNativePG → PostgreSQL :8000 ; 2 bản PostgreSQL ↔ nhau ; Prometheus → PostgreSQL :9187
 #   Traefik → pod xác minh tên miền của cert-manager :8089 (gia hạn chứng chỉ)
 apiVersion: networking.k8s.io/v1
@@ -106,7 +107,7 @@ metadata:
   name: rabbitmq-from-services
 spec:
   podSelector:
-    matchLabels: { app: rabbitmq }
+    matchLabels: { app: rabbitmq-ha }
   ingress:
     - from:
         - podSelector:
@@ -115,6 +116,11 @@ spec:
                 operator: In
                 values: [user-service, marketplace-service, payment-service, approval-service]
       ports: [{ port: 5672 }]
+    # 3 nút một cụm nói chuyện với nhau: tìm nhau (4369), đồng bộ hàng đợi quorum (25672), AMQP (5672)
+    - from:
+        - podSelector:
+            matchLabels: { app: rabbitmq-ha }
+      ports: [{ port: 4369 }, { port: 25672 }, { port: 5672 }]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -135,8 +141,18 @@ metadata:
   name: minio
 spec:
   podSelector:
-    matchLabels: { app: minio }
+    matchLabels: { app: minio-ha }
   ingress:
+    # 3 nút chia nhau các phần của file
+    - from:
+        - podSelector:
+            matchLabels: { app: minio-ha }
+      ports: [{ port: 9000 }]
+    # Job chép ảnh từ MinIO 1 nút cũ sang (data-ha.sh migrate, chạy một lần)
+    - from:
+        - podSelector:
+            matchLabels: { app: minio-copy }
+      ports: [{ port: 9000 }]
     # Ảnh công khai /san-public qua Traefik
     - from:
         - namespaceSelector:
@@ -175,3 +191,17 @@ spec:
           podSelector:
             matchLabels: { app.kubernetes.io/name: traefik }
       ports: [{ port: 8089 }]
+---
+# MinIO 1 nút cũ (minio-0, tài liệu 25): chỉ còn Job chép ảnh đọc, tới khi tắt hẳn bằng data-ha.sh retire
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: minio-old-for-copy
+spec:
+  podSelector:
+    matchLabels: { app: minio }
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: minio-copy }
+      ports: [{ port: 9000 }]

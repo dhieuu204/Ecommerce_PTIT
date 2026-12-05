@@ -40,6 +40,7 @@ import type {
   ProductSort,
 } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
+import { readBrands, toggleBrand } from '@/lib/brand-filter';
 import { DEFAULT_PRICE_RANGES, priceRangeLabel } from '@/lib/price-range';
 import { toggleSpec, type SpecSelection } from '@/lib/specs';
 import { cn } from '@/lib/utils';
@@ -589,10 +590,11 @@ export function CategoryFilterRows({
     <>
       {(filters.brands.length > 1 || !!brand) && (
         <FacetRow label="Hãng">
+          {/* Chọn được nhiều hãng: bấm lại hãng đang chọn thì bỏ */}
           <FacetChips
             values={filters.brands}
-            active={brand ? [brand] : []}
-            onPick={(slug) => onBrand(slug === brand ? undefined : slug)}
+            active={readBrands(brand)}
+            onPick={(slug) => onBrand(toggleBrand(brand, slug))}
           />
         </FacetRow>
       )}

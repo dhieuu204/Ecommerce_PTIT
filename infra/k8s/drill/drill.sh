@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Diễn tập sự cố (tài liệu 21). Chạy trên san-master, ở thư mục ~/hkshop. Mở song song bảng Grafana
+# Diễn tập sự cố (tài liệu 21, 25). Chạy trên san-master, ở thư mục ~/hkshop. Mở song song bảng Grafana
 # "HK Shop: diễn tập sự cố" (https://hktech.space/grafana) và bài tải load-test/drill.js (Cloud Shell hoặc laptop).
 #
 #   bash infra/k8s/drill/drill.sh start    # ghi mốc bắt đầu (verify chỉ xét đơn đặt sau mốc này)
 #   bash infra/k8s/drill/drill.sh a        # A. xóa một pod marketplace giữa lúc có khách
 #   bash infra/k8s/drill/drill.sh b [giây] # B. tắt RabbitMQ (mặc định 120 giây) rồi bật lại
-#   bash infra/k8s/drill/drill.sh c        # C. tắt hẳn máy san-worker-2 (gõ lệnh gcloud ở Cloud Shell theo hướng dẫn)
+#   bash infra/k8s/drill/drill.sh c [máy]  # C. tắt hẳn một máy (mặc định san-worker-2; gõ lệnh gcloud ở Cloud Shell)
+#                                          #    E: c san-data   (máy dữ liệu: PostgreSQL/RabbitMQ/MinIO còn 2/3)
+#                                          #    F: c san-master (máy điều khiển; chạy drill từ san-master-2)
 #   bash infra/k8s/drill/drill.sh d        # D. giết bản chính PostgreSQL, bản phụ tự lên thay
 #   bash infra/k8s/drill/drill.sh rebalance  # sau C: chia lại pod đều 2 máy (thay dần, không dừng sàn)
 #   bash infra/k8s/drill/drill.sh verify   # kiểm: không sự kiện nào kẹt, không đơn nào lạc giữa các service
@@ -67,15 +69,15 @@ cmd_b() {
     trap 'bash "$ARGO" selfheal on' EXIT
     trap 'exit 130' INT TERM HUP
   fi
-  k scale statefulset rabbitmq --replicas=0
+  k scale statefulset rabbitmq-ha --replicas=0
   t0=$(date +%s)
   while [ $(($(date +%s) - t0)) -lt "$secs" ]; do
     sleep 10
     echo "-- $(now) outbox chờ gửi: $(outbox)"
   done
   say "Bật lại RabbitMQ lúc $(now)"
-  k scale statefulset rabbitmq --replicas=1
-  k rollout status statefulset rabbitmq --timeout=180s
+  k scale statefulset rabbitmq-ha --replicas=3
+  k rollout status statefulset rabbitmq-ha --timeout=300s
   if argo_installed; then
     trap - EXIT INT TERM HUP
     bash "$ARGO" selfheal on
@@ -92,10 +94,25 @@ cmd_b() {
 }
 
 cmd_c() {
+  local VICTIM=${1:-$VICTIM}
   say "C. Tắt hẳn máy $VICTIM"
-  echo 'Kỳ vọng: mỗi service còn bản ở máy kia nên sàn vẫn chạy. Khoảng 40–55 giây đầu có một phần yêu cầu lỗi (cụm chưa'
-  echo 'biết máy đã chết, vẫn chia khách vào đó); máy bị đánh NotReady thì hết lỗi. Khoảng 1,5 phút sau khi tắt, pod của'
-  echo 'máy chết được dựng lại ở máy còn lại (đo ở cụm thử: NotReady sau 53 giây, đủ pod sau 86 giây).'
+  case "$VICTIM" in
+    san-data*)
+      echo 'Kỳ vọng (E): PostgreSQL, RabbitMQ, MinIO còn 2/3 bản nên vẫn ghi, nhận tin, đọc và tải ảnh. Nếu bản chính'
+      echo 'PostgreSQL ở máy này thì operator nâng bản phụ (khoảng 1 phút gồm cả lúc cụm nhận ra máy chết). Redis 1 bản:'
+      echo 'chat và thông báo tức thời chậm tới khi Redis dựng lại ở máy dữ liệu khác (~1–2 phút).'
+      ;;
+    san-master*)
+      [ "$(hostname)" = "$VICTIM" ] && { echo "Đang chạy trên chính $VICTIM: SSH vào san-master-2 rồi chạy lại lệnh này."; exit 1; }
+      echo 'Kỳ vọng (F): khách vào qua Load Balancer nên không ảnh hưởng; bộ điều khiển còn 2/3 máy (etcd đa số) nên'
+      echo 'kubectl, tự dựng lại pod vẫn chạy. Prometheus/Grafana (nếu đang ở máy này) dựng lại ở máy điều khiển khác.'
+      ;;
+    *)
+      echo 'Kỳ vọng: mỗi service còn bản ở máy kia nên sàn vẫn chạy. Khoảng 40–55 giây đầu có một phần yêu cầu lỗi (cụm chưa'
+      echo 'biết máy đã chết, vẫn chia khách vào đó); máy bị đánh NotReady thì hết lỗi. Khoảng 1,5 phút sau khi tắt, pod của'
+      echo 'máy chết được dựng lại ở máy còn lại (đo ở cụm thử: NotReady sau 53 giây, đủ pod sau 86 giây).'
+      ;;
+  esac
   echo
   echo "Ở Cloud Shell, gõ:  gcloud compute instances stop $VICTIM --zone=$ZONE"
   read -rp 'Gõ xong thì bấm Enter để theo dõi... ' _
@@ -128,8 +145,8 @@ cmd_d() {
     echo 'Operator CloudNativePG chưa sẵn sàng (kubectl -n cnpg-system get pods). Chờ nó chạy lại rồi làm D.'
     exit 1
   }
-  [ "$(k get cluster pg -o jsonpath='{.status.readyInstances}')" = 2 ] || {
-    echo 'Cụm pg chưa đủ 2 bản sẵn sàng; giết bản chính lúc này là mất database. Xem: bash infra/k8s/data/pg-ha.sh status'
+  [ "$(k get cluster pg -o jsonpath='{.status.readyInstances}')" = 3 ] || {
+    echo 'Cụm pg chưa đủ 3 bản sẵn sàng; chờ đủ rồi mới diễn. Xem: bash infra/k8s/data/data-ha.sh status'
     exit 1
   }
   say "D. Giết bản chính PostgreSQL $old lúc $(now)"
@@ -149,17 +166,18 @@ cmd_d() {
   done
   echo 'Chờ bản cũ quay lại làm bản phụ:'
   for _ in $(seq 1 40); do
-    [ "$(k get cluster pg -o jsonpath='{.status.readyInstances}')" = 2 ] && break
+    [ "$(k get cluster pg -o jsonpath='{.status.readyInstances}')" = 3 ] && break
     sleep 5
   done
-  bash "$(dirname "$0")/../data/pg-ha.sh" status
+  bash "$(dirname "$0")/../data/data-ha.sh" status
 }
 
 cmd_status() {
   say "Tình trạng lúc $(now)"
   kubectl get nodes --no-headers | awk '{ printf "  máy %-14s %s\n", $1, $2 }'
   k get pods -o wide --no-headers | awk '{ print $(NF - 2) }' | sort | uniq -c | sed 's/^/  pod trên máy: /'
-  echo "  RabbitMQ: $(k get pod rabbitmq-0 -o jsonpath='{.status.containerStatuses[0].ready}' 2>/dev/null || echo 'tắt')"
+  echo "  RabbitMQ: $(k get statefulset rabbitmq-ha -o jsonpath='{.status.readyReplicas}' 2>/dev/null || echo 0)/3 nút sẵn sàng"
+  echo "  MinIO: $(k get statefulset minio-ha -o jsonpath='{.status.readyReplicas}' 2>/dev/null || echo 0)/3 nút sẵn sàng"
   echo "  PostgreSQL: bản chính $(primary), $(k get cluster pg -o jsonpath='{.status.readyInstances}') bản sẵn sàng"
   echo "  Outbox chờ gửi: $(outbox)"
 }
@@ -175,7 +193,7 @@ cmd_verify() {
   echo "1. Outbox chờ gửi: $(outbox)"
   [ "$total" = 0 ] || { ok=0; echo '   LỖI: còn sự kiện chưa gửi lên RabbitMQ.'; }
 
-  dlq=$(k exec rabbitmq-0 -- rabbitmqctl list_queues -q name messages 2>/dev/null | awk '$1 ~ /\.dlq$/ && $2 > 0')
+  dlq=$(k exec "$(k get pod -l app=rabbitmq-ha --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')" -- rabbitmqctl list_queues -q name messages 2>/dev/null | awk '$1 ~ /\.dlq$/ && $2 > 0')
   if [ -z "$dlq" ]; then echo '2. Hàng lỗi (.dlq) của RabbitMQ: trống'; else
     ok=0
     echo '2. LỖI: có tin trong hàng lỗi:'
@@ -213,7 +231,7 @@ case "${1:-}" in
   start) cmd_start ;;
   a) cmd_a ;;
   b) cmd_b "${2:-120}" ;;
-  c) cmd_c ;;
+  c) cmd_c "${2:-}" ;;
   d) cmd_d ;;
   rebalance) cmd_rebalance ;;
   verify) cmd_verify ;;

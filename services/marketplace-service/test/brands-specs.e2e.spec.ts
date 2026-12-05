@@ -413,6 +413,13 @@ describeDb('Thương hiệu và thông số (CAT-05, CAT-06)', () => {
       expect(await found({ ...pick({ ram: ['12 GB'] }), maxPrice: 20_000_000 })).toEqual(['s12']);
       expect(await found(pick({ ram: ['64 GB'] }))).toEqual([]);
       expect(await found({ brand: 'khong-co' })).toEqual([]);
+      // Nhiều hãng cách nhau bởi dấu phẩy: hàng của hãng nào trong số đã chọn cũng ra (Test 3, DM-01)
+      expect(await found({ brand: 'apple,samsung' })).toEqual(['a12', 'a8', 's12']);
+      expect(await found({ ...pick({ ram: ['12 GB'] }), brand: 'apple,samsung' })).toEqual([
+        'a12',
+        's12',
+      ]);
+      expect(await found({ brand: 'samsung,khong-co' })).toEqual(['s12']);
       // Ký tự lạ chỉ là chữ, không thành câu lệnh
       expect(await found(pick({ ram: [`8 GB"}]'; DROP TABLE brands; --`] }))).toEqual([]);
       expect(await t.prisma.brand.count()).toBe(2);
@@ -426,6 +433,12 @@ describeDb('Thương hiệu và thông số (CAT-05, CAT-06)', () => {
         { value: 'apple', label: 'Apple', count: 2 },
         { value: 'samsung', label: 'Samsung', count: 1 },
       ]);
+      expect(await found({ q: 'may doi moi', brand: 'apple,samsung' })).toEqual([
+        'a12',
+        'a8',
+        's12',
+      ]);
+      expect(await found({ q: 'may doi moi', brand: 'samsung' })).toEqual(['s12']);
       // Hãng bị ẩn: mất khỏi bộ lọc, hàng vẫn bán
       await patch(`/admin/brands/${samsung.id}`, admin, { status: 'HIDDEN' }).expect(200);
       const after = await get('/products', { q: 'may doi moi' }).expect(200);
@@ -454,6 +467,9 @@ describeDb('Thương hiệu và thông số (CAT-05, CAT-06)', () => {
           },
         ],
       });
+      // Chọn cả hai hãng: RAM đếm trên hàng của cả hai
+      const both = await filters({ brand: 'apple,samsung' });
+      expect(both.specs[0].values.map((v: { count: number }) => v.count)).toEqual([1, 2]);
       const picked = await filters({ brand: 'samsung', maxPrice: 20_000_000 });
       expect(picked.brands.map((b: { count: number }) => b.count)).toEqual([1, 1]);
       expect(picked.specs).toEqual([]);

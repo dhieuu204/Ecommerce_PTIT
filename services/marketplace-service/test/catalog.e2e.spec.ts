@@ -655,6 +655,10 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
         const exact = await find({ q: 'ipone 16', exact: true });
         expect(exact.total).toBe(0);
         expect(exact.search.corrected).toBeNull();
+        // Gõ đảo thứ tự 2 ký tự liền nhau: pg_trgm chấm thấp nhưng vẫn sửa được (Test 3, DM-14)
+        const swapped = await find({ q: 'iphnoe' });
+        expect(swapped.search.corrected).toBe('iphone');
+        expect(swapped.total).toBeGreaterThan(0);
       });
 
       it('từ gõ dở không bị coi là lỗi chính tả', async () => {

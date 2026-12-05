@@ -366,7 +366,13 @@ function ProductEditor({
   /** Kiểm phần không nằm trong react-hook-form: ảnh, nhóm, lựa chọn */
   function validateStruct(): StructErrors {
     const e: StructErrors = {};
-    if (images.length === 0) e.images = 'Cần ít nhất 1 ảnh sản phẩm.';
+    // Ảnh chung hoặc ảnh theo lựa chọn nhóm 1 đều tính (sản phẩm chỉ có ảnh theo màu vẫn lưu được)
+    const valueImageCount = hasVariants
+      ? (groups[0]?.values.filter((v) => v.image).length ?? 0)
+      : 0;
+    if (images.length + valueImageCount === 0) {
+      e.images = 'Cần ít nhất 1 ảnh sản phẩm (ảnh chung hoặc ảnh theo lựa chọn).';
+    }
     if (hasVariants) {
       groups.forEach((g, gi) => {
         if (!g.name.trim()) e[`group.${gi}.name`] = 'Vui lòng nhập tên nhóm phân loại.';

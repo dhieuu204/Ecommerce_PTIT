@@ -1,44 +1,104 @@
-# RabbitMQ: chuyển sự kiện giữa 4 service (outbox/inbox). Ghim vào san-data, dữ liệu ở /data/rabbitmq.
+# RabbitMQ 3 nút một cụm trên 3 máy dữ liệu (tài liệu 25): chuyển sự kiện giữa 4 service (outbox/inbox). Hàng đợi
+# kiểu quorum (khai báo trong packages/nest-common): mỗi hàng chép trên cả 3 nút, đa số 2/3 còn sống là vẫn nhận và
+# giao tin. 4 service nối vào Service "rabbitmq", trúng nút nào cũng được.
+#
+# Các nút tìm nhau qua Service không đầu "rabbitmq-nodes" (tên DNS cố định theo tên pod). Khóa Erlang chung để các nút
+# tin nhau: Secret rabbitmq, khóa erlang-cookie (secrets/create-secrets.sh tự sinh). Dữ liệu ở /data/rabbitmq-ha
+# của từng máy dữ liệu (ổ trong data-volumes.yaml; khác thư mục bản 1 nút cũ /data/rabbitmq, để bản cũ còn nguyên).
 # Tắt chế độ "chờ bận" của Erlang (+sbwt none…): mặc định nó giữ CPU 100% lúc rảnh, ăn hết CPU máy 2 vCPU.
 apiVersion: v1
 kind: Service
 metadata:
   name: rabbitmq
 spec:
-  selector: { app: rabbitmq }
+  selector: { app: rabbitmq-ha }
   ports:
     - { name: amqp, port: 5672, targetPort: 5672 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-nodes
+spec:
+  clusterIP: None
+  # Các nút phải thấy tên nhau cả khi chưa sẵn sàng (lúc mới lập cụm)
+  publishNotReadyAddresses: true
+  selector: { app: rabbitmq-ha }
+  ports:
+    - { name: epmd, port: 4369 }
+    - { name: cluster, port: 25672 }
+    - { name: amqp, port: 5672 }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-config
+data:
+  rabbitmq.conf: |
+    cluster_formation.peer_discovery_backend = classic_config
+    cluster_formation.classic_config.nodes.1 = rabbit@rabbitmq-ha-0.rabbitmq-nodes.san.svc.cluster.local
+    cluster_formation.classic_config.nodes.2 = rabbit@rabbitmq-ha-1.rabbitmq-nodes.san.svc.cluster.local
+    cluster_formation.classic_config.nodes.3 = rabbit@rabbitmq-ha-2.rabbitmq-nodes.san.svc.cluster.local
+    # Mất liên lạc với đa số thì nút thiểu số tự dừng nhận tin, tránh hai nửa cụm ghi lệch nhau
+    cluster_partition_handling = pause_minority
+    queue_leader_locator = balanced
+    loopback_users.guest = false
 ---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: rabbitmq
+  name: rabbitmq-ha
 spec:
-  serviceName: rabbitmq
-  replicas: 1
+  serviceName: rabbitmq-nodes
+  replicas: 3
+  # Dựng cả 3 nút cùng lúc để chúng tìm thấy nhau khi lập cụm
+  podManagementPolicy: Parallel
   selector:
-    matchLabels: { app: rabbitmq }
+    matchLabels: { app: rabbitmq-ha }
   template:
     metadata:
-      labels: { app: rabbitmq }
+      labels: { app: rabbitmq-ha }
     spec:
       nodeSelector:
         hkshop/role: data
       tolerations:
         - { key: hkshop/role, operator: Equal, value: data, effect: NoSchedule }
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels: { app: rabbitmq-ha }
+              topologyKey: kubernetes.io/hostname
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        # Khóa Erlang phải là file chỉ chủ đọc được, thuộc tài khoản rabbitmq (999)
+        - name: erlang-cookie
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - cp /cookie/erlang-cookie /var/lib/rabbitmq/.erlang.cookie && chown 999:999 /var/lib/rabbitmq/.erlang.cookie && chmod 400 /var/lib/rabbitmq/.erlang.cookie
+          volumeMounts:
+            - { name: cookie, mountPath: /cookie }
+            - { name: data, mountPath: /var/lib/rabbitmq }
       containers:
         - name: rabbitmq
           image: rabbitmq:3.13-alpine
           ports:
-            - containerPort: 5672
+            - { containerPort: 5672, name: amqp }
+            - { containerPort: 4369, name: epmd }
+            - { containerPort: 25672, name: cluster }
           env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
             - name: RABBITMQ_DEFAULT_USER
               valueFrom: { secretKeyRef: { name: rabbitmq, key: username } }
             - name: RABBITMQ_DEFAULT_PASS
               valueFrom: { secretKeyRef: { name: rabbitmq, key: password } }
-            # Tên nút phải theo tên pod: StatefulSet luôn đặt hostname là rabbitmq-0 (giữ nguyên khi khởi động lại nên
-            # tìm lại đúng dữ liệu cũ). Đặt rabbit@rabbitmq sẽ trỏ sang IP của Service và RabbitMQ không khởi động được.
-            - { name: RABBITMQ_NODENAME, value: rabbit@rabbitmq-0 }
+            # Tên nút đầy đủ theo DNS của pod (giữ nguyên khi pod dựng lại nên tìm lại đúng dữ liệu cũ)
+            - { name: RABBITMQ_USE_LONGNAME, value: 'true' }
+            - name: RABBITMQ_NODENAME
+              value: rabbit@$(POD_NAME).rabbitmq-nodes.san.svc.cluster.local
             - name: RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS
               value: '+sbwt none +sbwtdcpu none +sbwtdio none'
           readinessProbe:
@@ -47,7 +107,7 @@ spec:
             timeoutSeconds: 10
           livenessProbe:
             exec: { command: ['rabbitmq-diagnostics', '-q', 'status'] }
-            initialDelaySeconds: 60
+            initialDelaySeconds: 90
             periodSeconds: 30
             timeoutSeconds: 15
           resources:
@@ -55,6 +115,20 @@ spec:
             limits: { memory: 1Gi }
           volumeMounts:
             - { name: data, mountPath: /var/lib/rabbitmq }
+            - {
+                name: config,
+                mountPath: /etc/rabbitmq/conf.d/20-cluster.conf,
+                subPath: rabbitmq.conf,
+              }
       volumes:
-        - name: data
-          hostPath: { path: /data/rabbitmq, type: DirectoryOrCreate }
+        - name: cookie
+          secret: { secretName: rabbitmq, items: [{ key: erlang-cookie, path: erlang-cookie }] }
+        - name: config
+          configMap: { name: rabbitmq-config }
+  # Ổ gắn chặt với máy (data-volumes.yaml): pod "-N" luôn ở máy giữ ổ của nó
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: rabbitmq-local
+        resources: { requests: { storage: 5Gi } }

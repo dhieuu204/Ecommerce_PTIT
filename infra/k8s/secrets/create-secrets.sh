@@ -25,8 +25,6 @@ if exists postgres; then echo "postgres: đã có, giữ nguyên"; else
     --from-literal=approval-svc-password="$(rand)"
   echo "postgres: đã tạo (mật khẩu ngẫu nhiên)"
 fi
-# Cụm PostgreSQL 2 bản (CloudNativePG) đọc mật khẩu từ Secret dạng basic-auth, lấy đúng mật khẩu ở Secret postgres
-bash "$DIR/../data/pg-ha.sh" secrets
 
 if exists rabbitmq; then echo "rabbitmq: đã có, giữ nguyên"; else
   kubectl -n "$NS" create secret generic rabbitmq --from-literal=username=san --from-literal=password="$(rand)"
@@ -37,6 +35,10 @@ if exists minio; then echo "minio: đã có, giữ nguyên"; else
   kubectl -n "$NS" create secret generic minio --from-literal=access-key=san-minio --from-literal=secret-key="$(rand)"
   echo "minio: đã tạo"
 fi
+
+# Tầng dữ liệu nhiều bản (tài liệu 21, 25): CloudNativePG đọc mật khẩu từ Secret dạng basic-auth (lấy đúng mật khẩu ở
+# Secret postgres); RabbitMQ 3 nút cần khóa Erlang chung (thêm vào Secret rabbitmq). Phải chạy sau khi có 2 Secret trên.
+bash "$DIR/../data/data-ha.sh" secrets
 
 # Secret của từng service: khóa bên ngoài từ file .env; user-service thêm khóa ký JWT tự sinh (giữ nguyên nếu đã có)
 apply_env() {

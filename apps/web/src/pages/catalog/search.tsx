@@ -17,6 +17,7 @@ import { ShopTiles } from '@/components/catalog/shop-tiles';
 import { Button } from '@/components/ui/button';
 import { openAssistant, useAssistantStatus } from '@/hooks/use-assistant';
 import { findCategory, useCategories } from '@/hooks/use-catalog';
+import { readBrands } from '@/lib/brand-filter';
 import type { CategoryNode, ProductSort } from '@/lib/catalog-types';
 
 const SORTS: ProductSort[] = ['newest', 'best_selling', 'rating', 'price_asc', 'price_desc'];
@@ -230,7 +231,9 @@ export function SearchPage() {
         minRating={browse.state.minRating}
         onRating={browse.setRating}
         total={total}
-        extraActive={[brand, location, condition, inStock, official].filter(Boolean).length}
+        extraActive={
+          readBrands(brand).length + [location, condition, inStock, official].filter(Boolean).length
+        }
         onClearAll={clearFilters}
         sidebar={!(total === 0 && !filtered)}
         results={

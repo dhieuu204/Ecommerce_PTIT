@@ -24,7 +24,7 @@ fi
 # Tài khoản chỉ đọc grafana_ro, tạo trên bản chính của cụm pg (bản phụ tự chép theo). Chỉ các bảng cần vẽ, không có
 # thông tin người dùng: market_db 4 bảng; user_db, payment_db, approval_db chỉ bảng outbox_events.
 PRIMARY=$(kubectl -n san get pod -l cnpg.io/cluster=pg,cnpg.io/instanceRole=primary -o jsonpath='{.items[0].metadata.name}')
-[ -n "$PRIMARY" ] || { echo 'Chưa thấy bản chính của cụm pg (bash infra/k8s/data/pg-ha.sh status).'; exit 1; }
+[ -n "$PRIMARY" ] || { echo 'Chưa thấy bản chính của cụm pg (bash infra/k8s/data/data-ha.sh status).'; exit 1; }
 pg() { kubectl -n san exec -i "$PRIMARY" -c postgres -- psql -q -v ON_ERROR_STOP=1 -U postgres -d "$1"; }
 DBP="$(kubectl -n "$NS" get secret grafana -o jsonpath='{.data.db-password}' | base64 -d)"
 pg postgres <<EOSQL

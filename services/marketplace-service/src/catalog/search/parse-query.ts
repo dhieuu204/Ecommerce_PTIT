@@ -252,6 +252,19 @@ export function correctableWords(groups: TermGroup[]): string[] {
   return [...out];
 }
 
+/**
+ * Các cách đảo 2 ký tự liền nhau của một từ ("iphnoe" → "ihpnoe", "pihnoe", ..., "iphone"). Gõ nhầm thứ tự là lỗi
+ * hay gặp nhất nhưng pg_trgm chấm thấp (iphnoe/iphone chỉ khoảng 0,27), nên thử thêm cách này (Test 3, DM-14).
+ */
+export function adjacentSwaps(word: string): string[] {
+  const out = new Set<string>();
+  for (let i = 0; i < word.length - 1; i++) {
+    if (word[i] === word[i + 1]) continue;
+    out.add(word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2));
+  }
+  return [...out];
+}
+
 /** Thay các từ đã sửa trong nhóm từ khóa */
 export function applyFixes(groups: TermGroup[], fixes: Map<string, string>): TermGroup[] {
   return groups.map((g) => ({

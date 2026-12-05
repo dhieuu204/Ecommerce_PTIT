@@ -367,3 +367,33 @@ Mẫu một mục:
 - CI cho `104cb57` xanh, đủ 5 image. Đổi `newTag` từ `3a8078b` sang `104cb57` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
 - Khác `3a8078b` chỉ ở web: Traefik chặn theo IP (429) thì hiện "Bạn thao tác quá nhanh. Đợi một phút rồi thử lại." Service không đổi code, không có migration, không có khóa Secret mới.
 - Thứ tự khi cụm bật lại giữ nguyên: `52d1f27` → `pg-ha.sh migrate` (lên luôn `104cb57` cùng NetworkPolicy) → bộ theo dõi → Argo CD → Cloudflare và tường lửa Google Cloud.
+
+### 05/12/2026: Đổi tag sang `1db28ad` (sửa 6 lỗi của sheet Test 3)
+
+- CI cho `1db28ad` xanh, đủ 5 image. Đổi `newTag` từ `104cb57` sang `1db28ad` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
+- Sửa: sản phẩm chỉ có ảnh theo màu lưu được (DM-04); bộ lọc thông số một giá trị vẫn hiện khi thu hẹp được; lọc nhiều hãng (DM-01); sửa chính tả kiểu đảo 2 ký tự (DM-14); ảnh đại diện ở đầu trang (NM-01); danh sách lý do báo đúng dòng sai (QT-14); máy chủ lỗi tạm không đăng xuất người dùng, yêu cầu đọc treo quá 30 giây báo lỗi (PR-09).
+- Chỉ marketplace-service và web đổi code. Không có migration, không có khóa Secret mới. Thứ tự khi cụm bật lại giữ nguyên.
+
+### 05/12/2026: Bước 1 của đợt cập nhật xong: cụm lên `cb3c389` trên PostgreSQL cũ
+
+- Bật lại 4 máy: 4 máy Ready, không pod lỗi. Cụm trước đó chạy `1f3d636`. Secret đủ khóa VNPay, GHN cho bản mới; khóa Google OAuth đang trống (không bắt buộc, nút đăng nhập Google tự ẩn; khai ở giai đoạn 7).
+- Sao lưu trước khi cập nhật: Job `truoc-capnhat-0512` → `/backups/san-20261204-1825.sql.gz` (1,2 MB) trên `san-data`.
+- `~/hkshop` là bản tải rút gọn (`--depth 1`): lấy commit `52d1f27` bằng `git fetch --depth=1 origin <mã đủ 40 ký tự>` rồi `git checkout --detach FETCH_HEAD`.
+- `kubectl diff` trước khi apply: 5 Deployment đổi image `1f3d636` → `cb3c389`, ConfigMap `app-config`, thêm HPA marketplace và 5 PDB; không đụng PostgreSQL, RabbitMQ, MinIO, Ingress.
+- `kubectl apply -k infra/k8s`: 5 Deployment thay pod xong; web `/`, `/api/market/v1/home-sections`, JWKS trả 200; HPA `cpu: 4%/60%`.
+- Migration: đếm trong bảng `_prisma_migrations` market 20, user 2, payment 7, approval 8, khớp số thư mục migration của `cb3c389`. Lưu ý: `kubectl logs deploy/<tên>` ngay sau khi thay pod có thể đọc trúng pod cũ đang tắt, nên kiểm migration bằng database chứ không bằng log.
+- Nạp lại dữ liệu demo (Job `seed-demo` image `cb3c389`): không tạo trùng; lưu 4 voucher mới cho `buyer@example.com`; Flash Sale 211 phân loại vào các khung tới hết ngày mai.
+- Tạm dừng trước bước chuyển PostgreSQL 2 bản: chủ đồ án quyết định nâng tài khoản Google Cloud và làm "mức 2" (thêm máy, cửa vào qua Load Balancer, k3s nhiều máy điều khiển) trước, để chuyển database thẳng sang bố trí cuối cùng.
+
+### 05/12/2026: Mức 2 (tài liệu 25): code xong, đã thử trên cụm k3s 8 máy trong Docker, chưa làm trên cụm thật
+
+- Chủ đồ án duyệt: 8 máy (thêm `san-master-2`, `san-master-3`, `san-data-2`, `san-data-3`), k3s 3 máy điều khiển (etcd), PostgreSQL/RabbitMQ/MinIO mỗi thứ 3 bản trên 3 máy dữ liệu, hàng đợi quorum, cửa vào qua Network Load Balancer. Chủ đồ án tự nâng tài khoản và xin giới hạn vCPU.
+- Mới: `infra/gcp/level2.sh` (Cloud Shell: quota, vms, prep, etcd, join, dns, lb, switch, rollback, status); `infra/k8s/data/data-ha.sh` (đổi tên từ `pg-ha.sh`; một lần bảo trì chuyển RabbitMQ, ảnh, 4 database); `data/data-volumes.yaml` (ổ gắn chặt từng máy); `rabbitmq-old.yaml`, `minio-old.yaml` để quay lui.
+- Thử từ đúng tình trạng cụm thật (bản `52d1f27`, dữ liệu demo): đổi etcd, thêm máy, `migrate`, tắt máy dữ liệu, tắt máy điều khiển đều đạt sau khi sửa 4 lỗi (ổ không gắn chặt máy, mất quyền công khai của bucket ảnh, MinIO đọc chậm 10 giây khi thiếu nút, CoreDNS 1 bản trên `san-master`). Chi tiết: tài liệu 25 mục 8.
+- **Cụm thật hiện tại cũng mắc lỗi CoreDNS 1 bản trên `san-master`**: sửa bằng `level2.sh dns` (làm trong bước `join`).
+- Thứ tự trên cụm thật: `infra/k8s/README.md` mục "Mức 2". `main` phải đổi tag image sang bản có hàng đợi quorum và bản sửa quyền bucket trước khi chạy `data-ha.sh migrate`.
+
+### 05/12/2026: Đổi tag sang `014671d` (mức 2: hàng đợi quorum, quyền bucket ảnh khi khởi động)
+
+- CI cho `014671d` xanh (đủ test 4 service), đủ 5 image. Đổi `newTag` từ `1db28ad` sang `014671d` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
+- Đây là bản `data-ha.sh migrate` cần: service khai báo hàng đợi kiểu quorum (hàng cũ còn trống tự đổi), marketplace đặt quyền đọc công khai cho bucket ảnh khi khởi động. Không có migration database, không có khóa Secret mới (khóa `erlang-cookie` do `data-ha.sh secrets` tự sinh).

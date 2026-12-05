@@ -1,11 +1,10 @@
-# PostgreSQL 16 chạy 2 bản bằng CloudNativePG (tài liệu 21): bản chính ưu tiên ở san-data, bản phụ ở san-worker-1,
-# sao chép đồng bộ. Bản chính chết thì operator nâng bản phụ lên làm bản chính sau khoảng 15–30 giây; Service
-# pg-rw luôn trỏ vào bản chính nên 4 service không phải đổi gì. Cài operator trước (một lần, xem README):
+# PostgreSQL 16 chạy 3 bản bằng CloudNativePG trên 3 máy dữ liệu san-data, san-data-2, san-data-3 (tài liệu 21, 25),
+# sao chép đồng bộ. Bản chính chết thì operator nâng một bản phụ lên làm bản chính; Service pg-rw luôn trỏ vào bản
+# chính nên 4 service không phải đổi gì. Cài operator trước (một lần, xem README):
 #   kubectl apply --server-side -f https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-1.30/releases/cnpg-1.30.2.yaml
 # Mật khẩu: Secret pg-superuser và pg-<service> (data/pg-secrets.sh lấy từ Secret postgres có sẵn).
 #
-# Ổ dữ liệu: ổ cục bộ của từng máy (PersistentVolume khai báo sẵn bên dưới, mỗi máy một thư mục). Máy nào có ổ
-# trống thì bản Postgres mới được đặt ở máy đó; ổ ở san-worker-2 để dự phòng khi một bản phải dựng lại.
+# Ổ dữ liệu: ổ dữ liệu riêng /data của từng máy dữ liệu (PersistentVolume khai báo sẵn bên dưới, mỗi máy một ổ).
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
@@ -33,41 +32,41 @@ spec:
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: pg-san-worker-1
+  name: pg-san-data-2
 spec:
   capacity: { storage: 10Gi }
   accessModes: [ReadWriteOnce]
   storageClassName: pg-local
   persistentVolumeReclaimPolicy: Retain
-  hostPath: { path: /var/lib/hkshop/pg, type: DirectoryOrCreate }
+  hostPath: { path: /data/pg, type: DirectoryOrCreate }
   nodeAffinity:
     required:
       nodeSelectorTerms:
         - matchExpressions:
-            - { key: kubernetes.io/hostname, operator: In, values: [san-worker-1] }
+            - { key: kubernetes.io/hostname, operator: In, values: [san-data-2] }
 ---
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: pg-san-worker-2
+  name: pg-san-data-3
 spec:
   capacity: { storage: 10Gi }
   accessModes: [ReadWriteOnce]
   storageClassName: pg-local
   persistentVolumeReclaimPolicy: Retain
-  hostPath: { path: /var/lib/hkshop/pg, type: DirectoryOrCreate }
+  hostPath: { path: /data/pg, type: DirectoryOrCreate }
   nodeAffinity:
     required:
       nodeSelectorTerms:
         - matchExpressions:
-            - { key: kubernetes.io/hostname, operator: In, values: [san-worker-2] }
+            - { key: kubernetes.io/hostname, operator: In, values: [san-data-3] }
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: pg
 spec:
-  instances: 2
+  instances: 3
   imageName: ghcr.io/cloudnative-pg/postgresql:16.16-standard-trixie
   # Cho phép tài khoản postgres đăng nhập qua mạng (Job sao lưu dùng), mật khẩu trong Secret pg-superuser
   enableSuperuserAccess: true
@@ -77,12 +76,13 @@ spec:
       max_connections: '200'
       shared_buffers: 256MB
       timezone: UTC
-    # Đồng bộ: mỗi giao dịch chờ bản phụ ghi xong mới báo thành công, nên khi đổi bản chính không mất đơn nào.
-    # preferred: bản phụ chết thì bản chính tự chạy một mình, sàn không bị treo ghi.
+    # Đồng bộ: mỗi giao dịch chờ ít nhất 1 trong 2 bản phụ ghi xong mới báo thành công, nên khi đổi bản chính
+    # không mất đơn nào. required: kể cả lúc đang thiếu một bản phụ vẫn giữ nguyên quy tắc này (còn 1 bản phụ là đủ);
+    # chỉ khi mất cả 2 bản phụ thì việc ghi dừng lại chờ, không bao giờ báo thành công mà chưa có bản sao.
     synchronous:
       method: any
       number: 1
-      dataDurability: preferred
+      dataDurability: required
   # 4 tài khoản của 4 service, mật khẩu giữ nguyên như bản cũ
   managed:
     roles:
@@ -109,22 +109,14 @@ spec:
     storageClass: pg-local
     size: 10Gi
   affinity:
-    # Hai bản không bao giờ chung một máy
+    # Hai bản không bao giờ chung một máy; chỉ chạy trên 3 máy dữ liệu
     enablePodAntiAffinity: true
     podAntiAffinityType: required
     topologyKey: kubernetes.io/hostname
+    nodeSelector:
+      hkshop/role: data
     tolerations:
       - { key: hkshop/role, operator: Equal, value: data, effect: NoSchedule }
-    # Ưu tiên san-data, sau đó san-worker-1 (diễn tập tắt máy dùng san-worker-2 nên không đụng database)
-    nodeAffinity:
-      preferredDuringSchedulingIgnoredDuringExecution:
-        - weight: 100
-          preference:
-            matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [san-data] }]
-        - weight: 50
-          preference:
-            matchExpressions:
-              [{ key: kubernetes.io/hostname, operator: In, values: [san-worker-1] }]
   resources:
     requests: { cpu: 250m, memory: 512Mi }
     limits: { memory: 1536Mi }

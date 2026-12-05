@@ -24,6 +24,7 @@ import type {
   TransactionRunner,
 } from '../db/db-types';
 import { SAN_OPTIONS, SAN_PRISMA, type SanCommonOptions } from '../options';
+import { declareQuorumQueue } from './quorum-queue';
 
 /** Xử lý một sự kiện nhận được. `tx` là giao dịch Prisma: ghi dữ liệu bằng tx để đi cùng bản ghi inbox. */
 export type EventHandler<T extends EventType, Tx> = (
@@ -137,7 +138,7 @@ export class EventBus implements OnApplicationBootstrap, BeforeApplicationShutdo
       connection.on('close', () => this.reconnectLater());
       await channel.assertExchange(EVENTS_EXCHANGE, 'topic', { durable: true });
       await channel.prefetch(10);
-      for (const type of this.handlers.keys()) await this.setupQueue(channel, type);
+      for (const type of this.handlers.keys()) await this.setupQueue(connection, channel, type);
       this.connection = connection;
       this.channel = channel;
       this.relayTimer = setInterval(() => void this.relayOutbox(), 1000);
@@ -155,19 +156,33 @@ export class EventBus implements OnApplicationBootstrap, BeforeApplicationShutdo
     if (!this.stopped) setTimeout(() => void this.connect(), 5000);
   }
 
-  /** Hàng đợi `<service>.<sự kiện>`, kèm hàng chờ thử lại `.retry` và hàng lỗi `.dlq`. */
-  private async setupQueue(channel: ConfirmChannel, type: string): Promise<void> {
+  /**
+   * Hàng đợi `<service>.<sự kiện>`, kèm hàng chờ thử lại `.retry` và hàng lỗi `.dlq`, cả ba kiểu quorum
+   * (tài liệu 25). Khai báo bằng kênh tạm (declareQuorumQueue); kênh chính chỉ gắn vào exchange và nhận tin.
+   */
+  private async setupQueue(
+    connection: ChannelModel,
+    channel: ConfirmChannel,
+    type: string,
+  ): Promise<void> {
     const queue = `${this.service}.${type}`;
-    await channel.assertQueue(queue, { durable: true });
+    await declareQuorumQueue(connection, queue, {}, this.logger);
     await channel.bindQueue(queue, EVENTS_EXCHANGE, type);
     // Tin trong .retry hết hạn chờ thì tự quay về hàng đợi chính
-    await channel.assertQueue(`${queue}.retry`, {
-      durable: true,
-      deadLetterExchange: '',
-      deadLetterRoutingKey: queue,
+    await declareQuorumQueue(
+      connection,
+      `${queue}.retry`,
+      { deadLetterExchange: '', deadLetterRoutingKey: queue },
+      this.logger,
+    );
+    await declareQuorumQueue(connection, `${queue}.dlq`, {}, this.logger);
+    await channel.consume(queue, (msg) => {
+      if (msg) return void this.handleMessage(channel, queue, msg);
+      // RabbitMQ hủy việc nhận tin (hàng đợi bị xóa, nút chứa hàng chết...): kết nối lại để khai báo và nhận lại,
+      // không im lặng ngừng nhận tin
+      this.logger.warn(`RabbitMQ ngừng giao tin của ${queue}, kết nối lại.`);
+      void connection.close().catch(() => undefined);
     });
-    await channel.assertQueue(`${queue}.dlq`, { durable: true });
-    await channel.consume(queue, (msg) => msg && void this.handleMessage(channel, queue, msg));
   }
 
   // ----- Gửi: đẩy outbox lên RabbitMQ -----

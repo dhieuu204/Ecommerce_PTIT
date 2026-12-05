@@ -20,7 +20,7 @@ Chủ đồ án chốt **mức Đầy đủ** ngày 21/11/2026. Trước đó, t
 1. **Chuẩn hóa:** chữ thường, bỏ dấu, tách từ viết liền (`iphone17` → `iphone 17`, `s25ultra` → `s25 ultra`).
 2. **Hiểu ý:** tách giá, dung lượng, màu, mới/cũ ra khỏi từ khóa; đổi từ đồng nghĩa (`ss` → Samsung, `pm` → Pro Max); bỏ từ thừa (`mua`, `giá rẻ`).
 3. **Tìm:** PostgreSQL full-text trên tên sản phẩm và tên danh mục.
-4. **Sửa lỗi:** chỉ khi không có kết quả, thay từ không có trong dữ liệu bằng từ gần nhất (`pg_trgm`, độ giống từ 0,4, độ dài lệch tối đa 2 ký tự).
+4. **Sửa lỗi:** chỉ khi không có kết quả, thay từ không có trong dữ liệu bằng từ gần nhất: trước hết từ chỉ khác ở chỗ đảo 2 ký tự liền nhau (`iphnoe` → `iphone`, thêm 05/12/2026 vì `pg_trgm` chấm kiểu gõ này chỉ khoảng 0,27), không có thì từ giống nhất theo `pg_trgm` (độ giống từ 0,4, độ dài lệch tối đa 2 ký tự).
 5. **Nới điều kiện:** vẫn không có thì bỏ dung lượng, màu, giá hoặc chỉ cần khớp một phần từ khóa, và báo rõ cho khách.
 6. **Chấm điểm, lọc, phân trang.**
 
