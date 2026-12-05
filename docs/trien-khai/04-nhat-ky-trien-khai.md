@@ -397,3 +397,11 @@ Mẫu một mục:
 
 - CI cho `014671d` xanh (đủ test 4 service), đủ 5 image. Đổi `newTag` từ `1db28ad` sang `014671d` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`.
 - Đây là bản `data-ha.sh migrate` cần: service khai báo hàng đợi kiểu quorum (hàng cũ còn trống tự đổi), marketplace đặt quyền đọc công khai cho bucket ảnh khi khởi động. Không có migration database, không có khóa Secret mới (khóa `erlang-cookie` do `data-ha.sh secrets` tự sinh).
+
+### 05/12/2026: Mức 2 trên cụm thật: chuẩn bị tài khoản và giới hạn
+
+- Làm (Google Cloud): nâng tài khoản dùng thử lên trả phí (tiền dùng thử còn lại vẫn giữ, hết hạn 24/02); đặt cảnh báo ngân sách; xin giới hạn ổ **Persistent Disk SSD** vùng `asia-southeast1` từ 300 lên 400 GB (đã duyệt). Ổ `pd-balanced` tính vào giới hạn này: đang dùng 190 GB, 4 máy mới cần thêm 180 GB (4 ổ hệ điều hành và 2 ổ dữ liệu, 30 GB mỗi ổ).
+- Giới hạn vCPU không phải xin: vùng `CPUS` 100, `E2_CPUS` 24, toàn tài khoản `CPUS_ALL_REGIONS` 16 (vừa đủ 8 máy, 16 vCPU). Máy đang tắt không tính vCPU, nên kiểm lúc 4 máy cũ đang chạy.
+- Cloud Shell chưa có repo (trước giờ repo chỉ ở `san-master`): tải `git clone --depth 1 … ~/hkshop`.
+- Lỗi: `level2.sh quota` dùng `--filter` với lệnh `gcloud compute regions describe` (lệnh này không nhận), và kiểu `table` in thành dạng dọc khi Cloud Shell bật chế độ đọc màn hình. Sửa: đọc bằng kiểu `value()` rồi lọc bằng awk, kiểm thêm `E2_CPUS`, `CPUS_ALL_REGIONS`, `SSD_TOTAL_GB`, `INSTANCES`; thử với `gcloud` giả (đủ: ĐẠT, thiếu ổ: báo dòng THIẾU và dừng).
+- Chi phí ước tính (sửa con số đã nói nhầm): 8 máy bật 24/7 khoảng 15,5 USD/ngày (~465 USD/tháng); bật 5 tiếng/ngày khoảng 5 USD/ngày (~150 USD/tháng), trong đó ~2,3 USD/ngày là ổ đĩa, IP, Load Balancer tính cả khi tắt máy.

@@ -115,12 +115,14 @@ Tag image của `load-test/` và `load-test/verify/` đổi cùng lúc với `ku
 
 Tài liệu 25 (thay phần PostgreSQL 2 bản của tài liệu 21). Bước 1 (cụm lên `cb3c389` trên `postgres-0` cũ) đã xong ngày 05/12/2026. Làm tiếp theo đúng thứ tự; mỗi lệnh chạy lại không sao, tự dừng khi chưa đủ điều kiện.
 
-**Chủ đồ án, trên trang Google Cloud:** nâng tài khoản, đặt cảnh báo ngân sách, xin giới hạn **CPUS** vùng `asia-southeast1` lên 24.
+**Chủ đồ án, trên trang Google Cloud:** nâng tài khoản, đặt cảnh báo ngân sách; nếu `quota` báo THIẾU thì xin tăng dòng đó (ổ **Persistent Disk SSD** vùng `asia-southeast1` cần từ 370 GB, vCPU toàn tài khoản từ 16).
+
+Cloud Shell chưa có repo thì tải: `git clone --depth 1 https://github.com/dhieuu204/Ecommerce_PTIT.git ~/hkshop`.
 
 **Cloud Shell** (thư mục repo, `git pull` lên bản mới nhất):
 
 ```bash
-bash infra/gcp/level2.sh quota   # phải báo ĐẠT (còn dư ≥ 8 vCPU)
+bash infra/gcp/level2.sh quota   # mọi dòng ĐẠT (vCPU, ổ đĩa, số máy); kiểm lúc 4 máy cũ đang chạy
 bash infra/gcp/level2.sh vms     # san-master-2, san-master-3, san-data-2, san-data-3
 bash infra/gcp/level2.sh prep    # kiểm máy mới, gắn ổ /data cho 2 máy dữ liệu
 bash infra/gcp/level2.sh etcd    # san-master đổi sang etcd (hỏi xác nhận; kubectl gián đoạn ~10 giây)

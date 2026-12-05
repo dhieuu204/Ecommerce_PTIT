@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Hạ tầng mức 2 (tài liệu 25). Chạy ở CLOUD SHELL (cần gcloud), ở thư mục repo, theo thứ tự; mỗi bước chạy lại không sao:
 #
-#   bash infra/gcp/level2.sh quota    # giới hạn vCPU, IP của vùng: cần dư ít nhất 8 vCPU cho 4 máy mới
+#   bash infra/gcp/level2.sh quota    # giới hạn vCPU (vùng, loại e2, toàn tài khoản), ổ đĩa, số máy đủ cho 4 máy mới
 #   bash infra/gcp/level2.sh vms      # tạo san-master-2, san-master-3 (e2-medium), san-data-2, san-data-3 (e2-standard-2)
 #   bash infra/gcp/level2.sh prep     # kiểm 4 máy mới (ra Internet, giờ, swap); định dạng và gắn ổ /data cho 2 máy dữ liệu
 #   bash infra/gcp/level2.sh etcd     # san-master đổi từ SQLite sang etcd (k3s khởi động lại, kubectl gián đoạn ~1 phút)
@@ -25,18 +25,43 @@ on() { local vm=$1; shift; gcloud compute ssh "$vm" --zone="$ZONE" --tunnel-thro
 exists() { gcloud compute instances describe "$1" --zone="$ZONE" >/dev/null 2>&1; }
 kc() { on san-master "kubectl $*"; }
 
-cmd_quota() {
+# Giới hạn hiện tại, mỗi dòng "TÊN đang_dùng tối_đa". Lệnh describe không nhận --filter; kiểu value() không đổi dạng
+# khi Cloud Shell bật chế độ đọc màn hình (kiểu table thì có), nên đọc hết rồi lọc bằng awk.
+quota_rows() {
   gcloud compute regions describe "$REGION" --flatten=quotas \
-    --format='table(quotas.metric:label=GIỚI_HẠN,quotas.usage:label=ĐANG_DÙNG,quotas.limit:label=TỐI_ĐA)' |
-    grep -E 'GIỚI_HẠN|^CPUS |^E2_CPUS|IN_USE_ADDRESSES|STATIC_ADDRESSES'
-  local usage limit
-  read -r usage limit < <(gcloud compute regions describe "$REGION" --flatten=quotas \
-    --filter='quotas.metric=CPUS' --format='value(quotas.usage,quotas.limit)')
-  if [ "$(printf '%.0f' "$limit")" -ge $(($(printf '%.0f' "$usage") + 8)) ]; then
-    echo "ĐẠT: còn dư $(($(printf '%.0f' "$limit") - $(printf '%.0f' "$usage"))) vCPU (4 máy mới cần 8)."
-  else
-    echo "CHƯA ĐỦ: cần dư 8 vCPU. Xin tăng CPUS của vùng $REGION ở IAM & Admin › Quotas (nên 24)."
-  fi
+    --format='value(quotas.metric,quotas.usage,quotas.limit)'
+  gcloud compute project-info describe --flatten=quotas \
+    --format='value(quotas.metric,quotas.usage,quotas.limit)'
+}
+
+cmd_quota() {
+  local rows
+  rows=$(quota_rows) || die 'Không đọc được giới hạn của tài khoản (gcloud).'
+  echo 'Máy đang tắt không tính vCPU: kiểm lúc 4 máy cũ đang chạy.'
+  # TÊN, cần dư bao nhiêu cho 4 máy mới, giải thích
+  printf '%s\n' \
+    'CPUS 8 vCPU của vùng' \
+    'E2_CPUS 8 vCPU loại e2 của vùng' \
+    'CPUS_ALL_REGIONS 8 vCPU toàn tài khoản' \
+    'SSD_TOTAL_GB 180 GB ổ pd-balanced: 4 ổ hệ điều hành và 2 ổ dữ liệu, 30 GB mỗi ổ' \
+    'INSTANCES 4 máy' |
+    awk -v region="$REGION" '
+      NR == FNR { used[$1] = $2; limit[$1] = $3; next }
+      {
+        m = $1; need = $2; $1 = $2 = ""; what = substr($0, 3)
+        if (!(m in limit)) { printf "BỎ QUA %s: tài khoản không có giới hạn này\n", m; next }
+        free = int(limit[m]) - int(used[m])
+        if (free < need) bad++
+        printf "%s %s: đang dùng %d/%d, còn dư %d, cần %d (%s)\n",
+          (free >= need ? "ĐẠT  " : "THIẾU"), m, used[m], limit[m], free, need, what
+      }
+      END {
+        if (bad) {
+          print "CHƯA ĐỦ: xin tăng các dòng THIẾU ở IAM & Admin › Quotas & System Limits (vùng " region ")."
+          exit 1
+        }
+        print "ĐẠT: đủ giới hạn cho 4 máy mới."
+      }' <(printf '%s\n' "$rows") -
 }
 
 cmd_vms() {
