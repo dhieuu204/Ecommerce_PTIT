@@ -417,3 +417,11 @@ Mẫu một mục:
 - Bộ theo dõi: `monitoring/setup.sh` (đặt mật khẩu Grafana, k6; cấp quyền `grafana_ro` trên cụm pg), `kubectl apply -k infra/k8s/monitoring`: Prometheus, kube-state-metrics, Grafana Running sau khoảng 25 giây, `/grafana` đăng nhập được.
 - Argo CD: `argocd.sh install`, `password`, `status`; 2 Application `hkshop`, `monitoring` đồng bộ. Lưu ý: gõ mật khẩu khi bộ gõ tiếng Việt (Telex) đang bật sẽ bị đổi ký tự (`aa`, `dd`, `s`, `f`…), nên tắt bộ gõ hoặc dán.
 - Lên bản `feb7e36` bằng Argo CD (lần đầu không `kubectl apply`): `main` có thêm logo Google bốn màu ở nút đăng nhập (web) và sửa `level2.sh lb`. CI xanh, đủ 5 image; đổi `newTag` từ `014671d` sang `feb7e36` ở `infra/k8s/kustomization.yaml`, `jobs/`, `load-test/`, `load-test/verify/`. Không có migration database, không có khóa Secret mới.
+
+### 06/12/2026: Đối tác thật, đổi tag sang `9d998c4`
+
+- Gmail: chuyển sang tài khoản Gmail riêng của shop (bật xác minh 2 bước, mật khẩu ứng dụng mới); cập nhật `SMTP_URL` trong `secrets/user-service.env` trên san-master, `create-secrets.sh`, khởi động lại user-service. Mật khẩu ứng dụng cũ đã lộ cần xóa ở tài khoản Gmail cũ.
+- Google đăng nhập: OAuth client loại Web (`hkshop-web`), redirect `https://hktech.space/api/user/v1/auth/google/callback`; Branding điền trang chủ, chính sách bảo mật `/trang/chinh-sach-bao-mat`, điều khoản `/trang/dieu-khoan-su-dung`, tên miền `hktech.space`, rồi Publish (In production). Điền `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, khởi động lại user-service. Đăng nhập Google chạy.
+- VNPay: cổng sandbox mới là "VNPAYGW SIT Testing" (`sandbox.vnpayment.vn/vnpaygw-sit-testing`), mục Cấu hình IPN URL, khai `https://hktech.space/api/payment/v1/webhooks/vnpay/ipn` cho terminal của sàn. Khóa `vnp_TmnCode`, `vnp_HashSecret` chỉ có trong email đăng ký, không hiện trên cổng.
+- GHN: webhook khai ở Developer Portal (giao diện mới có Endpoint, Header, Quyền theo loại sự kiện), URL có `?token=`; sàn xử lý `create`, `switch_status`, loại khác trả 200 bỏ qua. Phí vận chuyển GHN dev tính đúng trên đơn thật (93.500đ). Đơn 35 triệu COD bị giữ chờ admin duyệt (ngưỡng COD 3 triệu) đúng luật.
+- Lên `9d998c4` bằng Argo CD: chủ shop nhận thêm email khi có đơn mới, khách xin hủy, yêu cầu trả hàng (tài liệu P6). CI xanh, đủ 5 image.
