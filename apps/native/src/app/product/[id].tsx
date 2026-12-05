@@ -3,10 +3,10 @@
  * mô tả, thông số, đánh giá, gợi ý (P7), hàng khác của shop. Cùng dữ liệu với apps/web/src/pages/catalog/product.tsx;
  * giao diện kiểu cửa hàng đồ điện tử: ảnh lớn trên nền xám nhạt, chọn phiên bản ngay trên trang (không qua bảng trượt).
  */
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -25,6 +25,7 @@ import {
   discountPercent,
   formatRating,
   formatSold,
+  PRODUCT_KEY,
   productKey,
   useProductRow,
 } from '@/features/shopping/catalog';
@@ -44,14 +45,15 @@ import {
   PERKS,
   ShopCard,
   Specs,
-  withoutSpecs,
 } from '@/features/shopping/product-parts';
+import { effectivePrice, FlashBadge, FlashStrip } from '@/features/shopping/flash';
 import { ProductStrip } from '@/features/shopping/product-card';
 import { VariantOptions } from '@/features/shopping/variant-picker';
 import { API, api, ApiError } from '@/lib/api';
 import type { ProductDetail, ProductRecommendations } from '@/lib/catalog-types';
 import { formatMoney, formatNumber } from '@/lib/format';
 import { useSession } from '@/lib/auth';
+import { withoutSpecs } from '@/lib/specs';
 import { findVariant, initialSelection, type Selection } from '@/lib/variants';
 import { cardStyle, colors, radius, rowBetween, space } from '@/theme';
 
@@ -92,11 +94,19 @@ function ProductView({ product }: { product: ProductDetail }) {
   const variant = findVariant(variants, sel) ?? variants[0]!;
   const available = variant.available;
   const canBuy = available > 0;
-  const percent = discountPercent(variant.price, variant.originalPrice);
+  // Giá đang bán: giá Flash khi khung đang chạy và phân loại còn suất (máy chủ tính đúng giá này ở giỏ)
+  const price = effectivePrice(variant, product.flashSale);
+  const percent = discountPercent(price.price, price.originalPrice);
   const saving =
-    variant.originalPrice && variant.originalPrice > variant.price
-      ? variant.originalPrice - variant.price
+    price.originalPrice && price.originalPrice > price.price
+      ? price.originalPrice - price.price
       : 0;
+  const qc = useQueryClient();
+  // Tới giờ mở hoặc đóng khung Flash Sale: tải lại sản phẩm để giá và số suất đổi theo
+  const reloadProduct = useCallback(
+    () => void qc.invalidateQueries({ queryKey: [...PRODUCT_KEY, product.id] }),
+    [qc, product.id],
+  );
   const cartCount = useCartCount();
   const { check } = useRequireLogin();
   const add = useAddToCart();
@@ -171,12 +181,17 @@ function ProductView({ product }: { product: ProductDetail }) {
           ]}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Ionicons name="shield-checkmark" size={13} color={colors.success} />
-            <T variant="caption" color={colors.success} bold>
-              Chính hãng
-            </T>
+            {/* Chỉ shop được sàn gắn nhãn "Chính hãng" (SHP-05), như web */}
+            {product.shop.official ? (
+              <>
+                <Ionicons name="shield-checkmark" size={13} color={colors.success} />
+                <T variant="caption" color={colors.success} bold>
+                  Chính hãng ·
+                </T>
+              </>
+            ) : null}
             <T variant="caption" numberOfLines={1} style={{ flex: 1 }}>
-              · {product.category.parent ? `${product.category.parent.name} › ` : ''}
+              {product.category.parent ? `${product.category.parent.name} › ` : ''}
               {product.category.name}
             </T>
           </View>
@@ -217,8 +232,9 @@ function ProductView({ product }: { product: ProductDetail }) {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <T style={{ fontSize: 26, fontWeight: '800', color: colors.primary }}>
-                {formatMoney(variant.price)}
+                {formatMoney(price.price)}
               </T>
+              {price.flash ? <FlashBadge /> : null}
               {percent > 0 ? (
                 <View
                   style={{
@@ -237,7 +253,7 @@ function ProductView({ product }: { product: ProductDetail }) {
             {saving > 0 ? (
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                 <T variant="caption" style={{ textDecorationLine: 'line-through' }}>
-                  {formatMoney(variant.originalPrice!)}
+                  {formatMoney(price.originalPrice!)}
                 </T>
                 <T variant="caption" color={colors.success} bold>
                   Tiết kiệm {formatMoney(saving)}
@@ -245,6 +261,9 @@ function ProductView({ product }: { product: ProductDetail }) {
               </View>
             ) : null}
           </View>
+          {product.flashSale ? (
+            <FlashStrip flash={product.flashSale} variantId={variant.id} onTimeUp={reloadProduct} />
+          ) : null}
         </View>
 
         {/* Chọn phiên bản và số lượng ngay trên trang */}

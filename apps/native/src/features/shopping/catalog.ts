@@ -5,10 +5,16 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
+import { router } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 import { API, api } from '@/lib/api';
 import type { CategoryNode, ProductCardData, ProductSort } from '@/lib/catalog-types';
 import { usePagedList } from '@/lib/paging';
+
+/** Mở trang chi tiết sản phẩm */
+export function openProduct(id: string) {
+  router.push({ pathname: '/product/[id]', params: { id } });
+}
 
 export const CATEGORIES_KEY = ['shopping', 'categories'] as const;
 

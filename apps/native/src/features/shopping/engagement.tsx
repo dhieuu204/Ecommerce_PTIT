@@ -37,6 +37,8 @@ import { useReasons } from '@/hooks/use-reasons';
 import type { ReportTarget } from '@/lib/moderation-types';
 import { colors, radius, space } from '@/theme';
 import { formatRating, PRODUCT_KEY, productKey } from './catalog';
+import { EvidenceImagePicker, type PickedImage } from '@/components/evidence-picker';
+import { LIMITS } from '@/lib/limits';
 
 /** Chưa đăng nhập thì sang màn đăng nhập; trả true khi đã đăng nhập */
 export function useRequireLogin() {
@@ -444,6 +446,7 @@ function ReportSheet({
   // Lý do do admin đặt (ADM-07, GET /reasons nhóm REPORT)
   const reasons = useReasons('REPORT');
   const [note, setNote] = useState('');
+  const [images, setImages] = useState<PickedImage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -455,6 +458,7 @@ function ReportSheet({
     if (busy) return;
     setReason(null);
     setNote('');
+    setImages([]);
     setError(null);
     setDone(false);
     keyRef.current = Crypto.randomUUID();
@@ -469,7 +473,7 @@ function ReportSheet({
       await api(`${API.approval}/reports`, {
         method: 'POST',
         idempotencyKey: keyRef.current,
-        body: { targetType, targetId, reason, note: note.trim(), images: [] },
+        body: { targetType, targetId, reason, note: note.trim(), images: images.map((i) => i.key) },
       });
       void qc.invalidateQueries({ queryKey: MY_REPORTS_KEY });
       setDone(true);
@@ -560,6 +564,19 @@ function ReportSheet({
             multiline
             hint={`${note.trim().length}/${NOTE_MAX}`}
           />
+          <View style={{ gap: 6 }}>
+            <T variant="label">
+              Ảnh bằng chứng (không bắt buộc, tối đa {LIMITS.reportMaxImages} ảnh)
+            </T>
+            <EvidenceImagePicker
+              value={images}
+              onChange={setImages}
+              uploadPath={`${API.market}/uploads/report-image`}
+              max={LIMITS.reportMaxImages}
+              maxMb={LIMITS.reportImageMaxMb}
+              disabled={busy}
+            />
+          </View>
           {error ? <T color={colors.danger}>{error}</T> : null}
         </View>
       )}

@@ -30,7 +30,10 @@ iOS: cần macOS + Xcode (`expo prebuild --platform ios`) hoặc EAS Build; bund
 ## Ghi chú
 
 - Kiểm tra kiểu: `pnpm --filter @san/native typecheck`.
-- Các khối "Gợi ý hôm nay", "Thường được mua cùng", "Phụ kiện đi kèm" gọi API gợi ý sản phẩm (`/recommendations/*`, `/products/{id}/recommendations`); backend chưa có thì các khối này tự ẩn.
+- Các khối "Gợi ý hôm nay", "Thường được mua cùng", "Phụ kiện đi kèm" gọi API gợi ý sản phẩm (`/recommendations/*`, `/products/{id}/recommendations`). marketplace-service hiện **không có** các API này (web cũng không gọi), nên ba khối luôn ẩn; khi backend có thì tự hiện.
+- Không có đăng nhập Google (chỉ email + mật khẩu), cố ý giống bản Capacitor.
+- Trang chủ dựng theo các khối admin xếp (`GET /home-sections`) và banner admin đặt (`GET /banners`, chưa có thì dùng ảnh đóng gói), xem `features/shopping/home-sections.tsx`. Khối mã giảm giá, dải gian hàng, shop nổi bật, sản phẩm tiêu điểm chưa có trên app nên bỏ qua.
+- Link của sàn (thông báo, banner, khối ảnh, khối chữ) đổi sang màn hình app ở `lib/site-link.ts`; link app chưa có màn hình thì không mở gì.
 - Trợ lý AI cần `GEMINI_API_KEY` ở marketplace-service; chưa có thì app báo "chưa được cấu hình".
 - VNPay mở trong màn `vnpay-gateway` (WebView nhúng, `react-native-webview`), không dùng trình duyệt rời: màn này bắt đường dẫn VNPay trả về (`…/thanh-toan/ket-qua?vnp_…`) rồi chuyển sang `/payment-result`, nên thanh toán được ghi nhận ngay bằng phiên của app.
 
@@ -38,14 +41,11 @@ iOS: cần macOS + Xcode (`expo prebuild --platform ios`) hoặc EAS Build; bund
 
 App viết xong 03/12 và đã ghép `main` ngày 04/12, nên backend và web trong nhánh là bản mới. Nhưng nhiều tính năng web có từ trước (Flash Sale từ 05/11, banner/voucher/thương hiệu từ 01/12) chưa có màn hình trên app. Cách kiểm lại: tìm mọi chỗ gọi `${API.…}/…` trong `apps/web/src` và `apps/native/src`, so hai danh sách đường dẫn API.
 
-### 1. Sai lệch khi một người dùng cả app và web (làm trước)
+### 1. Sai lệch khi một người dùng cả app và web: đã sửa (05/12/2026)
 
-- **Flash Sale**: máy chủ áp giá Flash ở giỏ và đặt hàng, nhưng trang sản phẩm của app hiện giá thường; trang chủ không có khối Flash Sale. Theo web: `components/catalog/flash-strip.tsx` (`effectivePrice`), `components/home/home-flash-sale.tsx` (`GET /flash-sales/slots`, `/flash-sales`). Kiểu dữ liệu đã có trong `lib/catalog-types.ts` (`ProductDetail.flashSale`).
-- **Banner trang chủ** đang viết cứng (`features/shopping/home-art.ts`, `HERO_BANNERS`): phải lấy `GET /banners` như web (`hooks/use-banners.ts`), ảnh đóng gói chỉ dùng khi chưa có banner (tài liệu `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md`). Khối trang chủ do admin xếp: `GET /home-sections` (`pages/home.tsx`).
-- **Thông số sản phẩm**: `features/shopping/product-parts.tsx` chỉ đọc từ mô tả; phải dùng `product.specs` trước, mô tả là dự phòng (web: `pages/catalog/product.tsx`, dòng `product.specs.length ? … : descriptionSpecs(…)`).
-- **Hồ sơ**: màn `account/profile.tsx` ghi "Email không đổi được", web đã cho đổi (`POST /me/email`, `/me/email/confirm`) và đổi ảnh đại diện (`POST /uploads/avatar`).
-- **Link thông báo** chưa đổi được sang màn app (`features/notifications/web-link.ts`): `/kenh-nguoi-ban/flash-sale`, `/tai-khoan/kho-voucher`, `/cong-tac-vien/*`, `/trang/*`.
-- Lệnh GET chưa có thời hạn chờ (web: `GET_TIMEOUT_MS = 30_000` trong `apps/web/src/lib/api.ts`).
+Flash Sale (giá Flash trên thẻ và trang sản phẩm, dải đếm ngược, khối trang chủ, nhãn ở giỏ và đặt hàng: `features/shopping/flash.tsx`), banner và khối trang chủ theo admin, thông số lấy `product.specs` trước, đổi email và ảnh đại diện ở Hồ sơ, GET chờ tối đa 30 giây, ảnh bằng chứng khi báo cáo vi phạm, ảnh bìa gian hàng, nhãn "Chính hãng" chỉ hiện với shop được sàn gắn.
+
+Còn lại: link thông báo tới màn app chưa có (`/kenh-nguoi-ban/flash-sale`, `/tai-khoan/kho-voucher`, `/cong-tac-vien/*`, `/trang/*`) chỉ đánh dấu đã đọc; làm xong màn ở mục 2 thì thêm vào bảng trong `lib/site-link.ts`.
 
 ### 2. Tính năng web có, app chưa có
 
@@ -73,7 +73,7 @@ Hiện link trong email (đơn hàng, trả hàng…) mở bằng trình duyệt
    ```
    Kiểm nginx trong `apps/web/Dockerfile` có trả thư mục bắt đầu bằng dấu chấm. Sau đó build image web và deploy lại.
 3. **app.json** thêm `android.intentFilters`: `action: VIEW`, `autoVerify: true`, `data` gồm `scheme: https`, `host: hktech.space` và các `pathPrefix` cần mở trong app (`/tai-khoan`, `/san-pham`, `/shop`, `/tin-nhan`, `/gio-hang`, `/kenh-nguoi-ban`, `/quan-tri`). Không đưa `/thanh-toan` vào.
-4. **Đổi đường dẫn web sang màn app**: thêm `src/app/+native-intent.tsx` (expo-router, hàm `redirectSystemPath`) dùng lại `webLinkToRoute` ở `features/notifications/web-link.ts` (bổ sung bảng cho đủ); không khớp thì về trang chủ.
+4. **Đổi đường dẫn web sang màn app**: thêm `src/app/+native-intent.tsx` (expo-router, hàm `redirectSystemPath`) dùng lại `webLinkToRoute` ở `lib/site-link.ts` (bổ sung bảng cho đủ); không khớp thì về trang chủ.
 5. **Link cộng tác viên `?aff=`**: khi link sản phẩm/shop mở vào app thì app phải ghi lượt bấm và gửi `affiliateClickIds` lúc đặt hàng như web (`apps/web/src/lib/affiliate-link.ts`), nếu không đơn sẽ mất hoa hồng của CTV.
 6. Thử: `adb shell pm get-app-links vn.hkshop.mobile` (phải `verified`), `adb shell am start -a android.intent.action.VIEW -d https://hktech.space/tai-khoan/don-mua`.
 

@@ -30,6 +30,7 @@ import { API, ApiError, api } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import { BANKS } from '@/lib/banks';
 import { formatDate, formatDateTime, maskAccount } from '@/lib/format';
+import { LIMITS } from '@/lib/limits';
 import type { MyShop, ShopView } from '@/lib/types';
 import { colors, radius, whiteAlpha } from '@/theme';
 
@@ -101,6 +102,7 @@ export default function ShopProfileScreen() {
         <T variant="caption">Thông tin người mua nhìn thấy và dùng khi giao hàng, nhận tiền.</T>
         <ShopHero shop={current} />
         <ChangeRequestBanner data={data} />
+        <CoverCard shop={current} suspended={suspended} />
         <EditNowCard
           key={`${current.id}-${current.description}-${current.phone}-${current.logoUrl}-${current.pickupAddress?.fullText}`}
           shop={current}
@@ -472,6 +474,105 @@ function EditNowCard({ shop, suspended }: { shop: ShopView; suspended: boolean }
 }
 
 /** Công tắc nhận COD (COD-01): đổi là lưu ngay, áp dụng cho đơn đặt sau đó */
+/**
+ * Ảnh bìa gian hàng (SHP-07): tải lên rồi lưu ngay (PATCH /shops/me), như web. Chưa có ảnh thì trang shop dùng nền
+ * ghép từ ảnh sản phẩm.
+ */
+function CoverCard({ shop, suspended }: { shop: ShopView; suspended: boolean }) {
+  const user = useCurrentUser();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState<'upload' | 'remove' | null>(null);
+
+  const save = async (coverUrl: string | null) => {
+    const result = await api<MyShop>(`${API.market}/shops/me`, {
+      method: 'PATCH',
+      body: { coverUrl },
+    });
+    queryClient.setQueryData([...MY_SHOP_KEY, user?.id], result);
+    void queryClient.invalidateQueries({ queryKey: ['shopping', 'public-shop', shop.id] });
+  };
+
+  const upload = async () => {
+    const [asset] = await pickImages(1);
+    if (!asset) return;
+    const problem = checkImage(asset, LIMITS.shopCoverMaxMb);
+    if (problem) return notify(problem);
+    setBusy('upload');
+    try {
+      const { url } = await uploadImage<{ url: string }>(`${API.market}/uploads/shop-cover`, asset);
+      await save(url);
+      notify('Đã đổi ảnh bìa gian hàng.');
+    } catch (e) {
+      notify(uploadError(e, LIMITS.shopCoverMaxMb));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const remove = async () => {
+    setBusy('remove');
+    try {
+      await save(null);
+      notify('Đã gỡ ảnh bìa.');
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Section title="Ảnh bìa gian hàng">
+      <T variant="caption">
+        Hiện ở đầu trang shop, phía sau logo. Nên dùng ảnh ngang tỉ lệ 4:1 (ví dụ 1600 × 400 điểm
+        ảnh), JPG, PNG hoặc WebP, tối đa {LIMITS.shopCoverMaxMb} MB.
+      </T>
+      {shop.coverUrl ? (
+        <Img
+          uri={shop.coverUrl}
+          style={{ width: '100%', aspectRatio: 4, borderRadius: radius.md }}
+        />
+      ) : (
+        <View
+          style={{
+            width: '100%',
+            aspectRatio: 4,
+            borderRadius: radius.md,
+            borderWidth: 1,
+            borderStyle: 'dashed',
+            borderColor: colors.borderStrong,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <T variant="caption">Chưa có ảnh bìa</T>
+        </View>
+      )}
+      <Row>
+        <Button
+          title={shop.coverUrl ? 'Đổi ảnh bìa' : 'Tải ảnh bìa'}
+          icon="camera-outline"
+          variant="outline"
+          small
+          loading={busy === 'upload'}
+          disabled={busy !== null || suspended}
+          onPress={() => void upload()}
+        />
+        {shop.coverUrl ? (
+          <Button
+            title="Gỡ ảnh bìa"
+            variant="ghost"
+            small
+            loading={busy === 'remove'}
+            disabled={busy !== null || suspended}
+            onPress={() => void remove()}
+          />
+        ) : null}
+      </Row>
+    </Section>
+  );
+}
+
 function CodCard({ shop, suspended }: { shop: ShopView; suspended: boolean }) {
   const user = useCurrentUser();
   const queryClient = useQueryClient();

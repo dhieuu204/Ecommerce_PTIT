@@ -1,8 +1,42 @@
 /**
- * Các dòng thông số đang nhập ở form sản phẩm (CAT-06) và gợi ý thương hiệu theo tên (CAT-05), port từ
- * apps/web/src/lib/specs.ts (phần dùng cho form người bán).
+ * Thông số sản phẩm (CAT-06) và gợi ý thương hiệu theo tên (CAT-05), port từ apps/web/src/lib/specs.ts:
+ * đọc thông số cũ trong mô tả (hàng chưa nhập theo ô), các dòng thông số ở form người bán.
  */
 import type { ProductSpec, SellerBrand, SpecField } from './catalog-types';
+
+// ----- Thông số trong mô tả (hàng cũ chưa nhập theo ô) -----
+
+const HEADING = 'Thông số nổi bật';
+const isHeading = (line: string) => line.trim().replace(/:$/, '') === HEADING;
+const isBullet = (line: string) => /^[-•*]\s/.test(line.trim());
+
+/** "Thông số nổi bật" trong mô tả (các dòng "- Nhãn: giá trị" ngay sau tiêu đề) */
+export function descriptionSpecs(description: string): Array<{ label: string; value: string }> {
+  const lines = description.replace(/\r\n/g, '\n').split('\n');
+  const at = lines.findIndex(isHeading);
+  if (at < 0) return [];
+  const out: Array<{ label: string; value: string }> = [];
+  for (let i = at + 1; i < lines.length && isBullet(lines[i]!); i++) {
+    const m = /^[-•*]\s+([^:]+):(.+)$/.exec(lines[i]!.trim());
+    if (m) out.push({ label: m[1]!.trim(), value: m[2]!.trim() });
+  }
+  return out;
+}
+
+/** Mô tả bỏ khúc "Thông số nổi bật" vì đã hiện trong bảng thông số */
+export function withoutSpecs(description: string): string {
+  const lines = description.replace(/\r\n/g, '\n').split('\n');
+  const at = lines.findIndex(isHeading);
+  if (at < 0) return description;
+  let end = at + 1;
+  while (end < lines.length && isBullet(lines[end]!)) end++;
+  return [...lines.slice(0, at), ...lines.slice(end)]
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+// ----- Các dòng thông số đang nhập ở form sản phẩm -----
 
 /** Một dòng đang nhập; có `key` là ô của mẫu danh mục */
 export interface SpecRow {

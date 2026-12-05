@@ -1,15 +1,16 @@
 /**
- * Trang chủ khu mua hàng (apps/web/src/pages/home.tsx, bản gọn cho điện thoại): thanh tìm kiếm, danh mục,
- * các hàng sản phẩm nổi bật (bán chạy, điện thoại, đang giảm giá, laptop, hàng mới về), sản phẩm vừa xem,
- * gợi ý hôm nay (P7) và lưới sản phẩm cuộn vô tận ở cuối.
+ * Trang chủ khu mua hàng (apps/web/src/pages/home.tsx, bản cho điện thoại): thanh tìm kiếm, các khối theo thứ tự
+ * admin xếp (banner, danh mục, Flash Sale, hàng sản phẩm, ảnh quảng cáo, đoạn chữ; xem features/shopping/
+ * home-sections.tsx), sản phẩm vừa xem, gợi ý hôm nay (P7) và lưới sản phẩm bán chạy cuộn vô tận ở cuối.
  */
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
+  ErrorState,
   GradientView,
   IconButton,
   Ionicons,
@@ -20,55 +21,24 @@ import {
 } from '@/components/ui';
 import { useCartCount } from '@/features/shopping/cart';
 import {
+  CATEGORIES_KEY,
   clearRecentlyViewed,
-  discountPercent,
-  useCategories,
   useProductList,
-  useProductRow,
   useRecentlyViewedIds,
-  type ProductSearchParams,
 } from '@/features/shopping/catalog';
-import { CategoryShowcase, HeroCarousel, ServicePromises } from '@/features/shopping/home-blocks';
+import { FLASH_KEY } from '@/features/shopping/flash';
+import {
+  BANNERS_KEY,
+  HomeBlock,
+  HOME_SECTIONS_KEY,
+  useHomeSections,
+} from '@/features/shopping/home-sections';
 import { ProductCard, ProductGridStatic, ProductStrip } from '@/features/shopping/product-card';
 import { API, api } from '@/lib/api';
 import { useSession } from '@/lib/auth';
 import { BRAND } from '@/lib/brand';
 import type { HomeRecommendations } from '@/lib/catalog-types';
 import { colors, radius, shadowPrimary, space } from '@/theme';
-
-/** Một hàng sản phẩm theo tham số tìm kiếm; không có hàng thì ẩn */
-function ProductRowSection({
-  title,
-  params,
-  moreParams,
-  filter,
-}: {
-  title: string;
-  params: ProductSearchParams;
-  /** Tham số khi bấm "Xem thêm" (sang trang tìm kiếm) */
-  moreParams?: Record<string, string>;
-  filter?: (p: { minPrice: number; originalPrice: number | null }) => boolean;
-}) {
-  const q = useProductRow(params, filter ? 30 : 10);
-  const items = (q.data?.items ?? []).filter((p) => !filter || filter(p)).slice(0, 10);
-  return (
-    <ProductStrip
-      title={title}
-      items={items}
-      loading={q.isPending}
-      right={
-        moreParams ? (
-          <Button
-            title="Xem thêm"
-            variant="ghost"
-            small
-            onPress={() => router.push({ pathname: '/search', params: moreParams })}
-          />
-        ) : undefined
-      }
-    />
-  );
-}
 
 /** Sản phẩm vừa xem và Gợi ý hôm nay (GET /recommendations/home); lỗi thì ẩn, không làm hỏng trang chủ */
 function HomeRecs() {
@@ -192,41 +162,19 @@ function Header() {
 }
 
 export default function HomeScreen() {
-  const categories = useCategories();
-  const tree = categories.data ?? [];
-  const phones = tree.find((c) => c.slug === 'dien-thoai') ?? tree[0];
-  const laptops = tree.find((c) => c.slug === 'laptop');
+  const qc = useQueryClient();
+  const sections = useHomeSections();
   const more = useProductList({ sort: 'best_selling' });
 
   const header = (
     <View style={{ gap: space.lg, paddingHorizontal: space.md, paddingTop: space.md }}>
-      <HeroCarousel />
-      <ServicePromises />
-      <CategoryShowcase tree={tree} />
-      {phones ? (
-        <ProductRowSection
-          title={`${phones.name} nổi bật`}
-          params={{ categoryId: phones.id, sort: 'best_selling' }}
-          moreParams={{ category: phones.slug, sort: 'best_selling' }}
-        />
-      ) : null}
-      <ProductRowSection
-        title="Đang giảm giá"
-        params={{ sort: 'best_selling' }}
-        filter={(p) => discountPercent(p.minPrice, p.originalPrice) > 0}
-      />
-      {laptops && laptops.id !== phones?.id ? (
-        <ProductRowSection
-          title={`${laptops.name} nổi bật`}
-          params={{ categoryId: laptops.id, sort: 'best_selling' }}
-          moreParams={{ category: laptops.slug, sort: 'best_selling' }}
-        />
-      ) : null}
-      <ProductRowSection
-        title="Hàng mới về"
-        params={{ sort: 'newest' }}
-        moreParams={{ sort: 'newest' }}
-      />
+      {sections.isPending ? (
+        <Loading full={false} />
+      ) : sections.isError ? (
+        <ErrorState error={sections.error} onRetry={() => void sections.refetch()} />
+      ) : (
+        sections.data.map((s) => <HomeBlock key={s.key} section={s} />)
+      )}
       <HomeRecs />
       <SectionTitle title={`Bán chạy trên ${BRAND}`} />
     </View>
@@ -250,9 +198,13 @@ export default function HomeScreen() {
           ListFooterComponent={
             more.isFetchingNextPage || more.isPending ? <Loading full={false} /> : undefined
           }
-          refreshing={categories.isRefetching || more.isRefetching}
+          refreshing={sections.isRefetching || more.isRefetching}
           onRefresh={() => {
-            void categories.refetch();
+            // Kéo xuống để tải lại: bố cục, banner, danh mục, Flash Sale và các hàng sản phẩm
+            for (const queryKey of [HOME_SECTIONS_KEY, BANNERS_KEY, CATEGORIES_KEY, FLASH_KEY]) {
+              void qc.invalidateQueries({ queryKey });
+            }
+            void qc.invalidateQueries({ queryKey: ['shopping', 'product-row'] });
             void more.refetch();
           }}
         />

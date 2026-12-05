@@ -1,9 +1,45 @@
 /**
- * Đổi đường dẫn web (link trong thông báo, ví dụ /tai-khoan/don-mua/<id>) sang route của app.
- * Bảng theo apps/web/src/router.tsx. Không khớp thì trả null (thông báo chỉ đánh dấu đã đọc).
+ * Đổi đường dẫn web của sàn (link trong thông báo, banner, khối trang chủ, ví dụ /tai-khoan/don-mua/<id>) sang
+ * route của app. Bảng theo apps/web/src/router.tsx. Chỉ đi tới màn hình có trong bảng: link lạ hay link ra ngoài
+ * không mở gì (không mở WebView hay trình duyệt theo dữ liệu từ máy chủ).
  */
-const RULES: Array<[RegExp, (m: RegExpExecArray) => string]> = [
+import { router, type Href } from 'expo-router';
+
+type Query = Record<string, string>;
+type Rule = [RegExp, (m: RegExpExecArray, query: Query) => string];
+
+/** Đọc "a=1&b=x%20y" (tự viết vì URLSearchParams của React Native không đủ hàm); mã hỏng thì bỏ tham số đó */
+function parseQuery(raw: string): Query {
+  const out: Query = {};
+  for (const part of raw.split('&')) {
+    const at = part.indexOf('=');
+    if (at <= 0) continue;
+    try {
+      const decode = (x: string) => decodeURIComponent(x.replace(/\+/g, ' '));
+      out[decode(part.slice(0, at))] = decode(part.slice(at + 1));
+    } catch {
+      // %xx sai: bỏ qua
+    }
+  }
+  return out;
+}
+
+/** Ghép các tham số được phép giữ lại (bỏ giá trị rỗng) vào route */
+function withQuery(route: string, query: Query, keys: readonly string[]): string {
+  const parts = keys
+    .map((k) => [k, query[k]?.trim() ?? ''] as const)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+  return parts.length ? `${route}?${parts.join('&')}` : route;
+}
+
+const RULES: Rule[] = [
   // Khu mua hàng
+  [
+    /^\/danh-muc\/([^/]+)$/,
+    (m, q) => withQuery(`/category/${encodeURIComponent(m[1]!)}`, q, ['sort']),
+  ],
+  [/^\/tim-kiem$/, (_, q) => withQuery('/search', q, ['q', 'category', 'sort'])],
   [
     /^\/tai-khoan\/don-mua\/([^/]+)\/tra-hang\/([^/]+)$/,
     (m) => `/account/orders/${m[1]}/return/${m[2]}`,
@@ -65,15 +101,25 @@ const RULES: Array<[RegExp, (m: RegExpExecArray) => string]> = [
 
 export function webLinkToRoute(link: string | null | undefined): string | null {
   if (!link) return null;
-  const path =
-    link
-      .replace(/^https?:\/\/[^/]+/, '')
-      .split(/[?#]/)[0]!
-      .replace(/\/+$/, '') || '/';
+  const [rawPath = '', rawQuery = ''] = link
+    .trim()
+    .replace(/^https?:\/\/[^/]+/, '')
+    .split('#')[0]!
+    .split('?');
+  const path = rawPath.replace(/\/+$/, '') || '/';
   if (path === '/') return '/';
+  const query = parseQuery(rawQuery);
   for (const [re, to] of RULES) {
     const m = re.exec(path);
-    if (m) return to(m);
+    if (m) return to(m, query);
   }
   return null;
+}
+
+/** Mở link của sàn trong app; trả false khi app chưa có màn hình tương ứng */
+export function openSiteLink(link: string | null | undefined): boolean {
+  const to = webLinkToRoute(link);
+  if (!to) return false;
+  router.push(to as Href);
+  return true;
 }

@@ -18,6 +18,7 @@ import type {
   CheckoutShop,
 } from '@/lib/order-types';
 import { cardStyle, colors, radius, space } from '@/theme';
+import { FlashLineTag } from './flash';
 
 /** Chờ khách bấm xong +/− rồi mới lưu, tránh tính lại phí GHN sau mỗi lần bấm */
 export const QUANTITY_SAVE_DELAY = 400;
@@ -417,6 +418,7 @@ function LineRow({ item, edit }: { item: CheckoutLine; edit: LineEdit }) {
             onPress={() => setChanging(true)}
           />
         ) : null}
+        <FlashLineTag flash={item.flash} />
         <View
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
         >

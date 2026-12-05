@@ -13,34 +13,8 @@ import type { ProductDetail, PublicShop } from '@/lib/catalog-types';
 import { mediaUrl } from '@/lib/config';
 import { formatRating } from '@/features/shopping/catalog';
 import { formatNumber } from '@/lib/format';
+import { descriptionSpecs } from '@/lib/specs';
 import { cardStyle, colors, radius, rowBetween, shadowStrong, space, whiteAlpha } from '@/theme';
-
-/** Mô tả bỏ khúc "Thông số nổi bật" (đã hiện trong bảng thông số) */
-export function withoutSpecs(description: string): string {
-  const lines = description.replace(/\r\n/g, '\n').split('\n');
-  const at = lines.findIndex((l) => l.trim() === 'Thông số nổi bật');
-  if (at < 0) return description;
-  let end = at + 1;
-  while (end < lines.length && /^[-•*]\s/.test(lines[end]!.trim())) end++;
-  return [...lines.slice(0, at), ...lines.slice(end)]
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-/** Các dòng "- Nhãn: giá trị" trong khúc "Thông số nổi bật" của mô tả */
-function parseSpecs(description: string): Array<[string, string]> {
-  const at = description.indexOf('Thông số nổi bật');
-  if (at < 0) return [];
-  return description
-    .slice(at)
-    .split('\n')
-    .filter((l) => l.startsWith('- ') && l.includes(':'))
-    .map((l) => {
-      const [label, ...rest] = l.slice(2).split(':');
-      return [label!.trim(), rest.join(':').trim()] as [string, string];
-    });
-}
 
 const formatWeight = (g: number) =>
   g >= 1000 ? `${String(Math.round(g / 10) / 100).replace('.', ',')} kg` : `${g} g`;
@@ -250,10 +224,15 @@ export function ShopCard({ product }: { product: ProductDetail }) {
   );
 }
 
-/** Thông số: 4 thông số đầu dạng ô 2 cột, bấm "Xem tất cả" mở bảng đầy đủ */
+/**
+ * Thông số: 4 thông số đầu dạng ô 2 cột, bấm "Xem tất cả" mở bảng đầy đủ. Lấy thông số người bán nhập theo ô
+ * (product.specs); hàng cũ chưa nhập thì đọc khúc "Thông số nổi bật" trong mô tả, như web.
+ */
 export function Specs({ product, variantText }: { product: ProductDetail; variantText: string }) {
   const [open, setOpen] = useState(false);
-  const specs = parseSpecs(product.description);
+  const specs: Array<[string, string]> = (
+    product.specs.length ? product.specs : descriptionSpecs(product.description)
+  ).map((s) => [s.label, s.value]);
   const rows: Array<[string, string]> = [
     ...specs,
     ...(variantText ? ([['Phân loại', variantText]] as Array<[string, string]>) : []),

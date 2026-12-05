@@ -1,6 +1,6 @@
 /**
  * Các khối trang chủ theo bản thiết kế đã chốt (HK-Shop-Homepage-Sections): banner trượt (03), cam kết dịch vụ (05),
- * Mua theo danh mục (06). Ảnh lấy từ features/shopping/home-art.ts.
+ * Mua theo danh mục (06). Ảnh danh mục lấy từ features/shopping/home-art.ts; banner do màn hình truyền vào.
  */
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -10,7 +10,8 @@ import { Ionicons, SectionTitle, T, type IconName } from '@/components/ui';
 import type { CategoryNode } from '@/lib/catalog-types';
 import { blackAlpha, colors, radius, shadow, space } from '@/theme';
 import { categoryIcon } from './category-icon';
-import { CATEGORY_ART, CATEGORY_SHORT_NAME, HERO_BANNERS, HERO_RATIO } from './home-art';
+import { mediaUrl } from '@/lib/config';
+import { CATEGORY_ART, CATEGORY_SHORT_NAME, HERO_RATIO } from './home-art';
 
 export const openCategory = (slug: string) =>
   router.push({ pathname: '/category/[slug]', params: { slug } });
@@ -18,22 +19,34 @@ export const openCategory = (slug: string) =>
 /** Mỗi banner hiện bao lâu trước khi tự chuyển (giống web: 6 giây) */
 const SLIDE_MS = 6000;
 
-/** Banner trượt ngang, tự chuyển, có chấm chỉ vị trí; bấm để mở danh mục của banner */
-export function HeroCarousel() {
+/** Một banner: ảnh của máy chủ (`imageUrl`) hoặc ảnh đóng gói trong app (`asset`, dùng khi ảnh máy chủ lỗi) */
+export interface HeroSlide {
+  key: string;
+  title: string;
+  imageUrl?: string;
+  asset: number;
+  onPress: () => void;
+}
+
+/** Banner trượt ngang, tự chuyển, có chấm chỉ vị trí; bấm để mở trang của banner */
+export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   const { width } = useWindowDimensions();
   const w = width - space.md * 2;
   const h = w / HERO_RATIO;
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const [index, setIndex] = useState(0);
+  // Ảnh máy chủ tải lỗi thì lùi về ảnh đóng gói (như web)
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
+    if (slides.length < 2) return;
     const t = setTimeout(() => {
-      const next = (index + 1) % HERO_BANNERS.length;
+      const next = (index + 1) % slides.length;
       ref.current?.scrollTo({ x: next * w, animated: true });
       setIndex(next);
     }, SLIDE_MS);
     return () => clearTimeout(t);
-  }, [index, w]);
+  }, [index, w, slides.length]);
 
   return (
     <View style={{ borderRadius: radius.lg, overflow: 'hidden', ...shadow }}>
@@ -44,11 +57,19 @@ export function HeroCarousel() {
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / w))}
       >
-        {HERO_BANNERS.map((b) => (
-          <Pressable key={b.slug} onPress={() => openCategory(b.slug)} accessibilityLabel={b.title}>
-            <Image source={b.image} style={{ width: w, height: h }} contentFit="cover" />
-          </Pressable>
-        ))}
+        {slides.map((b) => {
+          const remote = b.imageUrl && !failed.has(b.key) ? mediaUrl(b.imageUrl) : undefined;
+          return (
+            <Pressable key={b.key} onPress={b.onPress} accessibilityLabel={b.title}>
+              <Image
+                source={remote ? { uri: remote } : b.asset}
+                style={{ width: w, height: h }}
+                contentFit="cover"
+                onError={() => setFailed((f) => new Set(f).add(b.key))}
+              />
+            </Pressable>
+          );
+        })}
       </ScrollView>
       <View
         style={{
@@ -59,9 +80,9 @@ export function HeroCarousel() {
           gap: 5,
         }}
       >
-        {HERO_BANNERS.map((b, i) => (
+        {slides.map((b, i) => (
           <View
-            key={b.slug}
+            key={b.key}
             style={{
               width: i === index ? 16 : 6,
               height: 6,
@@ -135,7 +156,13 @@ export const categoryShortName = (c: CategoryNode) => CATEGORY_SHORT_NAME[c.slug
  * Mua theo danh mục (thiết kế 06): thẻ trắng có ảnh sản phẩm thật và tên danh mục, lưới 4 cột
  * (sàn chuyên đồ điện tử có 8 danh mục cấp 1 → 2 hàng).
  */
-export function CategoryShowcase({ tree }: { tree: CategoryNode[] }) {
+export function CategoryShowcase({
+  tree,
+  title = 'Mua theo danh mục',
+}: {
+  tree: CategoryNode[];
+  title?: string;
+}) {
   const { width } = useWindowDimensions();
   const gap = space.sm;
   const tile = (width - space.md * 2 - gap * 3) / 4;
@@ -144,7 +171,7 @@ export function CategoryShowcase({ tree }: { tree: CategoryNode[] }) {
   return (
     <View style={{ gap: space.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <SectionTitle title="Mua theo danh mục" />
+        <SectionTitle title={title} />
         <Pressable
           onPress={() => router.push('/categories')}
           hitSlop={8}

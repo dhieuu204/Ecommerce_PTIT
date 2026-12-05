@@ -1,10 +1,9 @@
 import type { Page } from '@san/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, type Href } from 'expo-router';
 import { API, api } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import type { AppNotification } from '@/lib/chat-types';
-import { webLinkToRoute } from './web-link';
+import { openSiteLink } from '@/lib/site-link';
 
 /** Mọi dữ liệu thông báo nằm dưới khóa này (Socket.IO báo có thông báo mới thì làm mới) */
 export const NOTIFICATIONS_KEY = ['notifications'] as const;
@@ -48,7 +47,6 @@ export function useOpenNotification() {
   const { one } = useReadNotifications();
   return (n: AppNotification) => {
     if (!n.read) one.mutate(n.id);
-    const to = webLinkToRoute(n.link);
-    if (to) router.push(to as Href);
+    openSiteLink(n.link);
   };
 }

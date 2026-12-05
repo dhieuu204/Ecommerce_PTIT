@@ -190,6 +190,30 @@ function toApiError(status: number, body: Partial<ErrorBody>): ApiError {
   );
 }
 
+const NETWORK_MESSAGE = 'Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại.';
+
+/** Yêu cầu đọc (GET) chờ tối đa bấy nhiêu rồi báo lỗi, thay vì để màn hình chờ tải mãi (như web) */
+const GET_TIMEOUT_MS = 30_000;
+
+/**
+ * fetch có hẹn giờ: hết `ms` mà máy chủ chưa trả lời thì hủy và báo TIMEOUT. Chỉ dùng cho GET: thao tác ghi
+ * không cắt giữa chừng, để khỏi gửi hai lần khi máy chủ thật ra đã nhận (giống web, Test 3 PR-09).
+ */
+async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (e) {
+    if (controller.signal.aborted) {
+      throw new ApiError(0, 'TIMEOUT', 'Máy chủ phản hồi quá lâu, bạn thử lại sau ít phút.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ----- Gọi API -----
 
 export interface RequestOptions {
@@ -240,21 +264,22 @@ export async function api<T>(
     if (token) headers.Cookie = `${REFRESH_COOKIE}=${token}`;
   }
 
+  const method = options.method ?? 'GET';
+  const url = buildUrl(path, options.query);
+  const init: RequestInit = {
+    method,
+    headers,
+    credentials: 'omit',
+    body:
+      options.formData ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
+  };
   let res: Response;
   try {
-    res = await fetch(buildUrl(path, options.query), {
-      method: options.method ?? 'GET',
-      headers,
-      credentials: 'omit',
-      body:
-        options.formData ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
-    });
-  } catch {
-    throw new ApiError(
-      0,
-      'NETWORK_ERROR',
-      'Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại.',
-    );
+    res =
+      method === 'GET' ? await fetchWithTimeout(url, init, GET_TIMEOUT_MS) : await fetch(url, init);
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError(0, 'NETWORK_ERROR', NETWORK_MESSAGE);
   }
 
   await captureRefreshCookie(res);
@@ -329,11 +354,7 @@ export async function apiStream<E>(
     });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    throw new ApiError(
-      0,
-      'NETWORK_ERROR',
-      'Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại.',
-    );
+    throw new ApiError(0, 'NETWORK_ERROR', NETWORK_MESSAGE);
   }
   if (!res.ok) {
     let err: Partial<ErrorBody> = {};

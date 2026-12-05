@@ -1,16 +1,12 @@
 /** Thẻ sản phẩm và các khối hiển thị nhiều sản phẩm (lưới 2 cột, hàng cuộn ngang) */
-import { router } from 'expo-router';
 import type { ReactElement, ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Img, Ionicons, Loading, Row, SectionTitle, T } from '@/components/ui';
 import type { ProductCardData } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
 import { blackAlpha, colors, radius, shadow, space, whiteAlpha } from '@/theme';
-import { discountPercent, formatRating, formatSold } from './catalog';
-
-export function openProduct(id: string) {
-  router.push({ pathname: '/product/[id]', params: { id } });
-}
+import { discountPercent, formatRating, formatSold, openProduct } from './catalog';
+import { cardPrice, FlashBadge } from './flash';
 
 /** Một thẻ sản phẩm: ảnh vuông, tên 2 dòng, giá, sao, đã bán. `reason`: dòng lý do gợi ý (P7) */
 export function ProductCard({
@@ -22,7 +18,9 @@ export function ProductCard({
   width?: number;
   reason?: string;
 }) {
-  const pct = discountPercent(p.minPrice, p.originalPrice);
+  // Đang Flash Sale thì hiện giá Flash như web (máy chủ cũng tính giá này ở giỏ và khi đặt hàng)
+  const price = cardPrice(p);
+  const pct = discountPercent(price.price, price.originalPrice);
   const rated = p.ratingAvg !== null && p.ratingCount > 0;
   return (
     <Pressable
@@ -111,16 +109,17 @@ export function ProductCard({
           color={colors.primary}
           style={{ fontSize: 16, fontWeight: '800', letterSpacing: -0.2, marginTop: 2 }}
         >
-          {formatMoney(p.minPrice)}
+          {formatMoney(price.price)}
         </T>
-        {p.originalPrice && p.originalPrice > p.minPrice ? (
+        {price.originalPrice && price.originalPrice > price.price ? (
           <T
             variant="caption"
             style={{ fontSize: 11.5, textDecorationLine: 'line-through', color: colors.faint }}
           >
-            {formatMoney(p.originalPrice)}
+            {formatMoney(price.originalPrice)}
           </T>
         ) : null}
+        {price.flash ? <FlashBadge /> : null}
         {/* sao · đã bán */}
         <Row gap={4} style={{ marginTop: 2 }}>
           {rated ? (

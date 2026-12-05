@@ -37,6 +37,7 @@ import type { Cart, CartItem, RecommendedProduct } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
 import { variantLabel } from '@/lib/variants';
 import { colors, space } from '@/theme';
+import { FlashLineTag } from '@/features/shopping/flash';
 
 /** Chọn được = chưa "không còn bán" */
 const selectable = (it: CartItem) => it.state !== 'UNAVAILABLE';
@@ -308,6 +309,7 @@ function CartRow({ item, onToggle }: { item: CartItem; onToggle: () => void }) {
             onPress={() => setChanging(true)}
           />
         ) : null}
+        <FlashLineTag flash={item.flash} />
         {item.state === 'NOT_ENOUGH_STOCK' ? (
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
             <T variant="caption" color={colors.warning}>
