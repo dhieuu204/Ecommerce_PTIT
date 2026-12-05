@@ -1,6 +1,9 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { NOTIFICATION_GROUPS, type NotificationGroup } from '@san/shared';
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDateString,
   IsEmail,
   IsIn,
@@ -91,4 +94,14 @@ export class ChangePasswordDto {
   /** Từ 8 đến 72 ký tự */
   @IsNewPassword()
   newPassword!: string;
+}
+
+/** Nhóm email người dùng tắt (tài liệu 26). Thư bảo mật luôn gửi, không có trong danh sách */
+export class NotificationSettingsDto {
+  /** Các nhóm không muốn nhận email: BUYER (đơn mua), SELLER (bán hàng), AFFILIATE (cộng tác viên), ADMIN (quản trị) */
+  @ApiProperty({ enum: NOTIFICATION_GROUPS, isArray: true, example: ['AFFILIATE'] })
+  @IsArray({ message: 'Danh sách nhóm email không hợp lệ.' })
+  @ArrayMaxSize(NOTIFICATION_GROUPS.length)
+  @IsIn(NOTIFICATION_GROUPS, { each: true, message: 'Nhóm email không hợp lệ.' })
+  mutedEmailGroups!: NotificationGroup[];
 }

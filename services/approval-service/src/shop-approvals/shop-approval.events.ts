@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { EventBus } from '@san/nest-common';
 import { SHOP_APPLICATION_SUBMITTED, type ShopApplicationSubmittedPayload } from '@san/shared';
+import { alertAdmins } from '../admin-alerts';
 import type { Prisma } from '../../generated/prisma';
 
 /**
@@ -47,7 +48,7 @@ export class ShopApprovalEvents implements OnModuleInit {
       });
     }
 
-    await tx.shopApproval.create({
+    const created = await tx.shopApproval.create({
       data: {
         shopId,
         version,
@@ -60,6 +61,15 @@ export class ShopApprovalEvents implements OnModuleInit {
         change: (payload.change ?? undefined) as Prisma.InputJsonValue | undefined,
         submittedAt: new Date(payload.submittedAt),
       },
+    });
+    if (newer) return;
+    const change = payload.type !== 'REGISTER';
+    await alertAdmins(this.events, tx, {
+      ref: created.id,
+      permissions: ['MODERATION'],
+      title: change ? 'Yêu cầu đổi thông tin shop mới' : 'Hồ sơ mở shop mới',
+      content: `${payload.owner.fullName} ${change ? 'xin đổi thông tin shop' : 'xin mở shop'} "${payload.data.name}". Xem hồ sơ và duyệt hoặc từ chối.`,
+      link: `/quan-tri/duyet-shop/${created.id}`,
     });
   }
 }

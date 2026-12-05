@@ -1,14 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, type AuthUser } from '@san/nest-common';
 import {
   ChangePasswordDto,
   ConfirmEmailChangeDto,
+  NotificationSettingsDto,
   StartEmailChangeDto,
   UpdateProfileDto,
 } from './dto/me.dto';
 import { EmailChangeService } from './email-change.service';
-import { MeService, type Profile } from './me.service';
+import { MeService, type NotificationSettings, type Profile } from './me.service';
 
 @ApiTags('Hồ sơ của tôi')
 @ApiBearerAuth()
@@ -62,6 +63,21 @@ export class MeController {
   @Delete('email')
   cancelEmailChange(@CurrentUser() user: AuthUser): Promise<Profile> {
     return this.emailChange.cancel(user);
+  }
+
+  /** Nhóm email thông báo đang tắt (tài liệu 26) */
+  @Get('notification-settings')
+  notificationSettings(@CurrentUser() user: AuthUser): Promise<NotificationSettings> {
+    return this.me.notificationSettings(user.id);
+  }
+
+  /** Tắt hoặc bật email theo nhóm: gửi đủ danh sách nhóm muốn tắt. Thư bảo mật luôn gửi */
+  @Put('notification-settings')
+  updateNotificationSettings(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: NotificationSettingsDto,
+  ): Promise<NotificationSettings> {
+    return this.me.updateNotificationSettings(user.id, dto);
   }
 
   /** Đổi mật khẩu; đăng xuất các thiết bị khác (ACC-03) */

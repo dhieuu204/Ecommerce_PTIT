@@ -92,6 +92,8 @@ export interface ShopView {
   /** Miễn phí ship do shop chịu (SHP-10) */
   freeShipMinOrder: number | null;
   freeShipMax: number | null;
+  /** Báo khi một phân loại còn bán được xuống tới mức này (tài liệu 26); null = tắt */
+  lowStockThreshold: number | null;
   createdAt: string;
 }
 

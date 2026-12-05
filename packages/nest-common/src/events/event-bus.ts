@@ -6,8 +6,10 @@ import {
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import {
+  ADMIN_ALERT_CREATED,
   EVENTS_EXCHANGE,
   EVENT_VERSIONS,
+  NOTIFICATION_CREATED,
   type EventPayloads,
   type EventType,
   type SanEvent,
@@ -52,7 +54,13 @@ export interface QueueStatus {
   failed: number;
 }
 
-type BusDb = OutboxRelayDb & TransactionRunner<InboxDb>;
+type BusDb = OutboxRelayDb & TransactionRunner<InboxDb & OutboxDb>;
+
+/**
+ * Tin của các loại này rơi vào .dlq thì không báo admin (tài liệu 26): báo bằng chính đường đang hỏng (gửi thư)
+ * sẽ thành vòng lặp.
+ */
+const NO_DEAD_LETTER_ALERT = new Set<string>([ADMIN_ALERT_CREATED, NOTIFICATION_CREATED]);
 
 /**
  * Gửi và nhận sự kiện giữa các service qua RabbitMQ (docs/api/events.md).
@@ -305,6 +313,7 @@ export class EventBus implements OnApplicationBootstrap, BeforeApplicationShutdo
       this.logger.error(`Tin không đọc được ở ${queue}, chuyển vào .dlq`);
       channel.sendToQueue(`${queue}.dlq`, msg.content, { persistent: true });
       channel.ack(msg);
+      await this.alertDeadLetter(queue, null, 'tin không đọc được (không phải JSON)');
       return;
     }
     const handler = this.handlers.get(event.type);
@@ -335,8 +344,32 @@ export class EventBus implements OnApplicationBootstrap, BeforeApplicationShutdo
       } else {
         this.logger.error(`Xử lý ${event.type} lỗi sau ${retry} lần thử, chuyển vào ${queue}.dlq`);
         channel.sendToQueue(`${queue}.dlq`, msg.content, { persistent: true });
+        if (!NO_DEAD_LETTER_ALERT.has(event.type)) {
+          await this.alertDeadLetter(queue, event, (e as Error).message);
+        }
       }
       channel.ack(msg);
+    }
+  }
+
+  /**
+   * Báo admin bộ quyền SYSTEM (tài liệu 26): một tin vừa vào hàng lỗi. Ghi outbox lỗi (ví dụ database đang hỏng,
+   * chính là lý do tin lỗi) thì chỉ ghi log, không làm hỏng việc nhận tin.
+   */
+  private async alertDeadLetter(queue: string, event: SanEvent | null, error: string) {
+    const what = event ? `Sự kiện ${event.type}` : 'Một tin';
+    try {
+      await this.db.$transaction((tx) =>
+        this.publish(tx, ADMIN_ALERT_CREATED, {
+          ref: event?.eventId ?? queue,
+          permissions: ['SYSTEM'],
+          title: `Sự kiện kẹt ở ${this.service}`,
+          content: `${what} không xử lý được sau 3 lần thử, đang nằm ở hàng lỗi ${queue}.dlq. Lỗi: ${error.slice(0, 300)}. Sửa nguyên nhân rồi bấm "Gửi lại" ở trang Sức khỏe hệ thống.`,
+          link: '/quan-tri/suc-khoe-he-thong',
+        }),
+      );
+    } catch (err) {
+      this.logger.error(`Không ghi được cảnh báo hàng lỗi ${queue}: ${(err as Error).message}`);
     }
   }
 }

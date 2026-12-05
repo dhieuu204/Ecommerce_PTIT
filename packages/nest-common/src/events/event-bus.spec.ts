@@ -1,4 +1,5 @@
 import {
+  NOTIFICATION_CREATED,
   SHOP_APPLICATION_DECIDED,
   type SanEvent,
   type ShopApplicationDecidedPayload,
@@ -173,6 +174,34 @@ describe('EventBus', () => {
     expect(channel.sendToQueue).toHaveBeenLastCalledWith(`${QUEUE}.dlq`, expect.any(Buffer), {
       persistent: true,
     });
+  });
+
+  it('chuyển vào .dlq thì ghi cảnh báo cho admin SYSTEM (tài liệu 26)', async () => {
+    const event = await publishOne();
+    bus.subscribe(SHOP_APPLICATION_DECIDED, jest.fn().mockRejectedValue(new Error('hỏng')));
+    await handle(message(event, 3));
+    const alert = db.outbox.at(-1)!;
+    expect(alert.type).toBe('admin_alert.created');
+    expect((alert.payload as SanEvent).payload).toMatchObject({
+      permissions: ['SYSTEM'],
+      link: '/quan-tri/suc-khoe-he-thong',
+    });
+    expect(JSON.stringify(alert.payload)).toContain(`${QUEUE}.dlq`);
+  });
+
+  it('tin notification.created hoặc admin_alert.created rơi vào .dlq thì không báo (tránh vòng lặp)', async () => {
+    const before = db.outbox.length;
+    bus.subscribe(NOTIFICATION_CREATED, jest.fn().mockRejectedValue(new Error('hộp thư hỏng')));
+    const event = {
+      eventId: 'e-notify',
+      type: NOTIFICATION_CREATED,
+      version: 1,
+      occurredAt: '2026-12-06T00:00:00.000Z',
+      producer: 'marketplace-service',
+      payload: {},
+    };
+    await handle(message(event, 3));
+    expect(db.outbox.length).toBe(before);
   });
 
   it('tin không đọc được thì chuyển thẳng vào .dlq', async () => {

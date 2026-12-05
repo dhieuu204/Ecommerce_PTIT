@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { NotificationCreatedPayload } from '@san/shared';
+import type { AdminAlertCreatedPayload, NotificationCreatedPayload, Permission } from '@san/shared';
 import { NotificationMailEvents } from '../src/notification-mail/notification-mail.events';
 import { createTestApp, describeDb, resetDb, type TestApp } from './helpers';
 
@@ -78,5 +78,63 @@ describeDb('Email cho thông báo quan trọng (P6, MSG-02: nhận notification.
     const u = await user();
     t.mail.fail = true;
     await expect(handle(payload(u.id))).rejects.toThrow('SMTP lỗi');
+  });
+
+  it('người nhận tắt nhóm email của thông báo thì không gửi; nhóm khác vẫn gửi (tài liệu 26)', async () => {
+    const u = await user();
+    await t.prisma.user.update({ where: { id: u.id }, data: { mutedEmailGroups: ['BUYER'] } });
+    expect(await handle(payload(u.id, { group: 'BUYER' }))).toBe(false);
+    expect(await handle(payload(u.id, { group: 'SELLER', title: 'Có đơn hàng mới' }))).toBe(true);
+    expect(t.mail.sent.map((m) => m.subject)).toEqual(['Có đơn hàng mới']);
+    // Tin cũ không có nhóm: vẫn gửi
+    expect(await handle(payload(u.id))).toBe(true);
+  });
+
+  describe('việc chờ admin (admin_alert.created)', () => {
+    const admin = (email: string, permissions: Permission[], over: object = {}) =>
+      t.prisma.user.create({
+        data: { email, fullName: 'Admin', status: 'ACTIVE', permissions, ...over },
+      });
+    const alert = (over: Partial<AdminAlertCreatedPayload> = {}): AdminAlertCreatedPayload => ({
+      ref: randomUUID(),
+      permissions: ['FINANCE'],
+      title: 'Đơn 261206ABC cần duyệt',
+      content: 'Đơn 261206ABC của Người Mua, 35.083.500đ (COD), bị giữ lại vì đơn COD lớn.',
+      link: '/quan-tri/duyet-don/abc',
+      ...over,
+    });
+    const handleAlert = (p: AdminAlertCreatedPayload) =>
+      t.prisma.$transaction((tx) => t.app.get(NotificationMailEvents).handleAdminAlert(p, tx));
+
+    it('gửi mỗi admin đang hoạt động có bộ quyền một thư; bỏ người khóa, người tắt nhóm Quản trị, người khác quyền', async () => {
+      await admin('taichinh@san.vn', ['FINANCE']);
+      await admin('hotro-taichinh@san.vn', ['SUPPORT', 'FINANCE']);
+      await admin('kiemduyet@san.vn', ['MODERATION']);
+      await admin('khoa@san.vn', ['FINANCE'], { status: 'LOCKED' });
+      await admin('tat@san.vn', ['FINANCE'], { mutedEmailGroups: ['ADMIN'] });
+      expect(await handleAlert(alert())).toBe(2);
+      expect(t.mail.sent.map((m) => m.to).sort()).toEqual([
+        'hotro-taichinh@san.vn',
+        'taichinh@san.vn',
+      ]);
+      const mail = t.mail.sent[0]!;
+      expect(mail.subject).toBe('Đơn 261206ABC cần duyệt');
+      expect(mail.html).toContain('href="http://localhost:5173/quan-tri/duyet-don/abc"');
+      expect(mail.html).toContain('Mở trang xử lý');
+      expect(mail.text).toContain('bộ quyền quản trị Tài chính');
+    });
+
+    it('việc cho nhiều bộ quyền: admin có một trong các bộ là nhận', async () => {
+      await admin('hotro@san.vn', ['SUPPORT']);
+      await admin('taichinh@san.vn', ['FINANCE']);
+      expect(await handleAlert(alert({ permissions: ['SUPPORT', 'FINANCE'] }))).toBe(2);
+    });
+
+    it('không có admin nào nhận thì bỏ qua, không lỗi; gửi lỗi cho tất cả thì ném lỗi để thử lại', async () => {
+      expect(await handleAlert(alert())).toBe(0);
+      await admin('taichinh@san.vn', ['FINANCE']);
+      t.mail.fail = true;
+      await expect(handleAlert(alert())).rejects.toThrow('SMTP lỗi');
+    });
   });
 });

@@ -23,6 +23,7 @@ import type { Profile } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AccountCard, PROFILE_KEY, useProfile } from './account-parts';
 import { EmailChangeDialog } from './email-change';
+import { EmailSettingsCard } from './email-settings';
 import { useTitle } from '@/hooks/use-site';
 
 interface ProfileForm {
@@ -110,173 +111,176 @@ export function ProfilePage() {
   const p = profile.data;
 
   return (
-    <AccountCard title="Hồ sơ của tôi">
-      <div className="grid gap-8 lg:grid-cols-[1fr_240px]">
-        <form onSubmit={onSubmit} noValidate className="order-2 space-y-5 lg:order-1">
-          <Field id="fullName" label="Họ tên" error={errors.fullName?.message}>
-            <input
-              id="fullName"
-              autoComplete="name"
-              className={inputClass}
-              aria-invalid={!!errors.fullName}
-              {...register('fullName', {
-                validate: (x) => !!x.trim() || 'Vui lòng nhập họ tên.',
-                maxLength: { value: 100, message: 'Họ tên tối đa 100 ký tự.' },
-              })}
-            />
-          </Field>
-          <Field
-            id="email"
-            label="Email"
-            hint="Email dùng để đăng nhập."
-            aside={
-              <button
-                type="button"
-                onClick={() => setEmailDialog('new')}
-                className="text-sm font-medium text-navy hover:underline"
-              >
-                Đổi email
-              </button>
-            }
-          >
-            <div className="relative">
+    <div className="space-y-4">
+      <AccountCard title="Hồ sơ của tôi">
+        <div className="grid gap-8 lg:grid-cols-[1fr_240px]">
+          <form onSubmit={onSubmit} noValidate className="order-2 space-y-5 lg:order-1">
+            <Field id="fullName" label="Họ tên" error={errors.fullName?.message}>
               <input
-                id="email"
-                value={p.email}
-                readOnly
-                disabled
-                className={cn(inputClass, 'pr-32')}
+                id="fullName"
+                autoComplete="name"
+                className={inputClass}
+                aria-invalid={!!errors.fullName}
+                {...register('fullName', {
+                  validate: (x) => !!x.trim() || 'Vui lòng nhập họ tên.',
+                  maxLength: { value: 100, message: 'Họ tên tối đa 100 ký tự.' },
+                })}
               />
-              {p.status === 'ACTIVE' && (
-                <span className="absolute top-1/2 right-3 inline-flex -translate-y-1/2 items-center gap-1 text-xs font-medium text-emerald-700">
-                  <IconRosetteDiscountCheck className="size-3.5" /> Đã xác minh
-                </span>
-              )}
-            </div>
-            {p.pendingEmail && (
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-champagne-50 px-3 py-2 text-sm text-charcoal">
-                <span className="min-w-0 break-all">
-                  Đang chờ xác minh email mới <b className="font-semibold">{p.pendingEmail}</b>
-                </span>
+            </Field>
+            <Field
+              id="email"
+              label="Email"
+              hint="Email dùng để đăng nhập."
+              aside={
                 <button
                   type="button"
-                  onClick={() => setEmailDialog('resume')}
-                  className="font-medium text-navy hover:underline"
+                  onClick={() => setEmailDialog('new')}
+                  className="text-sm font-medium text-navy hover:underline"
                 >
-                  Nhập mã
+                  Đổi email
                 </button>
+              }
+            >
+              <div className="relative">
+                <input
+                  id="email"
+                  value={p.email}
+                  readOnly
+                  disabled
+                  className={cn(inputClass, 'pr-32')}
+                />
+                {p.status === 'ACTIVE' && (
+                  <span className="absolute top-1/2 right-3 inline-flex -translate-y-1/2 items-center gap-1 text-xs font-medium text-emerald-700">
+                    <IconRosetteDiscountCheck className="size-3.5" /> Đã xác minh
+                  </span>
+                )}
               </div>
-            )}
-          </Field>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field id="phone" label="Số điện thoại" error={errors.phone?.message}>
-              <input
-                id="phone"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel"
-                placeholder="Ví dụ: 0912345678"
-                className={inputClass}
-                aria-invalid={!!errors.phone}
-                {...register('phone', {
-                  validate: (x) =>
-                    !x.trim() ||
-                    PHONE_PATTERN.test(x.trim()) ||
-                    'Số điện thoại gồm số 0 và 9 chữ số.',
-                })}
+              {p.pendingEmail && (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-champagne-50 px-3 py-2 text-sm text-charcoal">
+                  <span className="min-w-0 break-all">
+                    Đang chờ xác minh email mới <b className="font-semibold">{p.pendingEmail}</b>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEmailDialog('resume')}
+                    className="font-medium text-navy hover:underline"
+                  >
+                    Nhập mã
+                  </button>
+                </div>
+              )}
+            </Field>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field id="phone" label="Số điện thoại" error={errors.phone?.message}>
+                <input
+                  id="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  placeholder="Ví dụ: 0912345678"
+                  className={inputClass}
+                  aria-invalid={!!errors.phone}
+                  {...register('phone', {
+                    validate: (x) =>
+                      !x.trim() ||
+                      PHONE_PATTERN.test(x.trim()) ||
+                      'Số điện thoại gồm số 0 và 9 chữ số.',
+                  })}
+                />
+              </Field>
+              <Field id="birthday" label="Ngày sinh" error={errors.birthday?.message}>
+                <input
+                  id="birthday"
+                  type="date"
+                  max={todayVN()}
+                  className={inputClass}
+                  aria-invalid={!!errors.birthday}
+                  {...register('birthday', {
+                    validate: (x) => !x || x <= todayVN() || 'Ngày sinh không được ở tương lai.',
+                  })}
+                />
+              </Field>
+            </div>
+            <Field id="gender" label="Giới tính" error={errors.gender?.message}>
+              <Controller
+                control={control}
+                name="gender"
+                render={({ field }) => (
+                  <RadioGroup
+                    id="gender"
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    className="flex flex-wrap gap-2"
+                  >
+                    {GENDERS.map((g) => (
+                      <label
+                        key={g.value}
+                        className={cn(
+                          'flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm transition',
+                          field.value === g.value
+                            ? 'border-navy bg-champagne-50 font-medium text-navy'
+                            : 'border-input bg-white hover:border-champagne/60',
+                        )}
+                      >
+                        <RadioGroupItem value={g.value} className="border-navy/40 text-navy" />
+                        {g.label}
+                      </label>
+                    ))}
+                  </RadioGroup>
+                )}
               />
             </Field>
-            <Field id="birthday" label="Ngày sinh" error={errors.birthday?.message}>
-              <input
-                id="birthday"
-                type="date"
-                max={todayVN()}
-                className={inputClass}
-                aria-invalid={!!errors.birthday}
-                {...register('birthday', {
-                  validate: (x) => !x || x <= todayVN() || 'Ngày sinh không được ở tương lai.',
-                })}
-              />
-            </Field>
-          </div>
-          <Field id="gender" label="Giới tính" error={errors.gender?.message}>
-            <Controller
-              control={control}
-              name="gender"
-              render={({ field }) => (
-                <RadioGroup
-                  id="gender"
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  className="flex flex-wrap gap-2"
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <SubmitButton pending={isSubmitting} disabled={!isDirty}>
+                Lưu thay đổi
+              </SubmitButton>
+              {isDirty && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => reset(toForm(p))}
+                  disabled={isSubmitting}
                 >
-                  {GENDERS.map((g) => (
-                    <label
-                      key={g.value}
-                      className={cn(
-                        'flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm transition',
-                        field.value === g.value
-                          ? 'border-navy bg-champagne-50 font-medium text-navy'
-                          : 'border-input bg-white hover:border-champagne/60',
-                      )}
-                    >
-                      <RadioGroupItem value={g.value} className="border-navy/40 text-navy" />
-                      {g.label}
-                    </label>
-                  ))}
-                </RadioGroup>
+                  Hủy thay đổi
+                </Button>
               )}
-            />
-          </Field>
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <SubmitButton pending={isSubmitting} disabled={!isDirty}>
-              Lưu thay đổi
-            </SubmitButton>
-            {isDirty && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => reset(toForm(p))}
-                disabled={isSubmitting}
-              >
-                Hủy thay đổi
-              </Button>
-            )}
-          </div>
-        </form>
+            </div>
+          </form>
 
-        <aside className="order-1 flex items-center gap-4 rounded-xl bg-page p-4 lg:order-2 lg:flex-col lg:gap-3 lg:self-start lg:px-5 lg:py-6 lg:text-center">
-          <AvatarControl profile={p} />
-          <div className="min-w-0 space-y-2 lg:space-y-3">
-            <div>
-              <div className="font-semibold break-words text-charcoal">{p.fullName}</div>
-              <div className="mt-0.5 text-xs break-all text-muted-foreground">{p.email}</div>
-            </div>
-            <div className="flex flex-wrap gap-1.5 lg:justify-center">
-              <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs text-ink ring-1 ring-border">
-                <IconMail className="size-3" />{' '}
-                {p.hasPassword ? 'Email + mật khẩu' : 'Chưa đặt mật khẩu'}
-              </span>
-              {p.hasGoogle && (
+          <aside className="order-1 flex items-center gap-4 rounded-xl bg-page p-4 lg:order-2 lg:flex-col lg:gap-3 lg:self-start lg:px-5 lg:py-6 lg:text-center">
+            <AvatarControl profile={p} />
+            <div className="min-w-0 space-y-2 lg:space-y-3">
+              <div>
+                <div className="font-semibold break-words text-charcoal">{p.fullName}</div>
+                <div className="mt-0.5 text-xs break-all text-muted-foreground">{p.email}</div>
+              </div>
+              <div className="flex flex-wrap gap-1.5 lg:justify-center">
                 <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs text-ink ring-1 ring-border">
-                  <IconRosetteDiscountCheck className="size-3 text-emerald-600" /> Đã liên kết
-                  Google
+                  <IconMail className="size-3" />{' '}
+                  {p.hasPassword ? 'Email + mật khẩu' : 'Chưa đặt mật khẩu'}
                 </span>
-              )}
+                {p.hasGoogle && (
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs text-ink ring-1 ring-border">
+                    <IconRosetteDiscountCheck className="size-3 text-emerald-600" /> Đã liên kết
+                    Google
+                  </span>
+                )}
+              </div>
+              <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <IconCalendar className="size-3.5" /> Thành viên từ {formatDate(p.createdAt)}
+              </div>
             </div>
-            <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <IconCalendar className="size-3.5" /> Thành viên từ {formatDate(p.createdAt)}
-            </div>
-          </div>
-        </aside>
-      </div>
-      <EmailChangeDialog
-        open={emailDialog !== null}
-        onOpenChange={(o) => !o && setEmailDialog(null)}
-        profile={p}
-        resume={emailDialog === 'resume'}
-      />
-    </AccountCard>
+          </aside>
+        </div>
+        <EmailChangeDialog
+          open={emailDialog !== null}
+          onOpenChange={(o) => !o && setEmailDialog(null)}
+          profile={p}
+          resume={emailDialog === 'resume'}
+        />
+      </AccountCard>
+      <EmailSettingsCard permissions={p.permissions} />
+    </div>
   );
 }
 

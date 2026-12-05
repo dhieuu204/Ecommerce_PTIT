@@ -1,5 +1,6 @@
 import {
   IconAffiliate,
+  IconAlertTriangle,
   IconArrowBackUp,
   IconBell,
   IconBuildingStore,
@@ -9,6 +10,7 @@ import {
   IconScale,
   IconSpeakerphone,
   IconStar,
+  IconTruckReturn,
   IconWallet,
 } from '@tabler/icons-react';
 import { formatDateTime } from '@/lib/format';
@@ -20,10 +22,13 @@ function iconFor(type: string): React.ComponentType<{ className?: string }> {
   if (type === 'CHAT_MESSAGE') return IconMessageCircle;
   if (type === 'ANNOUNCEMENT') return IconSpeakerphone;
   if (type.startsWith('REVIEW')) return IconStar;
-  if (type === 'REFUND_DONE') return IconWallet;
-  if (type.startsWith('WITHDRAWAL')) return IconCash;
+  if (type === 'REFUND_DONE' || type === 'PAYMENT_SUCCEEDED') return IconWallet;
+  if (type.startsWith('WITHDRAWAL') || type === 'SHOP_EARNING_RELEASED') return IconCash;
+  if (type === 'SHOP_WALLET_ADJUSTED') return IconCash;
+  if (type === 'SHOP_LOW_STOCK') return IconAlertTriangle;
+  if (type === 'SHOP_DELIVERY_FAILED') return IconTruckReturn;
   if (type.startsWith('AFFILIATE')) return IconAffiliate;
-  if (type.startsWith('DISPUTE')) return IconScale;
+  if (type.includes('DISPUTE')) return IconScale;
   if (type.includes('RETURN')) return IconArrowBackUp;
   if (type.startsWith('SHOP_ORDER') || type.startsWith('ORDER')) return IconPackage;
   if (type.startsWith('SHOP')) return IconBuildingStore;

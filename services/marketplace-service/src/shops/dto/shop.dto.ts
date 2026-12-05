@@ -188,6 +188,14 @@ export class UpdateShopDto {
   @Min(1000, { message: 'Mức tối đa ít nhất 1.000đ.' })
   @Max(10_000_000, { message: 'Mức tối đa quá lớn.' })
   freeShipMax?: number | null;
+
+  /** Báo khi một phân loại còn bán được xuống tới mức này (tài liệu 26); `null` = tắt */
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @IsOptional()
+  @IsInt({ message: 'Ngưỡng phải là số nguyên.' })
+  @Min(1, { message: 'Ngưỡng ít nhất là 1.' })
+  @Max(100_000, { message: 'Ngưỡng tối đa 100.000.' })
+  lowStockThreshold?: number | null;
 }
 
 /** Đổi tên shop và/hoặc tài khoản ngân hàng: phải duyệt lại (SHP-03). Gửi ít nhất một mục. */

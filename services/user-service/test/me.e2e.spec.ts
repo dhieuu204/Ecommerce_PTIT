@@ -29,6 +29,33 @@ describeDb('Hồ sơ, đổi mật khẩu, sổ địa chỉ (ACC-03, ACC-04)', 
     expect(res.body.code).toBe('UNAUTHENTICATED');
   });
 
+  describe('email thông báo theo nhóm (tài liệu 26)', () => {
+    it('mặc định nhận đủ; tắt nhóm thì lưu, bỏ trùng, giữ thứ tự cố định', async () => {
+      const first = await t.http().get(`${API}/me/notification-settings`).set(auth()).expect(200);
+      expect(first.body).toEqual({ mutedEmailGroups: [] });
+      const res = await t
+        .http()
+        .put(`${API}/me/notification-settings`)
+        .set(auth())
+        .send({ mutedEmailGroups: ['ADMIN', 'BUYER', 'BUYER'] })
+        .expect(200);
+      expect(res.body).toEqual({ mutedEmailGroups: ['BUYER', 'ADMIN'] });
+      const again = await t.http().get(`${API}/me/notification-settings`).set(auth()).expect(200);
+      expect(again.body).toEqual({ mutedEmailGroups: ['BUYER', 'ADMIN'] });
+    });
+
+    it('nhóm lạ hoặc thiếu danh sách → 400; chưa đăng nhập → 401', async () => {
+      await t
+        .http()
+        .put(`${API}/me/notification-settings`)
+        .set(auth())
+        .send({ mutedEmailGroups: ['SECURITY'] })
+        .expect(400);
+      await t.http().put(`${API}/me/notification-settings`).set(auth()).send({}).expect(400);
+      await t.http().get(`${API}/me/notification-settings`).expect(401);
+    });
+  });
+
   describe('hồ sơ', () => {
     it('sửa họ tên, SĐT, ngày sinh, giới tính; gửi null để xóa', async () => {
       const res = await t

@@ -409,9 +409,15 @@ export class CheckoutService {
     const code = await this.newOrderCode(tx, now);
     const shopRows = await tx.shop.findMany({
       where: { id: { in: d.shops.map((x) => x.shop.id) } },
-      select: { id: true, ownerId: true },
+      select: { id: true, ownerId: true, lowStockThreshold: true },
     });
     const owners = new Map(shopRows.map((r) => [r.id, r.ownerId]));
+    // Ngưỡng sắp hết hàng (tài liệu 26): đọc trước, để lúc giữ tồn (đang khóa dòng) không phải hỏi thêm
+    const lowStock = new Map(
+      shopRows.flatMap((r) =>
+        r.lowStockThreshold ? [[r.id, { ownerId: r.ownerId, threshold: r.lowStockThreshold }]] : [],
+      ),
+    );
     const affiliates = await this.attribute(tx, buyer.id, affiliateClickIds, d, owners, now);
 
     const order = await tx.order.create({
@@ -596,7 +602,16 @@ export class CheckoutService {
       shopOrders: placed,
       placedAt: order.createdAt.toISOString(),
     });
-    await this.claim(tx, d, cod, buyer.id, order.id, codLines);
+    await this.notifier.orderPlaced(tx, {
+      id: order.id,
+      code,
+      buyerId: buyer.id,
+      total: order.total,
+      paymentMethod: d.paymentMethod,
+      payBefore,
+      shopNames: d.shops.map((x) => x.shop.name),
+    });
+    await this.claim(tx, d, cod, buyer.id, order.id, codLines, lowStock);
     return { orderId: order.id, code, total: order.total, payBefore };
   }
 
@@ -618,28 +633,54 @@ export class CheckoutService {
       quantity: number;
       shopOrderCode: string;
     }>,
+    lowStock: Map<string, { ownerId: string; threshold: number }>,
   ): Promise<void> {
     // Giữ tồn (trả trước) hoặc trừ tồn ngay (COD): một câu SQL có điều kiện cho mỗi biến thể, nên hai
     // người tranh SKU cuối chỉ một người được
-    const needed = new Map<string, { quantity: number; name: string }>();
-    for (const line of d.shops.flatMap((x) => x.items)) {
-      const cur = needed.get(line.variantId);
-      needed.set(line.variantId, {
-        quantity: (cur?.quantity ?? 0) + line.quantity,
-        name: line.productName,
-      });
+    const needed = new Map<
+      string,
+      { quantity: number; name: string; variantName: string; productId: string; shopId: string }
+    >();
+    for (const shop of d.shops) {
+      for (const line of shop.items) {
+        const cur = needed.get(line.variantId);
+        needed.set(line.variantId, {
+          quantity: (cur?.quantity ?? 0) + line.quantity,
+          name: line.productName,
+          variantName: line.variantName,
+          productId: line.productId,
+          shopId: shop.shop.id,
+        });
+      }
     }
-    for (const [variantId, { quantity, name }] of needed) {
-      const ok = cod
-        ? await tx.$executeRaw`
+    for (const [variantId, line] of needed) {
+      const { quantity, name } = line;
+      // Trả về số còn bán được sau khi giữ, để báo sắp hết hàng mà không hỏi thêm lúc đang khóa dòng
+      const rows = cod
+        ? await tx.$queryRaw<Array<{ available: number }>>`
             UPDATE product_variants SET stock = stock - ${quantity}
-            WHERE id = ${variantId}::uuid AND active AND stock - reserved >= ${quantity}`
-        : await tx.$executeRaw`
+            WHERE id = ${variantId}::uuid AND active AND stock - reserved >= ${quantity}
+            RETURNING stock - reserved AS available`
+        : await tx.$queryRaw<Array<{ available: number }>>`
             UPDATE product_variants SET reserved = reserved + ${quantity}
-            WHERE id = ${variantId}::uuid AND active AND stock - reserved >= ${quantity}`;
-      if (ok === 0) {
+            WHERE id = ${variantId}::uuid AND active AND stock - reserved >= ${quantity}
+            RETURNING stock - reserved AS available`;
+      if (rows.length === 0) {
         throw new AppError(409, 'CHECKOUT_CHANGED', `"${name}" không còn đủ hàng.`, {
           problems: [`"${name}" không còn đủ hàng, người khác vừa mua.`],
+        });
+      }
+      // Sắp hết hàng (tài liệu 26): chỉ báo lúc vừa đi từ trên ngưỡng xuống bằng hoặc dưới ngưỡng
+      const rule = lowStock.get(line.shopId);
+      const available = Number(rows[0]!.available);
+      if (rule && available <= rule.threshold && available + quantity > rule.threshold) {
+        await this.notifier.lowStock(tx, {
+          ownerId: rule.ownerId,
+          productId: line.productId,
+          productName: name,
+          variantName: line.variantName,
+          available,
+          threshold: rule.threshold,
         });
       }
     }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AppError, EventBus, skipTake, toPage, writeAudit, type AuthUser } from '@san/nest-common';
 import { PRODUCT_MODERATION_DECIDED, type Page } from '@san/shared';
+import { alertAdmins } from '../admin-alerts';
 import { Prisma, type Violation } from '../../generated/prisma';
 import { MarketplaceClient } from '../clients/marketplace.client';
 import { PrismaService } from '../prisma.service';
@@ -214,6 +215,14 @@ export class ReportsService {
             images,
             requestKey,
           },
+        });
+        await alertAdmins(this.events, tx, {
+          ref: row.id,
+          permissions: ['MODERATION'],
+          title:
+            dto.targetType === 'SHOP' ? 'Báo cáo vi phạm shop mới' : 'Báo cáo vi phạm sản phẩm mới',
+          content: `${user.name} báo cáo "${target.name.slice(0, 100)}": ${reasonLabel}. Xem bằng chứng và xử lý.`,
+          link: `/quan-tri/bao-cao-vi-pham/${row.id}`,
         });
         return row.id;
       });

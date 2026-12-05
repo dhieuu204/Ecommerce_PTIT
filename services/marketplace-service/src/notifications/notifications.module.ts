@@ -4,6 +4,7 @@ import { NotificationPush } from './notification-push';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 import { Notifier } from './notifier.service';
+import { PartnerEvents } from './partner.events';
 import { WithdrawalEvents } from './withdrawal.events';
 
 /**
@@ -19,6 +20,7 @@ import { WithdrawalEvents } from './withdrawal.events';
     NotificationInbox,
     NotificationPush,
     WithdrawalEvents,
+    PartnerEvents,
   ],
   exports: [NotificationsService, Notifier, NotificationInbox],
 })

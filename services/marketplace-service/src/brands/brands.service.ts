@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { AppError, skipTake, toPage, writeAudit, type AuthUser } from '@san/nest-common';
-import type { Page } from '@san/shared';
+import { AppError, EventBus, skipTake, toPage, writeAudit, type AuthUser } from '@san/nest-common';
+import { ADMIN_ALERT_CREATED, type Page } from '@san/shared';
 import { Prisma, type Brand } from '../../generated/prisma';
 import { foldText, words } from '../catalog/search/parse-query';
 import { assertUploadedImage } from '../common/content-rules';
@@ -70,6 +70,7 @@ export class BrandsService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly notifications: NotificationsService,
+    private readonly events: EventBus,
   ) {}
 
   /** Hãng đang dùng và từ khóa, theo thứ tự ưu tiên, cho bộ tìm kiếm */
@@ -133,14 +134,25 @@ export class BrandsService {
       throw brandExists();
     }
     try {
-      const brand = await this.prisma.brand.create({
-        data: {
-          name: dto.name,
-          slug,
-          keywords: cleanKeywords(dto.name, []),
-          status: 'PENDING',
-          proposedByShopId: shop.id,
-        },
+      const brand = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.brand.create({
+          data: {
+            name: dto.name,
+            slug,
+            keywords: cleanKeywords(dto.name, []),
+            status: 'PENDING',
+            proposedByShopId: shop.id,
+          },
+        });
+        // Báo admin kiểm duyệt (tài liệu 26)
+        await this.events.publish(tx, ADMIN_ALERT_CREATED, {
+          ref: created.id,
+          permissions: ['MODERATION'],
+          title: `Shop đề xuất thương hiệu "${created.name}"`,
+          content: `Shop ${shop.name ?? ''} đề xuất thêm thương hiệu "${created.name}". Xem rồi duyệt hoặc từ chối.`,
+          link: '/quan-tri/thuong-hieu',
+        });
+        return created;
       });
       return this.sellerView(brand);
     } catch (e) {

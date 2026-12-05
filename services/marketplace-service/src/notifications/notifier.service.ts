@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AffiliateCommissionReversedPayload,
   DisputeDecidedPayload,
+  EarningsReleasedPayload,
+  OrderCheckHeldPayload,
   RefundUpdatedPayload,
+  WalletAdjustedPayload,
   WithdrawalUpdatedPayload,
 } from '@san/shared';
 import type {
@@ -212,6 +216,11 @@ export class Notifier {
           'ORDER_FAILED',
           'Giao hàng không thành công',
           `Đơn ${so.code} của ${shopName} giao không thành công, hàng đang được hoàn về shop.${refund}`,
+        );
+        await seller(
+          'SHOP_DELIVERY_FAILED',
+          'Giao hàng không thành công',
+          `GHN giao đơn ${so.code} không thành công${note ? ` (${reasonText(note)})` : ''}, hàng đang được hoàn về shop. Kiểm tra hàng khi nhận lại.`,
         );
         return;
       }
@@ -490,6 +499,178 @@ export class Notifier {
       userId: p.owner.userId,
       ...text[p.status],
       link: p.owner.type === 'SHOP' ? links.sellerFinance : links.affiliateWallet,
+      group: p.owner.type === 'SHOP' ? 'SELLER' : 'AFFILIATE',
+    });
+  }
+
+  // ===== Bộ thông báo đầy đủ (tài liệu 26) =====
+
+  /** Đặt hàng thành công: một thông báo (và email) cho cả đơn tổng */
+  async orderPlaced(
+    tx: Tx,
+    o: {
+      id: string;
+      code: string;
+      buyerId: string;
+      total: number;
+      paymentMethod: string;
+      payBefore: Date | null;
+      shopNames: string[];
+    },
+  ): Promise<void> {
+    const shops = o.shopNames.length === 1 ? o.shopNames[0]! : `${o.shopNames.length} shop`;
+    const pay =
+      o.paymentMethod === 'COD'
+        ? 'Bạn trả tiền khi nhận hàng.'
+        : `Hãy thanh toán qua VNPay${o.payBefore ? ` trước ${vnTime(o.payBefore)}` : ''}, quá hạn đơn sẽ tự hủy.`;
+    await this.notifications.notify(tx, {
+      userId: o.buyerId,
+      type: 'ORDER_PLACED',
+      title: `Đặt hàng thành công: đơn ${o.code}`,
+      content: `Đơn ${o.code} từ ${shops}, tổng ${money(o.total)}. ${pay}`,
+      link: links.buyerOrder(o.id),
+    });
+  }
+
+  /** Thanh toán VNPay thành công (biên nhận) */
+  async paymentSucceeded(
+    tx: Tx,
+    o: { id: string; code: string; buyerId: string },
+    amount: number,
+    paidAt: Date,
+  ): Promise<void> {
+    await this.notifications.notify(tx, {
+      userId: o.buyerId,
+      type: 'PAYMENT_SUCCEEDED',
+      title: `Đã nhận thanh toán đơn ${o.code}`,
+      content: `Sàn đã nhận ${money(amount)} qua VNPay lúc ${vnTime(paidAt)} cho đơn ${o.code}. Shop sẽ xác nhận và giao hàng cho bạn.`,
+      link: links.buyerOrder(o.id),
+    });
+  }
+
+  /** Đơn bị giữ để sàn kiểm tra thêm (order_check.held) */
+  async orderUnderReview(tx: Tx, p: OrderCheckHeldPayload): Promise<void> {
+    const order = await tx.order.findUnique({
+      where: { id: p.orderId },
+      select: { id: true, code: true, buyerId: true },
+    });
+    if (!order) throw new Error(`Chưa có đơn ${p.orderId}`);
+    await this.notifications.notify(tx, {
+      userId: order.buyerId,
+      type: 'ORDER_UNDER_REVIEW',
+      title: `Đơn ${order.code} đang được kiểm tra`,
+      content: `Đơn ${order.code} có giá trị lớn nên sàn kiểm tra thêm trước khi chuyển cho shop. Kết quả có trước ${vnTime(new Date(p.deadline))}, thường sớm hơn nhiều.`,
+      link: links.buyerOrder(order.id),
+    });
+  }
+
+  /** Người mua khiếu nại yêu cầu trả hàng lên sàn: báo shop nộp bằng chứng */
+  async disputeOpened(
+    tx: Tx,
+    ret: Pick<ReturnRequest, 'id' | 'code' | 'shopOrderId'>,
+    deadline: Date | null,
+  ): Promise<void> {
+    const so = await this.returnContext(tx, ret);
+    await this.notifications.notify(tx, {
+      userId: so.shop.ownerId,
+      type: 'SHOP_DISPUTE_OPENED',
+      title: `Người mua khiếu nại yêu cầu ${ret.code}`,
+      content: `Người mua đã khiếu nại yêu cầu trả hàng ${ret.code} (đơn ${so.code}) lên sàn. Bổ sung lời giải trình và bằng chứng${deadline ? ` trước ${vnTime(deadline)}` : ''} để admin phân xử.`,
+      link: links.sellerReturn(ret.id),
+    });
+  }
+
+  /** Tiền đơn hàng (và hoa hồng CTV) vào số dư khả dụng (earnings.released) */
+  async earningsReleased(tx: Tx, p: EarningsReleasedPayload): Promise<void> {
+    if (p.sellerAmount > 0) {
+      const shop = await tx.shop.findUnique({ where: { id: p.shopId }, select: { ownerId: true } });
+      if (shop) {
+        await this.notifications.notify(tx, {
+          userId: shop.ownerId,
+          type: 'SHOP_EARNING_RELEASED',
+          title: 'Tiền đơn hàng đã vào số dư khả dụng',
+          content: `${money(p.sellerAmount)} của đơn ${p.shopOrderCode} đã vào số dư khả dụng, rút được ngay.`,
+          link: links.sellerFinance,
+        });
+      }
+    }
+    if (p.affiliate) {
+      const aff = await tx.affiliate.findUnique({
+        where: { id: p.affiliate.affiliateId },
+        select: { userId: true },
+      });
+      if (aff) {
+        await this.notifications.notify(tx, {
+          userId: aff.userId,
+          type: 'AFFILIATE_COMMISSION_RELEASED',
+          title: 'Hoa hồng đã vào số dư khả dụng',
+          content: `Hoa hồng ${money(p.affiliate.commission)} của đơn ${p.shopOrderCode} đã vào số dư khả dụng, rút được ngay.`,
+          link: links.affiliateWallet,
+        });
+      }
+    }
+  }
+
+  /** Hoa hồng của CTV bị hủy hoặc giảm (affiliate_commission.reversed) */
+  async commissionReversed(tx: Tx, p: AffiliateCommissionReversedPayload): Promise<void> {
+    const aff = await tx.affiliate.findUnique({
+      where: { id: p.affiliateId },
+      select: { userId: true },
+    });
+    if (!aff) return;
+    const why =
+      p.reason === 'CANCELLED'
+        ? 'đơn đã bị hủy hoặc không giao được'
+        : 'người mua trả lại một phần hoặc toàn bộ hàng';
+    await this.notifications.notify(tx, {
+      userId: aff.userId,
+      type: 'AFFILIATE_COMMISSION_REVERSED',
+      title: 'Hoa hồng bị trừ',
+      content: `Hoa hồng ${money(p.amount)} của đơn ${p.shopOrderCode} bị trừ vì ${why}.`,
+      link: links.affiliateOrders,
+    });
+  }
+
+  /** Admin điều chỉnh ví (wallet.adjusted) */
+  async walletAdjusted(tx: Tx, p: WalletAdjustedPayload): Promise<void> {
+    if (p.owner.type !== 'SHOP') return;
+    const shop = await tx.shop.findUnique({
+      where: { id: p.owner.shopId },
+      select: { ownerId: true },
+    });
+    if (!shop) return;
+    const plus = p.amount > 0;
+    await this.notifications.notify(tx, {
+      userId: shop.ownerId,
+      type: 'SHOP_WALLET_ADJUSTED',
+      title: plus ? 'Ví được cộng tiền' : 'Ví bị trừ tiền',
+      content: `Sàn đã ${plus ? 'cộng' : 'trừ'} ${money(Math.abs(p.amount))} ${plus ? 'vào' : 'khỏi'} số dư khả dụng. Lý do: ${reasonText(p.reason)}.`,
+      link: links.sellerFinance,
+    });
+  }
+
+  /** Một phân loại vừa chạm ngưỡng sắp hết hàng shop đặt */
+  async lowStock(
+    tx: Tx,
+    v: {
+      ownerId: string;
+      productId: string;
+      productName: string;
+      variantName: string;
+      available: number;
+      threshold: number;
+    },
+  ): Promise<void> {
+    const name = v.variantName ? `"${v.productName}" (${v.variantName})` : `"${v.productName}"`;
+    await this.notifications.notify(tx, {
+      userId: v.ownerId,
+      type: 'SHOP_LOW_STOCK',
+      title: 'Sản phẩm sắp hết hàng',
+      content:
+        v.available > 0
+          ? `${name} chỉ còn ${v.available} sản phẩm (ngưỡng báo ${v.threshold}). Nhập thêm hàng để không bị hết.`
+          : `${name} đã hết hàng. Nhập thêm hàng để tiếp tục bán.`,
+      link: `/kenh-nguoi-ban/san-pham/${v.productId}`,
     });
   }
 

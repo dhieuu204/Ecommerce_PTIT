@@ -7,6 +7,7 @@ import {
   type AffiliateApplicationSubmittedPayload,
   type Page,
 } from '@san/shared';
+import { alertAdmins } from '../admin-alerts';
 import type { AffiliateApproval, Prisma } from '../../generated/prisma';
 import { PrismaService } from '../prisma.service';
 import type { DecisionDto } from '../shop-approvals/dto/shop-approvals.dto';
@@ -84,7 +85,7 @@ export class AffiliateApprovalsService implements OnModuleInit {
         data: { status: 'REPLACED' },
       });
     }
-    await tx.affiliateApproval.create({
+    const created = await tx.affiliateApproval.create({
       data: {
         affiliateId: p.affiliateId,
         type: 'REGISTER',
@@ -96,6 +97,14 @@ export class AffiliateApprovalsService implements OnModuleInit {
         data: p.data as unknown as Prisma.InputJsonValue,
         submittedAt: new Date(p.submittedAt),
       },
+    });
+    if (newer) return;
+    await alertAdmins(this.events, tx, {
+      ref: created.id,
+      permissions: ['MODERATION'],
+      title: 'Đăng ký cộng tác viên mới',
+      content: `${p.user.name} (${p.user.email}) đăng ký làm cộng tác viên. Xem hồ sơ và duyệt hoặc từ chối.`,
+      link: `/quan-tri/duyet-ctv/${created.id}`,
     });
   }
 

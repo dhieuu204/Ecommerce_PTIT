@@ -14,6 +14,7 @@ import {
   type WithdrawalCancelledPayload,
   type WithdrawalRequestedPayload,
 } from '@san/shared';
+import { alertAdmins, money } from '../admin-alerts';
 import { PrismaService } from '../prisma.service';
 import type { Prisma, WithdrawalApproval, WithdrawalApprovalStatus } from '../../generated/prisma';
 
@@ -58,7 +59,7 @@ export class WithdrawalApprovalsService {
 
   /** Nhận yêu cầu rút (withdrawal.requested version 2: chủ ví là shop hoặc CTV). Nhận trùng thì bỏ qua */
   async onRequested(p: WithdrawalRequestedPayload, tx: Tx): Promise<void> {
-    await tx.withdrawalApproval.createMany({
+    const { count } = await tx.withdrawalApproval.createMany({
       data: [
         {
           withdrawalId: p.withdrawalId,
@@ -75,6 +76,18 @@ export class WithdrawalApprovalsService {
         },
       ],
       skipDuplicates: true,
+    });
+    if (count === 0) return;
+    const who =
+      p.owner.type === 'SHOP'
+        ? `Shop ${p.owner.displayName}`
+        : `Cộng tác viên ${p.owner.displayName}`;
+    await alertAdmins(this.events, tx, {
+      ref: p.withdrawalId,
+      permissions: ['FINANCE'],
+      title: 'Yêu cầu rút tiền mới',
+      content: `${who} xin rút ${money(p.amount)}. Kiểm tra rồi duyệt hoặc từ chối.`,
+      link: '/quan-tri/rut-tien',
     });
   }
 

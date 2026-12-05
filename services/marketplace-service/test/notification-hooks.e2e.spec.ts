@@ -43,8 +43,13 @@ describeDb('Thông báo theo từng việc nghiệp vụ (P6: MSG-02)', () => {
 
   const auth = (u: User) => ({ Authorization: `Bearer ${u.token}` });
   const lifecycle = () => t.app.get(OrderLifecycle);
+  /** Thông báo lúc đặt và trả tiền (tài liệu 26) kiểm riêng ở notification-full.e2e.spec.ts */
+  const PLACING = ['ORDER_PLACED', 'PAYMENT_SUCCEEDED'];
   const notes = (userId: string) =>
-    t.prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
+    t.prisma.notification.findMany({
+      where: { userId, type: { notIn: PLACING } },
+      orderBy: { createdAt: 'asc' },
+    });
   const types = async (userId: string) => (await notes(userId)).map((n) => n.type);
   const created = async () =>
     (

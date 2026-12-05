@@ -32,6 +32,18 @@ enum Permission {
   SYSTEM
 }
 
+/// Nhóm email người dùng tự tắt (tài liệu 26). Thư bảo mật (mã xác minh, đổi email) không thuộc nhóm nào
+enum NotificationGroup {
+  /// Đơn mua (người mua)
+  BUYER
+  /// Bán hàng (chủ shop)
+  SELLER
+  /// Cộng tác viên
+  AFFILIATE
+  /// Việc chờ admin duyệt
+  ADMIN
+}
+
 enum CodePurpose {
   VERIFY_EMAIL
   RESET_PASSWORD
@@ -42,32 +54,34 @@ enum CodePurpose {
 
 /// Tài khoản. Một tài khoản vừa mua vừa bán được; admin là tài khoản có ít nhất một bộ quyền.
 model User {
-  id               String       @id @default(uuid()) @db.Uuid
+  id               String              @id @default(uuid()) @db.Uuid
   /// Luôn lưu chữ thường
-  email            String       @unique @db.VarChar(254)
+  email            String              @unique @db.VarChar(254)
   /// Mật khẩu đã băm (bcrypt); null nếu chỉ đăng nhập bằng Google
-  passwordHash     String?      @map("password_hash") @db.VarChar(100)
+  passwordHash     String?             @map("password_hash") @db.VarChar(100)
   /// Mã tài khoản Google đã gộp vào (nếu có)
-  googleId         String?      @unique @map("google_id") @db.VarChar(255)
-  fullName         String       @map("full_name") @db.VarChar(100)
-  phone            String?      @db.VarChar(10)
-  birthday         DateTime?    @db.Date
+  googleId         String?             @unique @map("google_id") @db.VarChar(255)
+  fullName         String              @map("full_name") @db.VarChar(100)
+  phone            String?             @db.VarChar(10)
+  birthday         DateTime?           @db.Date
   gender           Gender?
   /// Ảnh đại diện (ACC-06): đường dẫn ảnh đã tải qua marketplace POST /uploads/avatar
-  avatarUrl        String?      @map("avatar_url") @db.VarChar(500)
+  avatarUrl        String?             @map("avatar_url") @db.VarChar(500)
   /// Email mới đang chờ xác minh (ACC-07); trống = không có yêu cầu đổi
-  pendingEmail     String?      @map("pending_email") @db.VarChar(254)
-  status           UserStatus   @default(UNVERIFIED)
+  pendingEmail     String?             @map("pending_email") @db.VarChar(254)
+  status           UserStatus          @default(UNVERIFIED)
   /// Bộ quyền admin; rỗng = không phải admin
-  permissions      Permission[] @default([])
+  permissions      Permission[]        @default([])
+  /// Nhóm email đã tắt (tài liệu 26); rỗng = nhận đủ
+  mutedEmailGroups NotificationGroup[] @default([]) @map("muted_email_groups")
   /// Đăng nhập sai liên tiếp; đủ 5 lần thì khóa đăng nhập 15 phút
-  failedLogins     Int          @default(0) @map("failed_logins")
-  loginLockedUntil DateTime?    @map("login_locked_until") @db.Timestamptz(3)
+  failedLogins     Int                 @default(0) @map("failed_logins")
+  loginLockedUntil DateTime?           @map("login_locked_until") @db.Timestamptz(3)
   /// Lý do admin khóa tài khoản (status = LOCKED)
-  lockReason       String?      @map("lock_reason") @db.VarChar(500)
-  lastLoginAt      DateTime?    @map("last_login_at") @db.Timestamptz(3)
-  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lockReason       String?             @map("lock_reason") @db.VarChar(500)
+  lastLoginAt      DateTime?           @map("last_login_at") @db.Timestamptz(3)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   verificationCodes VerificationCode[]
   sessions          Session[]

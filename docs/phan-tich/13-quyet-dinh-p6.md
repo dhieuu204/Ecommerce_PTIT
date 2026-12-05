@@ -79,6 +79,8 @@ Mỗi thông báo có tiêu đề, nội dung ngắn và đường dẫn mở đ
 
 Danh sách loại nằm trong code ở `services/marketplace-service/src/notifications/notification-types.ts`.
 
+Bộ thông báo đầy đủ (thêm loại mới cho người mua, chủ shop, cộng tác viên, email việc chờ cho admin, tự tắt email theo nhóm): `26-quyet-dinh-thong-bao-day-du.md`.
+
 Ngày 06/12/2026 chủ đồ án chốt thêm email cho 3 loại của chủ shop: `SHOP_ORDER_NEW`, `SHOP_ORDER_CANCEL_REQUESTED`, `SHOP_RETURN_REQUESTED` (việc shop phải xử lý trong hạn, khi chưa có app hay bot báo về điện thoại).
 
 ## 4. Báo cáo: định nghĩa các con số

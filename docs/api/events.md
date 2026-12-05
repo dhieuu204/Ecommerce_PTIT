@@ -408,10 +408,11 @@ payment-service phát trong cùng giao dịch với lúc đổi trạng thái y�
 | `notificationId`, `userId` | Thông báo và người nhận |
 | `type`, `title`, `content`, `link` | Như dòng trong bảng `notifications` |
 | `email` | `true` = loại quan trọng, gửi thêm email |
+| `group` | Nhóm email (`BUYER`, `SELLER`, `AFFILIATE`); trống = không thuộc nhóm nào. Thêm ngày 06/12/2026 (tài liệu 26), tin cũ không có |
 | `createdAt` | |
 
 - marketplace (nhận lại sự kiện của chính mình): đẩy `notification:new` tới phòng Socket.IO của người nhận, kèm số chưa đọc. Đẩy qua sự kiện để chỉ đẩy khi thông báo đã thật sự lưu.
-- user-service: `email = true` và tài khoản `ACTIVE` thì gửi email tới địa chỉ của tài khoản; `email = false` thì bỏ qua. Nhận trùng không gửi lại (inbox).
+- user-service: `email = true`, tài khoản `ACTIVE` và người nhận chưa tắt nhóm `group` (cột `users.muted_email_groups`) thì gửi email tới địa chỉ của tài khoản; còn lại bỏ qua. Nhận trùng không gửi lại (inbox).
 
 ## 8. Thêm sự kiện mới
 
@@ -461,3 +462,15 @@ Kiểu: `packages/shared/src/events/shop.ts`, `return.ts`.
 | `review_moderation.decided` (mới, v1) | A → M | `reviewId`, `productId`, `shopId`, `action` (`REMOVE`, `RESTORE`), `reason`, `decidedBy`, `decidedAt`. marketplace chỉ áp khi `decidedAt` mới hơn `reviews.moderated_at`; trạng thái thật sự đổi mới cộng/trừ sao và báo người viết. |
 | `dispute.opened` (bổ sung, giữ v1) | M → A | `reason` là mã do admin đặt (chuỗi); thêm `reasonLabel` (chữ lúc gửi), sự kiện cũ không có. |
 | `product_moderation.decided` (giữ v1) | A → M | Phát cả khi admin gỡ trực tiếp không qua báo cáo (MOD-02). |
+
+## 12. Sự kiện bộ thông báo đầy đủ (tài liệu 26)
+
+Kiểu: `packages/shared/src/events/notification.ts`, `order.ts`, `payment.ts`. Đều version 1.
+
+| Sự kiện | Chiều | Nội dung |
+| --- | --- | --- |
+| `admin_alert.created` | A, P, M, gói chung → U | `ref`, `permissions` (bộ quyền nhận), `title`, `content`, `link` (trang quản trị). user-service gửi mỗi admin `ACTIVE` có ít nhất một bộ quyền và chưa tắt nhóm `ADMIN` một email; gửi lỗi cho tất cả thì thử lại, lỗi một phần chỉ ghi log. Nguồn: đơn lớn chờ duyệt, rút tiền mới, hoàn tiền cần làm tay (FINANCE); hồ sơ shop, đăng ký CTV, báo cáo vi phạm, đề xuất thương hiệu (MODERATION); tranh chấp mới (SUPPORT, FINANCE); sự cố giao hàng (SUPPORT); tin vào hàng lỗi `.dlq` (SYSTEM, do `EventBus` phát, trừ chính `admin_alert.created` và `notification.created`). |
+| `order_check.held` | A → M | `orderId`, `checkId`, `deadline`: đơn chạm luật, giữ chờ admin duyệt. marketplace báo người mua `ORDER_UNDER_REVIEW`. |
+| `earnings.released` | P → M | `shopOrderId`, `shopOrderCode`, `shopId`, `sellerAmount`, `affiliate` (`affiliateId`, `commission`) hoặc null, `releasedAt`: tiền vào số dư khả dụng. marketplace báo `SHOP_EARNING_RELEASED`, `AFFILIATE_COMMISSION_RELEASED`. |
+| `affiliate_commission.reversed` | P → M | `shopOrderId`, `shopOrderCode`, `affiliateId`, `amount`, `reason` (`CANCELLED`, `RETURNED`), `at`. marketplace báo `AFFILIATE_COMMISSION_REVERSED`. |
+| `wallet.adjusted` | P → M | `adjustmentId`, `owner` (`{ type: 'SHOP', shopId }` hoặc `{ type: 'AFFILIATE', affiliateId }`), `amount` (âm là trừ), `reason`, `at`. marketplace báo `SHOP_WALLET_ADJUSTED`. |

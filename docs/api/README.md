@@ -919,6 +919,9 @@ Quyết định ở `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md` mục 3 
 | PATCH `/me` (thêm `avatarUrl`) | U | Chính mình | ACC-06 | `null` = gỡ ảnh. Ảnh phải nằm ở `<PUBLIC_FILE_URL>/<bucket>/avatars/{userId}/<uuid>.<đuôi>`, khác thì 400 `INVALID_AVATAR`. Đổi tên hoặc ảnh thì phát `user.profile_updated`. Kết quả đăng nhập/làm mới vé thêm `user.avatarUrl`. |
 | POST `/me/email` | U | Chính mình | ACC-07 | `{ newEmail, password? }` (tài khoản chỉ có Google thì không cần mật khẩu). Gửi mã tới email đang dùng và email mới, lưu `pendingEmail`. 400 `WRONG_PASSWORD`; 409 `EMAIL_TAKEN`; 429 `RESEND_TOO_SOON` (`details.retryAfter`), `TOO_MANY_CODES`; 503 `MAIL_SEND_FAILED`. |
 | POST `/me/email/confirm` | U | Chính mình | ACC-07 | `{ oldCode, newCode }`. Sai thì 400 `CODE_INVALID` kèm lỗi theo ô, mã đúng vẫn dùng lại được; 409 `NO_PENDING_EMAIL`, `EMAIL_TAKEN`. Đổi xong đăng xuất thiết bị khác, báo về email cũ; web gọi `/auth/refresh` để vé mang email mới. |
+| GET `/me/notification-settings` | U | Chính mình | Tài liệu 26 | `{ mutedEmailGroups }`: nhóm email đang tắt (`BUYER`, `SELLER`, `AFFILIATE`, `ADMIN`); rỗng = nhận đủ. |
+| PUT `/me/notification-settings` | U | Chính mình | Tài liệu 26 | `{ mutedEmailGroups }` gửi đủ danh sách nhóm muốn tắt; bỏ trùng, trả theo thứ tự cố định. Nhóm lạ → 400. Thư bảo mật luôn gửi. |
+| PATCH `/shops/me` (thêm `lowStockThreshold`) | M | Chủ shop | Tài liệu 26 | Ngưỡng báo sắp hết hàng (1–100.000), `null` = tắt. |
 | DELETE `/me/email` | U | Chính mình | ACC-07 | Bỏ yêu cầu đang chờ (xóa `pendingEmail` và mã chưa dùng). |
 | GET `/me/vouchers?tab=USABLE\|USED\|EXPIRED` | M | Buyer | VCH-05 | Voucher đã lưu kèm `shop`, `savedAt`, `usedByMe` và `counts` của 3 tab. USABLE gồm cả sắp diễn ra, sắp hết hạn trước. |
 | GET `/me/vouchers/ids` | M | Buyer | VCH-05 | `{ ids }`: voucher đã lưu còn hạn, để web hiện "Đã lưu". |

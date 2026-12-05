@@ -11,10 +11,12 @@ import {
 } from '@san/nest-common';
 import {
   ORDER_CHECK_DECIDED,
+  ORDER_CHECK_HELD,
   type OrderPlacedPayload,
   type Page,
   type ShopOrderCancelledPayload,
 } from '@san/shared';
+import { alertAdmins, money, vnTime } from '../admin-alerts';
 import { PrismaService } from '../prisma.service';
 import { ApprovalSetting } from '../settings';
 import type { OrderCheck, OrderCheckStatus, Prisma } from '../../generated/prisma';
@@ -110,8 +112,24 @@ export class OrderChecksService {
         decidedAt: pending ? null : now,
       },
     });
-    if (!pending) await this.publish(tx, check, 'PASSED', null, null, now);
-    else this.logger.log(`Đơn ${p.code} (${p.total}đ) cần admin duyệt.`);
+    if (!pending) {
+      await this.publish(tx, check, 'PASSED', null, null, now);
+      return;
+    }
+    this.logger.log(`Đơn ${p.code} (${p.total}đ) cần admin duyệt.`);
+    await this.events.publish(tx, ORDER_CHECK_HELD, {
+      orderId: p.orderId,
+      checkId: check.id,
+      deadline: check.deadline!.toISOString(),
+    });
+    const why = hits.map((h) => (h.rule === 'COD' ? 'đơn COD lớn' : 'đơn tổng lớn')).join(', ');
+    await alertAdmins(this.events, tx, {
+      ref: check.id,
+      permissions: ['FINANCE'],
+      title: `Đơn ${p.code} cần duyệt`,
+      content: `Đơn ${p.code} của ${p.buyer.name}, ${money(p.total)} (${p.paymentMethod === 'COD' ? 'COD' : 'trả trước'}), bị giữ lại vì ${why}. Duyệt trước ${vnTime(check.deadline!)}, quá hạn đơn sẽ bị hủy.`,
+      link: `/quan-tri/duyet-don/${check.id}`,
+    });
   }
 
   /** Cả đơn tổng bị hủy trong lúc chờ duyệt: đóng hồ sơ, admin không phải duyệt nữa */

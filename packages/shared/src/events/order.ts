@@ -102,6 +102,15 @@ export interface OrderCheckDecidedPayload {
   decidedAt: string;
 }
 
+/** approval-service → marketplace-service (tài liệu 26): đơn chạm luật, giữ lại chờ admin duyệt trước hạn. */
+export const ORDER_CHECK_HELD = 'order_check.held';
+export interface OrderCheckHeldPayload {
+  orderId: string;
+  checkId: string;
+  /** Quá hạn này chưa duyệt thì đơn bị hủy (TIMEOUT) */
+  deadline: string;
+}
+
 // ----- P4: giao hàng -----
 
 /** marketplace-service → payment-service: GHN giao thành công một đơn con. */

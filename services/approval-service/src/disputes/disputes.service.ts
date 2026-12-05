@@ -14,6 +14,7 @@ import {
   type Page,
   type PaymentMethod,
 } from '@san/shared';
+import { alertAdmins, vnTime } from '../admin-alerts';
 import { PrismaService } from '../prisma.service';
 import { ApprovalSetting } from '../settings';
 import type { Dispute, DisputeDecision, DisputeStatus, Prisma } from '../../generated/prisma';
@@ -114,7 +115,19 @@ export class DisputesService {
       ],
       skipDuplicates: true,
     });
-    if (count) this.logger.log(`Tranh chấp mới cho yêu cầu trả hàng ${p.returnCode} (${p.stage}).`);
+    if (!count) return;
+    this.logger.log(`Tranh chấp mới cho yêu cầu trả hàng ${p.returnCode} (${p.stage}).`);
+    const d = await tx.dispute.findFirstOrThrow({
+      where: { type: 'RETURN', returnId: p.returnId, stage: p.stage },
+      select: { id: true, deadline: true },
+    });
+    await alertAdmins(this.events, tx, {
+      ref: d.id,
+      permissions: ['SUPPORT', 'FINANCE'],
+      title: `Tranh chấp mới: ${p.returnCode}`,
+      content: `${p.buyer.name} khiếu nại yêu cầu trả hàng ${p.returnCode} (đơn ${p.shopOrderCode}, shop ${p.shop.name}). Phân xử trước ${vnTime(d.deadline!)}.`,
+      link: `/quan-tri/tranh-chap/${d.id}`,
+    });
   }
 
   async list(q: DisputesQuery): Promise<Page<DisputeView>> {

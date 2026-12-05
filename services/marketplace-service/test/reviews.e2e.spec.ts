@@ -533,6 +533,13 @@ describeDb('Đánh giá sản phẩm và shop trả lời (P6: ENG-01, ENG-02)',
         .send({ content: 'Shop đã liên hệ đổi hàng' })
         .expect(200);
       expect(edited.body.sellerReply).toBe('Shop đã liên hệ đổi hàng');
+      // Tài liệu 26: báo người mua ở lần trả lời đầu, sửa câu trả lời thì không báo lại
+      const replyNotes = await t.prisma.notification.findMany({
+        where: { type: 'REVIEW_REPLIED' },
+      });
+      expect(replyNotes).toHaveLength(1);
+      expect(replyNotes[0]!.link).toBe(`/san-pham/${phone.product.id}`);
+      expect(replyNotes[0]!.content).toContain('"Điện thoại A"');
 
       const yes = await t
         .http()

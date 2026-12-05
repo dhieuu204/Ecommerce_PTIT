@@ -117,7 +117,9 @@ describeDb('Báo cáo vi phạm và kiểm duyệt (MOD-01)', () => {
         action: null,
       });
       // Báo cáo không phải quyết định: không phát sự kiện, lịch sử đình chỉ shop (P2) không đổi
-      expect(await t.prisma.outboxEvent.count()).toBe(0);
+      expect(
+        await t.prisma.outboxEvent.count({ where: { type: { not: 'admin_alert.created' } } }),
+      ).toBe(0);
       const hist = await t
         .http()
         .get(`${API}/admin/shops/${shopId}/violations`)
@@ -421,7 +423,9 @@ describeDb('Báo cáo vi phạm và kiểm duyệt (MOD-01)', () => {
       expect(res.body).toMatchObject({ status: 'DISMISSED', removed: false });
       expect(res.body.others[0].status).toBe('DISMISSED');
       expect(await t.prisma.violation.count({ where: { action: { not: null } } })).toBe(0);
-      expect(await t.prisma.outboxEvent.count()).toBe(0);
+      expect(
+        await t.prisma.outboxEvent.count({ where: { type: { not: 'admin_alert.created' } } }),
+      ).toBe(0);
       expect((await t.prisma.auditLog.findFirstOrThrow()).action).toBe('DISMISS_REPORT');
       const list = await t
         .http()

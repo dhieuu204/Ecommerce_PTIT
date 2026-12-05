@@ -3,6 +3,7 @@ import { EventBus } from '@san/nest-common';
 import {
   ADJUSTMENT_APPROVED,
   ADJUSTMENT_EXECUTED,
+  WALLET_ADJUSTED,
   type AdjustmentApprovedPayload,
 } from '@san/shared';
 import { PaymentsService } from '../payments/payments.service';
@@ -52,7 +53,7 @@ export class AdjustmentsService implements OnModuleInit {
       if (!fail) {
         if (p.sellerChange !== 0) {
           const credit = p.sellerChange > 0;
-          await this.wallet.move(
+          const moved = await this.wallet.move(
             tx,
             { walletId, adjustmentId: p.adjustmentId, label: p.shopOrderCode },
             'ADJUSTMENT',
@@ -61,6 +62,16 @@ export class AdjustmentsService implements OnModuleInit {
             credit ? 'AVAILABLE' : null,
             `Điều chỉnh: ${p.reason}`,
           );
+          // Báo chủ shop (tài liệu 26)
+          if (moved) {
+            await this.events.publish(tx, WALLET_ADJUSTED, {
+              adjustmentId: p.adjustmentId,
+              owner: { type: 'SHOP', shopId: p.shopId },
+              amount: p.sellerChange,
+              reason: `${p.reason} (đơn ${p.shopOrderCode})`,
+              at: new Date().toISOString(),
+            });
+          }
         }
         if (p.buyerRefund > 0) {
           await this.refunds.createExtra(tx, {

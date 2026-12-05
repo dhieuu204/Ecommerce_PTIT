@@ -40,7 +40,7 @@ Sơ đồ: `docs/so-do/09-erd-u-user-service`
 
 | Bảng | Phase | Cột chính | Ghi chú |
 | --- | --- | --- | --- |
-| `users` | P1 | id<br>email (không trùng), password_hash<br>google_id (không trùng)<br>full_name, phone, birthday, gender<br>avatar_url (ACC-06), pending_email (email mới chờ xác minh, ACC-07)<br>status: UNVERIFIED \| ACTIVE \| LOCKED<br>permissions: bộ quyền admin<br>failed_logins, locked_until | Tài khoản và bộ quyền admin |
+| `users` | P1 | id<br>email (không trùng), password_hash<br>google_id (không trùng)<br>full_name, phone, birthday, gender<br>avatar_url (ACC-06), pending_email (email mới chờ xác minh, ACC-07)<br>muted_email_groups: nhóm email đã tắt (tài liệu 26)<br>status: UNVERIFIED \| ACTIVE \| LOCKED<br>permissions: bộ quyền admin<br>failed_logins, locked_until | Tài khoản và bộ quyền admin |
 | `verification_codes` | P1 | id<br>user_id → users<br>purpose: VERIFY_EMAIL \| RESET_PASSWORD \| CHANGE_EMAIL_OLD \| CHANGE_EMAIL_NEW<br>code_hash, expires_at, attempts, used_at | Mã 6 số gửi qua email |
 | `sessions` | P1 | id<br>user_id → users<br>token_hash, expires_at, revoked_at<br>device | Phiên đăng nhập (refresh token) |
 | `addresses` | P1 | id<br>user_id → users<br>receiver_name, phone<br>province_id, district_id, ward_code<br>street, is_default | Sổ địa chỉ, tối đa 10 |
@@ -171,7 +171,7 @@ Công cụ quản trị: bảng `announcements` (id, audience: ALL \| BUYERS \| 
 
 Công cụ người mua: bảng `buyer_profiles` (user_id ↗U khóa chính, name, avatar_url, version, updated_at) là bản sao tên và ảnh hiện tại nhận qua sự kiện `user.profile_updated`, để hiện ảnh trong đánh giá và chat (ACC-06); `shop_orders` thêm `buyer_note` (lời nhắn cho shop, ORD-07).
 
-Công cụ người bán (SHP-08..11): bảng `shop_groups` (id, shop_id → shops, name, product_ids, sort, hidden, created_at) là nhóm hàng riêng của shop; `page_sections.shop_id` dùng cho trang shop; `shops` thêm `on_vacation`, `vacation_note`, `vacation_until`, `free_ship_min_order`, `free_ship_max`, `auto_reply` (JSON); `products` thêm `pinned_at`; `shop_orders` và `seller_earnings` (payment_db) thêm `shop_shipping_discount`.
+Công cụ người bán (SHP-08..11): bảng `shop_groups` (id, shop_id → shops, name, product_ids, sort, hidden, created_at) là nhóm hàng riêng của shop; `page_sections.shop_id` dùng cho trang shop; `shops` thêm `on_vacation`, `vacation_note`, `vacation_until`, `free_ship_min_order`, `free_ship_max`, `auto_reply` (JSON), `low_stock_threshold` (ngưỡng báo sắp hết hàng, tài liệu 26); `products` thêm `pinned_at`; `shop_orders` và `seller_earnings` (payment_db) thêm `shop_shipping_discount`.
 
 Thương hiệu và thông số (CAT-05, CAT-06): `products` thêm `brand_id` → brands, `specs` (JSON `[{ key?, label, value }]`, có chỉ mục GIN để lọc); `categories` thêm `image_url`, `spec_template` (JSON `[{ key, label, options?, filterable }]`), `price_ranges` (JSON `[{ min?, max? }]`).
 

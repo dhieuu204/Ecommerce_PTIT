@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { EventBus } from '@san/nest-common';
+import { AFFILIATE_COMMISSION_REVERSED, EARNINGS_RELEASED } from '@san/shared';
 import type { Prisma, SellerEarning, WalletBucket, WalletTxType } from '../../generated/prisma';
 
 type Tx = Prisma.TransactionClient;
@@ -38,6 +40,8 @@ export const finalCommission = (e: SellerEarning) => e.commission - e.returnComm
 @Injectable()
 export class WalletService {
   private readonly logger = new Logger(WalletService.name);
+
+  constructor(private readonly events: EventBus) {}
 
   /** Tạo ví shop khi gặp shop lần đầu (từ order.placed) */
   async ensureShopWallet(tx: Tx, shopId: string, ownerId: string): Promise<void> {
@@ -104,12 +108,44 @@ export class WalletService {
       note,
     );
     const ctv = await this.affiliateEntry(tx, e);
-    if (ctv) await this.move(tx, ctv, 'RELEASED', finalCommission(e), 'PENDING', 'AVAILABLE', note);
+    const ctvMoved = ctv
+      ? await this.move(tx, ctv, 'RELEASED', finalCommission(e), 'PENDING', 'AVAILABLE', note)
+      : false;
     await tx.sellerEarning.update({
       where: { id: e.id },
       data: { status: 'AVAILABLE', releasedAt: now },
     });
+    // Báo chủ shop và CTV (tài liệu 26). move trả false khi đã ghi rồi, nên nhận trùng không báo lại
+    if (moved || ctvMoved) {
+      await this.events.publish(tx, EARNINGS_RELEASED, {
+        shopOrderId: e.shopOrderId,
+        shopOrderCode: e.shopOrderCode,
+        shopId: e.shopId,
+        sellerAmount: moved ? finalSellerAmount(e) : 0,
+        affiliate: ctvMoved
+          ? { affiliateId: e.affiliateId!, commission: finalCommission(e) }
+          : null,
+        releasedAt: now.toISOString(),
+      });
+    }
     return moved;
+  }
+
+  /** Báo CTV hoa hồng bị hủy hoặc giảm (tài liệu 26) */
+  private async commissionReversed(
+    tx: Tx,
+    e: SellerEarning,
+    amount: number,
+    reason: 'CANCELLED' | 'RETURNED',
+  ): Promise<void> {
+    await this.events.publish(tx, AFFILIATE_COMMISSION_REVERSED, {
+      shopOrderId: e.shopOrderId,
+      shopOrderCode: e.shopOrderCode,
+      affiliateId: e.affiliateId!,
+      amount,
+      reason,
+      at: new Date().toISOString(),
+    });
   }
 
   /** Trừ lại ngăn đang giữ (đơn hủy, giao thất bại, sự cố) khi tiền đơn con đang ở đó; CTV mất hoa hồng */
@@ -125,7 +161,9 @@ export class WalletService {
       note,
     );
     const ctv = await this.affiliateEntry(tx, e);
-    if (ctv) await this.move(tx, ctv, 'REVERSED', finalCommission(e), 'PENDING', null, note);
+    if (ctv && (await this.move(tx, ctv, 'REVERSED', finalCommission(e), 'PENDING', null, note))) {
+      await this.commissionReversed(tx, e, finalCommission(e), 'CANCELLED');
+    }
     return moved;
   }
 
@@ -163,7 +201,9 @@ export class WalletService {
       note,
     );
     const ctv = await this.affiliateEntry(tx, e);
-    if (ctv) await this.move(tx, ctv, 'RETURN_DEDUCTED', commission, 'PENDING', null, note);
+    if (ctv && (await this.move(tx, ctv, 'RETURN_DEDUCTED', commission, 'PENDING', null, note))) {
+      await this.commissionReversed(tx, e, commission, 'RETURNED');
+    }
     return moved;
   }
 

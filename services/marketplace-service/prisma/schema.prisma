@@ -110,6 +110,8 @@ model Shop {
   freeShipMinOrder  Int?       @map("free_ship_min_order")
   /// Chịu tối đa mỗi đơn con; trống = miễn hết phí
   freeShipMax       Int?       @map("free_ship_max")
+  /// Báo shop khi một phân loại còn bán được xuống tới mức này (tài liệu 26); trống = tắt
+  lowStockThreshold Int?       @map("low_stock_threshold")
   /// Trả lời chat tự động (SHP-11): { welcome, away, faqs }
   autoReply         Json       @default("{}") @map("auto_reply")
   /// Thời điểm của quyết định đình chỉ/khôi phục đã áp dụng: sự kiện cũ hơn tới sau thì bỏ qua

@@ -253,7 +253,9 @@ describeDb('Duyệt hồ sơ shop (SHP-02)', () => {
         decidedAt: expect.any(String),
       });
 
-      const outbox = await t.prisma.outboxEvent.findMany();
+      const outbox = await t.prisma.outboxEvent.findMany({
+        where: { type: { not: 'admin_alert.created' } },
+      });
       expect(outbox).toHaveLength(1);
       expect(outbox[0]!.type).toBe('shop_application.decided');
       expect(outbox[0]!.payload).toMatchObject({
@@ -291,7 +293,9 @@ describeDb('Duyệt hồ sơ shop (SHP-02)', () => {
     it('từ chối kèm lý do', async () => {
       const res = await decide({ decision: 'REJECT', reason: '  Logo mờ  ' }).expect(200);
       expect(res.body).toMatchObject({ status: 'REJECTED', reason: 'Logo mờ' });
-      const event = await t.prisma.outboxEvent.findFirstOrThrow();
+      const event = await t.prisma.outboxEvent.findFirstOrThrow({
+        where: { type: { not: 'admin_alert.created' } },
+      });
       expect(event.payload).toMatchObject({
         payload: { decision: 'REJECTED', reason: 'Logo mờ' },
       });
@@ -310,7 +314,9 @@ describeDb('Duyệt hồ sơ shop (SHP-02)', () => {
       const bad = await decide({ decision: 'DUYET' }).expect(400);
       expect(bad.body.details.fields.decision).toBeDefined();
       expect((await findBy(shopId, 1)).status).toBe('PENDING');
-      expect(await t.prisma.outboxEvent.count()).toBe(0);
+      expect(
+        await t.prisma.outboxEvent.count({ where: { type: { not: 'admin_alert.created' } } }),
+      ).toBe(0);
     });
 
     it('admin là chủ shop → 403 SELF_APPROVAL_FORBIDDEN', async () => {
@@ -325,7 +331,9 @@ describeDb('Duyệt hồ sơ shop (SHP-02)', () => {
       const other = makeUser('Admin Khác', ['MODERATION']);
       const res = await decide({ decision: 'REJECT', reason: 'Sai' }, other).expect(409);
       expect(res.body.code).toBe('ALREADY_DECIDED');
-      expect(await t.prisma.outboxEvent.count()).toBe(1);
+      expect(
+        await t.prisma.outboxEvent.count({ where: { type: { not: 'admin_alert.created' } } }),
+      ).toBe(1);
     });
 
     it('shop đã nộp bản mới hơn → 409 APPLICATION_REPLACED', async () => {
@@ -341,7 +349,9 @@ describeDb('Duyệt hồ sơ shop (SHP-02)', () => {
         decide({ decision: 'REJECT', reason: 'Sai' }, other),
       ]);
       expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
-      expect(await t.prisma.outboxEvent.count()).toBe(1);
+      expect(
+        await t.prisma.outboxEvent.count({ where: { type: { not: 'admin_alert.created' } } }),
+      ).toBe(1);
       expect(await t.prisma.auditLog.count()).toBe(1);
     });
 

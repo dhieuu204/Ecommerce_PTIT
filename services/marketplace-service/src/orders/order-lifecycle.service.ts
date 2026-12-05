@@ -9,6 +9,7 @@ import {
   type OrderCheckDecidedPayload,
   type PaymentSucceededPayload,
   type RefundUpdatedPayload,
+  ADMIN_ALERT_CREATED,
 } from '@san/shared';
 import { buyerShippingFee } from '../checkout/pricing';
 import { Notifier } from '../notifications/notifier.service';
@@ -203,6 +204,7 @@ export class OrderLifecycle {
     }
     const paidAt = new Date(p.paidAt);
     await tx.order.update({ where: { id: order.id }, data: { paymentStatus: 'PAID', paidAt } });
+    await this.notifier.paymentSucceeded(tx, order, p.amount, paidAt);
     for (const so of order.shopOrders) {
       const fee = p.shopOrders.find((x) => x.shopOrderId === so.id);
       if (fee) await this.saveFee(tx, so.id, fee);
@@ -438,6 +440,14 @@ export class OrderLifecycle {
     if (so.status !== 'SHIPPING' && so.status !== 'RETURNING') return;
     await tx.shopOrder.update({ where: { id: so.id }, data: { status: 'INCIDENT' } });
     await this.history(tx, so.id, so.status, 'INCIDENT', { type: 'SYSTEM', name: 'GHN' }, note);
+    // Báo admin hỗ trợ xác nhận sự cố (tài liệu 26)
+    await this.events.publish(tx, ADMIN_ALERT_CREATED, {
+      ref: so.id,
+      permissions: ['SUPPORT'],
+      title: `Sự cố giao hàng: đơn ${so.code}`,
+      content: `GHN báo sự cố với đơn ${so.code}${note ? `: ${note}` : ''}. Kiểm tra và xác nhận sự cố để xử lý tiền cho người mua và shop.`,
+      link: `/quan-tri/don-hang/${so.orderId}`,
+    });
   }
 
   /**

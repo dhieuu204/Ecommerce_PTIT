@@ -20,7 +20,10 @@ import type { MyShop, ShopView } from '@/lib/types';
 
 const textareaClass = 'rounded-lg bg-white focus-visible:border-champagne';
 
-/** Kênh người bán › Cài đặt bán hàng: tạm nghỉ (SHP-09), miễn phí ship (SHP-10), trả lời chat tự động (SHP-11) */
+/**
+ * Kênh người bán › Cài đặt bán hàng: tạm nghỉ (SHP-09), miễn phí ship (SHP-10), trả lời chat tự động (SHP-11),
+ * báo sắp hết hàng (tài liệu 26)
+ */
 export function SalesSettingsPage() {
   const shop = useMyShop();
   if (shop.isPending) {
@@ -50,6 +53,7 @@ export function SalesSettingsPage() {
       />
       <VacationCard shop={current} locked={locked} />
       <FreeShipCard shop={current} locked={locked} />
+      <LowStockCard shop={current} locked={locked} />
       <AutoReplyCard />
     </div>
   );
@@ -224,6 +228,64 @@ function FreeShipCard({ shop, locked }: { shop: ShopView; locked: boolean }) {
               />
             </FormField>
           </div>
+        )}
+        <Button disabled={busy || locked} onClick={() => void submit()}>
+          {busy && <IconLoader2 className="animate-spin" />} Lưu
+        </Button>
+      </div>
+    </SectionCard>
+  );
+}
+
+function LowStockCard({ shop, locked }: { shop: ShopView; locked: boolean }) {
+  const save = useSaveShop();
+  const [on, setOn] = useState(shop.lowStockThreshold !== null);
+  const [threshold, setThreshold] = useState<number | null>(shop.lowStockThreshold ?? 5);
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await save({ lowStockThreshold: on ? (threshold ?? 0) : null });
+      toast.success(on ? 'Đã bật báo sắp hết hàng.' : 'Đã tắt báo sắp hết hàng.');
+    } catch (e) {
+      if (e instanceof ApiError && e.fields.lowStockThreshold) setError(e.fields.lowStockThreshold);
+      else showApiError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SectionCard
+      title="Báo sắp hết hàng"
+      description="Khi có đơn làm một phân loại còn bán được xuống tới ngưỡng, shop nhận thông báo một lần. Nhập thêm hàng vượt ngưỡng thì lần sau lại báo."
+    >
+      <div className="space-y-4">
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+          <Switch checked={on} disabled={locked} onCheckedChange={setOn} />
+          Báo khi sắp hết hàng
+        </label>
+        {on && (
+          <FormField
+            label="Báo khi còn"
+            htmlFor="low-stock"
+            error={error}
+            hint="Áp dụng cho mọi phân loại của shop."
+            className="sm:max-w-xs"
+          >
+            <NumberInput
+              id="low-stock"
+              value={threshold}
+              onChange={setThreshold}
+              suffix="sản phẩm"
+              placeholder="5"
+              disabled={locked}
+              aria-invalid={!!error}
+            />
+          </FormField>
         )}
         <Button disabled={busy || locked} onClick={() => void submit()}>
           {busy && <IconLoader2 className="animate-spin" />} Lưu

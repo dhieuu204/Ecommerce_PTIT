@@ -76,7 +76,9 @@ describeDb('Đình chỉ / khôi phục shop (SHP-04)', () => {
     const v = await t.prisma.violation.findFirstOrThrow();
     expect(v).toMatchObject({ targetType: 'SHOP', targetId: shopId, ownerId: seller.id });
 
-    const outbox = await t.prisma.outboxEvent.findMany();
+    const outbox = await t.prisma.outboxEvent.findMany({
+      where: { type: { not: 'admin_alert.created' } },
+    });
     expect(outbox).toHaveLength(1);
     expect(outbox[0]!.payload).toMatchObject({
       type: 'shop_suspension.decided',
@@ -108,7 +110,10 @@ describeDb('Đình chỉ / khôi phục shop (SHP-04)', () => {
     expect(res.body.items.map((i: { action: string }) => i.action)).toEqual(['RESTORE', 'SUSPEND']);
     expect(res.body.items[0]).toMatchObject({ decidedBy: admin2.id, reason: 'Đã gỡ hàng vi phạm' });
 
-    const events = await t.prisma.outboxEvent.findMany({ orderBy: { createdAt: 'asc' } });
+    const events = await t.prisma.outboxEvent.findMany({
+      where: { type: { not: 'admin_alert.created' } },
+      orderBy: { createdAt: 'asc' },
+    });
     const times = events.map((e) => (e.payload as { payload: { decidedAt: string } }).payload);
     expect(times.map((p) => (p as unknown as { action: string }).action)).toEqual([
       'SUSPEND',
@@ -127,7 +132,9 @@ describeDb('Đình chỉ / khôi phục shop (SHP-04)', () => {
     await act('suspend').expect(200);
     expect((await act('suspend').expect(409)).body.code).toBe('ALREADY_SUSPENDED');
     expect(await t.prisma.violation.count()).toBe(1);
-    expect(await t.prisma.outboxEvent.count()).toBe(1);
+    expect(
+      await t.prisma.outboxEvent.count({ where: { type: { not: 'admin_alert.created' } } }),
+    ).toBe(1);
   });
 
   it('hai admin đình chỉ cùng lúc → chỉ một người được', async () => {
@@ -137,7 +144,9 @@ describeDb('Đình chỉ / khôi phục shop (SHP-04)', () => {
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(await t.prisma.violation.count()).toBe(1);
-    expect(await t.prisma.outboxEvent.count()).toBe(1);
+    expect(
+      await t.prisma.outboxEvent.count({ where: { type: { not: 'admin_alert.created' } } }),
+    ).toBe(1);
   });
 
   it('admin là chủ shop → 403 SELF_MODERATION_FORBIDDEN', async () => {

@@ -551,6 +551,8 @@ export class ReturnLifecycle implements OnModuleInit {
         history: withHistory(ret, { ...who(actor), status: 'DISPUTED', note }),
       },
     });
+    // Người mua khiếu nại: báo shop bổ sung giải trình (tài liệu 26)
+    if (actor.type === 'BUYER') await this.notifier.disputeOpened(tx, ret, null);
     await this.events.publish(tx, DISPUTE_OPENED, {
       returnId: ret.id,
       returnCode: ret.code,

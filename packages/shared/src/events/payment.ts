@@ -55,3 +55,44 @@ export interface SellerEarningsRecordedPayload {
   orderId: string;
   shopOrders: ShopOrderEarning[];
 }
+
+/**
+ * payment-service → marketplace-service (tài liệu 26): tiền một đơn con chuyển từ "đang giữ" sang số dư khả dụng
+ * của shop (và hoa hồng của cộng tác viên, nếu đơn qua link). marketplace báo chủ shop và cộng tác viên.
+ */
+export const EARNINGS_RELEASED = 'earnings.released';
+export interface EarningsReleasedPayload {
+  shopOrderId: string;
+  shopOrderCode: string;
+  shopId: string;
+  /** Số tiền vào số dư khả dụng của shop (đồng) */
+  sellerAmount: number;
+  /** null khi đơn không qua cộng tác viên hoặc hoa hồng bằng 0 */
+  affiliate: { affiliateId: string; commission: number } | null;
+  releasedAt: string;
+}
+
+/** payment-service → marketplace-service (tài liệu 26): hoa hồng của cộng tác viên bị hủy hoặc giảm. */
+export const AFFILIATE_COMMISSION_REVERSED = 'affiliate_commission.reversed';
+export interface AffiliateCommissionReversedPayload {
+  shopOrderId: string;
+  shopOrderCode: string;
+  affiliateId: string;
+  /** Số hoa hồng bị trừ (đồng, số dương) */
+  amount: number;
+  /** CANCELLED: đơn hủy; RETURNED: trả hàng */
+  reason: 'CANCELLED' | 'RETURNED';
+  at: string;
+}
+
+/** payment-service → marketplace-service (tài liệu 26): một điều chỉnh ví đã thực thi trên một ví. */
+export const WALLET_ADJUSTED = 'wallet.adjusted';
+export interface WalletAdjustedPayload {
+  adjustmentId: string;
+  /** Chủ ví: shop hoặc cộng tác viên */
+  owner: { type: 'SHOP'; shopId: string } | { type: 'AFFILIATE'; affiliateId: string };
+  /** Đồng; dương là cộng, âm là trừ */
+  amount: number;
+  reason: string;
+  at: string;
+}

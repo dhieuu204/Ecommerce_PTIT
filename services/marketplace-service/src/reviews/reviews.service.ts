@@ -439,11 +439,32 @@ export class ReviewsService {
   /** Shop trả lời đánh giá (lần đầu) hoặc sửa câu trả lời của mình. Đánh giá của shop khác → 404 */
   async reply(user: AuthUser, reviewId: string, content: string): Promise<SellerReview> {
     const shop = await requireSellerShop(this.prisma, user.id);
-    const { count } = await this.prisma.review.updateMany({
-      where: { id: reviewId, shopId: shop.id, removed: false },
-      data: { sellerReply: content, sellerRepliedAt: new Date() },
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.review.findFirst({
+        where: { id: reviewId, shopId: shop.id, removed: false },
+        select: {
+          sellerReply: true,
+          buyerId: true,
+          productId: true,
+          product: { select: { name: true } },
+        },
+      });
+      if (!before) throw notFound();
+      await tx.review.update({
+        where: { id: reviewId },
+        data: { sellerReply: content, sellerRepliedAt: new Date() },
+      });
+      // Lần trả lời đầu thì báo người mua (tài liệu 26); sửa câu trả lời thì không báo lại
+      if (!before.sellerReply) {
+        await this.notifications.notify(tx, {
+          userId: before.buyerId,
+          type: 'REVIEW_REPLIED',
+          title: 'Shop đã trả lời đánh giá của bạn',
+          content: `${shop.name ?? 'Shop'} đã trả lời đánh giá của bạn về "${before.product.name}".`,
+          link: `/san-pham/${before.productId}`,
+        });
+      }
     });
-    if (count === 0) throw notFound();
     const row = await this.prisma.review.findUniqueOrThrow({
       where: { id: reviewId },
       include: SELLER_INCLUDE,

@@ -1,12 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { AppError, EventBus, type AuthUser } from '@san/nest-common';
-import { USER_PROFILE_UPDATED, type Permission } from '@san/shared';
+import {
+  NOTIFICATION_GROUPS,
+  USER_PROFILE_UPDATED,
+  type NotificationGroup,
+  type Permission,
+} from '@san/shared';
 import { AppConfig } from '../config';
 import { checkPassword, hashPassword } from '../common/password';
 import { PrismaService } from '../prisma.service';
 import { SessionService } from '../sessions/session.service';
 import type { User } from '../../generated/prisma';
-import type { ChangePasswordDto, UpdateProfileDto } from './dto/me.dto';
+import type { ChangePasswordDto, NotificationSettingsDto, UpdateProfileDto } from './dto/me.dto';
+
+/** Cài đặt email thông báo (tài liệu 26) */
+export interface NotificationSettings {
+  /** Nhóm không nhận email; rỗng = nhận đủ */
+  mutedEmailGroups: NotificationGroup[];
+}
 
 /** Hồ sơ trả cho chính chủ */
 export interface Profile {
@@ -129,6 +140,23 @@ export class MeService {
       await tx.user.update({ where: { id: me.id }, data: { passwordHash } });
       await this.sessions.revokeAll(me.id, tx, me.sessionId);
     });
+  }
+
+  /** Nhóm email đang tắt (tài liệu 26) */
+  async notificationSettings(userId: string): Promise<NotificationSettings> {
+    const user = await this.find(userId);
+    return { mutedEmailGroups: user.mutedEmailGroups };
+  }
+
+  /** Lưu nhóm email tắt (bỏ trùng, giữ thứ tự cố định) */
+  async updateNotificationSettings(
+    userId: string,
+    dto: NotificationSettingsDto,
+  ): Promise<NotificationSettings> {
+    await this.find(userId);
+    const muted = NOTIFICATION_GROUPS.filter((g) => dto.mutedEmailGroups.includes(g));
+    await this.prisma.user.update({ where: { id: userId }, data: { mutedEmailGroups: muted } });
+    return { mutedEmailGroups: muted };
   }
 
   private async find(userId: string): Promise<User> {

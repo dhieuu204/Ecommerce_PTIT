@@ -19,9 +19,15 @@ import {
   type WithdrawalRequestedPayload,
   type WithdrawalUpdatedPayload,
 } from './finance';
-import { NOTIFICATION_CREATED, type NotificationCreatedPayload } from './notification';
+import {
+  ADMIN_ALERT_CREATED,
+  NOTIFICATION_CREATED,
+  type AdminAlertCreatedPayload,
+  type NotificationCreatedPayload,
+} from './notification';
 import {
   ORDER_CHECK_DECIDED,
+  ORDER_CHECK_HELD,
   ORDER_PLACED,
   SHOP_ORDER_CANCELLED,
   SHOP_ORDER_COMPLETED,
@@ -29,6 +35,7 @@ import {
   SHOP_ORDER_DELIVERY_FAILED,
   SHOP_ORDER_INCIDENT_CONFIRMED,
   type OrderCheckDecidedPayload,
+  type OrderCheckHeldPayload,
   type OrderPlacedPayload,
   type ShopOrderCancelledPayload,
   type ShopOrderCompletedPayload,
@@ -37,10 +44,16 @@ import {
   type ShopOrderIncidentConfirmedPayload,
 } from './order';
 import {
+  AFFILIATE_COMMISSION_REVERSED,
+  EARNINGS_RELEASED,
   PAYMENT_EXPIRED,
   PAYMENT_SUCCEEDED,
   REFUND_UPDATED,
   SELLER_EARNINGS_RECORDED,
+  WALLET_ADJUSTED,
+  type AffiliateCommissionReversedPayload,
+  type EarningsReleasedPayload,
+  type WalletAdjustedPayload,
   type PaymentExpiredPayload,
   type PaymentSucceededPayload,
   type RefundUpdatedPayload,
@@ -115,6 +128,11 @@ export interface EventPayloads {
   [AFFILIATE_APPLICATION_SUBMITTED]: AffiliateApplicationSubmittedPayload;
   [AFFILIATE_DECIDED]: AffiliateDecidedPayload;
   [USER_PROFILE_UPDATED]: UserProfileUpdatedPayload;
+  [ADMIN_ALERT_CREATED]: AdminAlertCreatedPayload;
+  [ORDER_CHECK_HELD]: OrderCheckHeldPayload;
+  [EARNINGS_RELEASED]: EarningsReleasedPayload;
+  [AFFILIATE_COMMISSION_REVERSED]: AffiliateCommissionReversedPayload;
+  [WALLET_ADJUSTED]: WalletAdjustedPayload;
 }
 
 /** Phiên bản nội dung của sự kiện đã đổi kiểu không tương thích; sự kiện không có ở đây là version 1 */

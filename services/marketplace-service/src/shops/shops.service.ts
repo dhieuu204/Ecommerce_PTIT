@@ -56,6 +56,8 @@ export interface ShopView {
   /** Miễn phí ship do shop chịu (SHP-10) */
   freeShipMinOrder: number | null;
   freeShipMax: number | null;
+  /** Ngưỡng báo sắp hết hàng (tài liệu 26) */
+  lowStockThreshold: number | null;
   createdAt: Date;
   /** P6 (ENG-03): số người theo dõi (seller không xem được danh sách), sao shop và số đánh giá */
   followerCount: number;
@@ -237,6 +239,7 @@ export class ShopsService implements OnModuleInit {
       vacationUntil: dto.onVacation === false ? null : until,
       freeShipMinOrder: dto.freeShipMinOrder,
       freeShipMax: dto.freeShipMinOrder === null ? null : dto.freeShipMax,
+      lowStockThreshold: dto.lowStockThreshold,
     };
   }
 
@@ -559,6 +562,7 @@ export class ShopsService implements OnModuleInit {
       vacationUntil: shop.vacationUntil,
       freeShipMinOrder: shop.freeShipMinOrder,
       freeShipMax: shop.freeShipMax,
+      lowStockThreshold: shop.lowStockThreshold,
       createdAt: shop.createdAt,
       followerCount,
       ratingAvg: ratingAvg(shop.ratingTotal, shop.ratingCount),

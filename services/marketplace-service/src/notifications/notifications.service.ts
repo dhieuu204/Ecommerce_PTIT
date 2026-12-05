@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EventBus } from '@san/nest-common';
-import { NOTIFICATION_CREATED } from '@san/shared';
+import { NOTIFICATION_CREATED, type NotificationGroup } from '@san/shared';
 import type { Prisma } from '../../generated/prisma';
 import { NOTIFICATION_TYPES, type NotificationType } from './notification-types';
 
@@ -14,6 +14,8 @@ export interface NewNotification {
   content: string;
   /** Đường dẫn trên web khi bấm vào, ví dụ /tai-khoan/don-mua/<orderId> */
   link?: string | null;
+  /** Nhóm email khi khác nhóm mặc định của loại (ví dụ rút tiền của CTV) */
+  group?: NotificationGroup;
 }
 
 /** Cắt chuỗi cho vừa cột */
@@ -47,6 +49,7 @@ export class NotificationsService {
       content: row.content,
       link: row.link,
       email: NOTIFICATION_TYPES[input.type].email,
+      group: input.group ?? NOTIFICATION_TYPES[input.type].group ?? undefined,
       createdAt: row.createdAt.toISOString(),
     });
   }

@@ -9,7 +9,13 @@ import {
   type AuthUser,
   type PageQuery,
 } from '@san/nest-common';
-import { REFUND_UPDATED, type BankAccount, type Page, type RefundDisplayStatus } from '@san/shared';
+import {
+  ADMIN_ALERT_CREATED,
+  REFUND_UPDATED,
+  type BankAccount,
+  type Page,
+  type RefundDisplayStatus,
+} from '@san/shared';
 import { randomUUID } from 'node:crypto';
 import { PAYMENT_GATEWAY, type GatewayRefund, type PaymentGateway } from '../gateway/gateway';
 import { PrismaService } from '../prisma.service';
@@ -357,6 +363,29 @@ export class RefundsService {
       amount: r.amount,
       status: DISPLAY[r.status],
       updatedAt: at.toISOString(),
+    });
+    if (r.status === 'NEEDS_MANUAL') await this.alertManual(tx, r);
+  }
+
+  /** Báo admin tài chính (tài liệu 26): khoản hoàn phải làm tay (chuyển khoản COD, hoặc cổng lỗi nhiều lần) */
+  private async alertManual(tx: Tx, r: Refund): Promise<void> {
+    const e = r.shopOrderId
+      ? await tx.sellerEarning.findUnique({
+          where: { shopOrderId: r.shopOrderId },
+          select: { shopOrderCode: true },
+        })
+      : null;
+    const code = e?.shopOrderCode ?? r.orderId;
+    const why =
+      r.method === 'BANK_TRANSFER'
+        ? 'Đơn trả bằng COD nên cần chuyển khoản tay vào tài khoản người mua đã khai'
+        : 'Hoàn qua cổng thanh toán không thành sau nhiều lần thử';
+    await this.events.publish(tx, ADMIN_ALERT_CREATED, {
+      ref: r.id,
+      permissions: ['FINANCE'],
+      title: `Khoản hoàn ${code} cần hoàn tay`,
+      content: `Khoản hoàn ${r.amount.toLocaleString('vi-VN')}đ cho đơn ${code}. ${why}; làm xong thì tải biên lai lên.`,
+      link: '/quan-tri/hoan-tien',
     });
   }
 
