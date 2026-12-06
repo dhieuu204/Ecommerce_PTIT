@@ -439,3 +439,8 @@ Mẫu một mục:
   - `23e790a` (RSK-02, tài liệu 27): bỏ luật giữ đơn theo ngưỡng cố định. Đơn VNPay không giữ; đơn COD từ 50 triệu chỉ bị giữ khi người mua chưa từng nhận hàng, từng bỏ đơn COD trong 90 ngày hoặc đang có từ 2 đơn COD khác chưa giao xong. Thư báo admin nêu từng dấu hiệu và việc cần kiểm.
 - Không có migration database, không có khóa Secret mới. CI xanh, đủ 5 image.
 - Việc sau khi lên bản: chạy lại job `seed-demo` để có `khachmoi@example.com` (không lịch sử, dùng trình diễn đơn bị giữ) và 3 đơn COD đã giao của `buyer@example.com`. Nếu trang Cấu hình đã từng lưu `review_cod_threshold` (3 triệu) thì sửa tay thành 50.000.000, vì mặc định mới chỉ dùng khi chưa có giá trị lưu.
+
+### 06/12/2026: Tài khoản quản trị riêng, chuông thông báo theo khu, đổi tag sang `7581acf`
+
+- Lên `7581acf` bằng Argo CD (tài liệu 28): admin đăng nhập ở `https://hktech.space/quan-tri/dang-nhap` (gõ `/admin` cũng tự chuyển), trang đăng nhập khách từ chối tài khoản quản trị; admin không mua, không mở shop, không làm CTV. Tạo admin mới bằng nút Thêm nhân viên (thư mời đặt mật khẩu). Header, menu tài khoản và chuông thông báo theo khu.
+- 1 migration chỉ thêm cột `notifications.area` (có giá trị mặc định) và gán khu cho thông báo cũ; marketplace tự chạy `prisma migrate deploy` lúc khởi động, pod cũ vẫn chạy được với cột mới. Không có khóa Secret mới. CI xanh, đủ 5 image.
