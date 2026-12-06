@@ -431,3 +431,11 @@ Mẫu một mục:
 - VNPay sandbox: đi trọn vòng trên cụm thật (trả bằng thẻ test, đơn sang đã thanh toán).
 - Lên `b081f46` bằng Argo CD: bộ thông báo đầy đủ (tài liệu 26). 2 migration chỉ thêm cột (`users.muted_email_groups`, `shops.low_stock_threshold`), mỗi service tự chạy `prisma migrate deploy` lúc khởi động; pod cũ vẫn chạy được với cột mới nên không tắt sàn. CI xanh, đủ 5 image.
 - Tắt bản dữ liệu cũ (`data-ha.sh retire`): chủ đồ án chọn làm luôn. Lệnh chỉ hạ `postgres`, `rabbitmq`, `minio` cũ về 0 bản, dữ liệu cũ còn ở `/data/postgres`, `/data/rabbitmq`, `/data/minio` trên `san-data` (bật lại được). Ba bản cũ không nằm trong `infra/k8s/kustomization.yaml` nên Argo CD không bật lại. Sao lưu hằng ngày đã đọc `pg-rw`.
+
+### 06/12/2026: Ảnh đại diện, toast, kiểm tra đơn theo rủi ro, đổi tag sang `23e790a`
+
+- Lên `23e790a` bằng Argo CD, gồm 2 đợt:
+  - `a874f08` (UX-07): header hiện ảnh đại diện (chữ cái đầu, đăng nhập Google thì lấy ảnh Google); toast ở giữa, ngay dưới header; trang đặt hàng thêm địa chỉ ngay trong hộp thoại, lưu xong tự chọn địa chỉ mới.
+  - `23e790a` (RSK-02, tài liệu 27): bỏ luật giữ đơn theo ngưỡng cố định. Đơn VNPay không giữ; đơn COD từ 50 triệu chỉ bị giữ khi người mua chưa từng nhận hàng, từng bỏ đơn COD trong 90 ngày hoặc đang có từ 2 đơn COD khác chưa giao xong. Thư báo admin nêu từng dấu hiệu và việc cần kiểm.
+- Không có migration database, không có khóa Secret mới. CI xanh, đủ 5 image.
+- Việc sau khi lên bản: chạy lại job `seed-demo` để có `khachmoi@example.com` (không lịch sử, dùng trình diễn đơn bị giữ) và 3 đơn COD đã giao của `buyer@example.com`. Nếu trang Cấu hình đã từng lưu `review_cod_threshold` (3 triệu) thì sửa tay thành 50.000.000, vì mặc định mới chỉ dùng khi chưa có giá trị lưu.
