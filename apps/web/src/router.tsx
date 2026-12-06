@@ -4,6 +4,7 @@ import {
   RequireActiveAffiliate,
   RequireActiveShop,
   RequireAuth,
+  RequireCustomer,
   RequirePermission,
 } from '@/components/guards';
 import { AffiliateLayout } from '@/components/layout/affiliate-layout';
@@ -85,36 +86,44 @@ export const router = createBrowserRouter([
         element: <RequireAuth />,
         children: [
           {
-            // P7: đăng ký cộng tác viên (trong khu mua hàng)
-            path: 'cong-tac-vien/dang-ky',
-            lazy: () =>
-              import('@/pages/affiliate/apply').then((m) => ({ Component: m.AffiliateApplyPage })),
-          },
-          {
-            path: 'gio-hang',
-            lazy: () => import('@/pages/cart/cart').then((m) => ({ Component: m.CartPage })),
-          },
-          {
-            path: 'dat-hang',
-            lazy: () =>
-              import('@/pages/checkout/checkout').then((m) => ({ Component: m.CheckoutPage })),
-          },
-          {
-            path: 'thanh-toan/ket-qua',
-            lazy: () =>
-              import('@/pages/checkout/payment-result').then((m) => ({
-                Component: m.PaymentResultPage,
-              })),
-          },
-          {
-            path: 'tin-nhan',
-            lazy: () =>
-              import('@/pages/chat/buyer-chat').then((m) => ({ Component: m.BuyerChatPage })),
-          },
-          {
-            path: 'tin-nhan/:conversationId',
-            lazy: () =>
-              import('@/pages/chat/buyer-chat').then((m) => ({ Component: m.BuyerChatPage })),
+            // Tài khoản quản trị không mua, không chat, không làm CTV (tài liệu 28)
+            element: <RequireCustomer />,
+            children: [
+              {
+                // P7: đăng ký cộng tác viên (trong khu mua hàng)
+                path: 'cong-tac-vien/dang-ky',
+                lazy: () =>
+                  import('@/pages/affiliate/apply').then((m) => ({
+                    Component: m.AffiliateApplyPage,
+                  })),
+              },
+              {
+                path: 'gio-hang',
+                lazy: () => import('@/pages/cart/cart').then((m) => ({ Component: m.CartPage })),
+              },
+              {
+                path: 'dat-hang',
+                lazy: () =>
+                  import('@/pages/checkout/checkout').then((m) => ({ Component: m.CheckoutPage })),
+              },
+              {
+                path: 'thanh-toan/ket-qua',
+                lazy: () =>
+                  import('@/pages/checkout/payment-result').then((m) => ({
+                    Component: m.PaymentResultPage,
+                  })),
+              },
+              {
+                path: 'tin-nhan',
+                lazy: () =>
+                  import('@/pages/chat/buyer-chat').then((m) => ({ Component: m.BuyerChatPage })),
+              },
+              {
+                path: 'tin-nhan/:conversationId',
+                lazy: () =>
+                  import('@/pages/chat/buyer-chat').then((m) => ({ Component: m.BuyerChatPage })),
+              },
+            ],
           },
           {
             path: 'tai-khoan',
@@ -236,6 +245,13 @@ export const router = createBrowserRouter([
           {
             element: <SellerLayout />,
             children: [
+              {
+                path: 'thong-bao',
+                lazy: () =>
+                  import('@/pages/account/notifications').then((m) => ({
+                    Component: m.SellerNotificationsPage,
+                  })),
+              },
               {
                 index: true,
                 lazy: () =>
@@ -376,6 +392,13 @@ export const router = createBrowserRouter([
           {
             element: <AffiliateLayout />,
             children: [
+              {
+                path: 'thong-bao',
+                lazy: () =>
+                  import('@/pages/account/notifications').then((m) => ({
+                    Component: m.AffiliateNotificationsPage,
+                  })),
+              },
               {
                 index: true,
                 lazy: () =>
@@ -757,4 +780,18 @@ export const router = createBrowserRouter([
       },
     ],
   },
+  {
+    path: 'quan-tri/dang-nhap',
+    HydrateFallback: FullPageSpinner,
+    errorElement: <ErrorPage />,
+    lazy: () => import('@/pages/admin/admin-login').then((m) => ({ Component: m.AdminLoginPage })),
+  },
+  {
+    path: 'quan-tri/quen-mat-khau',
+    HydrateFallback: FullPageSpinner,
+    errorElement: <ErrorPage />,
+    lazy: () =>
+      import('@/pages/admin/admin-login').then((m) => ({ Component: m.AdminForgotPasswordPage })),
+  },
+  { path: 'admin', element: <Navigate to="/quan-tri" replace /> },
 ]);

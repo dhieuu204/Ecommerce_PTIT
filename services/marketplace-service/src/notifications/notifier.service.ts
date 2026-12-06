@@ -389,6 +389,8 @@ export class Notifier {
           ? `Thông tin mới của shop ${shopName} đã được áp dụng.`
           : `Yêu cầu đổi thông tin shop ${shopName} bị từ chối: ${reasonText(reason)}.`,
       link: register ? (approved ? links.sellerHome : links.myShop) : links.sellerProfile,
+      // Kết quả hồ sơ mở shop ở khu mua hàng (lúc đó chưa vào được Kênh người bán); đổi thông tin ở Kênh người bán
+      area: register ? 'BUYER' : 'SELLER',
     });
   }
 
@@ -500,6 +502,7 @@ export class Notifier {
       ...text[p.status],
       link: p.owner.type === 'SHOP' ? links.sellerFinance : links.affiliateWallet,
       group: p.owner.type === 'SHOP' ? 'SELLER' : 'AFFILIATE',
+      area: p.owner.type === 'SHOP' ? 'SELLER' : 'AFFILIATE',
     });
   }
 

@@ -43,10 +43,12 @@ describeDb('Admin: người dùng, bộ quyền, khóa tài khoản, nhật ký 
     const locked = await signUp(t, 'khoa@gmail.com', 'matkhau123', 'Bị Khóa');
     await t.prisma.user.update({ where: { id: locked.userId }, data: { status: 'LOCKED' } });
     const ids = (q: string) => t.http().get(`${API}/admin/users/ids${q}`).set(asAdmin());
+    const extra = await signUp(t, 'cuong@gmail.com', 'matkhau123', 'Lê Cường');
     const first = (await ids('?limit=1').expect(200)).body.ids as string[];
     expect(first).toHaveLength(1);
     const rest = (await ids(`?limit=10&after=${first[0]}`).expect(200)).body.ids as string[];
-    expect([...first, ...rest].sort()).toEqual([admin.userId, user.userId].sort());
+    // Thông báo gửi nhóm chỉ cho khách: không có tài khoản quản trị (tài liệu 28)
+    expect([...first, ...rest].sort()).toEqual([user.userId, extra.userId].sort());
     await ids('?limit=5000').expect(400);
     await t
       .http()
@@ -54,7 +56,7 @@ describeDb('Admin: người dùng, bộ quyền, khóa tài khoản, nhật ký 
       .set('Authorization', `Bearer ${user.accessToken}`)
       .expect(403);
     const overview = await t.http().get(`${API}/admin/users/overview`).set(asAdmin()).expect(200);
-    expect(overview.body).toEqual({ active: 2, locked: 1, newThisWeek: 2 });
+    expect(overview.body).toEqual({ active: 3, locked: 1, newThisWeek: 3 });
   });
 
   it('danh sách lọc theo tên/email, trạng thái, bộ quyền', async () => {
@@ -68,6 +70,14 @@ describeDb('Admin: người dùng, bộ quyền, khóa tài khoản, nhật ký 
       .set(asAdmin())
       .expect(200);
     expect(admins.body.total).toBe(1);
+    const staff = await t.http().get(`${API}/admin/users?kind=STAFF`).set(asAdmin()).expect(200);
+    expect(staff.body.items.map((u: { email: string }) => u.email)).toEqual(['admin@san.vn']);
+    const customers = await t
+      .http()
+      .get(`${API}/admin/users?kind=CUSTOMER`)
+      .set(asAdmin())
+      .expect(200);
+    expect(customers.body.items.map((u: { email: string }) => u.email)).toEqual(['binh@gmail.com']);
     await t.http().get(`${API}/admin/users?status=GIA`).set(asAdmin()).expect(400);
   });
 
@@ -78,43 +88,109 @@ describeDb('Admin: người dùng, bộ quyền, khóa tài khoản, nhật ký 
     await t.http().get(`${API}/admin/users/abc`).set(asAdmin()).expect(404);
   });
 
-  describe('bộ quyền', () => {
+  describe('tài khoản nhân viên và bộ quyền (tài liệu 28)', () => {
     const setPerms = (id: string, permissions: string[], reason = 'Phân công') =>
       t
         .http()
         .put(`${API}/admin/users/${id}/permissions`)
         .set(asAdmin())
         .send({ permissions, reason });
+    const postStaff = () => t.http().post(`${API}/admin/users/staff`).set(asAdmin());
 
-    it('cấp quyền: ghi nhật ký, không đăng xuất người được cấp', async () => {
-      const res = await setPerms(user.userId, ['MODERATION', 'SUPPORT']).expect(200);
-      expect(res.body.permissions).toEqual(['MODERATION', 'SUPPORT']);
-      const log = await t.prisma.auditLog.findFirstOrThrow();
-      expect(log).toMatchObject({
-        actorId: admin.userId,
-        actorName: 'Quản Trị',
-        action: 'SET_PERMISSIONS',
-        targetType: 'USER',
-        targetId: user.userId,
-        reason: 'Phân công',
-        before: { permissions: [] },
-        after: { permissions: ['MODERATION', 'SUPPORT'] },
+    async function newStaff(permissions = ['MODERATION']) {
+      const res = await t
+        .http()
+        .post(`${API}/admin/users/staff`)
+        .set(asAdmin())
+        .send({ email: ' Hoa@San.vn ', fullName: 'Ngô Hoa', permissions, reason: 'Tuyển mới' })
+        .expect(201);
+      return res.body as { id: string; email: string; inviteSent: boolean };
+    }
+
+    it('tạo nhân viên: ACTIVE, chưa có mật khẩu, gửi thư mời, ghi nhật ký; đặt mật khẩu rồi đăng nhập trang quản trị', async () => {
+      const staff = await newStaff(['MODERATION', 'SUPPORT']);
+      expect(staff).toMatchObject({
+        email: 'hoa@san.vn',
+        status: 'ACTIVE',
+        permissions: ['MODERATION', 'SUPPORT'],
+        inviteSent: true,
       });
+      const invite = t.mail.sent.find((m) => m.to === 'hoa@san.vn')!;
+      expect(invite.text).toContain('/quan-tri/quen-mat-khau?email=hoa%40san.vn');
+      const log = await t.prisma.auditLog.findFirstOrThrow({ where: { action: 'CREATE_STAFF' } });
+      expect(log).toMatchObject({ actorId: admin.userId, targetId: staff.id, reason: 'Tuyển mới' });
+
+      await t.http().post(`${API}/auth/forgot-password`).send({ email: 'hoa@san.vn' }).expect(202);
       await t
         .http()
-        .post(`${API}/auth/refresh`)
-        .set('Cookie', `san_refresh=${user.cookie}`)
+        .post(`${API}/auth/reset-password`)
+        .send({
+          email: 'hoa@san.vn',
+          code: t.mail.lastCode('hoa@san.vn'),
+          newPassword: 'nhanvien123',
+        })
+        .expect(204);
+      await t
+        .http()
+        .post(`${API}/auth/login`)
+        .send({ email: 'hoa@san.vn', password: 'nhanvien123', portal: 'admin' })
         .expect(200);
     });
 
-    it('bỏ bớt quyền → người đó bị đăng xuất mọi nơi', async () => {
-      await setPerms(user.userId, ['MODERATION']).expect(200);
-      await setPerms(user.userId, []).expect(200);
+    it('email đã có tài khoản → 409 EMAIL_TAKEN; thiếu bộ quyền → 400; chỉ SYSTEM được tạo', async () => {
+      const taken = await postStaff()
+        .send({ email: 'binh@gmail.com', fullName: 'Bình', permissions: ['SUPPORT'], reason: 'x' })
+        .expect(409);
+      expect(taken.body.code).toBe('EMAIL_TAKEN');
+      await postStaff()
+        .send({ email: 'moi@san.vn', fullName: 'Mới', permissions: [], reason: 'x' })
+        .expect(400);
       await t
         .http()
-        .post(`${API}/auth/refresh`)
-        .set('Cookie', `san_refresh=${user.cookie}`)
-        .expect(401);
+        .post(`${API}/admin/users/staff`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ email: 'moi@san.vn', fullName: 'Mới', permissions: ['SUPPORT'], reason: 'x' })
+        .expect(403);
+    });
+
+    it('không cấp quyền cho tài khoản khách → 409 NOT_STAFF', async () => {
+      const res = await setPerms(user.userId, ['MODERATION']).expect(409);
+      expect(res.body.code).toBe('NOT_STAFF');
+    });
+
+    it('sửa quyền nhân viên: ghi nhật ký; bỏ bớt quyền → đăng xuất mọi nơi; không bỏ hết quyền', async () => {
+      const staff = await newStaff(['MODERATION', 'SUPPORT']);
+      await t.http().post(`${API}/auth/forgot-password`).send({ email: 'hoa@san.vn' });
+      await t
+        .http()
+        .post(`${API}/auth/reset-password`)
+        .send({
+          email: 'hoa@san.vn',
+          code: t.mail.lastCode('hoa@san.vn'),
+          newPassword: 'nhanvien123',
+        });
+      const login = await t
+        .http()
+        .post(`${API}/auth/login`)
+        .send({ email: 'hoa@san.vn', password: 'nhanvien123', portal: 'admin' })
+        .expect(200);
+      const cookie = (login.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
+
+      await setPerms(staff.id, ['MODERATION', 'SUPPORT', 'FINANCE']).expect(200);
+      await t.http().post(`${API}/auth/refresh`).set('Cookie', cookie).expect(200);
+      const log = await t.prisma.auditLog.findFirstOrThrow({
+        where: { action: 'SET_PERMISSIONS' },
+      });
+      expect(log).toMatchObject({
+        before: { permissions: ['MODERATION', 'SUPPORT'] },
+        after: { permissions: ['MODERATION', 'SUPPORT', 'FINANCE'] },
+      });
+
+      await setPerms(staff.id, ['MODERATION']).expect(200);
+      await t.http().post(`${API}/auth/refresh`).set('Cookie', cookie).expect(401);
+
+      const empty = await setPerms(staff.id, []).expect(400);
+      expect(empty.body.details.fields.permissions).toContain('khóa tài khoản');
     });
 
     it('không tự bỏ SYSTEM của mình → 409 CANNOT_REMOVE_OWN_SYSTEM', async () => {
@@ -124,9 +200,9 @@ describeDb('Admin: người dùng, bộ quyền, khóa tài khoản, nhật ký 
     });
 
     it('thiếu lý do hoặc bộ quyền lạ → 400', async () => {
-      const res = await setPerms(user.userId, ['MODERATION'], ' ').expect(400);
+      const res = await setPerms(admin.userId, ['SYSTEM'], ' ').expect(400);
       expect(res.body.details.fields.reason).toBe('Vui lòng nhập lý do.');
-      await setPerms(user.userId, ['ADMIN']).expect(400);
+      await setPerms(admin.userId, ['ADMIN']).expect(400);
     });
   });
 
@@ -172,9 +248,9 @@ describeDb('Admin: người dùng, bộ quyền, khóa tài khoản, nhật ký 
   it('nhật ký thao tác: mới nhất lên đầu, lọc theo hành động', async () => {
     await t
       .http()
-      .put(`${API}/admin/users/${user.userId}/permissions`)
+      .put(`${API}/admin/users/${admin.userId}/permissions`)
       .set(asAdmin())
-      .send({ permissions: ['SUPPORT'], reason: 'Hỗ trợ khách' });
+      .send({ permissions: ['SYSTEM', 'SUPPORT'], reason: 'Hỗ trợ khách' });
     await t
       .http()
       .post(`${API}/admin/users/${user.userId}/lock`)

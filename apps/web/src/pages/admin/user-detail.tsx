@@ -144,7 +144,15 @@ export function UserDetailPanel({ userId }: { userId: string }) {
           </div>
         )}
 
-        <PermissionsForm user={u} isMe={isMe} />
+        {/* Chỉ nhân viên có bộ quyền; tài khoản khách không được cấp quyền (tài liệu 28) */}
+        {u.permissions.length > 0 ? (
+          <PermissionsForm user={u} isMe={isMe} />
+        ) : (
+          <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground shadow-[0_1px_2px_rgba(15,26,61,0.04)]">
+            Tài khoản khách không được cấp quyền quản trị. Cần người quản trị mới thì dùng nút Thêm
+            nhân viên.
+          </p>
+        )}
         <LockSection user={u} isMe={isMe} />
       </div>
     </div>
@@ -194,6 +202,8 @@ function PermissionsForm({ user, isMe }: { user: AdminUserDetail; isMe: boolean 
   const changed =
     perms.length !== user.permissions.length || perms.some((p) => !user.permissions.includes(p));
   const removing = user.permissions.some((p) => !perms.includes(p));
+  // Nhân viên luôn có ít nhất một bộ quyền; thôi cho truy cập thì khóa tài khoản
+  const empty = perms.length === 0;
 
   async function save() {
     const text = reason.trim();
@@ -271,7 +281,13 @@ function PermissionsForm({ user, isMe }: { user: AdminUserDetail; isMe: boolean 
 
       {changed && (
         <div className="mt-3 space-y-2">
-          {removing && (
+          {empty && (
+            <p className="flex gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <IconInfoCircle className="mt-px size-3.5 shrink-0" />
+              Nhân viên cần ít nhất một bộ quyền. Muốn thôi cho truy cập thì khóa tài khoản ở dưới.
+            </p>
+          )}
+          {removing && !empty && (
             <p className="flex gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
               <IconInfoCircle className="mt-px size-3.5 shrink-0" />
               Bỏ bớt quyền sẽ đăng xuất người này ở mọi nơi. Vé đăng nhập hiện tại còn hiệu lực tối
@@ -312,7 +328,7 @@ function PermissionsForm({ user, isMe }: { user: AdminUserDetail; isMe: boolean 
         )}
         <Button
           className="flex-1 rounded-lg"
-          disabled={!changed || busy}
+          disabled={!changed || empty || busy}
           onClick={() => void save()}
         >
           {busy && <IconLoader2 className="animate-spin" />}

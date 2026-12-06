@@ -129,7 +129,7 @@ Bảng cũ đổi ở P6: `products` thêm `rating_count`, `rating_total` (sao t
 | --- | --- | --- | --- |
 | `conversations` | P6 | id<br>buyer_id ↗U, buyer_name, shop_id → shops (cặp buyer + shop không trùng)<br>last_message_at, last_message_preview<br>buyer_unread, shop_unread (số tin chưa đọc của mỗi bên, không âm) | Cuộc trò chuyện người mua – shop (MSG-01) |
 | `messages` | P6 | id<br>conversation_id → conversations<br>sender_id ↗U, sender_role: BUYER \| SHOP<br>type: TEXT \| IMAGE \| PRODUCT \| ORDER<br>content (chữ, khóa ảnh riêng tư, mã sản phẩm hoặc mã đơn con), card (bản chụp thẻ sản phẩm/đơn)<br>client_key (chống gửi lặp, không trùng theo cuộc trò chuyện) | Tin nhắn, chỉ thêm |
-| `notifications` | P6 | id<br>user_id ↗U<br>type (ví dụ ORDER_DELIVERED), title, content, link<br>read_at | Thông báo trong app (MSG-02); loại quan trọng còn gửi email qua user-service |
+| `notifications` | P6 | id<br>user_id ↗U<br>type (ví dụ ORDER_DELIVERED), area (BUYER \| SELLER \| AFFILIATE: khu hiện chuông, tài liệu 28), title, content, link<br>read_at | Thông báo trong app (MSG-02); loại quan trọng còn gửi email qua user-service |
 
 ### Cộng tác viên (P7)
 

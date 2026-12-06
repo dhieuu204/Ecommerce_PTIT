@@ -3,7 +3,9 @@ import { PageQuery } from '@san/nest-common';
 import { PERMISSIONS, type Permission } from '@san/shared';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
   ArrayUnique,
+  IsEmail,
   IsArray,
   IsIn,
   IsInt,
@@ -18,6 +20,8 @@ import {
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const STATUSES = ['UNVERIFIED', 'ACTIVE', 'LOCKED'] as const;
+/** STAFF = tài khoản quản trị (có bộ quyền), CUSTOMER = tài khoản khách (tài liệu 28) */
+const KINDS = ['STAFF', 'CUSTOMER'] as const;
 
 export class ListUsersQuery extends PageQuery {
   /** Tìm theo email hoặc họ tên (không phân biệt hoa thường) */
@@ -37,6 +41,12 @@ export class ListUsersQuery extends PageQuery {
   @IsOptional()
   @IsIn(PERMISSIONS, { message: 'Bộ quyền không hợp lệ.' })
   permission?: Permission;
+
+  /** Chỉ tài khoản quản trị hoặc chỉ tài khoản khách */
+  @ApiPropertyOptional({ enum: KINDS })
+  @IsOptional()
+  @IsIn(KINDS, { message: 'Loại tài khoản không hợp lệ.' })
+  kind?: (typeof KINDS)[number];
 }
 
 /** Lấy mã tài khoản theo từng đợt (marketplace gửi thông báo cho mọi người dùng, MSG-03) */
@@ -64,12 +74,32 @@ class ReasonDto {
 }
 
 export class SetPermissionsDto extends ReasonDto {
-  /** Danh sách đầy đủ bộ quyền sau khi đổi; rỗng = bỏ hết quyền admin */
+  /** Danh sách đầy đủ bộ quyền sau khi đổi; nhân viên luôn có ít nhất một (thôi việc thì khóa tài khoản) */
   @ApiProperty({ enum: PERMISSIONS, isArray: true })
   @IsArray()
+  @ArrayNotEmpty({
+    message: 'Nhân viên cần ít nhất một bộ quyền. Muốn thôi cho truy cập thì khóa tài khoản.',
+  })
   @ArrayUnique()
   @IsIn(PERMISSIONS, { each: true, message: 'Bộ quyền không hợp lệ.' })
   permissions!: Permission[];
 }
 
 export class LockUserDto extends ReasonDto {}
+
+/** Tạo tài khoản nhân viên quản trị (tài liệu 28) */
+export class CreateStaffDto extends SetPermissionsDto {
+  /** Email riêng của nhân viên, chưa có tài khoản nào dùng */
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsEmail({}, { message: 'Email không hợp lệ.' })
+  @MaxLength(254, { message: 'Email quá dài.' })
+  email!: string;
+
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng nhập họ tên.' })
+  @MaxLength(100, { message: 'Họ tên tối đa 100 ký tự.' })
+  fullName!: string;
+}

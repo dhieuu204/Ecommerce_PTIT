@@ -59,7 +59,8 @@ export function EmailSettingsCard({ permissions }: { permissions: Permission[] }
     onError: (e) => toast.error(e.message),
   });
 
-  const groups = GROUPS.filter((g) => g.group !== 'ADMIN' || permissions.length > 0);
+  // Tài khoản quản trị chỉ nhận thư việc chờ của admin; tài khoản khách không có nhóm này (tài liệu 28)
+  const groups = GROUPS.filter((g) => (g.group === 'ADMIN') === permissions.length > 0);
   const muted = settings.data?.mutedEmailGroups ?? [];
   const toggle = (group: NotificationGroup, receive: boolean) =>
     save.mutate(receive ? muted.filter((g) => g !== group) : [...muted, group]);

@@ -105,6 +105,7 @@ export function AdminLayout() {
     <ConsoleLayout
       area="Quản trị"
       tone="admin"
+      menuArea="admin"
       menu={menuFor(perms)}
       headerInfo={<>Quyền: {perms.map((p) => PERMISSION_LABELS[p]).join(' · ')}</>}
     />

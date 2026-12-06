@@ -8,7 +8,31 @@ import { PrismaService } from '../prisma.service';
 import { SessionService, type LoginResult } from '../sessions/session.service';
 import type { CodePurpose, User } from '../../generated/prisma';
 import { CodeService } from './code.service';
-import type { LoginDto, RegisterDto, ResetPasswordDto, VerifyCodeDto } from './dto/auth.dto';
+import type {
+  LoginDto,
+  LoginPortal,
+  RegisterDto,
+  ResetPasswordDto,
+  VerifyCodeDto,
+} from './dto/auth.dto';
+
+/**
+ * Tài khoản quản trị là tài khoản nhân viên riêng (tài liệu 28): chỉ đăng nhập ở trang quản trị; tài khoản khách
+ * không đăng nhập ở trang quản trị. Chỉ kiểm sau khi đúng mật khẩu, để người ngoài không dò được email nào là admin.
+ */
+export function assertPortal(user: Pick<User, 'permissions'>, portal: LoginPortal): void {
+  const staff = user.permissions.length > 0;
+  if (portal === 'shop' && staff) {
+    throw new AppError(
+      403,
+      'STAFF_ACCOUNT',
+      'Đây là tài khoản quản trị. Hãy đăng nhập ở trang quản trị.',
+    );
+  }
+  if (portal === 'admin' && !staff) {
+    throw new AppError(403, 'NOT_STAFF', 'Tài khoản này không có quyền quản trị.');
+  }
+}
 
 /** Đăng ký, xác minh email, đăng nhập bằng mật khẩu, quên mật khẩu (ACC-01..03). */
 @Injectable()
@@ -110,6 +134,8 @@ export class AuthService {
         'Email chưa được xác minh. Nhập mã 6 số đã gửi tới email của bạn.',
       );
     }
+
+    assertPortal(user, dto.portal ?? 'shop');
 
     return this.prisma.$transaction(async (tx) => {
       const fresh = await tx.user.update({

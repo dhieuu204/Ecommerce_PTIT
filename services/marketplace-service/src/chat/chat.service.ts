@@ -408,6 +408,7 @@ export class ChatService {
         : `Tin nhắn mới từ ${conv.buyerName}`,
       content: clip(preview, 200),
       link: chatLink(conv.id, toBuyer ? 'BUYER' : 'SHOP'),
+      area: toBuyer ? 'BUYER' : 'SELLER',
     });
   }
 }

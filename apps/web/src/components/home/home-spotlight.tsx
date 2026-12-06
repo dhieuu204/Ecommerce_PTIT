@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAddToCart, useBuyNow } from '@/hooks/use-cart';
 import { useMarketConfig } from '@/hooks/use-public-config';
 import { API, api } from '@/lib/api';
-import { useSession } from '@/lib/auth';
+import { useIsStaff, useSession } from '@/lib/auth';
 import { toastCartError } from '@/lib/cart-errors';
 import type { ProductDetail } from '@/lib/catalog-types';
 import { isColorOption, swatchColor } from '@/lib/color-swatch';
@@ -144,6 +144,8 @@ function SpotlightCard({ product }: { product: ProductDetail }) {
   const percent = discountPercent(price, original);
   const available = variant?.available ?? 0;
   const cart = useSpotlightCart(product.name);
+  // Tài khoản quản trị chỉ xem, không mua (tài liệu 28)
+  const staff = useIsStaff();
   const showSwatches = isColorOption(
     product.option1Name,
     colors.map((c) => c.value),
@@ -383,7 +385,7 @@ function SpotlightCard({ product }: { product: ProductDetail }) {
 
         {/* Nút mua */}
         <div className="mt-auto pt-7">
-          <div className="flex gap-2.5">
+          <div className={staff ? 'hidden' : 'flex gap-2.5'}>
             <button
               type="button"
               disabled={!variant || available <= 0 || cart.pending}

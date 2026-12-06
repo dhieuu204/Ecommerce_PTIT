@@ -53,7 +53,11 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   @ApiResponse({ status: 401, description: 'INVALID_CREDENTIALS (kèm attemptsLeft)' })
-  @ApiResponse({ status: 403, description: 'EMAIL_NOT_VERIFIED hoặc ACCOUNT_LOCKED' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'EMAIL_NOT_VERIFIED, ACCOUNT_LOCKED, STAFF_ACCOUNT (tài khoản quản trị ở trang khách) hoặc NOT_STAFF (tài khoản khách ở trang quản trị)',
+  })
   @ApiResponse({
     status: 423,
     description: 'LOGIN_LOCKED: sai 5 lần, khóa 15 phút (kèm retryAfterSeconds)',

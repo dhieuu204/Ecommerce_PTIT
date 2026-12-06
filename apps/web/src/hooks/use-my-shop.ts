@@ -11,6 +11,7 @@ export function useMyShop() {
   return useQuery({
     queryKey: [...MY_SHOP_KEY, user?.id],
     queryFn: () => api<MyShop>(`${API.market}/shops/me`),
-    enabled: !!user,
+    // Tài khoản quản trị không có shop (tài liệu 28)
+    enabled: !!user && user.permissions.length === 0,
   });
 }

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { useAssistant, useAssistantOpener, useAssistantStatus } from '@/hooks/use-assistant';
 import { useSite } from '@/hooks/use-site';
 import type { AssistantMessage } from '@/lib/assistant-types';
+import { useIsStaff } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { AssistantContent } from './assistant-content';
 
@@ -44,7 +45,9 @@ export function AssistantWidget() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const maxChars = status.data?.maxQuestionChars ?? 500;
 
-  const hidden = HIDDEN.test(pathname);
+  // Tài khoản quản trị không mua hàng nên không cần trợ lý mua hàng (tài liệu 28)
+  const staff = useIsStaff();
+  const hidden = HIDDEN.test(pathname) || staff;
   const productId = PRODUCT_PAGE.exec(pathname)?.[1];
   const tucked = useTuckOnScroll();
   // Tên và câu gợi ý do admin đặt ở Quản trị › Trợ lý AI

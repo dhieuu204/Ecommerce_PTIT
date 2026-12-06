@@ -31,6 +31,7 @@ import {
   SendMessageDto,
   UnreadChatView,
 } from './dto/chat.dto';
+import { assertCustomer } from '../common/customer-only';
 
 const notFound = ApiResponse({
   status: 404,
@@ -52,7 +53,9 @@ export class ConversationsController {
   @HttpCode(200)
   @ApiResponse({ status: 404, description: 'NOT_FOUND: shop chưa được duyệt' })
   @ApiResponse({ status: 409, description: 'OWN_SHOP: shop của chính bạn' })
+  @ApiResponse({ status: 403, description: 'STAFF_ACCOUNT: tài khoản quản trị (tài liệu 28)' })
   open(@CurrentUser() user: AuthUser, @Body() dto: OpenConversationDto): Promise<ConversationView> {
+    assertCustomer(user);
     return this.chat.open(user, dto.shopId);
   }
 

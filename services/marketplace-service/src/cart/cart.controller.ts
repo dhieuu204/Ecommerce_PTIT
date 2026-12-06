@@ -9,6 +9,7 @@ import {
   UpdateCartItemDto,
 } from './dto/cart.dto';
 import { CartService, type AddedCartItem, type CartView, type ReorderResult } from './cart.service';
+import { assertCustomer } from '../common/customer-only';
 
 const stockErrors = ApiResponse({
   status: 409,
@@ -39,9 +40,11 @@ export class CartController {
   /** Thêm vào giỏ; đã có dòng của biến thể đó thì cộng thêm số lượng */
   @Post('items')
   @HttpCode(201)
+  @ApiResponse({ status: 403, description: 'STAFF_ACCOUNT: tài khoản quản trị (tài liệu 28)' })
   @ApiResponse({ status: 404, description: 'NOT_FOUND: không có biến thể này' })
   @stockErrors
   add(@CurrentUser() user: AuthUser, @Body() dto: AddCartItemDto): Promise<AddedCartItem> {
+    assertCustomer(user);
     return this.cart.add(user.id, dto);
   }
 

@@ -8,16 +8,23 @@ import {
   useReadNotifications,
   useUnreadNotifications,
 } from '@/hooks/use-notifications';
-import type { AppNotification } from '@/lib/chat-types';
+import type { AppNotification, NotificationArea } from '@/lib/chat-types';
 import { cn } from '@/lib/utils';
 import { NotificationItem } from './notification-item';
 
 const LATEST = 8;
 
+/** Trang "Xem tất cả" của từng khu */
+export const NOTIFICATION_PAGES: Record<NotificationArea, string> = {
+  BUYER: '/tai-khoan/thong-bao',
+  SELLER: '/kenh-nguoi-ban/thong-bao',
+  AFFILIATE: '/cong-tac-vien/thong-bao',
+};
+
 /** Bấm một thông báo: đánh dấu đã đọc rồi mở trang liên quan */
-export function useOpenNotification(after?: () => void) {
+export function useOpenNotification(area: NotificationArea, after?: () => void) {
   const navigate = useNavigate();
-  const { one } = useReadNotifications();
+  const { one } = useReadNotifications(area);
   return (n: AppNotification) => {
     if (!n.read) one.mutate(n.id);
     after?.();
@@ -27,15 +34,22 @@ export function useOpenNotification(after?: () => void) {
 
 /**
  * Chuông thông báo trên header (MSG-02): số chưa đọc, bấm mở khung ~8 thông báo mới nhất.
- * tone: shop = header navy khu mua hàng (icon tròn có chữ); light/dark = header Kênh người bán/Quản trị.
+ * Mỗi khu một chuông riêng (tài liệu 28): area = khu mua hàng, Kênh người bán hay khu Cộng tác viên.
+ * tone: shop = header khu mua hàng (icon có chữ); light/dark = header Kênh người bán/Cộng tác viên.
  */
-export function NotificationBell({ tone }: { tone: 'shop' | 'light' | 'dark' }) {
+export function NotificationBell({
+  tone,
+  area,
+}: {
+  tone: 'shop' | 'light' | 'dark';
+  area: NotificationArea;
+}) {
   const [open, setOpen] = useState(false);
-  const unread = useUnreadNotifications();
+  const unread = useUnreadNotifications(area);
   const count = unread.data ?? 0;
-  const list = useNotifications({ page: 1, pageSize: LATEST });
-  const { all } = useReadNotifications();
-  const openItem = useOpenNotification(() => setOpen(false));
+  const list = useNotifications({ area, page: 1, pageSize: LATEST });
+  const { all } = useReadNotifications(area);
+  const openItem = useOpenNotification(area, () => setOpen(false));
 
   return (
     <Popover
@@ -109,7 +123,7 @@ export function NotificationBell({ tone }: { tone: 'shop' | 'light' | 'dark' }) 
           )}
         </div>
         <Link
-          to="/tai-khoan/thong-bao"
+          to={NOTIFICATION_PAGES[area]}
           onClick={() => setOpen(false)}
           className="block border-t px-4 py-3 text-center text-sm font-medium text-navy transition hover:bg-ivory-200/70"
         >

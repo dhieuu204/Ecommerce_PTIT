@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { EventBus } from '@san/nest-common';
 import { NOTIFICATION_CREATED, type NotificationGroup } from '@san/shared';
-import type { Prisma } from '../../generated/prisma';
-import { NOTIFICATION_TYPES, type NotificationType } from './notification-types';
+import type { NotificationArea, Prisma } from '../../generated/prisma';
+import { NOTIFICATION_TYPES, notificationArea, type NotificationType } from './notification-types';
 
 type Tx = Prisma.TransactionClient;
 
@@ -16,6 +16,8 @@ export interface NewNotification {
   link?: string | null;
   /** Nhóm email khi khác nhóm mặc định của loại (ví dụ rút tiền của CTV) */
   group?: NotificationGroup;
+  /** Khu hiện thông báo khi khác khu mặc định của loại (tài liệu 28) */
+  area?: NotificationArea;
 }
 
 /** Cắt chuỗi cho vừa cột */
@@ -39,6 +41,7 @@ export class NotificationsService {
         title: clip(input.title, 150),
         content: clip(input.content, 500),
         link: input.link ?? null,
+        area: input.area ?? notificationArea(input.type),
       },
     });
     await this.events.publish(tx, NOTIFICATION_CREATED, {

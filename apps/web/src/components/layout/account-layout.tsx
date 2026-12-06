@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { UserAvatar } from '@/components/user-avatar';
-import { useCurrentUser } from '@/lib/auth';
+import { useCurrentUser, useIsStaff } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 const MENU = [
@@ -19,12 +19,17 @@ const MENU = [
   { to: '/tai-khoan/bao-cao-vi-pham', label: 'Báo cáo vi phạm' },
 ];
 
+/** Tài khoản quản trị chỉ có hồ sơ và mật khẩu ở đây (tài liệu 28) */
+const STAFF_MENU = MENU.filter((m) => ['/tai-khoan/ho-so', '/tai-khoan/mat-khau'].includes(m.to));
+
 /**
  * Tài khoản của tôi (docs/so-do/07 mục A2): menu trái + nội dung. Điện thoại: menu thành hàng nút cuộn ngang.
  */
 export function AccountLayout() {
   const user = useCurrentUser();
+  const staff = useIsStaff();
   const location = useLocation();
+  const menu = staff ? STAFF_MENU : MENU;
   const navRef = useRef<HTMLElement>(null);
   // Điện thoại: hàng nút cuộn ngang, cuộn mục đang mở vào giữa cho dễ thấy
   useEffect(() => {
@@ -35,6 +40,9 @@ export function AccountLayout() {
       nav.scrollLeft += offset - (nav.clientWidth - active.offsetWidth) / 2;
     }
   }, [location.pathname]);
+  if (staff && !menu.some((m) => m.to === location.pathname)) {
+    return <Navigate to="/tai-khoan/ho-so" replace />;
+  }
   return (
     <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 md:grid-cols-[260px_minmax(0,1fr)] md:py-10">
       <aside className="md:sticky md:top-28 md:self-start">
@@ -52,7 +60,7 @@ export function AccountLayout() {
             ref={navRef}
             className="-mx-1 mt-3 flex gap-2 overflow-x-auto pb-1 md:mx-0 md:flex-col md:gap-1 md:overflow-visible"
           >
-            {MENU.map((item) => (
+            {menu.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

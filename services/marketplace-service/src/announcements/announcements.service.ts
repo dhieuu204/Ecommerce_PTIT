@@ -95,6 +95,13 @@ export class AnnouncementsService {
                 content: dto.content,
                 link: dto.link ?? null,
                 announcementId: a.id,
+                // Khu hiện thông báo theo nhóm nhận (tài liệu 28)
+                area:
+                  dto.audience === 'SELLERS'
+                    ? 'SELLER'
+                    : dto.audience === 'AFFILIATES'
+                      ? 'AFFILIATE'
+                      : 'BUYER',
               })),
               skipDuplicates: true,
             });

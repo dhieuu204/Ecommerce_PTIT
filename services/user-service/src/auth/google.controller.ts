@@ -91,6 +91,8 @@ export class GoogleController {
 
     const user = await this.findOrCreate(profile);
     if (user.status === 'LOCKED') return fail('account_locked');
+    // Tài khoản quản trị chỉ đăng nhập bằng mật khẩu ở trang quản trị (tài liệu 28)
+    if (user.permissions.length > 0) return fail('staff_account');
 
     await this.prisma.$transaction(async (tx) => {
       const fresh = await tx.user.update({
@@ -112,6 +114,8 @@ export class GoogleController {
     if (byGoogle) return this.takeGooglePicture(byGoogle, profile);
 
     const byEmail = await this.prisma.user.findUnique({ where: { email: profile.email } });
+    // Không gộp Google vào tài khoản quản trị: callback sẽ từ chối
+    if (byEmail && byEmail.permissions.length > 0) return byEmail;
     if (byEmail) {
       const linked = await this.prisma.user.update({
         where: { id: byEmail.id },

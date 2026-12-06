@@ -1,10 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { AppError, skipTake, toPage, writeAudit, type AuthUser } from '@san/nest-common';
 import type { Page, Permission } from '@san/shared';
+import { AppConfig } from '../config';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma.service';
 import { SessionService } from '../sessions/session.service';
 import type { Prisma, User } from '../../generated/prisma';
 import type {
+  CreateStaffDto,
   ListUsersQuery,
   LockUserDto,
   SetPermissionsDto,
@@ -55,15 +58,20 @@ function row(u: User): UserRow {
 /** Admin quản lý người dùng và bộ quyền (ACC-05). Mọi thao tác ghi nhật ký. */
 @Injectable()
 export class AdminUsersService {
+  private readonly logger = new Logger(AdminUsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
+    private readonly mail: MailService,
+    private readonly config: AppConfig,
   ) {}
 
   async list(q: ListUsersQuery): Promise<Page<UserRow>> {
     const where: Prisma.UserWhereInput = {
       status: q.status,
       ...(q.permission ? { permissions: { has: q.permission } } : {}),
+      ...(q.kind ? { NOT: { permissions: { isEmpty: q.kind === 'STAFF' } } } : {}),
       ...(q.q
         ? {
             OR: [
@@ -97,7 +105,12 @@ export class AdminUsersService {
   /** Mã tài khoản đang hoạt động, xếp theo mã để lấy tiếp được */
   async activeIds(q: UserIdsQuery): Promise<{ ids: string[] }> {
     const rows = await this.prisma.user.findMany({
-      where: { status: 'ACTIVE', ...(q.after ? { id: { gt: q.after } } : {}) },
+      // Thông báo gửi nhóm là cho khách, không gửi tài khoản quản trị (tài liệu 28)
+      where: {
+        status: 'ACTIVE',
+        permissions: { isEmpty: true },
+        ...(q.after ? { id: { gt: q.after } } : {}),
+      },
       select: { id: true },
       orderBy: { id: 'asc' },
       take: q.limit ?? 1000,
@@ -123,6 +136,13 @@ export class AdminUsersService {
     dto: SetPermissionsDto,
   ): Promise<UserDetail> {
     const user = await this.find(userId);
+    if (user.permissions.length === 0) {
+      throw new AppError(
+        409,
+        'NOT_STAFF',
+        'Không cấp quyền quản trị cho tài khoản khách. Hãy tạo tài khoản nhân viên riêng.',
+      );
+    }
     if (admin.id === userId && !dto.permissions.includes('SYSTEM')) {
       throw new AppError(
         409,
@@ -145,6 +165,56 @@ export class AdminUsersService {
       });
     });
     return this.detail(userId);
+  }
+
+  /**
+   * Tạo tài khoản nhân viên quản trị (tài liệu 28): email riêng, chưa có mật khẩu; gửi thư mời đặt mật khẩu bằng
+   * "Quên mật khẩu" ở trang đăng nhập quản trị. Thư gửi lỗi vẫn giữ tài khoản (inviteSent = false, admin báo tay).
+   */
+  async createStaff(
+    admin: AuthUser,
+    dto: CreateStaffDto,
+  ): Promise<UserDetail & { inviteSent: boolean }> {
+    const taken = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    if (taken) {
+      throw new AppError(
+        409,
+        'EMAIL_TAKEN',
+        'Email này đã có tài khoản. Nhân viên cần một email riêng chưa đăng ký.',
+      );
+    }
+    const staff = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email: dto.email,
+          fullName: dto.fullName,
+          permissions: dto.permissions,
+          status: 'ACTIVE',
+        },
+      });
+      await writeAudit(tx, {
+        actor: admin,
+        action: 'CREATE_STAFF',
+        targetType: 'USER',
+        targetId: created.id,
+        reason: dto.reason,
+        after: { email: created.email, permissions: created.permissions },
+      });
+      return created;
+    });
+    let inviteSent = true;
+    try {
+      const link = `${this.config.webUrl}/quan-tri/quen-mat-khau?email=${encodeURIComponent(staff.email)}`;
+      await this.mail.send({
+        to: staff.email,
+        subject: 'Bạn được cấp tài khoản quản trị sàn',
+        text: `Chào ${staff.fullName},\n\n${admin.name} đã tạo tài khoản quản trị cho bạn với email ${staff.email}.\n\nĐặt mật khẩu lần đầu tại: ${link}\nNhập email này, nhận mã 6 số rồi đặt mật khẩu. Sau đó đăng nhập ở ${this.config.webUrl}/quan-tri/dang-nhap.\n\nTài khoản này chỉ dùng cho việc quản trị, không dùng để mua hàng hay mở shop.`,
+      });
+    } catch (e) {
+      inviteSent = false;
+      this.logger.error(`Không gửi được thư mời nhân viên: ${(e as Error).message}`);
+    }
+    return { ...(await this.detail(staff.id)), inviteSent };
   }
 
   /** Khóa tài khoản: không đăng nhập được, mọi phiên bị thu hồi. Không tự khóa mình. */

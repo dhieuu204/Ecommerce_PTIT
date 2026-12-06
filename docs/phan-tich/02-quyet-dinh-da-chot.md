@@ -108,7 +108,7 @@ Sơ đồ: `so-do/08-flow01-dang-ky-va-mo-shop.excalidraw`
 | 6 | Bị từ chối | Sửa và nộp lại thành phiên bản mới, không giới hạn số lần. | SHP-01, SHP-02 |
 | 7 | Sửa sau duyệt | Tên shop và tài khoản ngân hàng cần duyệt lại (vẫn bán bằng thông tin cũ); phần còn lại dùng ngay. | SHP-02, SHP-03 |
 | 8 | Đang chờ duyệt | Chỉ xem và sửa hồ sơ, chưa vào Kênh người bán. | SHP-01 |
-| 9 | Tạo admin | Admin hệ thống đầu tiên bằng lệnh seed; cấp/thu hồi bộ quyền có nhật ký. | ACC-05, ADM-02 |
+| 9 | Tạo admin | Admin hệ thống đầu tiên bằng lệnh seed. **Đổi ngày 06/12/2026 (tài liệu 28):** tài khoản quản trị là tài khoản nhân viên riêng, đăng nhập ở `/quan-tri/dang-nhap`, không mua, không mở shop, không làm CTV; admin hệ thống tạo nhân viên mới (thư mời đặt mật khẩu) và sửa bộ quyền của nhân viên, không cấp quyền cho tài khoản khách. Mọi lần tạo/sửa có nhật ký. | ACC-05, ADM-02 |
 
 ## Từ vòng API P1 và cách triển khai (08/10/2026)
 

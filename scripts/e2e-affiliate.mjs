@@ -73,10 +73,11 @@ async function waitFor(label, fn, timeoutMs = 20000) {
   fail(`Hết giờ chờ: ${label}${last instanceof Error ? ` (${last.message})` : ''}`);
 }
 
+/** Tài khoản quản trị đăng nhập ở cổng quản trị (tài liệu 28) */
 async function login(email) {
   const r = await call('user', '/auth/login', {
     method: 'POST',
-    body: { email, password: PASSWORD },
+    body: { email, password: PASSWORD, portal: email === 'admin@example.com' ? 'admin' : 'shop' },
   });
   return r.accessToken;
 }

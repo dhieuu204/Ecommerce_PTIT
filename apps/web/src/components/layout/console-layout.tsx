@@ -5,7 +5,8 @@ import { BrandLogo } from '@/components/brand-logo';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { UserMenu } from './user-menu';
+import type { NotificationArea } from '@/lib/chat-types';
+import { UserMenu, type MenuArea } from './user-menu';
 
 export interface ConsoleMenuGroup {
   title: string;
@@ -26,6 +27,10 @@ interface ConsoleLayoutProps {
   notice?: React.ReactNode;
   /** Trang đầu của khu (bấm tên khu trên header); mặc định theo tone */
   homeTo?: string;
+  /** Khu cho menu tài khoản (tài liệu 28) */
+  menuArea: MenuArea;
+  /** Chuông của khu; bỏ trống = không có chuông (khu Quản trị: việc chờ báo qua email) */
+  notificationArea?: NotificationArea;
 }
 
 function MenuList({
@@ -94,6 +99,8 @@ export function ConsoleLayout({
   menuNote,
   notice,
   homeTo,
+  menuArea,
+  notificationArea,
 }: ConsoleLayoutProps) {
   const [open, setOpen] = useState(false);
   const dark = tone === 'admin';
@@ -143,8 +150,10 @@ export function ConsoleLayout({
             >
               {headerInfo}
             </div>
-            <NotificationBell tone={dark ? 'dark' : 'light'} />
-            <UserMenu tone={dark ? 'dark' : 'light'} />
+            {notificationArea && (
+              <NotificationBell tone={dark ? 'dark' : 'light'} area={notificationArea} />
+            )}
+            <UserMenu tone={dark ? 'dark' : 'light'} area={menuArea} />
           </div>
         </div>
       </header>

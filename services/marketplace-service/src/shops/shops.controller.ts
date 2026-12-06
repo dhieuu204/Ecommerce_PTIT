@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiHeader, ApiResponse, ApiTags } from '@nestjs/swagger'
 import { AppError, CurrentUser, type AuthUser } from '@san/nest-common';
 import { ChangeRequestDto, ShopApplicationDto, UpdateShopDto } from './dto/shop.dto';
 import { ShopsService, type MyShop } from './shops.service';
+import { assertCustomer } from '../common/customer-only';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,6 +41,7 @@ export class ShopsController {
   /** Nộp hồ sơ mở shop, hoặc nộp lại sau khi bị từ chối (SHP-01) */
   @Post('applications')
   @HttpCode(201)
+  @ApiResponse({ status: 403, description: 'STAFF_ACCOUNT: tài khoản quản trị (tài liệu 28)' })
   @idempotencyHeader
   @ApiResponse({ status: 409, description: 'SHOP_ALREADY_ACTIVE hoặc SHOP_NAME_TAKEN' })
   submit(
@@ -47,6 +49,7 @@ export class ShopsController {
     @Body() dto: ShopApplicationDto,
     @Headers('idempotency-key') key: string | undefined,
   ): Promise<MyShop> {
+    assertCustomer(user);
     return this.shops.submitApplication(user, dto, requireKey(key));
   }
 

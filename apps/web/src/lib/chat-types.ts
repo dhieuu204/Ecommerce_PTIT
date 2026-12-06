@@ -77,9 +77,13 @@ export interface ChatUnread {
   shop: number;
 }
 
+/** Khu hiện thông báo (tài liệu 28): khu mua hàng, Kênh người bán, khu Cộng tác viên */
+export type NotificationArea = 'BUYER' | 'SELLER' | 'AFFILIATE';
+
 export interface AppNotification {
   id: string;
   type: string;
+  area: NotificationArea;
   title: string;
   content: string;
   /** Đường dẫn trong web, ví dụ /tai-khoan/don-mua/... */

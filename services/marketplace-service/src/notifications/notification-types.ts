@@ -1,4 +1,5 @@
 import type { NotificationGroup } from '@san/shared';
+import type { NotificationArea } from '../../generated/prisma';
 
 /**
  * Các loại thông báo (MSG-02). Mỗi loại biết có gửi thêm email hay không (việc quan trọng, quyết định P6 số 4)
@@ -69,3 +70,20 @@ export const NOTIFICATION_TYPES = {
 } as const satisfies Record<string, TypeRule>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;
+
+/** Kết quả duyệt hồ sơ CTV hiện ở khu mua hàng: lúc đó người dùng chưa vào được khu Cộng tác viên */
+const AREA_OVERRIDES: Partial<Record<NotificationType, NotificationArea>> = {
+  AFFILIATE_APPROVED: 'BUYER',
+  AFFILIATE_REJECTED: 'BUYER',
+};
+
+/**
+ * Khu hiện thông báo (tài liệu 28): chuông khu mua hàng, Kênh người bán hay khu Cộng tác viên. Mặc định theo nhóm
+ * của loại; loại không có nhóm (chat, thông báo của sàn) thì người gọi truyền khu, không truyền thì khu mua hàng.
+ */
+export function notificationArea(type: NotificationType): NotificationArea {
+  const override = AREA_OVERRIDES[type];
+  if (override) return override;
+  const group: NotificationGroup | null = NOTIFICATION_TYPES[type].group;
+  return group === 'SELLER' ? 'SELLER' : group === 'AFFILIATE' ? 'AFFILIATE' : 'BUYER';
+}

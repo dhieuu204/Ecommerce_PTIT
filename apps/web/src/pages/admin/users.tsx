@@ -18,10 +18,15 @@ import { useCurrentUser } from '@/lib/auth';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { Page, Permission } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { CreateStaffDialog } from './create-staff-dialog';
 import { USER_STATUS, UserStatusBadge } from './labels';
 import { UserDetailPanel } from './user-detail';
 
 const PAGE_SIZE = 20;
+
+/** Loại tài khoản (tài liệu 28): nhân viên quản trị hoặc khách */
+const KINDS = { STAFF: 'Nhân viên quản trị', CUSTOMER: 'Tài khoản khách' } as const;
+type Kind = keyof typeof KINDS;
 export const usersKey = ['admin', 'users'] as const;
 
 export function PermissionChips({ perms }: { perms: Permission[] }) {
@@ -42,13 +47,15 @@ export function PermissionChips({ perms }: { perms: Permission[] }) {
 
 /**
  * Quản trị › Người dùng và quyền (ACC-05, docs/so-do/13 mục L). Bấm một dòng mở bảng chi tiết bên
- * phải: bộ quyền, khóa/mở khóa (đều cần lý do, ghi nhật ký).
+ * phải: bộ quyền (chỉ nhân viên), khóa/mở khóa (đều cần lý do, ghi nhật ký). Nhân viên quản trị là tài khoản
+ * riêng, tạo bằng nút Thêm nhân viên (tài liệu 28).
  */
 export function UsersPage() {
   const me = useCurrentUser();
   const [params, setParams] = useSearchParams();
   const status = (params.get('status') ?? '') as UserStatus | '';
   const permission = (params.get('permission') ?? '') as Permission | '';
+  const kind = (params.get('kind') ?? '') as Kind | '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const selected = params.get('u');
   const [search, setSearch] = useState(params.get('q') ?? '');
@@ -71,21 +78,22 @@ export function UsersPage() {
   }, [q]);
 
   const list = useQuery({
-    queryKey: [...usersKey, { q, status, permission, page }],
+    queryKey: [...usersKey, { q, status, permission, kind, page }],
     queryFn: () =>
       api<Page<AdminUserRow>>(`${API.user}/admin/users`, {
-        query: { q, status, permission, page, pageSize: PAGE_SIZE },
+        query: { q, status, permission, kind, page, pageSize: PAGE_SIZE },
       }),
     placeholderData: keepPreviousData,
   });
   const rows = list.data?.items ?? [];
-  const filtered = !!(q || status || permission);
+  const filtered = !!(q || status || permission || kind);
 
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader
         crumbs={[{ label: 'Hệ thống' }, { label: 'Người dùng và quyền' }]}
         title="Người dùng và quyền"
+        actions={<CreateStaffDialog onCreated={(id) => update({ u: id, kind: 'STAFF' })} />}
       />
 
       <div className="rounded-2xl bg-card shadow-[0_1px_2px_rgba(15,26,61,0.04)]">
@@ -111,6 +119,19 @@ export function UsersPage() {
             )}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
+            <select
+              aria-label="Loại tài khoản"
+              className={cn(nativeSelectClass, 'col-span-2 rounded-lg sm:w-48')}
+              value={kind}
+              onChange={(e) => update({ kind: e.target.value || null })}
+            >
+              <option value="">Mọi tài khoản</option>
+              {(Object.keys(KINDS) as Kind[]).map((k) => (
+                <option key={k} value={k}>
+                  {KINDS[k]}
+                </option>
+              ))}
+            </select>
             <select
               aria-label="Trạng thái"
               className={cn(nativeSelectClass, 'rounded-lg sm:w-44')}

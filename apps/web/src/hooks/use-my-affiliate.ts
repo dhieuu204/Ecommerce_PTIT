@@ -14,7 +14,8 @@ export function useMyAffiliate() {
   return useQuery({
     queryKey: [...MY_AFFILIATE_KEY, user?.id],
     queryFn: () => api<MyAffiliate>(`${API.market}/affiliates/me`),
-    enabled: !!user,
+    // Tài khoản quản trị không có ctv (tài liệu 28)
+    enabled: !!user && user.permissions.length === 0,
   });
 }
 

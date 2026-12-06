@@ -45,7 +45,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAddToCart, useBuyNow } from '@/hooks/use-cart';
 import { useSavedVouchers } from '@/hooks/use-saved-vouchers';
 import { API, ApiError, api } from '@/lib/api';
-import { useSession } from '@/lib/auth';
+import { useIsStaff, useSession } from '@/lib/auth';
 import { toastCartError } from '@/lib/cart-errors';
 import type { ProductCardData, ProductDetail, PublicShop, Voucher } from '@/lib/catalog-types';
 import { formatMoney } from '@/lib/format';
@@ -127,6 +127,8 @@ function ProductView({ product }: { product: ProductDetail }) {
   const cart = useCartActions(product, thumb);
   const { vacation } = product.shop;
   const canBuy = available > 0 && !vacation;
+  // Tài khoản quản trị chỉ xem, không mua (tài liệu 28)
+  const staff = useIsStaff();
   const quantity = Math.min(qty, available);
   // Giá Flash Sale khi khung đang chạy và phân loại còn suất (FLS-03)
   const shown = effectivePrice(variant, product.flashSale);
@@ -282,7 +284,7 @@ function ProductView({ product }: { product: ProductDetail }) {
             </div>
 
             {/* Nút mua */}
-            <div className="mt-5 hidden gap-2.5 lg:flex">
+            <div className={cn('mt-5 hidden gap-2.5', !staff && 'lg:flex')}>
               <button
                 type="button"
                 disabled={!canBuy || cart.pending}
@@ -365,7 +367,10 @@ function ProductView({ product }: { product: ProductDetail }) {
       </div>
 
       {/* Thanh mua cố định dưới màn hình điện thoại */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.06] bg-card/95 px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(15,26,61,0.25)] backdrop-blur lg:hidden">
+      <div
+        hidden={staff}
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.06] bg-card/95 px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(15,26,61,0.25)] backdrop-blur lg:hidden"
+      >
         <div className="mx-auto flex max-w-7xl items-center gap-2.5">
           <div className="min-w-0 flex-1">
             <div className="truncate text-lg leading-6 font-bold text-navy">

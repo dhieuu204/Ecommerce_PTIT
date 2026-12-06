@@ -4,6 +4,7 @@ import { CurrentUser, type AuthUser } from '@san/nest-common';
 import type { Response } from 'express';
 import { CheckoutService, type CheckoutPreview, type PlacedOrder } from './checkout.service';
 import { PlaceOrderDto, PreviewCheckoutDto } from './dto/checkout.dto';
+import { assertCustomer } from '../common/customer-only';
 
 /** Checkout nhiều shop và đặt hàng (ORD-01, VCH-02, SHIP-01, INV-02) */
 @ApiTags('Đặt hàng')
@@ -17,6 +18,7 @@ export class CheckoutController {
    * để đặt hàng (gửi lại cùng mã không tạo đơn mới).
    */
   @Post('checkout/preview')
+  @ApiResponse({ status: 403, description: 'STAFF_ACCOUNT: tài khoản quản trị (tài liệu 28)' })
   @ApiResponse({ status: 400, description: 'EMPTY_CHECKOUT: không có dòng giỏ nào' })
   @ApiResponse({ status: 404, description: 'NOT_FOUND: địa chỉ không có trong sổ địa chỉ' })
   @ApiResponse({ status: 409, description: 'ADDRESS_REQUIRED: chưa có địa chỉ nhận hàng' })
@@ -26,6 +28,7 @@ export class CheckoutController {
     @Headers('authorization') authorization: string,
     @Body() dto: PreviewCheckoutDto,
   ): Promise<CheckoutPreview> {
+    assertCustomer(user);
     return this.checkout.preview(user, authorization, dto);
   }
 
@@ -34,6 +37,7 @@ export class CheckoutController {
    * 200 = phiên này đã đặt rồi (trả đơn cũ).
    */
   @Post('orders')
+  @ApiResponse({ status: 403, description: 'STAFF_ACCOUNT: tài khoản quản trị (tài liệu 28)' })
   @ApiResponse({ status: 200, description: 'Phiên này đã đặt hàng rồi: trả lại đơn đã tạo' })
   @ApiResponse({ status: 404, description: 'NOT_FOUND: không có phiên hoặc phiên của người khác' })
   @ApiResponse({
@@ -46,6 +50,7 @@ export class CheckoutController {
     @Body() dto: PlaceOrderDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<PlacedOrder> {
+    assertCustomer(user);
     const { created, ...order } = await this.checkout.place(
       user,
       dto.checkoutId,

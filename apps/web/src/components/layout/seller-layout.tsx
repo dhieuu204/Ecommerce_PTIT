@@ -92,6 +92,8 @@ export function SellerLayout() {
     <ConsoleLayout
       area="Kênh người bán"
       tone="seller"
+      menuArea="seller"
+      notificationArea="SELLER"
       menu={MENU}
       headerInfo={
         shop.data?.shop && (

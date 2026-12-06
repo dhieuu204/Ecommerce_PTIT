@@ -2,11 +2,14 @@ import {
   IconAffiliate,
   IconBuildingStore,
   IconHeart,
+  IconKey,
   IconLogout,
   IconReceipt,
   IconShieldCheck,
+  IconShoppingBag,
   IconStar,
   IconUser,
+  type Icon,
 } from '@tabler/icons-react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -24,20 +27,70 @@ import { useMyShop } from '@/hooks/use-my-shop';
 import { logout, useCurrentUser } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
+/** Khu đang đứng: menu chỉ hiện việc của khu đó (tài liệu 28) */
+export type MenuArea = 'shop' | 'seller' | 'affiliate' | 'admin';
+
+type Item = { to: string; icon: Icon; label: string };
+
+/** Các mục menu theo khu và loại tài khoản */
+function menuItems(
+  area: MenuArea,
+  staff: boolean,
+  shopActive: boolean,
+  affiliateActive: boolean,
+): Item[] {
+  const profile: Item = { to: '/tai-khoan/ho-so', icon: IconUser, label: 'Hồ sơ tài khoản' };
+  // Tài khoản quản trị: không mua, không bán, không làm CTV
+  if (staff) {
+    return [
+      area === 'admin'
+        ? { to: '/', icon: IconShoppingBag, label: 'Xem trang sàn' }
+        : { to: '/quan-tri', icon: IconShieldCheck, label: 'Quản trị' },
+      profile,
+      { to: '/tai-khoan/mat-khau', icon: IconKey, label: 'Đổi mật khẩu' },
+    ];
+  }
+  const seller: Item = shopActive
+    ? { to: '/kenh-nguoi-ban', icon: IconBuildingStore, label: 'Kênh người bán' }
+    : { to: '/tai-khoan/shop', icon: IconBuildingStore, label: 'Mở shop' };
+  const affiliate: Item = affiliateActive
+    ? { to: '/cong-tac-vien', icon: IconAffiliate, label: 'Cộng tác viên' }
+    : { to: '/cong-tac-vien/dang-ky', icon: IconAffiliate, label: 'Đăng ký cộng tác viên' };
+  const home: Item = { to: '/', icon: IconShoppingBag, label: 'Về trang mua hàng' };
+  if (area === 'seller') return [home, ...(affiliateActive ? [affiliate] : []), profile];
+  if (area === 'affiliate') return [home, ...(shopActive ? [seller] : []), profile];
+  return [
+    { to: '/tai-khoan/ho-so', icon: IconUser, label: 'Tài khoản của tôi' },
+    { to: '/tai-khoan/don-mua', icon: IconReceipt, label: 'Đơn mua' },
+    { to: '/tai-khoan/danh-gia', icon: IconStar, label: 'Đánh giá của tôi' },
+    { to: '/tai-khoan/yeu-thich', icon: IconHeart, label: 'Sản phẩm yêu thích' },
+    seller,
+    affiliate,
+  ];
+}
+
 /**
- * Menu tài khoản ở góc phải header: tài khoản, shop, quản trị, đăng xuất.
- * tone: shop = header cam khu mua hàng (icon có chữ như các nút bên cạnh); dark/light = Kênh người bán/Quản trị.
+ * Menu tài khoản ở góc phải header. Mục theo khu đang đứng (khu mua hàng, Kênh người bán, Cộng tác viên, Quản trị)
+ * và theo loại tài khoản: tài khoản quản trị chỉ có Quản trị, hồ sơ, đổi mật khẩu.
+ * tone: shop = header cam khu mua hàng (icon có chữ như các nút bên cạnh); dark/light = các khu còn lại.
  */
-export function UserMenu({ tone = 'dark' }: { tone?: 'dark' | 'light' | 'shop' }) {
+export function UserMenu({
+  tone = 'dark',
+  area = 'shop',
+}: {
+  tone?: 'dark' | 'light' | 'shop';
+  area?: MenuArea;
+}) {
   const user = useCurrentUser();
+  const staff = !!user && user.permissions.length > 0;
   const shop = useMyShop();
   const affiliate = useMyAffiliate();
   const navigate = useNavigate();
   if (!user) return null;
-  const isAdmin = user.permissions.length > 0;
   const shopActive = shop.data?.status === 'ACTIVE' || shop.data?.status === 'SUSPENDED';
   const affiliateActive =
     affiliate.data?.status === 'ACTIVE' || affiliate.data?.status === 'SUSPENDED';
+  const items = menuItems(area, staff, shopActive, affiliateActive);
 
   return (
     <DropdownMenu>
@@ -73,49 +126,19 @@ export function UserMenu({ tone = 'dark' }: { tone?: 'dark' | 'light' | 'shop' }
           <div className="truncate text-xs text-muted-foreground">{user.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/tai-khoan/ho-so">
-            <IconUser /> Tài khoản của tôi
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/tai-khoan/don-mua">
-            <IconReceipt /> Đơn mua
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/tai-khoan/danh-gia">
-            <IconStar /> Đánh giá của tôi
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/tai-khoan/yeu-thich">
-            <IconHeart /> Sản phẩm yêu thích
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to={shopActive ? '/kenh-nguoi-ban' : '/tai-khoan/shop'}>
-            <IconBuildingStore /> {shopActive ? 'Kênh người bán' : 'Shop của tôi'}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to={affiliateActive ? '/cong-tac-vien' : '/cong-tac-vien/dang-ky'}>
-            <IconAffiliate /> Cộng tác viên
-          </Link>
-        </DropdownMenuItem>
-        {isAdmin && (
-          <DropdownMenuItem asChild>
-            <Link to="/quan-tri">
-              <IconShieldCheck /> Quản trị
+        {items.map(({ to, icon: ItemIcon, label }) => (
+          <DropdownMenuItem key={to} asChild>
+            <Link to={to}>
+              <ItemIcon /> {label}
             </Link>
           </DropdownMenuItem>
-        )}
+        ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={async () => {
             await logout();
             toast.success('Đã đăng xuất.');
-            navigate('/');
+            navigate(staff ? '/quan-tri/dang-nhap' : '/');
           }}
         >
           <IconLogout /> Đăng xuất

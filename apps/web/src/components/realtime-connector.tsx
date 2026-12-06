@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { Socket } from 'socket.io-client';
 import { CHAT_KEY, CHAT_UNREAD_KEY, appendMessage, conversationKey } from '@/hooks/use-chat';
-import { NOTIFICATIONS_KEY, NOTIFICATIONS_UNREAD_KEY } from '@/hooks/use-notifications';
+import { NOTIFICATIONS_KEY, notificationsUnreadKey } from '@/hooks/use-notifications';
 import { API, getAccessToken, refreshSession } from '@/lib/api';
 import { useCurrentUser } from '@/lib/auth';
 import type { AppNotification, ChatMessage, ChatRole } from '@/lib/chat-types';
@@ -56,7 +56,7 @@ export function RealtimeConnector() {
         }
       });
       socket.on('notification:new', (p: { notification: AppNotification; unreadCount: number }) => {
-        qc.setQueryData(NOTIFICATIONS_UNREAD_KEY, p.unreadCount);
+        qc.setQueryData(notificationsUnreadKey(p.notification.area), p.unreadCount);
         void qc.invalidateQueries({ queryKey: [...NOTIFICATIONS_KEY, 'list'] });
       });
       // Thông báo gửi nhóm hoặc thu hồi (MSG-03): tải lại hộp thông báo

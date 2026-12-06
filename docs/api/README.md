@@ -113,7 +113,7 @@ Mã chức năng (ACC, SHP, ADM) theo kế hoạch trong `docs/ke-hoach`.
 | POST `/auth/register` | Guest | ACC-01 | Nhập họ tên, email, mật khẩu (**từ 8 ký tự, không bắt buộc chữ hoa/số/ký tự đặc biệt**; tối đa 72). Tạo tài khoản `UNVERIFIED`, gửi mã 6 số qua email (hạn 10 phút, sai tối đa 5 lần). Email đã xác minh → 409 `EMAIL_TAKEN`. Email chưa xác minh → cập nhật và gửi mã mới. Không gửi được mail → 503 `MAIL_SEND_FAILED` (tài khoản vẫn tạo, bấm gửi lại mã). |
 | POST `/auth/verify-email` | Guest | ACC-01 | Đúng mã → `ACTIVE` và đăng nhập luôn. Sai → 400 `CODE_INVALID` kèm `attemptsLeft`. Hết hạn hoặc sai 5 lần → 400 `CODE_EXPIRED`. |
 | POST `/auth/resend-verification` | Guest | ACC-01 | Luôn trả 202 (không lộ email có tồn tại không). Cách nhau ít nhất 60 giây. |
-| POST `/auth/login` | Guest | ACC-02 | Sai → 401 `INVALID_CREDENTIALS` kèm `attemptsLeft`. Sai 5 lần liên tiếp → khóa 15 phút (423 `LOGIN_LOCKED`). Chưa xác minh → 403 `EMAIL_NOT_VERIFIED`. Bị admin khóa → 403 `ACCOUNT_LOCKED`. |
+| POST `/auth/login` | Guest | ACC-02 | Sai → 401 `INVALID_CREDENTIALS` kèm `attemptsLeft`. Sai 5 lần liên tiếp → khóa 15 phút (423 `LOGIN_LOCKED`). Chưa xác minh → 403 `EMAIL_NOT_VERIFIED`. Bị admin khóa → 403 `ACCOUNT_LOCKED`. `portal`: `shop` (mặc định) hoặc `admin` (tài liệu 28); đúng mật khẩu nhưng sai cổng → 403 `STAFF_ACCOUNT` (tài khoản quản trị ở trang khách) hoặc `NOT_STAFF` (tài khoản khách ở trang quản trị). Google từ chối tài khoản quản trị (`?error=staff_account`). |
 | GET `/auth/google/start` → `/auth/google/callback` | Guest | ACC-01, ACC-02 | Email Google đã có tài khoản → tự gộp, đăng nhập được cả hai cách. Chưa có → tạo tài khoản `ACTIVE`, họ tên lấy từ Google. Gộp vào tài khoản chưa xác minh thì xóa mật khẩu cũ (người đặt chưa chứng minh là chủ email). Đặt cookie refresh rồi chuyển về web (`returnTo`); lỗi thì về `/dang-nhap?error=...`. Chưa cấu hình Google → 503 `GOOGLE_NOT_CONFIGURED`. |
 | POST `/auth/refresh` | Web (cookie) | ACC-02 | Trả access token mới và đổi luôn refresh token (dùng một lần). Mỗi phiên là 1 dòng bảng `sessions`; refresh token cũ dùng lại → 401. |
 | POST `/auth/logout` | Đã đăng nhập | ACC-02 | Thu hồi refresh token hiện tại, xóa cookie. |
@@ -124,8 +124,9 @@ Mã chức năng (ACC, SHP, ADM) theo kế hoạch trong `docs/ke-hoach`.
 | GET, POST `/me/addresses` | Đã đăng nhập | ACC-04 | Tối đa 10 địa chỉ (409 `ADDRESS_LIMIT`). Mã tỉnh/huyện/xã kiểm qua marketplace-service (không gọi được → 503 `LOCATION_SERVICE_UNAVAILABLE`). Địa chỉ đầu tiên tự thành mặc định. |
 | PATCH, DELETE `/me/addresses/{addressId}` | Đã đăng nhập | ACC-04 | Xóa địa chỉ mặc định → địa chỉ mới nhất còn lại thành mặc định. |
 | POST `/me/addresses/{addressId}/default` | Đã đăng nhập | ACC-04 | |
-| GET `/admin/users`, `/admin/users/{userId}` | `SYSTEM` | ACC-05 | Lọc theo email/tên, trạng thái, bộ quyền. |
-| PUT `/admin/users/{userId}/permissions` | `SYSTEM` | ACC-05 | Gửi danh sách đầy đủ + lý do. Không tự bỏ `SYSTEM` của mình (409 `CANNOT_REMOVE_OWN_SYSTEM`). Bỏ quyền → thu hồi refresh token người đó. Ghi nhật ký. |
+| GET `/admin/users`, `/admin/users/{userId}` | `SYSTEM` | ACC-05 | Lọc theo email/tên, trạng thái, bộ quyền, `kind=STAFF\|CUSTOMER` (nhân viên hoặc khách, tài liệu 28). |
+| POST `/admin/users/staff` | `SYSTEM` | ACC-05 | Tạo tài khoản nhân viên quản trị (tài liệu 28): email chưa có tài khoản (409 `EMAIL_TAKEN`), họ tên, bộ quyền (ít nhất một), lý do. Tài khoản ACTIVE chưa có mật khẩu; gửi thư mời đặt mật khẩu ở `/quan-tri/quen-mat-khau`, trả `inviteSent`. Ghi nhật ký `CREATE_STAFF`. |
+| PUT `/admin/users/{userId}/permissions` | `SYSTEM` | ACC-05 | Chỉ cho nhân viên (tài khoản khách → 409 `NOT_STAFF`, tài liệu 28). Gửi danh sách đầy đủ (ít nhất một) + lý do. Không tự bỏ `SYSTEM` của mình (409 `CANNOT_REMOVE_OWN_SYSTEM`). Bỏ quyền → thu hồi refresh token người đó. Ghi nhật ký. |
 | POST `/admin/users/{userId}/lock`, `/unlock` | `SYSTEM` | ACC-05 | Bắt buộc lý do. Khóa → thu hồi mọi phiên. Không tự khóa mình (409 `CANNOT_LOCK_SELF`); khóa lại tài khoản đang khóa → 409 `ALREADY_LOCKED`, mở khóa tài khoản không bị khóa → 409 `NOT_LOCKED`. Ghi nhật ký. |
 | GET `/admin/audit-logs` | `SYSTEM` | ADM-02 | Xem mục 1. |
 | GET `/.well-known/jwks.json` | Các service | ACC-02 | Khóa công khai, không cần đăng nhập. |
@@ -617,10 +618,10 @@ P6 (trải nghiệm và hoàn thiện): ENG-01..03, MSG-01, MSG-02, MOD-01, RPT-
 
 | Phương thức, đường dẫn | Ai gọi | Mã | Quy tắc chính |
 | --- | --- | --- | --- |
-| GET `/me/notifications` | Đã đăng nhập | MSG-02 | Lọc `unread=true`, phân trang, mới nhất trước: loại, tiêu đề, nội dung, đường dẫn, đã đọc chưa, lúc nào. |
-| GET `/me/notifications/unread-count` | Đã đăng nhập | MSG-02 | `{ count }` cho chuông trên header. |
-| POST `/me/notifications/{notificationId}/read` | Đã đăng nhập | MSG-02 | Đánh dấu đã đọc, trả `{ count }` = số còn chưa đọc. Của người khác → 404. |
-| POST `/me/notifications/read-all` | Đã đăng nhập | MSG-02 | Đánh dấu đọc hết, trả `{ count: 0 }`. |
+| GET `/me/notifications` | Đã đăng nhập | MSG-02 | Lọc `unread=true`, `area=BUYER\|SELLER\|AFFILIATE` (khu, tài liệu 28), phân trang, mới nhất trước: loại, khu, tiêu đề, nội dung, đường dẫn, đã đọc chưa, lúc nào. |
+| GET `/me/notifications/unread-count` | Đã đăng nhập | MSG-02 | `{ count }` cho chuông trên header; `area` chỉ đếm của khu đó. |
+| POST `/me/notifications/{notificationId}/read` | Đã đăng nhập | MSG-02 | Đánh dấu đã đọc, trả `{ count }` = số còn chưa đọc của khu chứa thông báo. Của người khác → 404. |
+| POST `/me/notifications/read-all` | Đã đăng nhập | MSG-02 | Đánh dấu đọc hết (`?area=`: chỉ của khu đó), trả `{ count: 0 }`. |
 
 **Báo cáo vi phạm (phần marketplace)**
 
@@ -956,7 +957,7 @@ Quyết định ở `docs/phan-tich/18-quyet-dinh-tu-quyet-noi-dung.md` mục 4 
 | GET `/admin/announcements`, `/admin/announcements/audience?audience` | M | `SYSTEM` | MSG-03 | Lịch sử gửi kèm số người nhận, đã đọc; số người sẽ nhận. |
 | POST `/admin/announcements` | M | `SYSTEM` | MSG-03 | Header `Idempotency-Key`. `{ audience: ALL\|BUYERS\|SELLERS\|AFFILIATES, title (5–150), content (10–500), link? }`, `link` chỉ trang trong sàn. 409 `NO_RECIPIENTS`, `IDEMPOTENCY_KEY_REUSED`. Người nhận chốt lúc gửi. |
 | POST `/admin/announcements/{id}/recall` | M | `SYSTEM` | MSG-03 | Xóa khỏi hộp thông báo của mọi người. 409 `ALREADY_RECALLED`. |
-| GET `/admin/users/ids?after&limit` | U | `SYSTEM` | MSG-03 | Mã tài khoản đang hoạt động, mỗi đợt tối đa 1.000; marketplace gọi bằng vé của admin. |
+| GET `/admin/users/ids?after&limit` | U | `SYSTEM` | MSG-03 | Mã tài khoản khách đang hoạt động (không có tài khoản quản trị, tài liệu 28), mỗi đợt tối đa 1.000; marketplace gọi bằng vé của admin. |
 | GET `/shops/me/reports/overview` | M | Seller | RPT-03 | Việc đang chờ, đơn hôm nay/hôm qua/7 ngày/7 ngày trước, từng ngày, 5 sản phẩm bán chạy. |
 | GET `/admin/reports/overview` | M | Mọi admin | RPT-03 | Chỉ trả phần của bộ quyền: `sales` (SYSTEM, FINANCE), `platform` (SYSTEM), `moderation`, `support`. |
 | GET `/admin/overview` | A | Mọi admin | RPT-03 | Số hồ sơ, báo cáo, tranh chấp, đơn lớn, rút tiền, điều chỉnh đang chờ theo bộ quyền. |

@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { openConversation } from '@/hooks/use-chat';
 import { useMyShop } from '@/hooks/use-my-shop';
-import { useSession } from '@/lib/auth';
+import { useIsStaff, useSession } from '@/lib/auth';
 import type { ChatAttach } from '@/lib/chat-types';
 import { cn } from '@/lib/utils';
 
@@ -32,7 +32,9 @@ export function ChatWithShopButton({
   const navigate = useNavigate();
   const location = useLocation();
   const [busy, setBusy] = useState(false);
-  if (session.status === 'loading') return null;
+  const staff = useIsStaff();
+  // Tài khoản quản trị không chat với shop (tài liệu 28)
+  if (session.status === 'loading' || staff) return null;
   if (myShop.data?.shop?.id === shopId) return null;
 
   const onClick = async () => {

@@ -13,13 +13,26 @@ export function useCurrentUser() {
   return s.status === 'user' ? s.user : null;
 }
 
+/**
+ * Tài khoản quản trị (có bộ quyền) là tài khoản nhân viên riêng (tài liệu 28): không mua, không bán, không làm CTV.
+ * Giao diện ẩn giỏ, chat, Kênh người bán; server vẫn tự chặn.
+ */
+export function useIsStaff() {
+  const user = useCurrentUser();
+  return !!user && user.permissions.length > 0;
+}
+
 export function hasAnyPermission(perms: Permission[] | undefined, needed: Permission[]) {
   return !!perms && needed.some((p) => perms.includes(p));
 }
 
-export async function login(email: string, password: string) {
+/** portal: trang đăng nhập khách (shop) hoặc trang quản trị (admin); server từ chối nếu sai loại tài khoản */
+export async function login(email: string, password: string, portal: 'shop' | 'admin' = 'shop') {
   applyLogin(
-    await api<LoginResult>(`${API.user}/auth/login`, { method: 'POST', body: { email, password } }),
+    await api<LoginResult>(`${API.user}/auth/login`, {
+      method: 'POST',
+      body: { email, password, portal },
+    }),
   );
 }
 

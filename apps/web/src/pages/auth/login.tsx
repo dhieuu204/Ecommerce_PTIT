@@ -41,6 +41,7 @@ const GOOGLE_ERRORS: Record<string, string> = {
   google_email_unverified:
     'Email của tài khoản Google này chưa được Google xác minh nên chưa dùng để đăng nhập được.',
   account_locked: 'Tài khoản đã bị khóa. Liên hệ hỗ trợ để mở khóa.',
+  staff_account: 'Đây là tài khoản quản trị. Hãy đăng nhập ở trang quản trị.',
 };
 
 type Problem =

@@ -31,7 +31,8 @@ import {
  * Quên mật khẩu (ACC-03). Bước 1: nhập email → POST /auth/forgot-password (luôn 202).
  * Bước 2: mã 6 số + mật khẩu mới → POST /auth/reset-password; xong thì đăng xuất mọi nơi, về trang đăng nhập.
  */
-export function ForgotPasswordPage() {
+/** loginTo: trang đăng nhập để quay về (khu quản trị dùng /quan-tri/dang-nhap, tài liệu 28) */
+export function ForgotPasswordPage({ loginTo = '/dang-nhap' }: { loginTo?: string }) {
   const [params] = useSearchParams();
   const [email, setEmail] = useState<string | null>(null);
 
@@ -42,14 +43,14 @@ export function ForgotPasswordPage() {
       footer={
         <>
           Nhớ ra rồi?{' '}
-          <Link to="/dang-nhap" className="font-medium text-navy hover:underline">
+          <Link to={loginTo} className="font-medium text-navy hover:underline">
             Quay lại đăng nhập
           </Link>
         </>
       }
     >
       {email ? (
-        <ResetStep key={email} email={email} onBack={() => setEmail(null)} />
+        <ResetStep key={email} email={email} loginTo={loginTo} onBack={() => setEmail(null)} />
       ) : (
         <EmailStep defaultEmail={params.get('email') ?? ''} onSent={setEmail} />
       )}
@@ -139,7 +140,15 @@ interface ResetForm {
   confirm: string;
 }
 
-function ResetStep({ email, onBack }: { email: string; onBack: () => void }) {
+function ResetStep({
+  email,
+  loginTo,
+  onBack,
+}: {
+  email: string;
+  loginTo: string;
+  onBack: () => void;
+}) {
   const navigate = useNavigate();
   const { sentAt, markSent } = useCodeClock('reset', email);
   const [code, setCode] = useState('');
@@ -164,7 +173,7 @@ function ResetStep({ email, onBack }: { email: string; onBack: () => void }) {
         body: { email, code, newPassword: v.newPassword },
       });
       toast.success('Đã đặt mật khẩu mới. Bạn đăng nhập lại bằng mật khẩu mới nhé.');
-      navigate(`/dang-nhap?email=${encodeURIComponent(email)}`, { replace: true });
+      navigate(`${loginTo}?email=${encodeURIComponent(email)}`, { replace: true });
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'CODE_INVALID' || e.code === 'CODE_EXPIRED')) {
         setCodeError({ code: e.code, message: e.message });

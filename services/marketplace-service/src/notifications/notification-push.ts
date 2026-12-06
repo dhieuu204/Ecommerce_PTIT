@@ -8,7 +8,7 @@ import { NotificationInbox } from './notification-inbox.service';
 
 /**
  * Nhận lại `notification.created` của chính marketplace (thông báo đã lưu xong) rồi đẩy `notification:new`
- * kèm số chưa đọc tới phòng Socket.IO của người nhận (MSG-02).
+ * kèm số chưa đọc của khu chứa thông báo tới phòng Socket.IO của người nhận (MSG-02, tài liệu 28).
  */
 @Injectable()
 export class NotificationPush implements OnModuleInit {
@@ -25,9 +25,16 @@ export class NotificationPush implements OnModuleInit {
   }
 
   async push(p: NotificationCreatedPayload, tx: Prisma.TransactionClient): Promise<void> {
+    // Khu không có trong sự kiện: đọc từ dòng đã lưu (đã bị xóa thì coi như khu mua hàng)
+    const row = await tx.notification.findUnique({
+      where: { id: p.notificationId },
+      select: { area: true },
+    });
+    const area = row?.area ?? 'BUYER';
     const notification: NotificationView = {
       id: p.notificationId,
       type: p.type,
+      area,
       title: p.title,
       content: p.content,
       link: p.link,
@@ -35,7 +42,7 @@ export class NotificationPush implements OnModuleInit {
       readAt: null,
       createdAt: new Date(p.createdAt),
     };
-    const unreadCount = await this.inbox.unreadCount(p.userId, tx);
+    const unreadCount = await this.inbox.unreadCount(p.userId, area, tx);
     this.realtime.emitToUser(p.userId, 'notification:new', { notification, unreadCount });
   }
 }

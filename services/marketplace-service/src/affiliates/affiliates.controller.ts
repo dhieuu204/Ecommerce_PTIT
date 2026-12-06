@@ -31,6 +31,7 @@ import {
   AffiliateProductsQuery,
   ProductCommissionDto,
 } from './dto/affiliate.dto';
+import { assertCustomer } from '../common/customer-only';
 
 /** Cộng tác viên của tôi: đăng ký, tài khoản nhận tiền, thống kê, đơn (AFF-01, AFF-05, AFF-06) */
 @ApiTags('Cộng tác viên')
@@ -51,6 +52,7 @@ export class MyAffiliateController {
   /** Nộp hồ sơ lần đầu hoặc nộp lại sau khi bị từ chối (AFF-01) */
   @Post('application')
   @HttpCode(201)
+  @ApiResponse({ status: 403, description: 'STAFF_ACCOUNT: tài khoản quản trị (tài liệu 28)' })
   @idempotencyHeader
   @ApiResponse({
     status: 409,
@@ -61,6 +63,7 @@ export class MyAffiliateController {
     @Body() dto: AffiliateApplicationDto,
     @Headers('idempotency-key') key: string | undefined,
   ): Promise<MyAffiliate> {
+    assertCustomer(user);
     return this.affiliates.submit(user, dto, requireKey(key));
   }
 

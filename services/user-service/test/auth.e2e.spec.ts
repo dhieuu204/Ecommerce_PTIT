@@ -412,6 +412,35 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
     });
   });
 
+  describe('cổng đăng nhập: tài khoản quản trị tách riêng (tài liệu 28)', () => {
+    const login = (email: string, password: string, portal?: string) =>
+      t.http().post(`${API}/auth/login`).send({ email, password, portal });
+
+    it('tài khoản quản trị: trang khách → 403 STAFF_ACCOUNT; trang quản trị → 200', async () => {
+      const { userId } = await signUp(t);
+      await t.prisma.user.update({ where: { id: userId }, data: { permissions: ['SUPPORT'] } });
+      expect((await login('an@gmail.com', 'matkhau123').expect(403)).body.code).toBe(
+        'STAFF_ACCOUNT',
+      );
+      expect((await login('an@gmail.com', 'matkhau123', 'shop').expect(403)).body.code).toBe(
+        'STAFF_ACCOUNT',
+      );
+      const ok = await login('an@gmail.com', 'matkhau123', 'admin').expect(200);
+      expect(ok.body.user.permissions).toEqual(['SUPPORT']);
+    });
+
+    it('tài khoản khách ở trang quản trị → 403 NOT_STAFF; sai mật khẩu vẫn chỉ báo sai (không lộ loại tài khoản)', async () => {
+      await signUp(t);
+      expect((await login('an@gmail.com', 'matkhau123', 'admin').expect(403)).body.code).toBe(
+        'NOT_STAFF',
+      );
+      expect((await login('an@gmail.com', 'saimatkhau', 'admin').expect(401)).body.code).toBe(
+        'INVALID_CREDENTIALS',
+      );
+      await login('an@gmail.com', 'matkhau123', 'khac').expect(400);
+    });
+  });
+
   describe('đăng nhập Google', () => {
     const google = {
       googleId: 'g-123',
@@ -483,6 +512,16 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
         .post(`${API}/auth/login`)
         .send({ email: 'an@gmail.com', password: 'matkhau123' })
         .expect(200);
+    });
+
+    it('tài khoản quản trị không đăng nhập bằng Google, không gộp Google vào (tài liệu 28)', async () => {
+      const { userId } = await signUp(t);
+      await t.prisma.user.update({ where: { id: userId }, data: { permissions: ['SYSTEM'] } });
+      const res = await callback();
+      expect(res.headers.location).toBe('http://localhost:5173/dang-nhap?error=staff_account');
+      expect(refreshCookie(res)).toBeUndefined();
+      const user = await t.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+      expect(user.googleId).toBeNull();
     });
 
     it('gộp vào tài khoản chưa xác minh → xóa mật khẩu người khác đã đặt trước', async () => {

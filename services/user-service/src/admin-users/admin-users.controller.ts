@@ -9,6 +9,7 @@ import {
   type UsersOverview,
 } from './admin-users.service';
 import {
+  CreateStaffDto,
   ListUsersQuery,
   LockUserDto,
   SetPermissionsDto,
@@ -41,14 +42,27 @@ export class AdminUsersController {
     return this.users.activeIds(q);
   }
 
+  /** Tạo tài khoản nhân viên quản trị, gửi thư mời đặt mật khẩu (tài liệu 28) */
+  @Post('staff')
+  @ApiResponse({ status: 409, description: 'EMAIL_TAKEN: email đã có tài khoản' })
+  createStaff(
+    @CurrentUser() admin: AuthUser,
+    @Body() dto: CreateStaffDto,
+  ): Promise<UserDetail & { inviteSent: boolean }> {
+    return this.users.createStaff(admin, dto);
+  }
+
   @Get(':userId')
   detail(@Param('userId', ParseIdPipe) userId: string): Promise<UserDetail> {
     return this.users.detail(userId);
   }
 
-  /** Đặt lại toàn bộ bộ quyền, kèm lý do. Bỏ bớt quyền thì người đó bị đăng xuất mọi nơi */
+  /** Đặt lại bộ quyền của nhân viên, kèm lý do. Bỏ bớt quyền thì người đó bị đăng xuất mọi nơi */
   @Put(':userId/permissions')
-  @ApiResponse({ status: 409, description: 'CANNOT_REMOVE_OWN_SYSTEM' })
+  @ApiResponse({
+    status: 409,
+    description: 'CANNOT_REMOVE_OWN_SYSTEM hoặc NOT_STAFF (tài khoản khách, không cấp quyền)',
+  })
   setPermissions(
     @CurrentUser() admin: AuthUser,
     @Param('userId', ParseIdPipe) userId: string,

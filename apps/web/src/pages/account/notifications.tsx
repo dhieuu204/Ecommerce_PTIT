@@ -11,21 +11,26 @@ import {
   useReadNotifications,
   useUnreadNotifications,
 } from '@/hooks/use-notifications';
+import type { NotificationArea } from '@/lib/chat-types';
 import { cn } from '@/lib/utils';
 import { useTitle } from '@/hooks/use-site';
 
 const PAGE_SIZE = 20;
 
-/** Tài khoản › Thông báo (MSG-02): mọi thông báo của tôi, mới nhất trước, lọc chưa đọc */
-export function NotificationsPage() {
+/** Thông báo của Kênh người bán và khu Cộng tác viên (tài liệu 28) */
+export const SellerNotificationsPage = () => <NotificationsPage area="SELLER" />;
+export const AffiliateNotificationsPage = () => <NotificationsPage area="AFFILIATE" />;
+
+/** Thông báo của một khu (MSG-02, tài liệu 28): mới nhất trước, lọc chưa đọc. Mặc định khu mua hàng */
+export function NotificationsPage({ area = 'BUYER' }: { area?: NotificationArea }) {
   useTitle('Thông báo');
   const [params, setParams] = useSearchParams();
   const unreadOnly = params.get('loc') === 'chua-doc';
   const page = Math.max(1, Number(params.get('page')) || 1);
-  const list = useNotifications({ page, pageSize: PAGE_SIZE, unread: unreadOnly });
-  const unread = useUnreadNotifications();
-  const { all } = useReadNotifications();
-  const open = useOpenNotification();
+  const list = useNotifications({ area, page, pageSize: PAGE_SIZE, unread: unreadOnly });
+  const unread = useUnreadNotifications(area);
+  const { all } = useReadNotifications(area);
+  const open = useOpenNotification(area);
   const set = (next: { loc?: string | null; page?: number }) => {
     const p = new URLSearchParams(params);
     if ('loc' in next) {

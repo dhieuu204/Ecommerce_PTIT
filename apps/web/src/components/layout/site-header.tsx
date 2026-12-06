@@ -1,6 +1,7 @@
 import {
   IconBuildingStore,
   IconMessageDots,
+  IconShieldCheck,
   IconShoppingCart,
   IconUser,
   type Icon,
@@ -11,7 +12,7 @@ import { BuyerChatBadge } from '@/components/chat/chat-badges';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { useCartCount } from '@/hooks/use-cart';
 import { useMyShop } from '@/hooks/use-my-shop';
-import { useSession } from '@/lib/auth';
+import { useIsStaff, useSession } from '@/lib/auth';
 import { CategoryBar } from './category-bar';
 import { SearchBox } from './search-box';
 import { UserMenu } from './user-menu';
@@ -69,15 +70,15 @@ function CartAction({ loggedIn }: { loggedIn: boolean }) {
  * Header khu mua hàng (thiết kế trang chủ đã chốt, phần header): một thanh nền cam gồm logo, ô tìm
  * kiếm, các nút icon có chữ; bên dưới là thanh danh mục.
  * Máy tính: header cuộn đi, thanh danh mục dính đầu trang. Điện thoại: header dính, ô tìm xuống hàng riêng.
+ * Nút theo vai trò (tài liệu 28): Kênh người bán chỉ khi có shop; tài khoản quản trị chỉ có nút Quản trị (không giỏ,
+ * không tin nhắn, không chuông của khách).
  */
 export function SiteHeader() {
   const session = useSession();
   const shop = useMyShop();
+  const staff = useIsStaff();
   const loggedIn = session.status === 'user';
-  const sellerLink =
-    shop.data?.status === 'ACTIVE' || shop.data?.status === 'SUSPENDED'
-      ? '/kenh-nguoi-ban'
-      : '/tai-khoan/shop';
+  const hasShop = shop.data?.status === 'ACTIVE' || shop.data?.status === 'SUSPENDED';
 
   return (
     <>
@@ -90,21 +91,29 @@ export function SiteHeader() {
             className="ml-auto flex items-center gap-0.5 sm:gap-1 lg:gap-5"
             aria-label="Tài khoản"
           >
-            <HeaderAction
-              to={loggedIn ? sellerLink : '/dang-nhap?returnTo=/tai-khoan/shop'}
-              icon={IconBuildingStore}
-              label="Kênh người bán"
-            />
-            {loggedIn && (
-              <HeaderAction
-                to="/tin-nhan"
-                icon={IconMessageDots}
-                label="Tin nhắn"
-                badge={<BuyerChatBadge />}
-              />
+            {staff ? (
+              <HeaderAction to="/quan-tri" icon={IconShieldCheck} label="Quản trị" />
+            ) : (
+              <>
+                {hasShop && (
+                  <HeaderAction
+                    to="/kenh-nguoi-ban"
+                    icon={IconBuildingStore}
+                    label="Kênh người bán"
+                  />
+                )}
+                {loggedIn && (
+                  <HeaderAction
+                    to="/tin-nhan"
+                    icon={IconMessageDots}
+                    label="Tin nhắn"
+                    badge={<BuyerChatBadge />}
+                  />
+                )}
+                {loggedIn && <NotificationBell tone="shop" area="BUYER" />}
+                <CartAction loggedIn={loggedIn} />
+              </>
             )}
-            {loggedIn && <NotificationBell tone="shop" />}
-            <CartAction loggedIn={loggedIn} />
             {loggedIn ? (
               <UserMenu tone="shop" />
             ) : session.status === 'guest' ? (

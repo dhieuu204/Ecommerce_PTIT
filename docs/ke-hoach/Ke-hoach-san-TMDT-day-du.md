@@ -42,7 +42,7 @@ Frontend có khu vực buyer, seller và admin trong cùng ứng dụng. Databas
 
 ## 3. Role và quyền vận hành
 
-Giữ 3 nhóm tài khoản **Buyer, Seller, Admin**. Guest được xem/tìm hàng khi chưa đăng nhập. Một tài khoản có thể vừa mua vừa bán.
+Giữ 3 nhóm tài khoản **Buyer, Seller, Admin**. Guest được xem/tìm hàng khi chưa đăng nhập. Một tài khoản có thể vừa mua vừa bán. Từ 06/12/2026 tài khoản Admin là tài khoản nhân viên riêng, không mua bán (docs/phan-tich/28-quyet-dinh-tach-tai-khoan-va-giao-dien-theo-vai-tro.md).
 
 Trong nhóm Admin có các bộ quyền để phân công:
 

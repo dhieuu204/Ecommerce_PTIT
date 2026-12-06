@@ -58,6 +58,8 @@ export function AffiliateLayout() {
     <ConsoleLayout
       area="Cộng tác viên"
       tone="seller"
+      menuArea="affiliate"
+      notificationArea="AFFILIATE"
       homeTo="/cong-tac-vien"
       menu={MENU}
       headerInfo={a && <>{a.displayName}</>}

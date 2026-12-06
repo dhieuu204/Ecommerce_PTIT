@@ -1,5 +1,15 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsEmail,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const lower = ({ value }: { value: unknown }) =>
@@ -42,11 +52,21 @@ export class VerifyCodeDto extends EmailDto {
   code!: string;
 }
 
+/** Cổng đăng nhập (tài liệu 28): shop = trang khách, admin = trang quản trị */
+export const LOGIN_PORTALS = ['shop', 'admin'] as const;
+export type LoginPortal = (typeof LOGIN_PORTALS)[number];
+
 export class LoginDto extends EmailDto {
   @IsString()
   @IsNotEmpty({ message: 'Vui lòng nhập mật khẩu.' })
   @MaxLength(200)
   password!: string;
+
+  /** Đăng nhập ở trang nào; bỏ trống = trang khách */
+  @ApiPropertyOptional({ enum: LOGIN_PORTALS })
+  @IsOptional()
+  @IsIn(LOGIN_PORTALS, { message: 'Cổng đăng nhập không hợp lệ.' })
+  portal?: LoginPortal;
 }
 
 export class ResetPasswordDto extends VerifyCodeDto {
