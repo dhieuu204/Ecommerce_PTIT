@@ -8,7 +8,12 @@ import {
   type PlacedShopOrder,
 } from '@san/shared';
 import { PrismaService } from '../prisma.service';
-import { Prisma, type Dispute, type DisputeStatus, type OrderCheck } from '../../generated/prisma';
+import {
+  Prisma,
+  type AdjustmentStatus,
+  type OrderCheck,
+  type WalletAdjustment,
+} from '../../generated/prisma';
 import type {
   AdjustmentsQuery,
   ApprovalDecisionDto,
@@ -29,7 +34,7 @@ export interface AdjustmentView {
   buyerRefund: number;
   bankAccount: BankAccount | null;
   reason: string;
-  status: DisputeStatus;
+  status: AdjustmentStatus;
   /** Admin lập đề nghị (không được tự duyệt) */
   createdById: string;
   createdByName: string;
@@ -108,7 +113,7 @@ export class AdjustmentsService {
 
   /** Đề nghị đã tạo bằng cùng mã chống gửi lặp (chỉ của chính admin này) */
   private async findReplay(admin: AuthUser, requestKey: string): Promise<AdjustmentView | null> {
-    const replay = await this.prisma.dispute.findUnique({ where: { requestKey } });
+    const replay = await this.prisma.walletAdjustment.findUnique({ where: { requestKey } });
     if (!replay) return null;
     if (replay.createdBy !== admin.id) {
       throw new AppError(
@@ -128,9 +133,8 @@ export class AdjustmentsService {
     so: PlacedShopOrder,
   ): Promise<string> {
     return this.prisma.$transaction(async (tx) => {
-      const d = await tx.dispute.create({
+      const d = await tx.walletAdjustment.create({
         data: {
-          type: 'ADJUSTMENT',
           orderId: check.orderId,
           orderCode: check.orderCode,
           shopOrderId: so.shopOrderId,
@@ -141,8 +145,14 @@ export class AdjustmentsService {
           buyerId: check.buyerId,
           buyerName: check.buyerName,
           sellerChange: dto.sellerChange,
-          refundAmount: dto.buyerRefund,
-          bankAccount: dto.buyerRefund > 0 ? { ...dto.bankAccount! } : Prisma.JsonNull,
+          buyerRefund: dto.buyerRefund,
+          ...(dto.buyerRefund > 0
+            ? {
+                bankName: dto.bankAccount!.bankName,
+                bankAccountNumber: dto.bankAccount!.accountNumber,
+                bankAccountName: dto.bankAccount!.accountName,
+              }
+            : {}),
           reason: dto.reason,
           createdBy: admin.id,
           createdByName: admin.name,
@@ -162,21 +172,20 @@ export class AdjustmentsService {
   }
 
   async list(q: AdjustmentsQuery): Promise<Page<AdjustmentView>> {
-    const where: Prisma.DisputeWhereInput = { type: 'ADJUSTMENT' };
-    if (q.status) where.status = q.status;
+    const where: Prisma.WalletAdjustmentWhereInput = q.status ? { status: q.status } : {};
     const [rows, total] = await Promise.all([
-      this.prisma.dispute.findMany({
+      this.prisma.walletAdjustment.findMany({
         where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         ...skipTake(q),
       }),
-      this.prisma.dispute.count({ where }),
+      this.prisma.walletAdjustment.count({ where }),
     ]);
     return toPage(rows.map(view), total, q);
   }
 
   async detail(id: string): Promise<AdjustmentView> {
-    const d = await this.prisma.dispute.findFirst({ where: { id, type: 'ADJUSTMENT' } });
+    const d = await this.prisma.walletAdjustment.findUnique({ where: { id } });
     if (!d) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy đề nghị điều chỉnh.');
     return view(d);
   }
@@ -187,7 +196,7 @@ export class AdjustmentsService {
       throw invalid('reason', 'Vui lòng nhập lý do không duyệt.');
     }
     await this.prisma.$transaction(async (tx) => {
-      const d = await tx.dispute.findFirst({ where: { id, type: 'ADJUSTMENT' } });
+      const d = await tx.walletAdjustment.findUnique({ where: { id } });
       if (!d) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy đề nghị điều chỉnh.');
       if (d.createdBy === admin.id) {
         throw new AppError(
@@ -205,11 +214,10 @@ export class AdjustmentsService {
       }
       const approve = dto.decision === 'APPROVE';
       const now = new Date();
-      const { count } = await tx.dispute.updateMany({
+      const { count } = await tx.walletAdjustment.updateMany({
         where: { id, status: 'PENDING' },
         data: {
           status: approve ? 'APPROVED' : 'REJECTED',
-          decision: approve ? 'APPROVE' : 'REJECT',
           decisionNote: dto.reason?.trim() || null,
           decidedBy: admin.id,
           decidedByName: admin.name,
@@ -233,11 +241,11 @@ export class AdjustmentsService {
         shopOrderId: d.shopOrderId,
         shopOrderCode: d.shopOrderCode,
         shopId: d.shopId,
-        sellerChange: d.sellerChange ?? 0,
-        buyerRefund: d.refundAmount ?? 0,
-        bankAccount: (d.bankAccount as BankAccount | null) ?? null,
-        reason: d.reason ?? '',
-        createdBy: { userId: d.createdBy!, name: d.createdByName ?? '' },
+        sellerChange: d.sellerChange,
+        buyerRefund: d.buyerRefund,
+        bankAccount: bankAccountOf(d),
+        reason: d.reason,
+        createdBy: { userId: d.createdBy, name: d.createdByName },
         approvedBy: { userId: admin.id, name: admin.name },
         approvedAt: now.toISOString(),
       });
@@ -247,8 +255,8 @@ export class AdjustmentsService {
 
   /** Kết quả thực thi từ payment-service (adjustment.executed) */
   async onExecuted(p: AdjustmentExecutedPayload, tx: Tx): Promise<void> {
-    const { count } = await tx.dispute.updateMany({
-      where: { id: p.adjustmentId, type: 'ADJUSTMENT', status: 'APPROVED' },
+    const { count } = await tx.walletAdjustment.updateMany({
+      where: { id: p.adjustmentId, status: 'APPROVED' },
       data: {
         status: p.result === 'APPLIED' ? 'EXECUTED' : 'FAILED',
         executionNote: p.message?.slice(0, 500) ?? null,
@@ -264,30 +272,41 @@ export class AdjustmentsService {
   private async findShopOrder(code: string) {
     const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
       SELECT id FROM order_checks
-      WHERE data->'shopOrders' @> ${JSON.stringify([{ code }])}::jsonb
+      WHERE order_snapshot->'shopOrders' @> ${JSON.stringify([{ code }])}::jsonb
       LIMIT 1`;
     if (!rows[0]) return null;
     const check = await this.prisma.orderCheck.findUniqueOrThrow({ where: { id: rows[0].id } });
-    const shopOrders = (check.data as { shopOrders?: PlacedShopOrder[] }).shopOrders ?? [];
+    const shopOrders = (check.orderSnapshot as { shopOrders?: PlacedShopOrder[] }).shopOrders ?? [];
     const so = shopOrders.find((s) => s.code === code);
     return so ? { check, so } : null;
   }
 }
 
-function view(d: Dispute): AdjustmentView {
+/** Tài khoản nhận tiền hoàn thêm (trống khi không hoàn thêm cho người mua) */
+function bankAccountOf(d: WalletAdjustment): BankAccount | null {
+  if (d.bankName === null || d.bankAccountNumber === null || d.bankAccountName === null)
+    return null;
+  return {
+    bankName: d.bankName,
+    accountNumber: d.bankAccountNumber,
+    accountName: d.bankAccountName,
+  };
+}
+
+function view(d: WalletAdjustment): AdjustmentView {
   return {
     id: d.id,
     orderCode: d.orderCode,
     shopOrderCode: d.shopOrderCode,
     shop: { id: d.shopId, name: d.shopName },
     buyer: { id: d.buyerId, name: d.buyerName },
-    sellerChange: d.sellerChange ?? 0,
-    buyerRefund: d.refundAmount ?? 0,
-    bankAccount: (d.bankAccount as BankAccount | null) ?? null,
-    reason: d.reason ?? '',
+    sellerChange: d.sellerChange,
+    buyerRefund: d.buyerRefund,
+    bankAccount: bankAccountOf(d),
+    reason: d.reason,
     status: d.status,
-    createdById: d.createdBy ?? '',
-    createdByName: d.createdByName ?? '',
+    createdById: d.createdBy,
+    createdByName: d.createdByName,
     createdAt: d.createdAt,
     decisionNote: d.decisionNote,
     decidedByName: d.decidedByName,

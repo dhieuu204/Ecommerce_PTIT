@@ -76,7 +76,7 @@ type ProductRow = Prisma.ProductGetPayload<{ include: typeof PRODUCT_INCLUDE }>;
 const REVIEW_INCLUDE = {
   product: { select: { id: true, name: true } },
   shop: { select: { id: true, name: true, ownerId: true } },
-  orderItem: { select: { image: true, shopOrder: { select: { code: true } } } },
+  orderItem: { select: { image: true, variantName: true, shopOrder: { select: { code: true } } } },
 } satisfies Prisma.ReviewInclude;
 type ReviewRow = Prisma.ReviewGetPayload<{ include: typeof REVIEW_INCLUDE }>;
 
@@ -238,7 +238,7 @@ function reviewRow(r: ReviewRow, faces: Map<string, BuyerFace>): AdminReviewRow 
     rating: r.rating,
     content: r.content,
     images: r.images,
-    variantName: r.variantName,
+    variantName: r.orderItem.variantName,
     edited: r.edited,
     removed: r.removed,
     removedReason: r.removedReason,

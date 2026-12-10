@@ -32,15 +32,13 @@ export class OverviewService {
       ]);
     }
     if (permissions.includes('SUPPORT')) {
-      out.disputes = await this.prisma.dispute.count({
-        where: { type: 'RETURN', status: 'PENDING' },
-      });
+      out.disputes = await this.prisma.dispute.count({ where: { status: 'PENDING' } });
     }
     if (permissions.includes('FINANCE')) {
       [out.orderChecks, out.withdrawals, out.adjustments] = await Promise.all([
         this.prisma.orderCheck.count({ where: { status: 'PENDING' } }),
         this.prisma.withdrawalApproval.count({ where: { status: 'PENDING' } }),
-        this.prisma.dispute.count({ where: { type: 'ADJUSTMENT', status: 'PENDING' } }),
+        this.prisma.walletAdjustment.count({ where: { status: 'PENDING' } }),
       ]);
     }
     return out;

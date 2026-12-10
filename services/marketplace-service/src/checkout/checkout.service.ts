@@ -168,7 +168,7 @@ export interface CheckoutPreview extends CheckoutData {
   expiresAt: Date;
 }
 
-/** Lựa chọn của buyer lưu trong checkouts.input (đã đầy đủ: mỗi shop có mã hoặc null) */
+/** Lựa chọn của buyer lưu trong checkouts.selection (đã đầy đủ: mỗi shop có mã hoặc null) */
 interface CheckoutInput {
   itemIds: string[];
   addressId: string;
@@ -274,8 +274,8 @@ export class CheckoutService {
     const row = await this.prisma.checkout.create({
       data: {
         buyerId: buyer.id,
-        input: input as unknown as Prisma.InputJsonValue,
-        data: data as unknown as Prisma.InputJsonValue,
+        selection: input as unknown as Prisma.InputJsonValue,
+        preview: data as unknown as Prisma.InputJsonValue,
         total: data.total,
         expiresAt,
       },
@@ -328,8 +328,8 @@ export class CheckoutService {
             'Phiên đặt hàng đã hết hạn, bạn xem lại đơn rồi đặt lại.',
           );
         }
-        const input = checkout.input as unknown as CheckoutInput;
-        const snapshot = checkout.data as unknown as CheckoutData;
+        const input = checkout.selection as unknown as CheckoutInput;
+        const snapshot = checkout.preview as unknown as CheckoutData;
         const fees = new Map(
           snapshot.shops.map((s) => [
             s.shop.id,
@@ -434,12 +434,8 @@ export class CheckoutService {
         address: d.address.fullAddress,
         platformVoucherId: d.platformVoucher?.voucherId ?? null,
         platformVoucherCode: d.platformVoucher?.code ?? null,
-        platformDiscount: d.platformDiscount,
         shippingVoucherId: d.shippingVoucher?.voucherId ?? null,
         shippingVoucherCode: d.shippingVoucher?.code ?? null,
-        shippingDiscount: d.shippingDiscount,
-        subtotal: d.subtotal,
-        shippingFee: d.shippingFee,
         total: d.total,
         paymentMethod: d.paymentMethod,
         paymentStatus: cod ? 'COD' : 'UNPAID',
@@ -503,7 +499,6 @@ export class CheckoutService {
           shopShippingDiscount: shop.shopShippingDiscount,
           total: shop.total,
           buyerNote: notes.get(shop.shop.id) || null,
-          codAmount: cod ? shop.total : 0,
           affiliateId: affiliate?.affiliateId ?? null,
           affiliateClickId: affiliate?.clickId ?? null,
           commission: affiliate ? commission : 0,

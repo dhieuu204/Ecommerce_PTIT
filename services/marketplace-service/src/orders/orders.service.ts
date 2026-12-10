@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AppError, skipTake, toPage, writeAudit, type AuthUser } from '@san/nest-common';
 import type { Page } from '@san/shared';
+import { codAmount, orderAmounts } from '../checkout/pricing';
 import { PaymentClient, type PaymentLink } from '../clients/payment.client';
 import { PrismaService } from '../prisma.service';
 import { requireSellerShop } from '../products/seller-shop';
@@ -419,7 +420,8 @@ export class OrdersService {
         return;
       }
       if (so.status !== 'CONFIRMED') throw notCancellable();
-      if (so.cancelRequestUsed) {
+      // Mỗi đơn con xin hủy được một lần: đã có lúc xin hủy là đã dùng lượt
+      if (so.cancelRequestedAt) {
         throw new AppError(
           409,
           'CANCEL_REQUEST_USED',
@@ -432,7 +434,6 @@ export class OrdersService {
           status: 'CANCEL_REQUESTED',
           cancelRequestReason: reason,
           cancelRequestedAt: new Date(),
-          cancelRequestUsed: true,
         },
       });
       await this.lifecycle.history(
@@ -852,11 +853,8 @@ export class OrdersService {
       receiver: { name: o.receiverName, phone: o.receiverPhone, address: o.address },
       platformVoucherCode: o.platformVoucherCode,
       shippingVoucherCode: o.shippingVoucherCode,
-      subtotal: o.subtotal,
+      ...orderAmounts(o.shopOrders),
       shopDiscount: o.shopOrders.reduce((a, so) => a + so.shopDiscount, 0),
-      platformDiscount: o.platformDiscount,
-      shippingFee: o.shippingFee,
-      shippingDiscount: o.shippingDiscount,
       shopShippingDiscount: o.shopOrders.reduce((a, so) => a + so.shopShippingDiscount, 0),
       total: o.total,
       shopOrders: (o.shopOrders as ShopOrderRow[]).map((so) => ({
@@ -874,7 +872,7 @@ export class OrdersService {
         shopShippingDiscount: so.shopShippingDiscount,
         total: so.total,
         buyerNote: so.buyerNote,
-        codAmount: so.codAmount,
+        codAmount: codAmount(so, o.paymentMethod),
         confirmBefore: so.confirmBefore,
         confirmedAt: so.confirmedAt,
         deliveredAt: so.deliveredAt,
@@ -884,14 +882,14 @@ export class OrdersService {
         cancelReason: so.cancelReason,
         cancelledAt: so.cancelledAt,
         cancelRequestReason: so.cancelRequestReason,
-        cancelRequestUsed: so.cancelRequestUsed,
+        cancelRequestUsed: so.cancelRequestedAt !== null,
         refundStatus: so.refundStatus,
         incidentNote: so.incidentNote,
         cancelAction: unpaid
           ? null
           : CANCEL_NOW.includes(so.status)
             ? 'NOW'
-            : so.status === 'CONFIRMED' && !so.cancelRequestUsed
+            : so.status === 'CONFIRMED' && !so.cancelRequestedAt
               ? 'REQUEST'
               : null,
         canConfirmReceived:
@@ -937,7 +935,7 @@ export class OrdersService {
       shippingFeeSource: so.shippingFeeSource,
       shippingDiscount: so.shippingDiscount,
       shopShippingDiscount: so.shopShippingDiscount,
-      codAmount: so.codAmount,
+      codAmount: codAmount(so, so.order.paymentMethod),
       platformFeeRate: so.platformFeeRate,
       platformFee: so.platformFee,
       sellerAmount: so.sellerAmount,

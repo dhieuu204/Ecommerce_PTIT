@@ -74,6 +74,34 @@ export function buyerShippingFee(so: {
   return so.shippingFee - so.shopShippingDiscount - so.shippingDiscount;
 }
 
+/** Số GHN thu hộ của đơn con: đơn COD thu đúng số người mua phải trả cho đơn con, đơn trả trước thu 0 */
+export function codAmount(so: { total: number }, paymentMethod: string): number {
+  return paymentMethod === 'COD' ? so.total : 0;
+}
+
+/**
+ * Tiền hàng, phí ship và các khoản giảm của cả đơn tổng: cộng từ các đơn con (đơn tổng không lưu riêng các số
+ * này; voucher sàn và mã miễn phí vận chuyển đã được chia hết vào các đơn con lúc đặt).
+ */
+export function orderAmounts(
+  shopOrders: Array<{
+    subtotal: number;
+    shippingFee: number;
+    platformDiscount: number;
+    shippingDiscount: number;
+  }>,
+): { subtotal: number; shippingFee: number; platformDiscount: number; shippingDiscount: number } {
+  return shopOrders.reduce(
+    (a, so) => ({
+      subtotal: a.subtotal + so.subtotal,
+      shippingFee: a.shippingFee + so.shippingFee,
+      platformDiscount: a.platformDiscount + so.platformDiscount,
+      shippingDiscount: a.shippingDiscount + so.shippingDiscount,
+    }),
+    { subtotal: 0, shippingFee: 0, platformDiscount: 0, shippingDiscount: 0 },
+  );
+}
+
 export interface ShopTotals extends ShopAmounts {
   platformDiscount: number;
   /** Buyer trả = subtotal - shopDiscount - platformDiscount + shippingFee - shopShippingDiscount - shippingDiscount */

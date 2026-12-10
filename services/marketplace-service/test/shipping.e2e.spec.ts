@@ -177,7 +177,9 @@ describeDb('Giao hàng và COD (P4: SHIP-01..04, COD-01)', () => {
         payBefore: null,
         holdUntil: null,
       });
-      expect(so.codAmount).toBe(so.total);
+      // Tiền thu hộ không lưu riêng: API tính bằng tổng tiền đơn con với đơn COD
+      const view = await t.http().get(`${API}/orders/${order.id}`).set(auth(buyer)).expect(200);
+      expect(view.body.shopOrders[0]).toMatchObject({ codAmount: so.total });
       expect(await variant(shirt.id)).toMatchObject({ stock: 4, reserved: 0 });
       expect(await variant(hat.id)).toMatchObject({ stock: 3, reserved: 0 });
       expect(

@@ -182,7 +182,15 @@ describeDb('Tranh chấp, duyệt rút tiền, điều chỉnh (P5: DIS-01, DIS-
         .expect(200);
       expect(list.body).toMatchObject({
         total: 1,
-        items: [{ amount: 100_000, status: 'PENDING' }],
+        items: [
+          {
+            amount: 100_000,
+            status: 'PENDING',
+            // Lưu thành cột thường, API vẫn trả về dạng đối tượng như sự kiện gửi sang
+            bankAccount: p.bankAccount,
+            wallet: p.balances,
+          },
+        ],
       });
       const id = list.body.items[0].id as string;
       await decide(id, { decision: 'APPROVE' }, owner)
@@ -394,7 +402,7 @@ describeDb('Tranh chấp, duyệt rút tiền, điều chỉnh (P5: DIS-01, DIS-
       const [a, b] = await Promise.all([create(body, fin1, key), create(body, fin1, key)]);
       expect([a.status, b.status]).toEqual([201, 201]);
       expect(a.body.id).toBe(b.body.id);
-      expect(await t.prisma.dispute.count({ where: { type: 'ADJUSTMENT' } })).toBe(1);
+      expect(await t.prisma.walletAdjustment.count()).toBe(1);
       await create(body, fin2, key)
         .expect(409)
         .expect((r) => expect(r.body.code).toBe('IDEMPOTENCY_KEY_REUSED'));

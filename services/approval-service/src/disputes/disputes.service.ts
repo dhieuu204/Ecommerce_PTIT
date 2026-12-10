@@ -91,7 +91,6 @@ export class DisputesService {
     const { count } = await tx.dispute.createMany({
       data: [
         {
-          type: 'RETURN',
           returnId: p.returnId,
           returnCode: p.returnCode,
           stage: p.stage,
@@ -104,7 +103,7 @@ export class DisputesService {
           ownerId: p.shop.ownerId,
           buyerId: p.buyer.userId,
           buyerName: p.buyer.name,
-          data: data as unknown as Prisma.InputJsonValue,
+          returnSnapshot: data as unknown as Prisma.InputJsonValue,
           buyerStatement: p.buyerStatement.text.slice(0, 1000),
           buyerImages: p.buyerStatement.images,
           sellerStatement: p.sellerStatement.text.slice(0, 1000),
@@ -118,21 +117,21 @@ export class DisputesService {
     if (!count) return;
     this.logger.log(`Tranh chấp mới cho yêu cầu trả hàng ${p.returnCode} (${p.stage}).`);
     const d = await tx.dispute.findFirstOrThrow({
-      where: { type: 'RETURN', returnId: p.returnId, stage: p.stage },
+      where: { returnId: p.returnId, stage: p.stage },
       select: { id: true, deadline: true },
     });
     await alertAdmins(this.events, tx, {
       ref: d.id,
       permissions: ['SUPPORT', 'FINANCE'],
       title: `Tranh chấp mới: ${p.returnCode}`,
-      content: `${p.buyer.name} khiếu nại yêu cầu trả hàng ${p.returnCode} (đơn ${p.shopOrderCode}, shop ${p.shop.name}). Phân xử trước ${vnTime(d.deadline!)}.`,
+      content: `${p.buyer.name} khiếu nại yêu cầu trả hàng ${p.returnCode} (đơn ${p.shopOrderCode}, shop ${p.shop.name}). Phân xử trước ${vnTime(d.deadline)}.`,
       link: `/quan-tri/tranh-chap/${d.id}`,
     });
   }
 
   async list(q: DisputesQuery): Promise<Page<DisputeView>> {
     const status = q.status ?? 'PENDING';
-    const where: Prisma.DisputeWhereInput = { type: 'RETURN', status };
+    const where: Prisma.DisputeWhereInput = { status };
     const [rows, total] = await Promise.all([
       this.prisma.dispute.findMany({
         where,
@@ -153,7 +152,7 @@ export class DisputesService {
   }
 
   async detail(id: string): Promise<DisputeView> {
-    const d = await this.prisma.dispute.findFirst({ where: { id, type: 'RETURN' } });
+    const d = await this.prisma.dispute.findUnique({ where: { id } });
     if (!d) throw notFound();
     return view(d, true);
   }
@@ -164,7 +163,7 @@ export class DisputesService {
    */
   async decide(admin: AuthUser, id: string, dto: DisputeDecisionDto): Promise<DisputeView> {
     await this.prisma.$transaction(async (tx) => {
-      const d = await tx.dispute.findFirst({ where: { id, type: 'RETURN' } });
+      const d = await tx.dispute.findUnique({ where: { id } });
       if (!d) throw notFound();
       if (d.buyerId === admin.id || d.ownerId === admin.id) {
         throw new AppError(
@@ -178,7 +177,7 @@ export class DisputesService {
       }
       let refundAmount: number | null = null;
       if (dto.decision === 'REFUND') {
-        const max = d.maxRefund ?? 0;
+        const max = d.maxRefund;
         if (!dto.refundAmount || dto.refundAmount > max) {
           throw invalid('refundAmount', `Số tiền hoàn từ 1 tới ${max.toLocaleString('vi-VN')}đ.`);
         }
@@ -202,15 +201,15 @@ export class DisputesService {
         actor: admin,
         action: 'DECIDE_DISPUTE',
         targetType: 'RETURN',
-        targetId: d.returnId!,
+        targetId: d.returnId,
         reason: dto.note,
         before: { status: 'PENDING', stage: d.stage },
         after: { decision: dto.decision, refundAmount },
       });
       await this.events.publish(tx, DISPUTE_DECIDED, {
         disputeId: d.id,
-        returnId: d.returnId!,
-        stage: d.stage!,
+        returnId: d.returnId,
+        stage: d.stage,
         decision: dto.decision,
         refundAmount,
         note: dto.note,
@@ -225,26 +224,26 @@ export class DisputesService {
 function view(d: Dispute, detail: boolean): DisputeView {
   return {
     id: d.id,
-    returnId: d.returnId!,
-    returnCode: d.returnCode ?? '',
-    stage: d.stage!,
+    returnId: d.returnId,
+    returnCode: d.returnCode,
+    stage: d.stage,
     orderCode: d.orderCode,
     shopOrderCode: d.shopOrderCode,
     shop: { id: d.shopId, name: d.shopName, ownerId: d.ownerId },
     buyer: { id: d.buyerId, name: d.buyerName },
     status: d.status,
     decision: d.decision,
-    maxRefund: d.maxRefund ?? 0,
+    maxRefund: d.maxRefund,
     refundAmount: d.refundAmount,
     deadline: d.deadline,
-    overdue: d.status === 'PENDING' && !!d.deadline && d.deadline < new Date(),
+    overdue: d.status === 'PENDING' && d.deadline < new Date(),
     decisionNote: d.decisionNote,
     decidedByName: d.decidedByName,
     decidedAt: d.decidedAt,
     createdAt: d.createdAt,
     ...(detail
       ? {
-          returnData: d.data as unknown as ReturnData,
+          returnData: d.returnSnapshot as unknown as ReturnData,
           buyerStatement: { text: d.buyerStatement ?? '', images: d.buyerImages },
           sellerStatement: { text: d.sellerStatement ?? '', images: d.sellerImages },
         }

@@ -11,7 +11,7 @@ import {
   type RefundUpdatedPayload,
   ADMIN_ALERT_CREATED,
 } from '@san/shared';
-import { buyerShippingFee } from '../checkout/pricing';
+import { buyerShippingFee, codAmount } from '../checkout/pricing';
 import { Notifier } from '../notifications/notifier.service';
 import { applyReturnRefund, OPEN_RETURN_STATUSES } from '../returns/return-state';
 import { MarketSetting } from '../settings';
@@ -372,7 +372,7 @@ export class OrderLifecycle {
       shopOrderId: so.id,
       paymentMethod: order.paymentMethod,
       ghnCode: shipment.ghnCode ?? '',
-      codAmount: so.codAmount,
+      codAmount: codAmount(so, order.paymentMethod),
       carrierFee: shipment.fee,
       deliveredAt: at.toISOString(),
     });
