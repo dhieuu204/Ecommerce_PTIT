@@ -354,6 +354,33 @@ describeDb('Tranh chấp, duyệt rút tiền, điều chỉnh (P5: DIS-01, DIS-
       ).toBe(2);
     });
 
+    it('database chặn số hoàn thêm âm kể cả khi ghi thẳng không qua API', async () => {
+      const row = {
+        orderId: randomUUID(),
+        orderCode: '261001ABC123',
+        shopOrderId: randomUUID(),
+        shopOrderCode: '261001ABC123-1',
+        shopId: randomUUID(),
+        shopName: 'Shop A',
+        ownerId: owner.id,
+        buyerId: buyer.id,
+        buyerName: 'Người Mua',
+        sellerChange: -10_000,
+        reason: 'Thử ràng buộc',
+        createdBy: fin1.id,
+        createdByName: 'Tài Chính 1',
+      };
+      await expect(
+        t.prisma.walletAdjustment.create({
+          data: { ...row, buyerRefund: -1, requestKey: randomUUID() },
+        }),
+      ).rejects.toThrow(/wallet_adjustments_buyer_refund_check/);
+      await t.prisma.walletAdjustment.create({
+        data: { ...row, buyerRefund: 0, requestKey: randomUUID() },
+      });
+      expect(await t.prisma.walletAdjustment.count()).toBe(1);
+    });
+
     it('kiểm dữ liệu: mã đơn lạ, cả hai số bằng 0, thiếu tài khoản, người mua/chủ shop lập', async () => {
       const p = await placedOrder();
       const code = p.shopOrders[0]!.code;
