@@ -450,3 +450,8 @@ Mẫu một mục:
 - Lên `a7096b7` bằng Argo CD (FLS-02, tài liệu 20): thử tải trên cụm lúc 18:20 cho đúng 10 đơn giá Flash, 200/200 đặt được, 0 lỗi nhưng đặt hàng p95 35 giây (ngưỡng 5), xem hàng p95 2,18 giây (ngưỡng 1,5); HPA đã đủ 4 pod, CPU còn dư, nghẽn ở dòng tồn kho dùng chung. Bản này giành suất Flash trước rồi mới trừ tồn, đưa xóa giỏ và ghi phiên đặt hàng lên trước lúc giành, gộp trừ tồn + lịch sử tồn + số đã bán thành một câu SQL, khóa theo thứ tự cố định. Dashboard thử tải tách p95 xem hàng và đặt hàng.
 - Không có migration database, không có khóa Secret mới.
 - Việc sau khi lên bản: chạy lại thử tải (`loadtest-prepare`, `flash-sale.js`, `loadtest-verify`, `cleanup.js`) để so trước và sau.
+
+### 13/12/2026: Tăng số kết nối database của marketplace
+
+- Thử tải lần 2 trên cụm (bản `a7096b7`, 19:25): xem hàng p95 1,31 giây (đạt), đặt hàng p95 26,7 giây (chưa đạt). Tách theo bước: xem trước đơn p95 khoảng 10 giây, đặt hàng khoảng 6 giây, thêm vào giỏ khoảng 2,6 giây; hai bước không tranh chấp dữ liệu mà vẫn chậm nên nghẽn ở nhóm kết nối database (Prisma tự chọn khoảng 3-5 kết nối mỗi bản).
+- Thêm `connection_limit=15` vào `DATABASE_URL` của marketplace (4 bản x 15 = 60 kết nối). Chỉ đổi cấu hình, không build image mới; Argo CD thay dần pod.

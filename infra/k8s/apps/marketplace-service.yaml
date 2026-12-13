@@ -58,8 +58,11 @@ spec:
             - { name: PORT, value: '3002' }
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: postgres, key: marketplace-svc-password } }
+            # connection_limit (thử tải Flash Sale 13/12/2026): Prisma tự chọn khoảng 3-5 kết nối theo số nhân CPU; giờ
+            # cao điểm các giao dịch đặt hàng chiếm hết, thêm giỏ và xem trước đơn phải xếp hàng chờ (p95 2,6 s và 10 s).
+            # 4 bản x 15 = 60 kết nối, cộng các service khác và pg-boss vẫn dưới max_connections 200 của PostgreSQL.
             - name: DATABASE_URL
-              value: postgresql://marketplace_svc:$(DB_PASSWORD)@pg-rw:5432/market_db?schema=public
+              value: postgresql://marketplace_svc:$(DB_PASSWORD)@pg-rw:5432/market_db?schema=public&connection_limit=15
             - name: MQ_USER
               valueFrom: { secretKeyRef: { name: rabbitmq, key: username } }
             - name: MQ_PASSWORD
