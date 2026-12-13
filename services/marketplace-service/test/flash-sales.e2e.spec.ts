@@ -273,6 +273,44 @@ describeDb('Flash Sale (FLS-01..03)', () => {
       ).toBe(1);
     });
 
+    it('nhiều người cùng đặt (tài liệu 20): đúng số suất, người hụt suất bị hủy cả giao dịch, tồn và lịch sử tồn khớp', async () => {
+      const item = await running(black, { flashPrice: 800_000, quantity: 2 });
+      const buyers = Array.from({ length: 6 }, (_, i) => makeUser(`Người Mua ${i + 1}`));
+      const previews = [];
+      for (const u of buyers) {
+        const p = await preview([await addToCart(black.id, 1, u)], u).expect(201);
+        expect(p.body.shops[0].items[0].price).toBe(800_000);
+        previews.push({ u, checkoutId: p.body.checkoutId as string });
+      }
+      // Cả 6 người bấm đặt cùng lúc
+      const results = await Promise.all(previews.map((p) => place(p.checkoutId, p.u)));
+      const won = results.filter((r) => r.status === 201);
+      const lost = results.filter((r) => r.status !== 201);
+      expect(won).toHaveLength(2);
+      expect(lost.every((r) => r.status === 409 && r.body.code === 'CHECKOUT_CHANGED')).toBe(true);
+
+      expect(
+        (await t.prisma.flashSaleItem.findUniqueOrThrow({ where: { id: item.id } })).sold,
+      ).toBe(2);
+      expect(await t.prisma.order.count()).toBe(2);
+      // COD: tồn trừ hẳn, lịch sử tồn và số đã bán ghi cùng câu giành tồn; người hụt suất không để lại gì
+      expect(
+        (await t.prisma.productVariant.findUniqueOrThrow({ where: { id: black.id } })).stock,
+      ).toBe(8);
+      const history = await t.prisma.stockHistory.findMany({
+        where: { variantId: black.id, orderId: { not: null } },
+        orderBy: { stockAfter: 'desc' },
+      });
+      expect(history.map((h) => [h.change, h.stockAfter])).toEqual([
+        [-1, 9],
+        [-1, 8],
+      ]);
+      expect(history.every((h) => /^Bán đơn .+-1 \(COD\)$/.test(h.reason))).toBe(true);
+      expect(
+        (await t.prisma.product.findUniqueOrThrow({ where: { id: productId } })).soldCount,
+      ).toBe(2);
+    });
+
     it('hủy đơn con trả lại suất', async () => {
       const item = await running(black, { flashPrice: 800_000, quantity: 5 });
       const { orderId } = await buy(black.id, 2);

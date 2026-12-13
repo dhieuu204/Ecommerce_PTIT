@@ -364,7 +364,7 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "Thời gian trả lời p95 và tỉ lệ lỗi (k6)",
+      "title": "Xem hàng, đặt hàng p95 và tỉ lệ lỗi (k6)",
       "gridPos": {
         "x": 12,
         "y": 5,
@@ -381,9 +381,18 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(k6_http_req_duration_p95)",
-          "legendFormat": "p95 (giây)",
+          "expr": "max(k6_http_req_duration_p95{group=\"::xem\"})",
+          "legendFormat": "Xem hàng p95 (giây)",
           "refId": "I"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(k6_order_duration_p95)",
+          "legendFormat": "Đặt hàng p95 (giây)",
+          "refId": "K"
         },
         {
           "datasource": {
