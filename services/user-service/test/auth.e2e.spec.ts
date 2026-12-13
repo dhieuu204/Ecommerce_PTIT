@@ -412,19 +412,17 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
     });
   });
 
-  describe('cổng đăng nhập: tài khoản quản trị tách riêng (tài liệu 28)', () => {
+  describe('cổng đăng nhập: tài khoản quản trị đăng nhập chung trang (tài liệu 28, đổi 13/12)', () => {
     const login = (email: string, password: string, portal?: string) =>
       t.http().post(`${API}/auth/login`).send({ email, password, portal });
 
-    it('tài khoản quản trị: trang khách → 403 STAFF_ACCOUNT; trang quản trị → 200', async () => {
+    it('tài khoản quản trị đăng nhập được ở trang chung lẫn cổng quản trị', async () => {
       const { userId } = await signUp(t);
       await t.prisma.user.update({ where: { id: userId }, data: { permissions: ['SUPPORT'] } });
-      expect((await login('an@gmail.com', 'matkhau123').expect(403)).body.code).toBe(
-        'STAFF_ACCOUNT',
+      expect((await login('an@gmail.com', 'matkhau123').expect(200)).body.user.permissions).toEqual(
+        ['SUPPORT'],
       );
-      expect((await login('an@gmail.com', 'matkhau123', 'shop').expect(403)).body.code).toBe(
-        'STAFF_ACCOUNT',
-      );
+      await login('an@gmail.com', 'matkhau123', 'shop').expect(200);
       const ok = await login('an@gmail.com', 'matkhau123', 'admin').expect(200);
       expect(ok.body.user.permissions).toEqual(['SUPPORT']);
     });

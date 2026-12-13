@@ -56,7 +56,7 @@ export class AuthController {
   @ApiResponse({
     status: 403,
     description:
-      'EMAIL_NOT_VERIFIED, ACCOUNT_LOCKED, STAFF_ACCOUNT (tài khoản quản trị ở trang khách) hoặc NOT_STAFF (tài khoản khách ở trang quản trị)',
+      'EMAIL_NOT_VERIFIED, ACCOUNT_LOCKED hoặc NOT_STAFF (tài khoản khách ở cổng quản trị)',
   })
   @ApiResponse({
     status: 423,

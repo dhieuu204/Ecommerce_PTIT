@@ -41,7 +41,7 @@ const GOOGLE_ERRORS: Record<string, string> = {
   google_email_unverified:
     'Email của tài khoản Google này chưa được Google xác minh nên chưa dùng để đăng nhập được.',
   account_locked: 'Tài khoản đã bị khóa. Liên hệ hỗ trợ để mở khóa.',
-  staff_account: 'Đây là tài khoản quản trị. Hãy đăng nhập ở trang quản trị.',
+  staff_account: 'Tài khoản quản trị đăng nhập bằng email và mật khẩu.',
 };
 
 type Problem =
@@ -52,6 +52,11 @@ type Problem =
 interface LoginForm {
   email: string;
   password: string;
+}
+
+/** Tài khoản quản trị (có bộ quyền) đăng nhập xong vào khu Quản trị, trừ khi đang quay lại một trang quản trị */
+function landing(returnTo: string, staff: boolean): string {
+  return staff && !returnTo.startsWith('/quan-tri') ? '/quan-tri' : returnTo;
 }
 
 /** Đăng nhập bằng email + mật khẩu hoặc Google (ACC-02). Màn hình E, docs/so-do/07. */
@@ -86,14 +91,15 @@ export function LoginPage() {
   });
 
   // Đang đăng nhập rồi (ví dụ quay lại sau Google): đi thẳng tới trang cần tới
-  if (session.status === 'user' && !isSubmitting) return <Navigate to={returnTo} replace />;
+  if (session.status === 'user' && !isSubmitting)
+    return <Navigate to={landing(returnTo, session.user.permissions.length > 0)} replace />;
 
   const onSubmit = handleSubmit(async (values) => {
     setProblem(null);
     try {
-      await login(values.email.trim(), values.password);
+      const user = await login(values.email.trim(), values.password);
       toast.success('Đăng nhập thành công.');
-      navigate(returnTo, { replace: true });
+      navigate(landing(returnTo, user.permissions.length > 0), { replace: true });
     } catch (e) {
       if (!(e instanceof ApiError)) return void showApiError(e);
       switch (e.code) {

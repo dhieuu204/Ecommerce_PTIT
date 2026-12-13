@@ -26,14 +26,14 @@ export function hasAnyPermission(perms: Permission[] | undefined, needed: Permis
   return !!perms && needed.some((p) => perms.includes(p));
 }
 
-/** portal: trang đăng nhập khách (shop) hoặc trang quản trị (admin); server từ chối nếu sai loại tài khoản */
-export async function login(email: string, password: string, portal: 'shop' | 'admin' = 'shop') {
-  applyLogin(
-    await api<LoginResult>(`${API.user}/auth/login`, {
-      method: 'POST',
-      body: { email, password, portal },
-    }),
-  );
+/** Đăng nhập bằng mật khẩu ở trang chung (khách và quản trị viên dùng chung, tài liệu 28); trả người vừa đăng nhập */
+export async function login(email: string, password: string) {
+  const result = await api<LoginResult>(`${API.user}/auth/login`, {
+    method: 'POST',
+    body: { email, password },
+  });
+  applyLogin(result);
+  return result.user;
 }
 
 export async function verifyEmail(email: string, code: string) {

@@ -31,7 +31,7 @@ import {
  * Quên mật khẩu (ACC-03). Bước 1: nhập email → POST /auth/forgot-password (luôn 202).
  * Bước 2: mã 6 số + mật khẩu mới → POST /auth/reset-password; xong thì đăng xuất mọi nơi, về trang đăng nhập.
  */
-/** loginTo: trang đăng nhập để quay về (khu quản trị dùng /quan-tri/dang-nhap, tài liệu 28) */
+/** loginTo: trang đăng nhập để quay về */
 export function ForgotPasswordPage({ loginTo = '/dang-nhap' }: { loginTo?: string }) {
   const [params] = useSearchParams();
   const [email, setEmail] = useState<string | null>(null);

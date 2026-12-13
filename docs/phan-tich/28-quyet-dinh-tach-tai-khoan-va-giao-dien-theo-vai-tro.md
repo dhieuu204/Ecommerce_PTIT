@@ -2,6 +2,8 @@
 
 Chủ đồ án chốt ngày 06/12/2026 qua bảng câu hỏi.
 
+> **Đổi 13/12/2026 (chủ đồ án):** quản trị viên đăng nhập **chung trang `/dang-nhap`** với khách; đăng nhập xong web tự đưa vào `/quan-tri`. Đường `/quan-tri/dang-nhap` chỉ còn chuyển hướng về `/dang-nhap`; cổng đăng nhập không còn trả `STAFF_ACCOUNT` (cổng admin vẫn trả `NOT_STAFF` cho tài khoản khách). Phần còn lại giữ nguyên: tài khoản quản trị vẫn là tài khoản nhân viên riêng, không mua, không mở shop, không làm CTV, không chat (các API khách vẫn trả 403 `STAFF_ACCOUNT`), không đăng nhập bằng Google. Các dòng nói "chỉ đăng nhập ở `/quan-tri/dang-nhap`" bên dưới là quyết định cũ.
+
 Trước đây admin đăng nhập chung trang với khách, về trang mua hàng, thấy giỏ hàng, tin nhắn và Kênh người bán. Kế hoạch gốc (mục 3) còn cho phép "một tài khoản vừa mua vừa bán" kể cả admin.
 
 Ở Kênh người bán và khu Cộng tác viên, menu tài khoản vẫn hiện đủ mục của người mua. Chuông thông báo trộn chung tin đơn mua, tin shop và tin CTV.

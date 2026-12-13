@@ -784,7 +784,8 @@ export const router = createBrowserRouter([
     path: 'quan-tri/dang-nhap',
     HydrateFallback: FullPageSpinner,
     errorElement: <ErrorPage />,
-    lazy: () => import('@/pages/admin/admin-login').then((m) => ({ Component: m.AdminLoginPage })),
+    lazy: () =>
+      import('@/pages/admin/admin-login').then((m) => ({ Component: m.AdminLoginRedirect })),
   },
   {
     path: 'quan-tri/quen-mat-khau',

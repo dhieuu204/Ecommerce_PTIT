@@ -138,7 +138,7 @@ export function UserMenu({
           onSelect={async () => {
             await logout();
             toast.success('Đã đăng xuất.');
-            navigate(staff ? '/quan-tri/dang-nhap' : '/');
+            navigate(staff ? '/dang-nhap' : '/');
           }}
         >
           <IconLogout /> Đăng xuất

@@ -13,18 +13,14 @@ export function FullPageSpinner() {
   );
 }
 
-/**
- * Trang cần đăng nhập: chưa đăng nhập thì sang trang đăng nhập rồi quay lại. Khu quản trị có trang đăng nhập
- * riêng /quan-tri/dang-nhap (tài liệu 28).
- */
+/** Trang cần đăng nhập: chưa đăng nhập thì sang /dang-nhap (chung cho khách và quản trị viên) rồi quay lại */
 export function RequireAuth() {
   const session = useSession();
   const location = useLocation();
   if (session.status === 'loading') return <FullPageSpinner />;
   if (session.status === 'guest') {
     const returnTo = location.pathname + location.search;
-    const login = location.pathname.startsWith('/quan-tri') ? '/quan-tri/dang-nhap' : '/dang-nhap';
-    return <Navigate to={`${login}?returnTo=${encodeURIComponent(returnTo)}`} replace />;
+    return <Navigate to={`/dang-nhap?returnTo=${encodeURIComponent(returnTo)}`} replace />;
   }
   return <Outlet />;
 }
