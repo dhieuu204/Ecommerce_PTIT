@@ -3,6 +3,9 @@ apiVersion: v1
 kind: Service
 metadata:
   name: web
+  annotations:
+    # Traefik mở kết nối tới pod web: quá 2 giây thì bỏ, thử pod khác (ingress.yaml, fast-dial và retry)
+    traefik.ingress.kubernetes.io/service.serverstransport: san-fast-dial@kubernetescrd
 spec:
   selector: { app: web }
   ports:

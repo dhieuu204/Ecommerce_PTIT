@@ -466,3 +466,8 @@ Mẫu một mục:
 - Tài liệu 25 mục 9. 4 service và web đổi luật chia đều theo máy từ ưu tiên sang bắt buộc (`DoNotSchedule`, `nodeTaintsPolicy: Honor`); Kubernetes thay dần pod của cả 5 Deployment khi Argo CD áp dụng. Thêm `infra/k8s/descheduler` (CronJob mỗi 5 phút, namespace `san`, chỉ luật chia đều), Argo CD tự cài cùng ứng dụng `hkshop`.
 - Không build image mới, không có migration, không có khóa Secret mới.
 - Kiểm: mỗi service một pod trên mỗi worker; `kubectl -n san get cronjob descheduler`; log lần chạy đầu không lỗi quyền.
+
+### 14/12/2026: Thử lại khi máy ứng dụng chết
+
+- Tài liệu 25 mục 10. Traefik: `ServersTransport fast-dial` (mở kết nối tối đa 2 giây) và Middleware `retry` (3 lần) cho Ingress và các đường đăng nhập; Argo CD áp dụng ngay khi lên main. NGINX trong image web: thử lại tối đa 3 lần khi không kết nối được service (cần build image web mới và đổi tag).
+- Không có migration, không có khóa Secret mới. Sau khi lên bản: chạy lại diễn tập C để đo.

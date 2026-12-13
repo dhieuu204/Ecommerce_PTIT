@@ -12,13 +12,35 @@ spec:
     scheme: https
     permanent: true
 ---
+# Máy ứng dụng chết (diễn tập C, tài liệu 25 mục 10): khoảng một phút đầu Kubernetes chưa biết nên vẫn liệt kê pod web
+# trên máy đó. Traefik bỏ kết nối không mở được sau 2 giây (fast-dial) rồi gửi lại sang pod web khác (retry), thay vì
+# chờ 30 giây mặc định rồi báo lỗi cho khách. Thử lại chỉ khi không nhận được trả lời từ pod.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: retry
+spec:
+  retry:
+    attempts: 3
+    initialInterval: 100ms
+---
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: fast-dial
+spec:
+  forwardingTimeouts:
+    dialTimeout: 2s
+    # Kết nối rảnh tới pod quá 5 giây thì bỏ, để không dùng lại kết nối cũ tới pod trên máy vừa chết
+    idleConnTimeout: 5s
+---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: san
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt
-    traefik.ingress.kubernetes.io/router.middlewares: san-redirect-https@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: san-redirect-https@kubernetescrd,san-retry@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:

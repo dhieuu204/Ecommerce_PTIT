@@ -105,3 +105,18 @@ Dựng đúng tình trạng cụm thật lúc đó (k3s 1 máy điều khiển d
 **Còn lại có chủ đích:** cụm chỉ có 2 worker trong một zone. Triển khai thật nên dùng ít nhất 3 worker trải trên nhiều zone, service quan trọng 3 bản, chia bắt buộc theo zone; cần thêm máy nên đồ án không làm.
 
 **Kiểm sau khi lên:** mỗi service một pod trên mỗi worker (`kubectl -n san get pods -o wide`); `kubectl -n san get cronjob descheduler`; log lần chạy gần nhất không có lỗi quyền. Kịch bản C của diễn tập (tài liệu 21) kiểm đúng cấu hình này, không cần dời pod tay trước khi chạy.
+
+## 10. Thử lại khi một máy ứng dụng chết (chủ đồ án duyệt 14/12/2026)
+
+**Đo được ở diễn tập C (14/12):** tắt `san-worker-2` thì khoảng 2 phút có lỗi, đỉnh khoảng 70%. Khoảng 68 giây đầu Kubernetes chưa đánh dấu máy chết nên vẫn liệt kê pod trên máy đó; request đi tới pod chết phải chờ hết giờ (Traefik mở kết nối tới pod web chờ 30 giây, NGINX mở kết nối tới service chờ 60 giây) rồi mới báo lỗi.
+
+**Đã chốt:**
+
+| Chặng | Cách làm |
+| --- | --- |
+| Traefik → pod web | `ServersTransport fast-dial` (`infra/k8s/ingress.yaml`): mở kết nối quá 2 giây thì bỏ, kết nối rảnh quá 5 giây thì đóng; Middleware `retry` thử lại tối đa 3 lần sang pod web khác. Gắn vào Ingress chính và các đường đăng nhập có giới hạn (`security/rate-limit.yaml`). |
+| NGINX (trong pod web) → service | `apps/web/nginx.conf`: `proxy_connect_timeout 2s`, thử lại tối đa 3 lần trong 6 giây khi không kết nối được. Mỗi service khai 3 lần cùng địa chỉ Service để NGINX được thử lại; mỗi kết nối mới Kubernetes chọn ngẫu nhiên một pod nên thường trúng pod còn sống. `max_fails=0` để NGINX không đánh dấu cả service là hỏng. |
+
+Chỉ thử lại khi request chưa gửi được tới pod (lỗi kết nối) nên POST như đặt hàng không bị gửi hai lần; đặt hàng còn có mã phiên đặt hàng chống làm lặp.
+
+**Còn lại có chủ đích:** request đã gửi vào kết nối đang mở tới pod vừa chết vẫn phải chờ hết giờ; Kubernetes vẫn mất khoảng một phút mới nhận ra máy chết (rút ngắn `node-monitor-grace-period` cần khởi động lại k3s trên 3 máy điều khiển và dễ báo nhầm khi mạng chập chờn, chưa làm). Đo lại bằng diễn tập C sau khi lên bản.
