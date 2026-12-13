@@ -513,10 +513,7 @@ function ReplayDialog({
           <Button variant="outline" onClick={close} disabled={send.isPending}>
             Hủy
           </Button>
-          <Button
-            onClick={() => send.mutate()}
-            disabled={reason.trim().length < 5 || send.isPending}
-          >
+          <Button onClick={() => send.mutate()} disabled={!reason.trim() || send.isPending}>
             {send.isPending && <IconLoader2 className="size-4 animate-spin" />}
             Gửi lại
           </Button>

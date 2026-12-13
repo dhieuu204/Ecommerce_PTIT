@@ -208,7 +208,7 @@ function EditDialog({
   const row = target?.row;
   const n = Number(value);
   const valid =
-    row && Number.isInteger(n) && n >= row.min && n <= row.max && reason.trim().length >= 5;
+    row && Number.isInteger(n) && n >= row.min && n <= row.max && reason.trim().length > 0;
 
   return (
     <Dialog open={!!target} onOpenChange={(o) => !o && !save.isPending && onClose()}>

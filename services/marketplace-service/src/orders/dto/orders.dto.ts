@@ -116,9 +116,9 @@ export class ExportOrdersQuery {
 }
 
 export class ReasonDto {
-  /** Lý do (bắt buộc), 3–500 ký tự */
+  /** Lý do (bắt buộc), tối đa 500 ký tự */
   @Transform(trim)
-  @Length(3, 500, { message: 'Lý do dài từ 3 đến 500 ký tự.' })
+  @MaxLength(500, { message: 'Lý do tối đa 500 ký tự.' })
   @IsString({ message: 'Lý do phải là chữ.' })
   @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
   reason!: string;

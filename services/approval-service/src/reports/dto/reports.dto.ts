@@ -76,9 +76,9 @@ export class ResolveReportDto {
   @IsIn(REPORT_DECISIONS, { message: 'Biện pháp không hợp lệ.' })
   decision!: ReportDecision;
 
-  /** Lý do (seller đọc khi bị gỡ/đình chỉ, người báo cáo đọc ở trang của mình), 5–500 ký tự */
+  /** Lý do (seller đọc khi bị gỡ/đình chỉ, người báo cáo đọc ở trang của mình), bắt buộc, tối đa 500 ký tự */
   @Transform(trim)
-  @Length(5, 500, { message: 'Lý do dài từ 5 đến 500 ký tự.' })
+  @MaxLength(500, { message: 'Lý do tối đa 500 ký tự.' })
   @IsString({ message: 'Lý do phải là chữ.' })
   @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
   reason!: string;

@@ -391,7 +391,7 @@ export function ReasonDialog({
   reasons,
   confirmLabel,
   destructive = true,
-  minLength = 3,
+  minLength = 1,
   onSubmit,
 }: {
   open: boolean;
@@ -463,7 +463,7 @@ export function ReasonDialog({
             value={other}
             onChange={(e) => setOther(e.target.value)}
             maxLength={500}
-            placeholder={`Nhập lý do (ít nhất ${minLength} ký tự)`}
+            placeholder="Nhập lý do"
             className="min-h-24"
           />
         )}

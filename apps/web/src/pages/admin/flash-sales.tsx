@@ -436,7 +436,6 @@ function SlotItems({ canModerate, meId }: { canModerate: boolean; meId?: string 
           </>
         }
         reasons={target?.action === 'restore' ? ['Gỡ nhầm sản phẩm'] : reasons}
-        minLength={5}
         destructive={target?.action !== 'restore'}
         confirmLabel={target?.action === 'restore' ? 'Trả lại' : 'Gỡ'}
         onSubmit={submit}

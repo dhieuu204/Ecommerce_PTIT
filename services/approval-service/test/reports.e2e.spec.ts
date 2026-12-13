@@ -465,7 +465,7 @@ describeDb('Báo cáo vi phạm và kiểm duyệt (MOD-01)', () => {
       const res = await resolve(a.body.id, { decision: 'REMOVE_PRODUCT', reason: 'Hàng giả' });
       expect(res.status).toBe(400);
       expect(res.body.details.fields.decision).toBeDefined();
-      for (const body of [{ decision: 'DISMISS' }, { decision: 'DISMISS', reason: 'abc' }, {}]) {
+      for (const body of [{ decision: 'DISMISS' }, { decision: 'DISMISS', reason: '   ' }, {}]) {
         expect((await resolve(a.body.id, body).expect(400)).body.code).toBe('VALIDATION_ERROR');
       }
       await resolve(randomUUID(), { decision: 'DISMISS', reason: 'Không vi phạm' }).expect(404);

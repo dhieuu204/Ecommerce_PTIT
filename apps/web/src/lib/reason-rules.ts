@@ -3,7 +3,7 @@
  * (reasons.service.ts, dto). Trước đây sai thì chỉ làm mờ nút Lưu, không nói sai ở đâu (Test 3, QT-14).
  * Trả lỗi theo ô: `items.<thứ tự>.label` / `items.<thứ tự>.kind`.
  */
-export const REASON_LABEL_MIN = 5;
+export const REASON_LABEL_MIN = 1;
 export const REASON_LABEL_MAX = 100;
 
 export function validateReasonRows(
@@ -18,9 +18,10 @@ export function validateReasonRows(
     if (key === 'khác') {
       // Hộp chọn lý do luôn có sẵn "Khác" để người dùng tự ghi (báo câu này trước câu "quá ngắn" cho dễ hiểu)
       errors[`items.${i}.label`] = 'Lựa chọn "Khác" đã có sẵn.';
-    } else if (label.length < REASON_LABEL_MIN || label.length > REASON_LABEL_MAX) {
-      errors[`items.${i}.label`] =
-        `Lý do dài từ ${REASON_LABEL_MIN} đến ${REASON_LABEL_MAX} ký tự.`;
+    } else if (label.length < REASON_LABEL_MIN) {
+      errors[`items.${i}.label`] = 'Vui lòng nhập lý do.';
+    } else if (label.length > REASON_LABEL_MAX) {
+      errors[`items.${i}.label`] = `Lý do tối đa ${REASON_LABEL_MAX} ký tự.`;
     } else if (seen.has(key)) {
       errors[`items.${i}.label`] = 'Lý do này bị trùng.';
     }

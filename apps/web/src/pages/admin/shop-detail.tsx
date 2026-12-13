@@ -48,7 +48,7 @@ import { cn } from '@/lib/utils';
 import { shortId, useShopOwners } from './shop-owners';
 import { adminShopsKey, ShopStatusBadge } from './shops';
 
-const REASON_MIN = 5;
+const REASON_MIN = 1;
 const REASON_MAX = 500;
 /** Chờ marketplace áp quyết định (nhận sự kiện) tối đa bao lâu trước khi báo "chưa thấy áp dụng" */
 const APPLY_TIMEOUT_MS = 30_000;
@@ -570,7 +570,7 @@ function OfficialCard({
   );
 }
 
-/** Gắn / gỡ nhãn "Chính hãng": lý do 5–500 ký tự, ghi nhật ký admin */
+/** Gắn / gỡ nhãn "Chính hãng": lý do bắt buộc, tối đa 500 ký tự, ghi nhật ký admin */
 function OfficialDialog({
   shop,
   open,
@@ -596,7 +596,9 @@ function OfficialDialog({
   async function submit() {
     const text = reason.trim();
     if (text.length < REASON_MIN || text.length > REASON_MAX) {
-      setError(`Lý do dài từ ${REASON_MIN} đến ${REASON_MAX} ký tự.`);
+      setError(
+        text.length < REASON_MIN ? 'Vui lòng nhập lý do.' : `Lý do tối đa ${REASON_MAX} ký tự.`,
+      );
       return;
     }
     setBusy(true);
@@ -685,7 +687,7 @@ function OfficialDialog({
   );
 }
 
-/** Đình chỉ / khôi phục: lý do bắt buộc 5–500 ký tự */
+/** Đình chỉ / khôi phục: lý do bắt buộc, tối đa 500 ký tự */
 function DecisionDialog({
   shop,
   action,
@@ -716,7 +718,9 @@ function DecisionDialog({
     if (!action) return;
     const text = reason.trim();
     if (text.length < REASON_MIN || text.length > REASON_MAX) {
-      setError(`Lý do dài từ ${REASON_MIN} đến ${REASON_MAX} ký tự.`);
+      setError(
+        text.length < REASON_MIN ? 'Vui lòng nhập lý do.' : `Lý do tối đa ${REASON_MAX} ký tự.`,
+      );
       return;
     }
     setBusy(true);

@@ -101,7 +101,7 @@ describeDb('Duyệt, khóa, mở cộng tác viên (P7: AFF-01)', () => {
     }).expect(409);
     expect(early.body.code).toBe('AFFILIATE_NOT_APPROVED');
     await decide(id, { decision: 'APPROVE' }).expect(200);
-    await suspension(affiliateId, { action: 'SUSPEND', reason: 'ngắn' }).expect(400);
+    await suspension(affiliateId, { action: 'SUSPEND', reason: '' }).expect(400);
     await suspension(affiliateId, { action: 'RESTORE', reason: 'Mở lại sau khi xác minh' }).expect(
       409,
     );

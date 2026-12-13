@@ -295,7 +295,7 @@ function CreateDialog({
   const valid =
     money &&
     ((seller ?? 0) > 0 || (refund ?? 0) > 0) &&
-    reason.trim().length >= 10 &&
+    reason.trim().length > 0 &&
     (!refund ||
       (bank.bankName && /^\d{6,20}$/.test(bank.accountNumber) && bank.accountName.trim()));
   return (

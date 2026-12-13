@@ -6,7 +6,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { CurrentUser, RequirePermissions } from '../auth/decorators';
 import type { AuthUser } from '../auth/jwt';
 import { writeAudit } from '../db/audit';
@@ -19,9 +19,9 @@ import { SystemHealthService, type SystemHealth } from './system-health.service'
 export class ReplayFailedDto {
   /** Lý do gửi lại (đã sửa gì), ghi vào nhật ký thao tác */
   @ApiProperty({ example: 'Đã sửa lỗi thiếu cột, xử lý lại các tin bị lỗi' })
-  @IsString({ message: 'Cần nhập lý do.' })
-  @MinLength(5, { message: 'Lý do cần ít nhất 5 ký tự.' })
   @MaxLength(500, { message: 'Lý do tối đa 500 ký tự.' })
+  @IsString({ message: 'Cần nhập lý do.' })
+  @IsNotEmpty({ message: 'Cần nhập lý do.' })
   reason!: string;
 
   /** Chỉ gửi lại tin của một loại sự kiện; bỏ trống = mọi loại */

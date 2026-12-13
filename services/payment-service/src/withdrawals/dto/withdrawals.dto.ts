@@ -79,9 +79,9 @@ export class PayoutDto {
 }
 
 export class PayoutFailedDto {
-  /** Vì sao chuyển khoản không thành công (ví dụ ngân hàng trả lại vì sai tên), 5–500 ký tự */
+  /** Vì sao chuyển khoản không thành công (ví dụ ngân hàng trả lại vì sai tên), bắt buộc, tối đa 500 ký tự */
   @Transform(trim)
-  @Length(5, 500, { message: 'Lý do dài từ 5 đến 500 ký tự.' })
+  @MaxLength(500, { message: 'Lý do tối đa 500 ký tự.' })
   @IsString({ message: 'Lý do phải là chữ.' })
   @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
   reason!: string;

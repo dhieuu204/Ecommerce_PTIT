@@ -234,7 +234,7 @@ export function DisputeDetailPage() {
   ];
   const valid =
     choice !== null &&
-    note.trim().length >= 10 &&
+    note.trim().length > 0 &&
     (choice !== 'REFUND_PART' || (!!amount && amount >= 1 && amount < d.maxRefund));
 
   return (

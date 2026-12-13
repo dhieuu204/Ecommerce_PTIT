@@ -270,7 +270,6 @@ describeDb('Đình chỉ shop và admin xem shop (SHP-04)', () => {
         { official: true },
         { official: true, reason: '   ' },
         { official: 'có', reason: 'Lý do hợp lệ' },
-        { official: true, reason: 'abc' },
       ]) {
         const res = await setOfficial(shop.id, body).expect(400);
         expect(res.body.code).toBe('VALIDATION_ERROR');

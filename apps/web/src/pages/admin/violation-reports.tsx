@@ -529,7 +529,7 @@ function ResolveDialog({
           <Button
             className="rounded-lg px-6"
             variant={decision && decision !== 'DISMISS' ? 'destructive' : 'default'}
-            disabled={!decision || reason.trim().length < 5 || resolve.isPending}
+            disabled={!decision || !reason.trim() || resolve.isPending}
             onClick={() => resolve.mutate()}
           >
             {resolve.isPending && <IconLoader2 className="size-4 animate-spin" />}
@@ -599,7 +599,7 @@ function RestoreDialog({
           </Button>
           <Button
             className="rounded-lg px-6"
-            disabled={reason.trim().length < 5 || restore.isPending}
+            disabled={!reason.trim() || restore.isPending}
             onClick={() => restore.mutate()}
           >
             {restore.isPending && <IconLoader2 className="size-4 animate-spin" />}

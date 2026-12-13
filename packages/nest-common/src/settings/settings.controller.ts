@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsString, Length } from 'class-validator';
+import { IsInt, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { CurrentUser, RequirePermissions } from '../auth/decorators';
 import type { AuthUser } from '../auth/jwt';
 import { SettingsService, type SettingVersion, type SettingView } from './settings.service';
@@ -11,9 +11,9 @@ export class UpdateSettingDto {
   @IsInt({ message: 'Giá trị phải là số nguyên.' })
   value!: number;
 
-  /** Lý do đổi, 5–500 ký tự (ghi vào nhật ký) */
+  /** Lý do đổi, bắt buộc, tối đa 500 ký tự (ghi vào nhật ký) */
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
-  @Length(5, 500, { message: 'Lý do dài từ 5 đến 500 ký tự.' })
+  @MaxLength(500, { message: 'Lý do tối đa 500 ký tự.' })
   @IsString({ message: 'Lý do phải là chữ.' })
   @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
   reason!: string;

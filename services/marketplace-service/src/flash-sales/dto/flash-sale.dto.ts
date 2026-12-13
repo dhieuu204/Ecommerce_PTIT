@@ -5,14 +5,15 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
-  IsInt,
   IsISO8601,
+  IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Matches,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -110,9 +111,10 @@ export class ModerateFlashItemDto {
   @IsUUID('all', { message: 'Sản phẩm không hợp lệ.' })
   productId!: string;
 
-  /** Lý do (shop đọc), 5–500 ký tự */
+  /** Lý do (shop đọc), bắt buộc, tối đa 500 ký tự */
   @Transform(trim)
+  @MaxLength(500, { message: 'Lý do tối đa 500 ký tự.' })
   @IsString({ message: 'Lý do phải là chữ.' })
-  @Length(5, 500, { message: 'Lý do dài từ 5 đến 500 ký tự.' })
+  @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
   reason!: string;
 }

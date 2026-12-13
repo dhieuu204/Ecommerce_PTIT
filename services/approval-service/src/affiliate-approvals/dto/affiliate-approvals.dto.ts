@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PageQuery } from '@san/nest-common';
 import { Transform } from 'class-transformer';
-import { IsIn, IsNotEmpty, IsOptional, IsString, Length, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export const AFFILIATE_APPROVAL_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'REPLACED'] as const;
 export const AFFILIATE_APPROVAL_TYPES = ['REGISTER', 'SUSPEND', 'RESTORE'] as const;
@@ -37,10 +37,10 @@ export class AffiliateSuspensionDto {
   @IsIn(['SUSPEND', 'RESTORE'], { message: 'Thao tác phải là SUSPEND hoặc RESTORE.' })
   action!: 'SUSPEND' | 'RESTORE';
 
-  /** Lý do (CTV đọc trong thông báo), 10–500 ký tự */
+  /** Lý do (CTV đọc trong thông báo), bắt buộc, tối đa 500 ký tự */
   @Transform(trimToUndefined)
-  @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
+  @MaxLength(500, { message: 'Lý do tối đa 500 ký tự.' })
   @IsString({ message: 'Lý do phải là chữ.' })
-  @Length(10, 500, { message: 'Lý do từ 10 đến 500 ký tự.' })
+  @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
   reason!: string;
 }

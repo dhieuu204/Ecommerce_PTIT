@@ -101,7 +101,7 @@ describeDb('Tranh chấp, duyệt rút tiền, điều chỉnh (P5: DIS-01, DIS-
         refundAmount: 180_001,
         note: 'Lỗi nhỏ, hoàn một phần',
       }).expect(400);
-      await decide(id, { decision: 'REFUND', refundAmount: 50_000, note: 'ngắn' }).expect(400);
+      await decide(id, { decision: 'REFUND', refundAmount: 50_000, note: '' }).expect(400);
       const res = await decide(id, {
         decision: 'REFUND',
         refundAmount: 50_000,

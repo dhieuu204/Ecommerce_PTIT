@@ -98,7 +98,7 @@ describeDb('Gỡ sản phẩm và đánh giá không cần báo cáo (MOD-02, MO
   it('chặn: không có quyền, không có sản phẩm, lý do ngắn, admin là chủ shop', async () => {
     await post(`products/${productId}/remove`, 'Lý do đủ dài', buyer).expect(403);
     await post(`products/${randomUUID()}/remove`, 'Lý do đủ dài').expect(404);
-    await post(`products/${productId}/remove`, 'abc').expect(400);
+    await post(`products/${productId}/remove`, '').expect(400);
     const owner = { ...seller, permissions: ['MODERATION' as const] };
     const res = await post(`products/${productId}/remove`, 'Tự gỡ hàng mình', owner).expect(403);
     expect(res.body.code).toBe('SELF_MODERATION_FORBIDDEN');

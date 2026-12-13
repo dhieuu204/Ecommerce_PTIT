@@ -337,12 +337,12 @@ function RejectDialog({
       description="Ghi rõ lý do (người mua và quản trị viên sẽ đọc nếu có khiếu nại). Có thể thêm ảnh chứng minh."
       confirmLabel="Từ chối"
       onConfirm={() =>
-        reason.trim().length >= 10
+        reason.trim().length > 0
           ? onSubmit(
               reason.trim(),
               images.map((i) => i.key),
             )
-          : Promise.reject(toast.error('Lý do cần ít nhất 10 ký tự.'))
+          : Promise.reject(toast.error('Vui lòng nhập lý do.'))
       }
     >
       <StatementBox

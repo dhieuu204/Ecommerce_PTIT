@@ -5,9 +5,9 @@ import {
   ArrayMinSize,
   IsArray,
   IsIn,
+  IsNotEmpty,
   IsOptional,
   IsString,
-  Length,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -21,9 +21,9 @@ export class ReasonItemDto {
   code?: string;
 
   @Transform(trim)
+  @MaxLength(100, { message: 'Lý do tối đa 100 ký tự.' })
   @IsString({ message: 'Lý do phải là chữ.' })
-  // Từ 5 ký tự: mọi API nhận lý do đều nhận được (gỡ nội dung, đình chỉ cần ít nhất 5 ký tự)
-  @Length(5, 100, { message: 'Lý do dài từ 5 đến 100 ký tự.' })
+  @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
   label!: string;
 
   /** Dòng giải thích (chỉ nhóm Báo cáo vi phạm) */

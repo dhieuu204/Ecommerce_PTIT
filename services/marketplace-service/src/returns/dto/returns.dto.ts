@@ -110,11 +110,11 @@ export class AcceptReturnDto {
 }
 
 export class RejectReturnDto {
-  /** Lý do từ chối, 10–1000 ký tự */
+  /** Lý do từ chối, bắt buộc, tối đa 1000 ký tự */
   @Transform(trim)
+  @MaxLength(1000, { message: 'Lý do tối đa 1000 ký tự.' })
   @IsString({ message: 'Lý do phải là chữ.' })
   @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
-  @Length(10, 1000, { message: 'Lý do dài từ 10 đến 1000 ký tự.' })
   reason!: string;
 
   /** Ảnh chứng minh (không bắt buộc), tối đa 6 */

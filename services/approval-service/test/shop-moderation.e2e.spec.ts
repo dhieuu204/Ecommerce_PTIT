@@ -182,8 +182,8 @@ describeDb('Đình chỉ / khôi phục shop (SHP-04)', () => {
     expect(res.body.items[0].targetName).toBe('Shop Hoa Mai Mới');
   });
 
-  it('lý do thiếu, quá ngắn hoặc quá dài → 400', async () => {
-    for (const body of [{}, { reason: '   ' }, { reason: 'abc' }, { reason: 'x'.repeat(501) }]) {
+  it('lý do thiếu hoặc quá dài → 400 (không còn độ dài tối thiểu)', async () => {
+    for (const body of [{}, { reason: '   ' }, { reason: 'x'.repeat(501) }]) {
       const res = await act('suspend', body).expect(400);
       expect(res.body.code).toBe('VALIDATION_ERROR');
       expect(res.body.details.fields.reason).toBeDefined();

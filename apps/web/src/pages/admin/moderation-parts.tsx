@@ -98,7 +98,6 @@ export function ModerationDialog({
         </>
       }
       reasons={remove ? removeReasons : [...k.restore]}
-      minLength={5}
       confirmLabel={remove ? 'Gỡ' : 'Khôi phục'}
       destructive={remove}
       onSubmit={submit}

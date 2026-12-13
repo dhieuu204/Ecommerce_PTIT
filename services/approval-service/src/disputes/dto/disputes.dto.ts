@@ -45,10 +45,11 @@ export class DisputeDecisionDto {
   @Min(1, { message: 'Số tiền hoàn phải lớn hơn 0.' })
   refundAmount?: number;
 
-  /** Lời giải thích quyết định (hai bên sẽ đọc), 10–500 ký tự */
+  /** Lời giải thích quyết định (hai bên sẽ đọc), bắt buộc, tối đa 500 ký tự */
   @Transform(trim)
+  @MaxLength(500, { message: 'Lời giải thích tối đa 500 ký tự.' })
   @IsString({ message: 'Lời giải thích phải là chữ.' })
-  @Length(10, 500, { message: 'Lời giải thích dài từ 10 đến 500 ký tự.' })
+  @IsNotEmpty({ message: 'Vui lòng nhập lời giải thích.' })
   note!: string;
 }
 
@@ -106,10 +107,11 @@ export class CreateAdjustmentDto {
   @Type(() => AdjustmentBankAccountDto)
   bankAccount?: AdjustmentBankAccountDto;
 
-  /** Lý do (căn cứ điều chỉnh), 10–500 ký tự */
+  /** Lý do (căn cứ điều chỉnh), bắt buộc, tối đa 500 ký tự */
   @Transform(trim)
+  @MaxLength(500, { message: 'Lý do tối đa 500 ký tự.' })
   @IsString({ message: 'Lý do phải là chữ.' })
-  @Length(10, 500, { message: 'Lý do dài từ 10 đến 500 ký tự.' })
+  @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
   reason!: string;
 }
 

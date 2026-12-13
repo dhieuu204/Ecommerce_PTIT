@@ -249,7 +249,7 @@ describe('Sức khỏe hệ thống (GET /admin/system/health)', () => {
       await http()
         .post('/api/test/v1/admin/system/failed-events/replay')
         .set('Authorization', `Bearer ${sysAdmin}`)
-        .send({ reason: 'ok' })
+        .send({ reason: '' })
         .expect(400);
       await http()
         .post('/api/test/v1/admin/system/failed-events/replay')

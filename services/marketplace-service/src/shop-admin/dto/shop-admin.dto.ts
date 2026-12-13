@@ -1,15 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { PageQuery } from '@san/nest-common';
 import { Transform } from 'class-transformer';
-import {
-  IsBoolean,
-  IsIn,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 /** Admin chỉ xem shop đã được duyệt: đang hoạt động hoặc bị đình chỉ */
 export const ADMIN_SHOP_STATUSES = ['ACTIVE', 'SUSPENDED'] as const;
@@ -25,10 +17,9 @@ export class SetShopOfficialDto {
 
   /** Lý do, ghi vào nhật ký admin */
   @Transform(trimToUndefined)
+  @MaxLength(500, { message: 'Lý do tối đa 500 ký tự.' })
   @IsString({ message: 'Vui lòng nhập lý do.' })
   @IsNotEmpty({ message: 'Vui lòng nhập lý do.' })
-  @MinLength(5, { message: 'Lý do dài từ 5 đến 500 ký tự.' })
-  @MaxLength(500, { message: 'Lý do dài từ 5 đến 500 ký tự.' })
   reason!: string;
 }
 
