@@ -12,9 +12,8 @@ import { toast } from 'sonner';
 import { useProductSearch } from '@/components/catalog/browse-query';
 import { LoadError } from '@/components/console/empty-state';
 import { ProductRow, SectionTitle } from '@/components/home/home-sections';
-import { SandboxChip } from '@/components/orders/shipment-parts';
 import { checkPollInterval, checkingQuickly, useCountdown } from '@/components/orders/order-parts';
-import { useApprovalConfig, usePaymentConfig } from '@/hooks/use-public-config';
+import { useApprovalConfig } from '@/hooks/use-public-config';
 import { API, api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import type { Order, OrderPayment } from '@/lib/order-types';
@@ -249,7 +248,6 @@ function Hero({ tone, title, text }: { tone: 'success' | 'danger'; title: string
 
 /** Biên nhận: mã đơn, số tiền, phương thức, nơi nhận và ảnh các sản phẩm trong đơn */
 function Receipt({ payment, order }: { payment: OrderPayment; order: Order | undefined }) {
-  const sandbox = usePaymentConfig()?.payment.sandbox;
   const items = order?.shopOrders.flatMap((so) => so.items) ?? [];
   const more = items.length - MAX_THUMBS;
   return (
@@ -267,7 +265,6 @@ function Receipt({ payment, order }: { payment: OrderPayment; order: Order | und
             ) : (
               <span className="flex items-center gap-2">
                 <img src="/partners/vnpay.svg" alt="VNPay" className="h-5 w-auto" />
-                {sandbox && <SandboxChip />}
               </span>
             )}
           </dd>

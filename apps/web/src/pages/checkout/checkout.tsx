@@ -21,7 +21,7 @@ import { LoadError } from '@/components/console/empty-state';
 import { FreeShipLine } from '@/components/catalog/shop-policy';
 import { ShopLogo } from '@/components/console/shop-logo';
 import { SHIPPING_SOURCE } from '@/components/orders/order-parts';
-import { SandboxChip, SimulatedChip } from '@/components/orders/shipment-parts';
+import { SimulatedChip } from '@/components/orders/shipment-parts';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -532,8 +532,8 @@ export function CheckoutPage() {
                 selected={data.paymentMethod === 'VNPAY'}
                 logo="/partners/vnpay.svg"
                 title="Thanh toán qua VNPay"
-                badge={vnpay?.simulated ? <SimulatedChip /> : vnpay?.sandbox && <SandboxChip />}
-                text="Thẻ ATM, thẻ quốc tế, QR ngân hàng"
+                // Không gắn nhãn "Môi trường thử" cho VNPay sandbox (chủ đồ án chốt 13/12); cổng mô phỏng vẫn ghi rõ
+                badge={vnpay?.simulated ? <SimulatedChip /> : undefined}
                 onSelect={() => setChoices((c) => ({ ...c, paymentMethod: 'VNPAY' }))}
               />
               <MethodOption
@@ -541,13 +541,8 @@ export function CheckoutPage() {
                 disabled={!data.codAvailable && data.paymentMethod !== 'COD'}
                 logo="/partners/cod.svg"
                 title="Thanh toán khi nhận hàng"
-                text={
-                  data.codAvailable
-                    ? data.shops.length > 1
-                      ? 'Trả tiền mặt cho từng kiện hàng của mỗi shop'
-                      : 'Trả tiền mặt cho nhân viên giao hàng'
-                    : 'Có shop trong đơn không nhận COD'
-                }
+                // Chỉ nhắc khi không chọn được, để người mua hiểu vì sao ô mờ
+                note={data.codAvailable ? undefined : 'Có shop trong đơn không nhận COD'}
                 onSelect={() => setChoices((c) => ({ ...c, paymentMethod: 'COD' }))}
               />
             </div>
@@ -851,7 +846,7 @@ function MethodOption({
   logo,
   title,
   badge,
-  text,
+  note,
   onSelect,
 }: {
   selected: boolean;
@@ -859,7 +854,8 @@ function MethodOption({
   logo: string;
   title: string;
   badge?: React.ReactNode;
-  text: string;
+  /** Dòng nhắc nhỏ dưới tên (chỉ dùng khi cần giải thích, ví dụ không chọn được) */
+  note?: string;
   onSelect: () => void;
 }) {
   return (
@@ -875,15 +871,15 @@ function MethodOption({
         disabled && 'cursor-not-allowed opacity-55 grayscale',
       )}
     >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-card p-1.5 ring-1 ring-ink/[0.08]">
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-card p-1.5 ring-1 ring-ink/[0.08]">
         <img src={logo} alt="" className="size-full object-contain" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-charcoal">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold text-charcoal">
           {title}
           {badge}
         </span>
-        <span className="mt-0.5 block text-xs text-ink/55">{text}</span>
+        {note && <span className="mt-0.5 block text-xs text-ink/55">{note}</span>}
       </span>
       {selected && <CornerTick />}
     </button>
