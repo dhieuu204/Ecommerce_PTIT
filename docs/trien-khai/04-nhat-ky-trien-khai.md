@@ -455,3 +455,8 @@ Mẫu một mục:
 
 - Thử tải lần 2 trên cụm (bản `a7096b7`, 19:25): xem hàng p95 1,31 giây (đạt), đặt hàng p95 26,7 giây (chưa đạt). Tách theo bước: xem trước đơn p95 khoảng 10 giây, đặt hàng khoảng 6 giây, thêm vào giỏ khoảng 2,6 giây; hai bước không tranh chấp dữ liệu mà vẫn chậm nên nghẽn ở nhóm kết nối database (Prisma tự chọn khoảng 3-5 kết nối mỗi bản).
 - Thêm `connection_limit=15` vào `DATABASE_URL` của marketplace (4 bản x 15 = 60 kết nối). Chỉ đổi cấu hình, không build image mới; Argo CD thay dần pod.
+
+### 13/12/2026: Lý do không giới hạn tối thiểu, admin đăng nhập trang chung, gọn phần thanh toán, đổi tag sang `63d3cb3`
+
+- Lên `63d3cb3` bằng Argo CD: bỏ mức ít nhất 5 ký tự ở các ô lý do (vẫn bắt buộc nhập, giữ mức tối đa); admin đăng nhập ở `/dang-nhap` như mọi người rồi tự vào `/quan-tri`, đường `/quan-tri/dang-nhap` chuyển về trang chung (tài liệu 28 có ghi chú đổi); bỏ nhãn "Môi trường thử" ở VNPay và gọn ô chọn phương thức thanh toán. Gồm cả bản tối ưu đặt hàng `a7096b7`.
+- Không có migration database, không có khóa Secret mới. CI xanh, đủ 5 image.
