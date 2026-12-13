@@ -72,7 +72,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Đơn đặt trong 10 phút",
+      "title": "Đơn đặt trong khung giờ đang xem",
       "gridPos": {
         "x": 6,
         "y": 0,
@@ -89,7 +89,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "market-db"
           },
-          "rawSql": "SELECT count(*) AS \"Đơn\" FROM orders WHERE created_at > now() - interval '10 minutes'",
+          "rawSql": "SELECT count(*) AS \"Đơn\" FROM orders WHERE $__timeFilter(created_at)",
           "format": "table",
           "editorMode": "code",
           "refId": "A",
@@ -129,7 +129,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Sự kiện chờ gửi (outbox, 4 service)",
+      "title": "Sự kiện chờ gửi lúc này (outbox, 4 service)",
       "gridPos": {
         "x": 12,
         "y": 0,
@@ -146,7 +146,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "market-db"
           },
-          "rawSql": "SELECT count(*) AS \"A\" FROM outbox_events WHERE sent_at IS NULL",
+          "rawSql": "SELECT count(*) AS \"Marketplace\" FROM outbox_events WHERE sent_at IS NULL",
           "format": "table",
           "editorMode": "code",
           "refId": "A",
@@ -157,7 +157,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "user-db"
           },
-          "rawSql": "SELECT count(*) AS \"B\" FROM outbox_events WHERE sent_at IS NULL",
+          "rawSql": "SELECT count(*) AS \"User\" FROM outbox_events WHERE sent_at IS NULL",
           "format": "table",
           "editorMode": "code",
           "refId": "B",
@@ -168,7 +168,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "payment-db"
           },
-          "rawSql": "SELECT count(*) AS \"C\" FROM outbox_events WHERE sent_at IS NULL",
+          "rawSql": "SELECT count(*) AS \"Payment\" FROM outbox_events WHERE sent_at IS NULL",
           "format": "table",
           "editorMode": "code",
           "refId": "C",
@@ -179,7 +179,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "approval-db"
           },
-          "rawSql": "SELECT count(*) AS \"D\" FROM outbox_events WHERE sent_at IS NULL",
+          "rawSql": "SELECT count(*) AS \"Approval\" FROM outbox_events WHERE sent_at IS NULL",
           "format": "table",
           "editorMode": "code",
           "refId": "D",
@@ -312,7 +312,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(k6_vus)",
+          "expr": "sum(k6_vus) and on () (time() - max(timestamp(k6_vus)) < 30)",
           "legendFormat": "Người dùng ảo",
           "refId": "F"
         },
@@ -343,7 +343,8 @@
             "lineWidth": 2,
             "fillOpacity": 12,
             "showPoints": "never"
-          }
+          },
+          "min": 0
         },
         "overrides": [
           {
@@ -381,8 +382,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(k6_http_req_duration_p95{group=\"::xem\"})",
-          "legendFormat": "Xem hàng p95 (giây)",
+          "expr": "max(k6_http_req_duration_p95{group=\"::xem\"}) and on () (time() - max(timestamp(k6_http_req_duration_p95{group=\"::xem\"})) < 30)",
+          "legendFormat": "Xem hàng p95, trang chậm nhất (giây)",
           "refId": "I"
         },
         {
@@ -390,7 +391,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(k6_order_duration_p95)",
+          "expr": "max(k6_order_duration_p95) and on () (time() - max(timestamp(k6_order_duration_p95)) < 30)",
           "legendFormat": "Đặt hàng p95 (giây)",
           "refId": "K"
         },
@@ -676,7 +677,7 @@
     {
       "id": 23,
       "type": "timeseries",
-      "title": "Pod của sàn trên từng máy",
+      "title": "Pod đang chạy của sàn trên từng máy",
       "gridPos": {
         "x": 0,
         "y": 29,
@@ -693,7 +694,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count by (node) (kube_pod_info{namespace=\"san\"})",
+          "expr": "count by (node) (kube_pod_info{namespace=\"san\"} and on (namespace, pod) (kube_pod_status_phase{namespace=\"san\",phase=\"Running\"} == 1))",
           "legendFormat": "{{node}}",
           "refId": "V"
         }
