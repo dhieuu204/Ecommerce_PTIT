@@ -608,7 +608,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(k6_http_req_failed_rate)",
+          "expr": "(sum(rate(k6_http_reqs_total{expected_response=\"false\"}[30s])) or vector(0)) / sum(rate(k6_http_reqs_total[30s]))",
           "legendFormat": "Tỉ lệ lỗi",
           "refId": "B"
         }
