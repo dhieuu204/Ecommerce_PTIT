@@ -95,7 +95,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(kube_pod_status_ready{namespace=\"san\",pod=\"rabbitmq-0\",condition=\"true\"}) or vector(0)",
+          "expr": "sum(kube_pod_status_ready{namespace=\"san\",pod=~\"rabbitmq-ha-[0-9]+\",condition=\"true\"}) or vector(0)",
           "legendFormat": "RabbitMQ",
           "refId": "A"
         }
@@ -122,7 +122,15 @@
                   "color": "red"
                 },
                 "1": {
-                  "text": "Chạy",
+                  "text": "1/3 bản",
+                  "color": "orange"
+                },
+                "2": {
+                  "text": "2/3 bản",
+                  "color": "orange"
+                },
+                "3": {
+                  "text": "Chạy 3/3",
                   "color": "green"
                 }
               }
@@ -139,8 +147,12 @@
                 "value": null
               },
               {
-                "color": "green",
+                "color": "orange",
                 "value": 1
+              },
+              {
+                "color": "green",
+                "value": 3
               }
             ]
           }
@@ -467,7 +479,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (pod) (kube_pod_status_ready{namespace=\"san\",condition=\"true\",pod=~\"rabbitmq-0|pg-[0-9]+|redis-.*|minio-.*\"})",
+          "expr": "max by (pod) (kube_pod_status_ready{namespace=\"san\",condition=\"true\",pod=~\"rabbitmq-ha-[0-9]+|pg-[0-9]+|redis-.*|minio-.*\"})",
           "legendFormat": "{{pod}}",
           "refId": "A"
         }
