@@ -471,3 +471,7 @@ Mẫu một mục:
 
 - Tài liệu 25 mục 10. Traefik: `ServersTransport fast-dial` (mở kết nối tối đa 2 giây) và Middleware `retry` (3 lần) cho Ingress và các đường đăng nhập; Argo CD áp dụng ngay khi lên main. NGINX trong image web: thử lại tối đa 3 lần khi không kết nối được service (cần build image web mới và đổi tag).
 - Không có migration, không có khóa Secret mới. Sau khi lên bản: chạy lại diễn tập C để đo.
+
+### 14/12/2026: Đổi tag sang `27c97bd` (NGINX thử lại khi máy chết)
+
+- Lên `27c97bd` bằng Argo CD: image web có cấu hình NGINX thử lại tối đa 3 lần khi không kết nối được service (tài liệu 25 mục 10); 4 service không đổi code so với `63d3cb3`. CI xanh, đủ 5 image. Sau khi lên: chạy lại diễn tập C.
