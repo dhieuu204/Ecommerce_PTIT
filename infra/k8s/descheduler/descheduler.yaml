@@ -1,0 +1,117 @@
+# Descheduler (kubernetes-sigs/descheduler, tài liệu 25 mục chia đều pod): mỗi 5 phút tìm pod của sàn đang vi phạm
+# luật chia đều bắt buộc (topologySpreadConstraints DoNotSchedule ở apps/*.yaml) rồi đuổi bớt một bản để Kubernetes
+# xếp lại sang máy ứng dụng còn trống. Trường hợp cần: một máy ứng dụng chết, các bản dồn sang máy còn lại; máy sống
+# lại thì Kubernetes không tự chia lại, descheduler làm việc đó.
+#
+# - Chỉ bật một luật RemovePodsViolatingTopologySpreadConstraint, chỉ xét namespace san; không đụng PostgreSQL,
+#   RabbitMQ, MinIO (không có luật chia đều bắt buộc) và mọi thứ ngoài san.
+# - Đuổi pod qua API Eviction nên tôn trọng PodDisruptionBudget (apps/autoscaling.yaml): mỗi service luôn còn ít
+#   nhất một bản đang chạy.
+# - Máy đang chết hoặc bảo trì (có taint) không được tính (nodeTaintsPolicy: Honor), nên lúc chỉ còn một máy thì
+#   không đuổi gì, tránh đuổi qua đuổi lại.
+# - Chỉ cần gọi Kubernetes API (chiều ra), không nhận kết nối vào nên không cần mở NetworkPolicy.
+#
+# Xem lần chạy gần nhất: kubectl -n san logs job/$(kubectl -n san get jobs -l app=descheduler \
+#   --sort-by=.metadata.creationTimestamp -o name | tail -1 | cut -d/ -f2)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: descheduler
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: hkshop-descheduler
+rules:
+  - apiGroups: ['events.k8s.io']
+    resources: ['events']
+    verbs: ['create', 'update']
+  - apiGroups: ['']
+    resources: ['nodes', 'namespaces', 'pods', 'persistentvolumeclaims']
+    verbs: ['get', 'watch', 'list']
+  - apiGroups: ['']
+    resources: ['pods/eviction']
+    verbs: ['create']
+  - apiGroups: ['scheduling.k8s.io']
+    resources: ['priorityclasses']
+    verbs: ['get', 'watch', 'list']
+  - apiGroups: ['policy']
+    resources: ['poddisruptionbudgets']
+    verbs: ['get', 'watch', 'list']
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: hkshop-descheduler
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: hkshop-descheduler
+subjects:
+  - kind: ServiceAccount
+    name: descheduler
+    namespace: san
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: descheduler-policy
+data:
+  policy.yaml: |
+    apiVersion: "descheduler/v1alpha2"
+    kind: "DeschedulerPolicy"
+    profiles:
+      - name: chia-deu-pod
+        pluginConfig:
+          - name: "DefaultEvictor"
+          - name: "RemovePodsViolatingTopologySpreadConstraint"
+            args:
+              constraints:
+                - DoNotSchedule
+              namespaces:
+                include:
+                  - "san"
+        plugins:
+          balance:
+            enabled:
+              - "RemovePodsViolatingTopologySpreadConstraint"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: descheduler
+spec:
+  schedule: '*/5 * * * *'
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels: { app: descheduler }
+        spec:
+          serviceAccountName: descheduler
+          restartPolicy: Never
+          nodeSelector:
+            hkshop/role: app
+          containers:
+            - name: descheduler
+              image: registry.k8s.io/descheduler/descheduler:v0.37.0
+              command: ['/bin/descheduler']
+              args: ['--policy-config-file', '/policy-dir/policy.yaml', '--v', '3']
+              resources:
+                requests: { cpu: 20m, memory: 64Mi }
+                limits: { memory: 256Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+              volumeMounts:
+                - { name: policy, mountPath: /policy-dir }
+          volumes:
+            - name: policy
+              configMap: { name: descheduler-policy }

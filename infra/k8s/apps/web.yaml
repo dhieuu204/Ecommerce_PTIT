@@ -37,10 +37,14 @@ spec:
             effect: NoExecute,
             tolerationSeconds: 30,
           }
+      # Mỗi máy ứng dụng giữ một bản (bắt buộc, tài liệu 25 mục chia đều pod): máy này còn chạy thì bản thứ hai không
+      # được xếp chung máy với bản đầu. Máy chết hoặc đang bảo trì (có taint) thì không tính, pod vẫn dựng lại ở
+      # máy còn lại; máy sống lại thì descheduler (infra/k8s/descheduler) dời một bản về cho đều.
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           labelSelector:
             matchLabels: { app: web }
       containers:

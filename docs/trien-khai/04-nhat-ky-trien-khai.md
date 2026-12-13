@@ -460,3 +460,9 @@ Mẫu một mục:
 
 - Lên `63d3cb3` bằng Argo CD: bỏ mức ít nhất 5 ký tự ở các ô lý do (vẫn bắt buộc nhập, giữ mức tối đa); admin đăng nhập ở `/dang-nhap` như mọi người rồi tự vào `/quan-tri`, đường `/quan-tri/dang-nhap` chuyển về trang chung (tài liệu 28 có ghi chú đổi); bỏ nhãn "Môi trường thử" ở VNPay và gọn ô chọn phương thức thanh toán. Gồm cả bản tối ưu đặt hàng `a7096b7`.
 - Không có migration database, không có khóa Secret mới. CI xanh, đủ 5 image.
+
+### 13/12/2026: Chia đều pod bắt buộc trên 2 worker, thêm descheduler
+
+- Tài liệu 25 mục 9. 4 service và web đổi luật chia đều theo máy từ ưu tiên sang bắt buộc (`DoNotSchedule`, `nodeTaintsPolicy: Honor`); Kubernetes thay dần pod của cả 5 Deployment khi Argo CD áp dụng. Thêm `infra/k8s/descheduler` (CronJob mỗi 5 phút, namespace `san`, chỉ luật chia đều), Argo CD tự cài cùng ứng dụng `hkshop`.
+- Không build image mới, không có migration, không có khóa Secret mới.
+- Kiểm: mỗi service một pod trên mỗi worker; `kubectl -n san get cronjob descheduler`; log lần chạy đầu không lỗi quyền.

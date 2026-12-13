@@ -21,6 +21,7 @@ resources:
   - apps/approval-service.yaml
   - apps/web.yaml
   - apps/autoscaling.yaml
+  - descheduler/descheduler.yaml
   - ingress.yaml
   - security/network-policies.yaml
   - security/rate-limit.yaml

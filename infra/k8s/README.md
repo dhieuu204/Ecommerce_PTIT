@@ -147,6 +147,10 @@ bash infra/k8s/data/data-ha.sh status
 
 `migrate` dừng ngay nếu hàng đợi RabbitMQ cũ còn tin, ảnh lệch số file, hay một bảng lệch số dòng; khi đó sàn vẫn tắt, chưa trỏ sang bản mới, và lệnh quay lui được in ra. Chạy ổn vài ngày thì tắt bản cũ: `bash infra/k8s/data/data-ha.sh retire`. Sau đó: bộ theo dõi (`monitoring/setup.sh` cấp lại quyền đọc cho Grafana trên cụm pg), Argo CD, Cloudflare, diễn tập.
 
+## Chia đều pod trên 2 worker
+
+Tài liệu 25 mục 9. 4 service và web bắt buộc mỗi worker một bản (`topologySpreadConstraints` `DoNotSchedule`, máy chết hoặc đang bảo trì thì không tính). Máy chết rồi sống lại, descheduler (`infra/k8s/descheduler`, CronJob mỗi 5 phút trong namespace `san`) tự dời một bản về cho đều. Xem lần chạy: `kubectl -n san get jobs -l app=descheduler` rồi `kubectl -n san logs job/<tên>`.
+
 ## Diễn tập sự cố
 
 Tài liệu 21. Chạy trên `san-master`, song song mở bảng Grafana "HK Shop: diễn tập sự cố" và chạy bài tải `load-test/drill.js` (Cloud Shell hoặc laptop, xem `load-test/README.md`). Thứ tự nên làm: A → B → D → C (C tắt máy nên làm cuối).
@@ -157,7 +161,7 @@ bash infra/k8s/drill/drill.sh a        # xóa một pod marketplace
 bash infra/k8s/drill/drill.sh b        # tắt RabbitMQ 2 phút rồi bật lại
 bash infra/k8s/drill/drill.sh d        # giết bản chính PostgreSQL
 bash infra/k8s/drill/drill.sh c        # tắt máy san-worker-2 (lệnh gcloud gõ ở Cloud Shell)
-bash infra/k8s/drill/drill.sh rebalance
+bash infra/k8s/drill/drill.sh rebalance  # tùy chọn: descheduler tự chia lại pod trong vòng 5 phút sau khi máy lên lại
 bash infra/k8s/drill/drill.sh verify   # ĐẠT: không sự kiện kẹt, mọi đơn đã sang approval và payment
 ```
 

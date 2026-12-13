@@ -9,7 +9,7 @@
 #                                          #    E: c san-data   (máy dữ liệu: PostgreSQL/RabbitMQ/MinIO còn 2/3)
 #                                          #    F: c san-master (máy điều khiển; chạy drill từ san-master-2)
 #   bash infra/k8s/drill/drill.sh d        # D. giết bản chính PostgreSQL, bản phụ tự lên thay
-#   bash infra/k8s/drill/drill.sh rebalance  # sau C: chia lại pod đều 2 máy (thay dần, không dừng sàn)
+#   bash infra/k8s/drill/drill.sh rebalance  # sau C: chia lại pod ngay (descheduler cũng tự làm trong 5 phút)
 #   bash infra/k8s/drill/drill.sh verify   # kiểm: không sự kiện nào kẹt, không đơn nào lạc giữa các service
 #   bash infra/k8s/drill/drill.sh status   # nhìn nhanh máy, pod, RabbitMQ, PostgreSQL, outbox
 set -euo pipefail
@@ -126,7 +126,7 @@ cmd_c() {
   done
   echo
   echo "Bật lại máy ở Cloud Shell:  gcloud compute instances start $VICTIM --zone=$ZONE"
-  echo 'Máy lên lại thì pod KHÔNG tự chia lại; chạy: bash infra/k8s/drill/drill.sh rebalance'
+  echo 'Máy lên lại thì descheduler tự chia lại pod trong vòng 5 phút (infra/k8s/descheduler); muốn ngay thì chạy: bash infra/k8s/drill/drill.sh rebalance'
 }
 
 cmd_rebalance() {

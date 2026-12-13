@@ -89,3 +89,19 @@ Dựng đúng tình trạng cụm thật lúc đó (k3s 1 máy điều khiển d
 **Còn lại có chủ đích:** khoảng 1 phút đầu khi một máy chết (Kubernetes mất ~50–60 giây mới công nhận máy chết) sàn có thể lỗi một phần; rút ngắn được bằng cách giảm `node-monitor-grace-period` nhưng dễ báo nhầm máy chết khi mạng chập chờn, chưa đổi.
 
 **Chưa thử được ở cụm thử:** Network Load Balancer và việc chuyển IP (chỉ có trên Google Cloud; `level2.sh switch` tự kiểm trang mở lại, có `rollback`).
+
+## 9. Chia đều pod ứng dụng trên 2 worker (chủ đồ án duyệt 13/12/2026)
+
+**Vấn đề:** 4 service và web chạy 2 bản, luật chia đều theo máy trước đây là **ưu tiên** (`whenUnsatisfiable: ScheduleAnyway`). Sau một lần máy khởi động lại hoặc một lượt cập nhật, 2 bản có thể nằm chung một worker (thấy ngày 13/12: 2 bản web cùng ở `san-worker-1`), Kubernetes không tự chia lại. Nếu đúng lúc đó máy ấy chết, service đó ngừng hẳn khoảng 30–60 giây chờ dựng lại ở máy kia; trước diễn tập phải kiểm và dời pod bằng tay.
+
+**Đã chốt:**
+
+| # | Việc | Cách làm |
+| --- | --- | --- |
+| 1 | Chia đều bắt buộc | `topologySpreadConstraints` của 4 service và web: `whenUnsatisfiable: DoNotSchedule`, `maxSkew: 1` theo `kubernetes.io/hostname`, thêm `nodeTaintsPolicy: Honor`. Chỉ tính 2 máy ứng dụng (pod có `nodeSelector hkshop/role: app`). Marketplace khi HPA lên 3–4 bản thì chia 2 + 1 hoặc 2 + 2. |
+| 2 | Máy chết vẫn dựng lại được | `nodeTaintsPolicy: Honor`: máy chết (taint `unreachable`, `not-ready`) hoặc đang bảo trì (`unschedulable`) không được tính, nên pod của máy chết vẫn dựng lại ở máy còn lại sau 30 giây (`tolerationSeconds`). |
+| 3 | Tự chia lại sau sự cố | **Descheduler** (`kubernetes-sigs/descheduler` v0.37.0, image chính thức `registry.k8s.io`), CronJob mỗi 5 phút ở `infra/k8s/descheduler`, chỉ bật `RemovePodsViolatingTopologySpreadConstraint` cho namespace `san`. Máy sống lại thì trong vòng 5 phút một bản được dời về. Đuổi pod qua API Eviction nên tôn trọng PDB (luôn còn ít nhất 1 bản). Không đụng PostgreSQL, RabbitMQ, MinIO. |
+
+**Còn lại có chủ đích:** cụm chỉ có 2 worker trong một zone. Triển khai thật nên dùng ít nhất 3 worker trải trên nhiều zone, service quan trọng 3 bản, chia bắt buộc theo zone; cần thêm máy nên đồ án không làm.
+
+**Kiểm sau khi lên:** mỗi service một pod trên mỗi worker (`kubectl -n san get pods -o wide`); `kubectl -n san get cronjob descheduler`; log lần chạy gần nhất không có lỗi quyền. Kịch bản C của diễn tập (tài liệu 21) kiểm đúng cấu hình này, không cần dời pod tay trước khi chạy.
