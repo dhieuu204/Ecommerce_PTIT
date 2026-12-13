@@ -444,3 +444,9 @@ Mẫu một mục:
 
 - Lên `7581acf` bằng Argo CD (tài liệu 28): admin đăng nhập ở `https://hktech.space/quan-tri/dang-nhap` (gõ `/admin` cũng tự chuyển), trang đăng nhập khách từ chối tài khoản quản trị; admin không mua, không mở shop, không làm CTV. Tạo admin mới bằng nút Thêm nhân viên (thư mời đặt mật khẩu). Header, menu tài khoản và chuông thông báo theo khu.
 - 1 migration chỉ thêm cột `notifications.area` (có giá trị mặc định) và gán khu cho thông báo cũ; marketplace tự chạy `prisma migrate deploy` lúc khởi động, pod cũ vẫn chạy được với cột mới. Không có khóa Secret mới. CI xanh, đủ 5 image.
+
+### 13/12/2026: Đặt hàng giờ Flash Sale nhanh hơn, đổi tag sang `a7096b7`
+
+- Lên `a7096b7` bằng Argo CD (FLS-02, tài liệu 20): thử tải trên cụm lúc 18:20 cho đúng 10 đơn giá Flash, 200/200 đặt được, 0 lỗi nhưng đặt hàng p95 35 giây (ngưỡng 5), xem hàng p95 2,18 giây (ngưỡng 1,5); HPA đã đủ 4 pod, CPU còn dư, nghẽn ở dòng tồn kho dùng chung. Bản này giành suất Flash trước rồi mới trừ tồn, đưa xóa giỏ và ghi phiên đặt hàng lên trước lúc giành, gộp trừ tồn + lịch sử tồn + số đã bán thành một câu SQL, khóa theo thứ tự cố định. Dashboard thử tải tách p95 xem hàng và đặt hàng.
+- Không có migration database, không có khóa Secret mới.
+- Việc sau khi lên bản: chạy lại thử tải (`loadtest-prepare`, `flash-sale.js`, `loadtest-verify`, `cleanup.js`) để so trước và sau.
