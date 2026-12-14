@@ -73,7 +73,8 @@ export class FakeStorage {
  * `loseResponse` để giả "GHN đã tạo nhưng sàn không nhận được trả lời", `cancelResult` cho lúc hủy.
  */
 export class FakeCarrier implements ShippingCarrier {
-  readonly kind = 'MOCK' as const;
+  /** Test đổi thành 'GHN' để giả sàn đang dùng GHN thật (môi trường dev hoặc chính thức) */
+  kind: 'GHN' | 'MOCK' = 'MOCK';
   /** Mọi lần gọi tạo vận đơn (kể cả lần lỗi) */
   calls: CreateShipmentInput[] = [];
   /** Vận đơn GHN đang có, theo mã đơn con: GHN không cho trùng client_order_code */
@@ -88,6 +89,7 @@ export class FakeCarrier implements ShippingCarrier {
   private seq = 0;
 
   reset(): void {
+    this.kind = 'MOCK';
     this.calls = [];
     this.orders.clear();
     this.cancelled = [];

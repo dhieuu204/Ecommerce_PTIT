@@ -489,3 +489,25 @@ export interface SettingRow {
   createdByName: string | null;
   reason: string | null;
 }
+
+/** Bước bấm trên trang thử GHN (SHIP-03) */
+export type SimulatorEvent =
+  'PICKED' | 'DELIVERY_FAILED' | 'DELIVERED' | 'RETURN' | 'RETURNED' | 'LOST';
+
+/** Vận đơn chưa kết thúc trên trang thử GHN */
+export interface SimulatorRow {
+  id: string;
+  /** DELIVERY: giao cho người mua; RETURN: hàng trả của người mua gửi về shop (P5) */
+  type: 'DELIVERY' | 'RETURN';
+  ghnCode: string | null;
+  status: ShipmentStatus;
+  failedAttempts: number;
+  shopOrderId: string;
+  shopOrderCode: string;
+  shopName: string;
+  receiverName: string;
+  address: string;
+  codAmount: number;
+  createdAt: string;
+  actions: SimulatorEvent[];
+}

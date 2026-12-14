@@ -421,8 +421,8 @@ P4 (giao hàng và đối soát): ORD-03 (bàn giao), SHIP-02..05, COD-01, COD-0
 | POST `/orders/{orderId}/shop-orders/{shopOrderId}/received` | Người mua | ORD-02 | "Đã nhận, không trả hàng": `DELIVERED` → `COMPLETED` ngay. Khác → 409 `ORDER_NOT_DELIVERED`. |
 | GET `/orders/{orderId}`, `/shops/me/orders/{id}`, `/admin/orders/{orderId}` (bổ sung) | | SHIP-03 | Mỗi đơn con có thêm `shipment` (mã vận đơn, trạng thái, số lần giao thất bại, phí GHN, `simulated`) và `tracking` (các mốc GHN, mới nhất trước). |
 | POST `/webhooks/ghn?token=` | GHN (công khai) | SHIP-03 | Tin trạng thái từ GHN thật. Sai `token` → 401. Trả 200 cả khi bỏ qua (tin trùng, vận đơn lạ) để GHN không gửi lại mãi. |
-| GET `/admin/carrier-simulator` | `SUPPORT` | SHIP-03 | **Chỉ khi chạy MÔ PHỎNG** (có `GHN_TOKEN` → 404). Vận đơn chưa kết thúc, lọc `status`, kèm các bước bấm được tiếp theo. |
-| POST `/admin/carrier-simulator/{shipmentId}/events` | `SUPPORT` | SHIP-03, SHIP-04 | `{ event }` = `PICKED` \| `DELIVERY_FAILED` \| `DELIVERED` \| `RETURN` \| `RETURNED` \| `LOST`. Đi đúng đường xử lý như webhook GHN; giao thất bại đủ `max_delivery_attempts` lần thì tự sang hoàn hàng. Bước không hợp lệ → 409 `INVALID_CARRIER_EVENT`. |
+| GET `/admin/carrier-simulator` | `SUPPORT` | SHIP-03 | Trang **Thử GHN** (`/quan-tri/thu-ghn`). Có khi chạy MÔ PHỎNG (chưa có `GHN_TOKEN`) hoặc dùng **GHN môi trường dev** (`GHN_API_URL` có `//dev-`): GHN dev không tự chuyển trạng thái vận đơn và không có API để chuyển thay. GHN chính thức → 404. Vận đơn chưa kết thúc, lọc `status`, kèm các bước bấm được tiếp theo. |
+| POST `/admin/carrier-simulator/{shipmentId}/events` | `SUPPORT` | SHIP-03, SHIP-04 | `{ event }` = `PICKED` \| `DELIVERY_FAILED` \| `DELIVERED` \| `RETURN` \| `RETURNED` \| `LOST`. Đi đúng đường xử lý như webhook GHN; hành trình ghi nguồn `MOCK`, ghi chú "MÔ PHỎNG" hoặc "THỬ GHN, môi trường dev"; ghi nhật ký admin `CARRIER_TEST_EVENT`. Giao thất bại đủ `max_delivery_attempts` lần thì tự sang hoàn hàng. Bước không hợp lệ → 409 `INVALID_CARRIER_EVENT`. |
 | POST `/admin/orders/{orderId}/shop-orders/{shopOrderId}/incident` | `SUPPORT` | SHIP-04 | `{ note }`: xác nhận sự cố GHN; chỉ khi `INCIDENT` → `INCIDENT_RESOLVED`; phát `shop_order.incident_confirmed`; ghi nhật ký. Khác → 409 `NO_INCIDENT`. |
 | GET `/admin/orders?tab=INCIDENT` (bổ sung) | `SUPPORT` | SHIP-04 | Thêm tab đơn có sự cố chờ xác nhận. |
 
@@ -446,7 +446,7 @@ P4 (giao hàng và đối soát): ORD-03 (bàn giao), SHIP-02..05, COD-01, COD-0
 ### Luồng P4 dùng các API trên
 
 1. Đơn đã qua kiểm tra (và đã trả nếu trả trước) ở "Chờ shop xác nhận". Seller bấm **Xác nhận và giao cho GHN** → vận đơn được tạo (MÔ PHỎNG khi chưa có token).
-2. Admin `SUPPORT` gọi API `/admin/carrier-simulator` (web đã bỏ trang bấm tay) với mốc "Đã lấy hàng" → đơn "Đang giao"; bấm "Đã giao" → đơn "Đã giao", người mua thấy nút "Đã nhận hàng". Đơn COD lúc này vào ngăn đang giữ của seller.
+2. Admin `SUPPORT` gọi API `/admin/carrier-simulator` (trang Thử GHN trong khu quản trị) với mốc "Đã lấy hàng" → đơn "Đang giao"; bấm "Đã giao" → đơn "Đã giao", người mua thấy nút "Đã nhận hàng". Đơn COD lúc này vào ngăn đang giữ của seller.
 3. Người mua bấm "Đã nhận hàng" (hoặc đủ 7 ngày) → đơn hoàn tất → tiền trả trước chuyển sang khả dụng; tiền COD chờ đối soát.
 4. Admin `FINANCE` tải file đối soát COD (hoặc file MÔ PHỎNG) → các dòng khớp làm tiền COD thành khả dụng; dòng lệch được ghi chú xử lý.
 5. Nhánh lỗi: bấm "Giao thất bại" đủ 3 lần → hoàn kiện, người mua trả trước được hoàn tiền hàng; "Đã hoàn" → seller xác nhận nhận kiện, chọn nhập lại kho. "Thất lạc" → admin xác nhận sự cố, người mua được hoàn, seller được đền.

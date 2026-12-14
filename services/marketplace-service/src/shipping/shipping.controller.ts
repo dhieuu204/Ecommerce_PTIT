@@ -1,6 +1,13 @@
 import { Body, Controller, Get, HttpCode, Logger, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { AppError, ParseIdPipe, Public, RequirePermissions } from '@san/nest-common';
+import {
+  AppError,
+  CurrentUser,
+  ParseIdPipe,
+  Public,
+  RequirePermissions,
+  type AuthUser,
+} from '@san/nest-common';
 import { IsIn } from 'class-validator';
 import { AppConfig } from '../config';
 import { SIMULATOR_EVENTS, type SimulatorEvent } from './ghn-status';
@@ -71,8 +78,11 @@ export class GhnWebhookController {
   }
 }
 
-/** Bảng GHN MÔ PHỎNG cho admin hỗ trợ: bấm các mốc giao hàng thay cho GHN (khi chưa có GHN_TOKEN) */
-@ApiTags('Admin: GHN mô phỏng')
+/**
+ * Trang thử GHN cho admin hỗ trợ: bấm các mốc giao hàng thay cho GHN. Có khi sàn chạy mô phỏng (chưa có GHN_TOKEN)
+ * hoặc dùng GHN môi trường dev (GHN dev không tự chuyển trạng thái vận đơn); GHN chính thức thì 404.
+ */
+@ApiTags('Admin: thử GHN')
 @ApiBearerAuth()
 @RequirePermissions('SUPPORT')
 @Controller('admin/carrier-simulator')
@@ -81,7 +91,7 @@ export class CarrierSimulatorController {
 
   /** Vận đơn chưa kết thúc và các bước bấm được */
   @Get()
-  @ApiResponse({ status: 404, description: 'NOT_FOUND: đang dùng GHN thật' })
+  @ApiResponse({ status: 404, description: 'NOT_FOUND: đang dùng GHN chính thức' })
   list(): Promise<SimulatorRow[]> {
     return this.shipments.simulatorList();
   }
@@ -94,9 +104,10 @@ export class CarrierSimulatorController {
     description: 'INVALID_CARRIER_EVENT: bước không hợp lệ với trạng thái hiện tại',
   })
   event(
+    @CurrentUser() admin: AuthUser,
     @Param('shipmentId', ParseIdPipe) id: string,
     @Body() dto: SimulatorEventDto,
   ): Promise<SimulatorRow | null> {
-    return this.shipments.simulate(id, dto.event);
+    return this.shipments.simulate(id, dto.event, admin);
   }
 }

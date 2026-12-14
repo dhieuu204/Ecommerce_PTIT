@@ -7,6 +7,7 @@ import {
   SHOP_ORDER_INCIDENT_CONFIRMED,
   type SanEvent,
 } from '@san/shared';
+import { AppConfig } from '../src/config';
 import { CarrierRejectedError } from '../src/shipping/carrier';
 import { OrderJobs } from '../src/orders/order.jobs';
 import { OrderLifecycle } from '../src/orders/order-lifecycle.service';
@@ -746,6 +747,32 @@ describeDb('Giao hàng và COD (P4: SHIP-01..04, COD-01)', () => {
         .expect(409)
         .expect((r) => expect(r.body.code).toBe('INVALID_CARRIER_EVENT'));
       await simulate(shipment.id, 'PICKED', seller).expect(403);
+    });
+
+    it('GHN môi trường dev: vẫn bấm được thay GHN, hành trình ghi "THỬ GHN", ghi nhật ký admin; GHN chính thức thì khóa', async () => {
+      const { shipment } = await confirmed();
+      t.carrier.kind = 'GHN';
+      const config = t.app.get(AppConfig);
+      expect(config.ghnSandbox).toBe(true);
+      await t.http().get(`${API}/admin/carrier-simulator`).set(auth(support)).expect(200);
+      await simulate(shipment.id, 'PICKED').expect(200);
+      expect((await shipmentOf(shipment.shopOrderId)).status).toBe('PICKED');
+      const last = await t.prisma.shipmentHistory.findFirst({
+        where: { shipmentId: shipment.id },
+        orderBy: { happenedAt: 'desc' },
+      });
+      expect(last).toMatchObject({ source: 'MOCK', note: 'THỬ GHN, môi trường dev' });
+      const audit = await t.prisma.auditLog.findFirst({ where: { action: 'CARRIER_TEST_EVENT' } });
+      expect(audit).toMatchObject({ actorId: support.id, targetId: shipment.id });
+
+      // Địa chỉ GHN chính thức (không có "dev-"): không có trang thử
+      const sandbox = jest.spyOn(config, 'ghnSandbox', 'get').mockReturnValue(false);
+      try {
+        await t.http().get(`${API}/admin/carrier-simulator`).set(auth(support)).expect(404);
+        await simulate(shipment.id, 'DELIVERED').expect(404);
+      } finally {
+        sandbox.mockRestore();
+      }
     });
   });
 });

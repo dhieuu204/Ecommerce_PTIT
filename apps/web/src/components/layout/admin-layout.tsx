@@ -1,3 +1,4 @@
+import { useMarketConfig } from '@/hooks/use-public-config';
 import { useCurrentUser } from '@/lib/auth';
 import type { Permission } from '@/lib/types';
 import { ConsoleLayout, type ConsoleMenuGroup } from './console-layout';
@@ -12,7 +13,14 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
 /** Nhóm menu admin: mỗi mục hiện khi admin có ít nhất một bộ quyền trong `any` */
 type AdminMenuGroup = {
   title: string;
-  items: Array<{ to: string; label: string; any: Permission[]; end?: boolean }>;
+  items: Array<{
+    to: string;
+    label: string;
+    any: Permission[];
+    end?: boolean;
+    /** Chỉ hiện khi vận chuyển chạy mô phỏng hoặc GHN môi trường dev (trang thử GHN) */
+    carrierTest?: boolean;
+  }>;
 };
 
 /** Menu theo bộ quyền: admin chỉ thấy mục mình có quyền */
@@ -48,6 +56,7 @@ const GROUPS: AdminMenuGroup[] = [
       { to: '/quan-tri/don-hang', label: 'Đơn hàng', any: ['SUPPORT'] },
       { to: '/quan-tri/tra-hang', label: 'Trả hàng', any: ['SUPPORT'] },
       { to: '/quan-tri/tranh-chap', label: 'Tranh chấp', any: ['SUPPORT'] },
+      { to: '/quan-tri/thu-ghn', label: 'Thử GHN', any: ['SUPPORT'], carrierTest: true },
     ],
   },
   {
@@ -91,22 +100,27 @@ const GROUPS: AdminMenuGroup[] = [
 ];
 
 /** Menu của một admin: bỏ mục không có quyền, bỏ nhóm rỗng */
-function menuFor(perms: Permission[]): ConsoleMenuGroup[] {
+function menuFor(perms: Permission[], carrierTest: boolean): ConsoleMenuGroup[] {
   return GROUPS.map((g) => ({
     title: g.title,
-    items: g.items.filter((i) => i.any.some((p) => perms.includes(p))),
+    items: g.items
+      .filter((i) => i.any.some((p) => perms.includes(p)))
+      .filter((i) => carrierTest || !i.carrierTest)
+      .map(({ to, label, end }) => ({ to, label, end })),
   })).filter((g) => g.items.length > 0);
 }
 
 export function AdminLayout() {
   const user = useCurrentUser();
   const perms = user?.permissions ?? [];
+  const shipping = useMarketConfig()?.shipping;
+  const carrierTest = !!shipping && (shipping.simulated || shipping.sandbox);
   return (
     <ConsoleLayout
       area="Quản trị"
       tone="admin"
       menuArea="admin"
-      menu={menuFor(perms)}
+      menu={menuFor(perms, carrierTest)}
       headerInfo={<>Quyền: {perms.map((p) => PERMISSION_LABELS[p]).join(' · ')}</>}
     />
   );

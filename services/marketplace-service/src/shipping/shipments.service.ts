@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { AppError, SettingsService } from '@san/nest-common';
+import { AppError, SettingsService, writeAudit, type AuthUser } from '@san/nest-common';
+import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
 import { OrderLifecycle } from '../orders/order-lifecycle.service';
 import { MarketSetting } from '../settings';
@@ -79,6 +80,7 @@ export class ShipmentsService {
     private readonly lifecycle: OrderLifecycle,
     private readonly settings: SettingsService,
     @Inject(SHIPPING_CARRIER) private readonly carrier: ShippingCarrier,
+    private readonly config: AppConfig,
   ) {}
 
   get simulated(): boolean {
@@ -499,7 +501,7 @@ export class ShipmentsService {
   // ----- bảng GHN mô phỏng (admin SUPPORT) -----
 
   async simulatorList(): Promise<SimulatorRow[]> {
-    this.requireMock();
+    this.requireTestCarrier();
     const rows = await this.prisma.shipment.findMany({
       where: { status: { in: ACTIVE } },
       include: { shopOrder: { include: { order: true, shop: true } } },
@@ -527,9 +529,17 @@ export class ShipmentsService {
     });
   }
 
-  /** Bấm một bước trên bảng mô phỏng: đi đúng đường xử lý như tin GHN thật */
-  async simulate(shipmentId: string, event: SimulatorEvent): Promise<SimulatorRow | null> {
-    this.requireMock();
+  /**
+   * Bấm một bước trên trang thử GHN: đi đúng đường xử lý như tin GHN thật báo về (webhook). Dùng được khi sàn chạy
+   * mô phỏng, hoặc dùng GHN môi trường dev (GHN dev không tự chuyển trạng thái vận đơn theo hành trình giao hàng
+   * và không có API để chuyển thay). Ghi nhật ký thao tác admin.
+   */
+  async simulate(
+    shipmentId: string,
+    event: SimulatorEvent,
+    admin?: AuthUser,
+  ): Promise<SimulatorRow | null> {
+    this.requireTestCarrier();
     const sh = await this.prisma.shipment.findUnique({ where: { id: shipmentId } });
     if (!sh?.ghnCode) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy vận đơn.');
     if (!nextSimulatorEvents(sh.status, sh.type).includes(event)) {
@@ -546,8 +556,19 @@ export class ShipmentsService {
       status: SIMULATOR_EVENTS[event],
       at,
       source: 'MOCK',
-      note: event === 'LOST' ? 'Thất lạc hoặc hư hỏng (MÔ PHỎNG)' : 'MÔ PHỎNG',
+      note: event === 'LOST' ? `Thất lạc hoặc hư hỏng (${this.testLabel})` : this.testLabel,
     });
+    if (admin) {
+      await writeAudit(this.prisma, {
+        actor: admin,
+        action: 'CARRIER_TEST_EVENT',
+        targetType: 'SHIPMENT',
+        targetId: sh.id,
+        reason: `${this.testLabel}: ${SIMULATOR_EVENTS[event]}`,
+        before: { status: sh.status, ghnCode: sh.ghnCode },
+        after: { event },
+      });
+    }
     const rows = await this.simulatorList();
     return rows.find((r) => r.id === shipmentId) ?? null;
   }
@@ -660,9 +681,15 @@ export class ShipmentsService {
     });
   }
 
-  private requireMock(): void {
-    if (!this.simulated) {
-      throw new AppError(404, 'NOT_FOUND', 'Đang dùng GHN thật, không có bảng mô phỏng.');
+  /** Nhãn ghi vào hành trình vận đơn: phân biệt bước bấm tay với tin GHN thật */
+  private get testLabel(): string {
+    return this.simulated ? 'MÔ PHỎNG' : 'THỬ GHN, môi trường dev';
+  }
+
+  /** Trang thử chỉ có khi chạy mô phỏng hoặc GHN môi trường dev; GHN chính thức thì khóa */
+  private requireTestCarrier(): void {
+    if (!this.simulated && !this.config.ghnSandbox) {
+      throw new AppError(404, 'NOT_FOUND', 'Đang dùng GHN chính thức, không có trang thử GHN.');
     }
   }
 }

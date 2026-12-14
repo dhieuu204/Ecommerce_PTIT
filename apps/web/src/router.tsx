@@ -699,6 +699,13 @@ export const router = createBrowserRouter([
                       })),
                   },
                   {
+                    path: 'thu-ghn',
+                    lazy: () =>
+                      import('@/pages/admin/carrier-test').then((m) => ({
+                        Component: m.CarrierTestPage,
+                      })),
+                  },
+                  {
                     path: 'tranh-chap/:disputeId',
                     lazy: () =>
                       import('@/pages/admin/disputes').then((m) => ({
