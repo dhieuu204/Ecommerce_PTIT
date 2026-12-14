@@ -193,11 +193,21 @@ cmd_verify() {
   echo "1. Outbox chờ gửi: $(outbox)"
   [ "$total" = 0 ] || { ok=0; echo '   LỖI: còn sự kiện chưa gửi lên RabbitMQ.'; }
 
-  dlq=$(k exec "$(k get pod -l app=rabbitmq-ha --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')" -- rabbitmqctl list_queues -q name messages 2>/dev/null | awk '$1 ~ /\.dlq$/ && $2 > 0')
-  if [ -z "$dlq" ]; then echo '2. Hàng lỗi (.dlq) của RabbitMQ: trống'; else
+  # Hàng lỗi của sự kiện nghiệp vụ (đơn, tiền, kiểm tra đơn...) mới làm CHƯA ĐẠT. Hàng lỗi gửi email thông báo
+  # (notification.created, admin_alert.created) chỉ là thư không gửi được, vd tới tài khoản thử tải @example.com,
+  # không chứa dữ liệu nghiệp vụ nên chỉ cảnh báo.
+  local all mail
+  all=$(k exec "$(k get pod -l app=rabbitmq-ha --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')" -- rabbitmqctl list_queues -q name messages 2>/dev/null | awk '$1 ~ /\.dlq$/ && $2 > 0')
+  mail=$(echo "$all" | grep -E '\.(notification|admin_alert)\.created\.dlq' || true)
+  dlq=$(echo "$all" | grep -v -E '\.(notification|admin_alert)\.created\.dlq' | grep . || true)
+  if [ -z "$dlq" ]; then echo '2. Hàng lỗi (.dlq) của sự kiện nghiệp vụ: trống'; else
     ok=0
-    echo '2. LỖI: có tin trong hàng lỗi:'
+    echo '2. LỖI: có tin trong hàng lỗi của sự kiện nghiệp vụ:'
     echo "$dlq" | sed 's/^/   /'
+  fi
+  if [ -n "$mail" ]; then
+    echo '   Cảnh báo: email thông báo không gửi được (không phải dữ liệu nghiệp vụ):'
+    echo "$mail" | sed 's/^/   /'
   fi
 
   orders=$(sql market_db "SELECT id FROM orders WHERE created_at >= '$since' ORDER BY 1")
