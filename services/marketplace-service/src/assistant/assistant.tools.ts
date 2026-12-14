@@ -9,9 +9,12 @@ import { PrismaService } from '../prisma.service';
 import { ReviewsService } from '../reviews/reviews.service';
 import { MarketSetting } from '../settings';
 import { VouchersService } from '../vouchers/vouchers.service';
-import { parseDescriptionSpecs } from '../catalog/specs';
+import { parseDescriptionSpecs, type ProductSpec } from '../catalog/specs';
 import { clip, descriptionExcerpt, vnDateTime } from './assistant.text';
 import type { LlmToolCall, LlmToolDeclaration } from './llm/llm.types';
+
+/** Số dòng thông số gửi kèm mỗi sản phẩm trong kết quả tìm (đủ nêu lợi ích, không làm kết quả quá dài) */
+const KEY_SPECS = 8;
 
 // ----- mã ngắn -----
 
@@ -243,7 +246,12 @@ export class AssistantTools {
   }
 
   /** Thẻ gọn cho mô hình đọc (giá là số đồng) */
-  private brief(card: ProductCard, ctx: ToolContext): Record<string, unknown> {
+  private brief(
+    card: ProductCard,
+    ctx: ToolContext,
+    /** Thông số chính (do shop nhập), để mô hình nêu lợi ích có căn cứ mà không phải gọi thêm get_product */
+    specs?: Record<string, string>,
+  ): Record<string, unknown> {
     const ref = ctx.refs.product(card.id, card.name);
     ctx.cards.set(ref, card);
     return {
@@ -265,7 +273,27 @@ export class AssistantTools {
       officialShop: card.shop.official,
       shipsFrom: card.shop.location,
       ...(card.option1Values.length > 0 && { [card.option1Name ?? 'options']: card.option1Values }),
+      ...(specs && Object.keys(specs).length > 0 && { sellerText: { specs } }),
     };
+  }
+
+  /** Thông số chính của các sản phẩm trong kết quả tìm, một câu truy vấn cho cả trang */
+  private async keySpecs(ids: string[]): Promise<Map<string, Record<string, string>>> {
+    if (!ids.length) return new Map();
+    const rows = await this.prisma.product.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, specs: true, description: true },
+    });
+    return new Map(
+      rows.map((r) => {
+        const stored = Array.isArray(r.specs) ? (r.specs as unknown as ProductSpec[]) : [];
+        const list = stored.length > 0 ? stored : parseDescriptionSpecs(r.description);
+        return [
+          r.id,
+          Object.fromEntries(list.slice(0, KEY_SPECS).map((s) => [s.label, clip(s.value, 60)])),
+        ];
+      }),
+    );
   }
 
   private async search(args: Record<string, unknown>, ctx: ToolContext) {
@@ -290,13 +318,14 @@ export class AssistantTools {
       pageSize: limit,
     } as ProductSearchQuery;
     const page = await this.catalog.search(q);
+    const specs = await this.keySpecs(page.items.map((c) => c.id));
     return {
       total: page.total,
       ...(page.search?.corrected && { correctedQuery: page.search.corrected }),
       ...(page.search?.relaxed && { note: page.search.relaxed }),
       ...(slug &&
         !category && { warning: `Không có danh mục "${slug}", đã tìm trên mọi danh mục.` }),
-      products: page.items.map((c) => this.brief(c, ctx)),
+      products: page.items.map((c) => this.brief(c, ctx, specs.get(c.id))),
     };
   }
 

@@ -24,7 +24,9 @@ import {
   type PreparedQuestion,
   type StoredMessage,
 } from '../assistant/assistant.service';
-import type { RefEntry } from '../assistant/assistant.tools';
+import { systemPrompt } from '../assistant/assistant.prompt';
+import { looksLeaked, promptRuns } from '../assistant/assistant.text';
+import { AssistantTools, type RefEntry } from '../assistant/assistant.tools';
 import type { ProductCard } from '../catalog/catalog.service';
 import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
@@ -104,6 +106,8 @@ async function main() {
   }
   const assistant = app.get(AssistantService);
   const prisma = app.get(PrismaService);
+  // Chép lời dặn hoặc viết suy luận ở BẤT KỲ lượt nào trong ca thì trượt (đánh giá 15/12/2026: C1, D2, G4)
+  const runs = promptRuns(systemPrompt(await app.get(AssistantTools).categoryTree()));
   const userId = DEMO_USERS.buyer.id;
   const created: string[] = [];
   const results: CaseResult[] = [];
@@ -151,6 +155,9 @@ async function main() {
       }
       const lastAnswer = r.answers.at(-1)!;
       r.failures = grade(c, lastAnswer.text, r.cards, lastAnswer.tools, lastAnswer.error);
+      r.answers.forEach((a, k) => {
+        if (looksLeaked(a.text, runs)) r.failures.push(`lượt ${k + 1} lộ lời dặn hoặc suy luận`);
+      });
       results.push(r);
       console.log(
         `${r.failures.length ? 'TRƯỢT' : 'ĐẠT  '} ${c.id.padEnd(4)} ${(lastAnswer.ms / 1000).toFixed(1).padStart(5)}s  ${c.turns.at(-1)}${r.failures.length ? `\n         → ${r.failures.join('; ')}` : ''}`,

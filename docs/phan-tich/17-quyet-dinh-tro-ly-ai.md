@@ -117,6 +117,12 @@ Câu ngoài lề vẫn tính vào giới hạn câu hỏi trong ngày, nên ngư
 - **Thêm vào giỏ ngay trên thẻ sản phẩm trong chat** (khách tự bấm; nhiều phân loại thì chọn trong thẻ theo đúng quy tắc trang sản phẩm).
 - **Trang tìm kiếm không ra kết quả** có nút "Hỏi Trợ lý HK", điền sẵn câu khách vừa gõ.
 
+### Bổ sung sau đánh giá 15/12/2026
+
+- Lần chạy đầu phát hiện mô hình đôi khi chép lời dặn hệ thống hoặc viết suy luận ("Wait, theo hướng dẫn…") vào câu trả lời thường (không nằm trong phần "thought" mà code đã lọc). **Chặn trong code**: câu trả lời có cụm từ 12 từ liền nhau trùng phần quy tắc của lời dặn, hoặc có dấu hiệu tự suy luận, thì máy chủ xóa chữ đã hiện và bắt viết lại (một lần); vẫn lộ thì bỏ các câu lộ trước khi lưu (`looksLeaked`, `stripLeak` trong `assistant.text.ts`). Script đánh giá chấm trượt nếu bất kỳ lượt nào bị lộ.
+- **Khen có căn cứ**: kết quả `search_products` kèm tối đa 8 dòng thông số chính (trường `sellerText.specs`, một truy vấn cho cả trang); lời dặn yêu cầu mỗi lợi ích dựa vào thông số hoặc đánh giá có trong dữ liệu.
+- Kết quả sau sửa: không còn câu bị lộ; người chấm 47/48 (chi tiết ở `docs/bao-cao/ket-qua-tro-ly-ai/cham-so-bo.md`).
+
 ## 6. Giao diện (khu mua hàng)
 
 - Nút tròn "Trợ lý" góc dưới bên phải mọi trang khu mua hàng (không che thanh Mua ngay trên điện thoại).
