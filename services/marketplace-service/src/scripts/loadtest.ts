@@ -5,7 +5,7 @@
  *                                           LOADTEST_QUANTITY suất (mặc định 10) vào khung Flash Sale đang chạy,
  *                                           bổ sung tồn nếu thiếu. In mã sản phẩm, phân loại cho k6.
  *   node dist/scripts/loadtest.js verify    Đối chiếu: số suất, số đã bán, số dòng đơn còn hiệu lực có giá Flash,
- *                                           số đơn thử tải. Báo "KHÔNG BÁN LỐ" khi khớp.
+ *                                           số đơn thử tải. Báo "KHÔNG BÁN VƯỢT SUẤT" khi khớp.
  *
  * Đơn thử tải do k6 tự hủy qua API (cleanup.js), đi đúng luồng hủy của người mua: trả tồn, trả suất.
  */
@@ -134,7 +134,7 @@ async function verify(prisma: PrismaService, config: AppConfig) {
   console.log(`Tồn hiện tại: ${fresh.stock} (đang giữ ${fresh.reserved})`);
   const ok = item.sold <= item.quantity && item.sold === lines;
   console.log(
-    ok ? 'KẾT QUẢ: KHÔNG BÁN LỐ, số đã bán khớp số đơn.' : 'KẾT QUẢ: LỆCH, cần kiểm tra!',
+    ok ? 'KẾT QUẢ: KHÔNG BÁN VƯỢT SUẤT, số đã bán khớp số đơn.' : 'KẾT QUẢ: LỆCH, cần kiểm tra!',
   );
   if (!ok) process.exitCode = 2;
 }

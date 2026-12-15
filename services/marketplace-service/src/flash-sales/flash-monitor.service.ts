@@ -33,7 +33,7 @@ export interface FlashMonitorView {
 
 /**
  * Phòng theo dõi Flash Sale (tài liệu 20): số suất, đã bán, đơn giá Flash còn hiệu lực của một khung, kèm kiểm tra
- * "không bán lố". Trang Quản trị tải lại khi nhận sự kiện realtime `flash:changed`.
+ * "không bán vượt số suất". Trang Quản trị tải lại khi nhận sự kiện realtime `flash:changed`.
  */
 @Injectable()
 export class FlashMonitorService {

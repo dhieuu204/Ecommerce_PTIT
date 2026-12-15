@@ -22,7 +22,7 @@ Kịch bản (khoảng 3 phút):
 3. Công cụ thử tải (đề xuất k6, chạy trên laptop hoặc Cloud Shell, không đưa vào code sàn; phải hỏi chủ đồ án trước khi dùng) giả lập 200 người cùng mua.
 4. Một bên xem `kubectl get pods -w`: marketplace tự tăng bản (HPA theo CPU); bên kia trang sàn vẫn mở được.
 5. Giữa lúc tải, tắt `san-worker-1`; Kubernetes dựng lại bản trên máy còn lại.
-6. Kết quả phải đạt: đúng 10 đơn thành công, không bán lố, không đơn trùng, không mất đơn, tồn kho và số đã bán khớp.
+6. Kết quả phải đạt: đúng 10 đơn thành công, không bán vượt số suất, không đơn trùng, không mất đơn, tồn kho và số đã bán khớp.
 
 Không tốn thêm máy:
 

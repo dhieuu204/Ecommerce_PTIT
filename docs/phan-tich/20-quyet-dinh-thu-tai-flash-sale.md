@@ -22,7 +22,7 @@ Chủ đồ án chốt ngày 03/12/2026 qua bảng câu hỏi. Mục tiêu: ch�
 1. Sản phẩm thử tải: hàng bán chạy nhất của Galaxy Hub có giá 100.000–2.000.000đ, giá Flash giảm 20%. Đổi được bằng biến `LOADTEST_PRODUCT_ID`, số suất bằng `LOADTEST_QUANTITY`.
 2. Người mua thử chỉ mua COD để không đụng VNPay; mỗi người mua 1 cái (giới hạn mỗi người 2 cái vẫn giữ).
 3. Đặt hàng đúng lúc suất vừa hết thì sàn trả `CHECKOUT_CHANGED`; kịch bản k6 xem lại đơn rồi đặt một lần nữa như người thật (lần sau tính giá thường). 409 không tính là lỗi.
-4. Kết quả đúng được kiểm ở 3 nơi: lệnh `loadtest:verify` (đếm trong database), ô "Không bán lố" ở Phòng theo dõi, và số đơn giá Flash của k6.
+4. Kết quả đúng được kiểm ở 3 nơi: lệnh `loadtest:verify` (đếm trong database), ô "Không vượt suất" ở Phòng theo dõi, và số đơn giá Flash của k6.
 5. Prometheus, kube-state-metrics, Grafana đặt trên `san-master` (máy điều khiển, gần như rảnh) để không tranh CPU với 2 worker đang chịu tải; dữ liệu Prometheus giữ 2 ngày trong emptyDir.
 6. Grafana đọc database bằng tài khoản `grafana_ro` chỉ được đọc 4 bảng (`flash_sale_items`, `orders`, `shop_orders`, `outbox_events`), không đọc bảng người dùng.
 7. Deployment marketplace-service bỏ dòng `replicas`: số bản do HPA quyết, `kubectl apply` lại không đè về 2. Lần apply đầu sau khi bỏ dòng này, Kubernetes có thể hạ còn 1 bản vài giây rồi HPA nâng lại 2.
@@ -48,8 +48,8 @@ Máy dev (Windows, 4 service chạy một bản, PostgreSQL trong Docker, GHN de
 | --- | --- | --- |
 | 1 | 2/200 đặt được, mỗi đơn khoảng 12 giây | **Khóa dòng dùng chung giữ quá lâu**: giao dịch đặt hàng trừ tồn và giữ suất Flash ngay đầu, rồi mới tạo đơn, dòng đơn, sự kiện; 200 giao dịch xếp hàng chờ khóa, hết 17 kết nối database, ai chờ quá 2 giây thì lỗi. Sửa: chuyển các câu giành suất (tồn, suất Flash, lượt voucher, số đã bán) xuống **cuối giao dịch**; cho chờ kết nối tới 10 giây. |
 | 2 | 16/200, đúng 10 đơn giá Flash, mỗi đơn khoảng 22 giây | **Chờ vòng tròn kết nối**: trong giao dịch, sàn đọc cấu hình chính sách bằng một kết nối thứ hai; 17 giao dịch giữ 17 kết nối lại cùng chờ thêm kết nối. Sửa: đọc cấu hình **trước khi mở giao dịch**. |
-| 3 | **200/200 đặt được**: 10 đơn giá Flash, 190 đơn giá thường sau khi hết suất; 0 đơn lỗi; trung bình 4,3 giây | `loadtest:verify`: KHÔNG BÁN LỐ, đã bán 10 = 10 món trong đơn. Phòng theo dõi tự cập nhật 10/10 → 0/10 không cần tải lại. |
+| 3 | **200/200 đặt được**: 10 đơn giá Flash, 190 đơn giá thường sau khi hết suất; 0 đơn lỗi; trung bình 4,3 giây | `loadtest:verify`: KHÔNG BÁN VƯỢT SUẤT, đã bán 10 = 10 món trong đơn. Phòng theo dõi tự cập nhật 10/10 → 0/10 không cần tải lại. |
 
 Lỗi mã 0 còn lại ở lần 3 là do máy chủ dev Vite không chịu nổi vài trăm kết nối; gọi thẳng marketplace: 10.735 yêu cầu, 0 lỗi. Bản thật đi qua NGINX nên không gặp.
 
-Ghi chú trình bày: đúng nghiệp vụ (không bán lố) có từ đầu nhờ câu SQL có điều kiện; thử tải tìm ra lỗi **chịu tải**, loại lỗi test tự động không bắt được.
+Ghi chú trình bày: đúng nghiệp vụ (không bán vượt số suất) có từ đầu nhờ câu SQL có điều kiện; thử tải tìm ra lỗi **chịu tải**, loại lỗi test tự động không bắt được.

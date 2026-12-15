@@ -91,7 +91,7 @@ function useLiveRefresh(): boolean {
 
 /**
  * Quản trị › Flash Sale › Phòng theo dõi (tài liệu 20): số suất còn lại, đơn giá Flash, đơn giá thường sau khi hết
- * suất của khung đang chạy, cập nhật ngay khi có đơn (Socket.IO), kèm kiểm tra không bán lố. Dùng khi thử tải.
+ * suất của khung đang chạy, cập nhật ngay khi có đơn (Socket.IO), kèm kiểm tra không bán vượt số suất. Dùng khi thử tải.
  */
 export function FlashMonitorPage() {
   const live = useLiveRefresh();
@@ -183,7 +183,7 @@ export function FlashMonitorPage() {
                 ) : (
                   <IconAlertTriangle className="size-6 text-red-600" />
                 )}
-                {v!.consistent ? 'Không bán lố' : 'Số liệu lệch'}
+                {v!.consistent ? 'Không vượt suất' : 'Số liệu lệch'}
               </div>
               <p className="mt-1 text-xs opacity-80">
                 Đã bán {v!.totals.sold} ≤ {v!.totals.quantity} suất và khớp {v!.totals.activeLines}{' '}

@@ -1,6 +1,6 @@
 # Thử tải Flash Sale (tài liệu 20)
 
-200 người cùng tranh 10 suất Flash Sale trong lúc 100 người khác đang xem hàng. Kết quả phải đạt: **đúng 10 đơn giá Flash, không bán lố**, sàn vẫn mở được, marketplace tự tăng số bản.
+200 người cùng tranh 10 suất Flash Sale trong lúc 100 người khác đang xem hàng. Kết quả phải đạt: **đúng 10 đơn giá Flash, không bán vượt số suất**, sàn vẫn mở được, marketplace tự tăng số bản.
 
 Cần [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) trên máy chạy (laptop hoặc Cloud Shell).
 
@@ -11,7 +11,7 @@ Nên chạy sàn bằng `pnpm app:up` (NGINX như bản thật, http://localhost
 ```bash
 pnpm loadtest:prepare                      # 200 tài khoản loadtest… + 10 suất vào khung đang chạy; in VARIANT_ID
 K6_WEB_DASHBOARD=true k6 run -e VARIANT_ID=<mã in ra> load-test/flash-sale.js
-pnpm loadtest:verify                       # đối chiếu: KHÔNG BÁN LỐ
+pnpm loadtest:verify                       # đối chiếu: KHÔNG BÁN VƯỢT SUẤT
 k6 run load-test/cleanup.js                # tài khoản thử tự hủy đơn của mình
 ```
 
@@ -46,7 +46,7 @@ Kiểm kết quả. **Chạy ở: SSH `san-master`**:
 ```bash
 kubectl -n san delete job loadtest-verify --ignore-not-found
 kubectl kustomize infra/k8s/load-test/verify | kubectl -n san apply -f -
-kubectl -n san logs -f job/loadtest-verify                               # KẾT QUẢ: KHÔNG BÁN LỐ
+kubectl -n san logs -f job/loadtest-verify                               # KẾT QUẢ: KHÔNG BÁN VƯỢT SUẤT
 ```
 
 Dọn đơn thử. **Chạy ở: Cloud Shell hoặc laptop**: `k6 run -e BASE_URL=https://hktech.space -e PASSWORD="$P" load-test/cleanup.js`.
@@ -59,7 +59,7 @@ Sau khi bật Cloudflare (tài liệu 24), k6 đi qua Cloudflare như khách th�
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | Bảng k6 (localhost:5665 trên máy chạy k6)                          | Người dùng ảo, yêu cầu/giây, p95, lỗi; xuất báo cáo HTML khi xong                                        |
 | Grafana `https://hktech.space/grafana/`                            | Số bản marketplace tự tăng, CPU từng pod, suất còn lại, đơn mỗi phút, sự kiện chờ gửi, pod trên từng máy |
-| Phòng theo dõi `https://hktech.space/quan-tri/flash-sale/theo-doi` | Suất còn lại 10 → 0, đơn giá Flash, đơn giá thường, ô "Không bán lố"                                     |
+| Phòng theo dõi `https://hktech.space/quan-tri/flash-sale/theo-doi` | Suất còn lại 10 → 0, đơn giá Flash, đơn giá thường, ô "Không vượt suất"                                  |
 | `kubectl -n san get pods -w`                                       | Pod marketplace mới được dựng                                                                            |
 
 ## Tải đều khi diễn tập sự cố (tài liệu 21)

@@ -120,7 +120,7 @@ export class AdminFlashSalesController {
     private readonly monitor: FlashMonitorService,
   ) {}
 
-  /** Phòng theo dõi (tài liệu 20): suất, đã bán, đơn giá Flash còn hiệu lực, kiểm "không bán lố"; trống = khung đang chạy */
+  /** Phòng theo dõi (tài liệu 20): suất, đã bán, đơn giá Flash còn hiệu lực, kiểm "không bán vượt số suất"; trống = khung đang chạy */
   @Get('monitor')
   monitorView(@Query() q: FlashSlotQuery): Promise<FlashMonitorView> {
     return this.monitor.view(q.startAt);
