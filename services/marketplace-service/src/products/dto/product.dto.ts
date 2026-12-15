@@ -220,8 +220,7 @@ export class StockAdjustDto {
   /** Số thay đổi, khác 0: dương = nhập thêm, âm = bớt */
   @IsInt({ message: 'Số thay đổi phải là số nguyên.' })
   @NotEquals(0, { message: 'Số thay đổi phải khác 0.' })
-  @Min(-MAX_DB_INT, { message: 'Số thay đổi quá lớn.' })
-  @Max(MAX_DB_INT, { message: 'Số thay đổi quá lớn.' })
+  // Không cần @Max: service so với tồn tối đa trước khi chạy câu SQL, số quá lớn trả 400 STOCK_TOO_LARGE (BM-06)
   change!: number;
 
   /** Lý do, ví dụ "Nhập thêm lô tháng 10" */
