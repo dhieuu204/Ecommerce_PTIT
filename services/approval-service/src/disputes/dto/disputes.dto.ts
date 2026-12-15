@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { PageQuery } from '@san/nest-common';
+import { MAX_DB_INT, PageQuery } from '@san/nest-common';
 import { Transform, Type } from 'class-transformer';
 import {
   IsIn,
@@ -9,6 +9,7 @@ import {
   IsString,
   Length,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -43,6 +44,7 @@ export class DisputeDecisionDto {
   @Type(() => Number)
   @IsInt({ message: 'Số tiền phải là số nguyên đồng.' })
   @Min(1, { message: 'Số tiền hoàn phải lớn hơn 0.' })
+  @Max(MAX_DB_INT, { message: 'Số tiền quá lớn.' })
   refundAmount?: number;
 
   /** Lời giải thích quyết định (hai bên sẽ đọc), bắt buộc, tối đa 500 ký tự */
@@ -93,12 +95,15 @@ export class CreateAdjustmentDto {
   /** Cộng (dương) hoặc trừ (âm) ngăn khả dụng của shop; 0 = không đổi ví */
   @Type(() => Number)
   @IsInt({ message: 'Số tiền phải là số nguyên đồng.' })
+  @Min(-MAX_DB_INT, { message: 'Số tiền quá lớn.' })
+  @Max(MAX_DB_INT, { message: 'Số tiền quá lớn.' })
   sellerChange!: number;
 
   /** Hoàn thêm cho người mua bằng chuyển khoản; 0 = không */
   @Type(() => Number)
   @IsInt({ message: 'Số tiền phải là số nguyên đồng.' })
   @Min(0, { message: 'Số tiền hoàn không được âm.' })
+  @Max(MAX_DB_INT, { message: 'Số tiền quá lớn.' })
   buyerRefund!: number;
 
   /** Bắt buộc khi hoàn thêm cho người mua */

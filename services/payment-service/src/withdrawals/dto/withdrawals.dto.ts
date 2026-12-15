@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { PageQuery } from '@san/nest-common';
+import { MAX_DB_INT, PageQuery } from '@san/nest-common';
 import { Transform, Type } from 'class-transformer';
 import {
   IsDate,
@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   Length,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -29,6 +30,7 @@ export class CreateWithdrawalDto {
   @Type(() => Number)
   @IsInt({ message: 'Số tiền phải là số nguyên đồng.' })
   @Min(1, { message: 'Số tiền rút phải lớn hơn 0.' })
+  @Max(MAX_DB_INT, { message: 'Số tiền quá lớn.' })
   amount!: number;
 }
 

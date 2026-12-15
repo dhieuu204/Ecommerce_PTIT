@@ -1,3 +1,4 @@
+import { MAX_DB_INT } from '@san/nest-common';
 import { OmitType, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -7,6 +8,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -32,12 +34,14 @@ export class CreateAddressDto {
   @Type(() => Number)
   @IsInt({ message: 'Vui lòng chọn tỉnh/thành.' })
   @Min(1, { message: 'Vui lòng chọn tỉnh/thành.' })
+  @Max(MAX_DB_INT, { message: 'Vui lòng chọn tỉnh/thành.' })
   provinceId!: number;
 
   /** Mã quận/huyện theo GHN */
   @Type(() => Number)
   @IsInt({ message: 'Vui lòng chọn quận/huyện.' })
   @Min(1, { message: 'Vui lòng chọn quận/huyện.' })
+  @Max(MAX_DB_INT, { message: 'Vui lòng chọn quận/huyện.' })
   districtId!: number;
 
   /** Mã phường/xã theo GHN */

@@ -65,6 +65,8 @@ Trả về `{ "code": "SHOP_NAME_TAKEN", "message": "Tên shop đã có người
 
 - Dữ liệu gửi lên sai DTO tự trả 400 `VALIDATION_ERROR` với `details.fields = { tênTrường: 'câu báo lỗi' }`, kể cả trường lồng nhau (`pickupAddress.wardCode`). Câu báo lỗi viết trong DTO: `@MinLength(8, { message: 'Mật khẩu cần ít nhất 8 ký tự.' })`.
 - Trường lạ không khai trong DTO bị bỏ đi (người gọi không gửi lén được `status`, `isAdmin`...).
+- Trường số nào cũng phải có giới hạn trên: `@Max(MAX_DB_INT, { message: ... })` (2.147.483.647, vừa cột số nguyên của PostgreSQL), số âm được thì thêm `@Min(-MAX_DB_INT)`. `@IsInt` vẫn nhận `1e21`; số vượt cột thì database báo lỗi, người gọi nhận 500 thay vì 400 (BM-06). Giới hạn nghiệp vụ (giá, tồn tối đa) để ở cấu hình và service.
+- Body quá lớn (JSON quá 100 KB) trả 413 `PAYLOAD_TOO_LARGE`, JSON hỏng trả 400: bộ lọc lỗi chung nhận ra lỗi của bộ đọc body (`requestReadError`).
 - Lỗi bất ngờ trong code trả 500 `INTERNAL_ERROR` với câu chung; chi tiết chỉ ghi vào log kèm mã lần vết, không lộ ra ngoài.
 - `NotFoundException`, `ForbiddenException`... của NestJS vẫn dùng được, tự đổi sang mã chung (`NOT_FOUND`, `FORBIDDEN`).
 

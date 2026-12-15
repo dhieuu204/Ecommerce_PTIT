@@ -225,6 +225,22 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
     const login = (password: string, email = 'an@gmail.com') =>
       t.http().post(`${API}/auth/login`).send({ email, password });
 
+    it('BM-06: body quá lớn → 413 PAYLOAD_TOO_LARGE; JSON hỏng → 400 (không phải 500)', async () => {
+      const big = await t
+        .http()
+        .post(`${API}/auth/login`)
+        .send({ email: 'an@gmail.com', password: 'x'.repeat(900 * 1024) })
+        .expect(413);
+      expect(big.body.code).toBe('PAYLOAD_TOO_LARGE');
+      const broken = await t
+        .http()
+        .post(`${API}/auth/login`)
+        .set('Content-Type', 'application/json')
+        .send('{"email":')
+        .expect(400);
+      expect(broken.body.code).toBe('VALIDATION_ERROR');
+    });
+
     it('đúng mật khẩu → access token + cookie refresh', async () => {
       await signUp(t);
       const res = await login('matkhau123').expect(200);

@@ -74,17 +74,18 @@ Mọi lỗi trả cùng một dạng (kiểu `ErrorBody` trong `packages/shared/
 
 | HTTP | Khi nào |
 | --- | --- |
-| 400 `VALIDATION_ERROR` | Dữ liệu gửi lên sai; `details.fields` liệt kê từng trường sai |
+| 400 `VALIDATION_ERROR` | Dữ liệu gửi lên sai; `details.fields` liệt kê từng trường sai. Gồm cả JSON hỏng và số vượt giới hạn: mọi trường số có giới hạn trên, tối đa 2.147.483.647 (`MAX_DB_INT`, vừa cột số nguyên của database), `page` tối đa 1.000.000 (BM-06) |
 | 401 `UNAUTHENTICATED` / `TOKEN_EXPIRED` | Chưa đăng nhập / vé hết hạn |
 | 403 `FORBIDDEN` | Đăng nhập rồi nhưng không có quyền |
 | 404 `NOT_FOUND` | Không có hoặc không được phép biết là có |
 | 409 | Xung đột trạng thái (mã cụ thể theo từng API, ghi ở mục 2) |
+| 413 `PAYLOAD_TOO_LARGE` | Body quá lớn: JSON tối đa 100 KB (mặc định của Express); ảnh có giới hạn riêng ở API tải ảnh |
 | 423, 429 | Bị khóa tạm / thử quá nhiều lần (`details.retryAfterSeconds`) |
 | 500 `INTERNAL_ERROR` | Lỗi trong code; chi tiết chỉ ghi vào log kèm `X-Correlation-Id`, không trả ra ngoài |
 
 ### Danh sách dài
 
-Query `page` (từ 1) và `pageSize` (mặc định 20, tối đa 100). Trả về (kiểu `Page<T>`):
+Query `page` (từ 1, tối đa 1.000.000) và `pageSize` (mặc định 20, tối đa 100). Trả về (kiểu `Page<T>`):
 
 ```json
 { "items": [], "page": 1, "pageSize": 20, "total": 57 }

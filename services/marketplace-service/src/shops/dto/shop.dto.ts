@@ -1,3 +1,4 @@
+import { MAX_DB_INT } from '@san/nest-common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -24,11 +25,13 @@ export class PickupAddressDto {
   @Type(() => Number)
   @IsInt({ message: 'Vui lòng chọn tỉnh/thành.' })
   @Min(1, { message: 'Vui lòng chọn tỉnh/thành.' })
+  @Max(MAX_DB_INT, { message: 'Vui lòng chọn tỉnh/thành.' })
   provinceId!: number;
 
   @Type(() => Number)
   @IsInt({ message: 'Vui lòng chọn quận/huyện.' })
   @Min(1, { message: 'Vui lòng chọn quận/huyện.' })
+  @Max(MAX_DB_INT, { message: 'Vui lòng chọn quận/huyện.' })
   districtId!: number;
 
   @Transform(trim)

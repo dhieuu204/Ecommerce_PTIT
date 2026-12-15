@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { PageQuery } from '@san/nest-common';
+import { MAX_DB_INT, PageQuery } from '@san/nest-common';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -13,6 +13,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -55,6 +56,7 @@ export class ReturnItemDto {
   @Type(() => Number)
   @IsInt({ message: 'Số lượng phải là số nguyên.' })
   @Min(1, { message: 'Số lượng trả ít nhất là 1.' })
+  @Max(MAX_DB_INT, { message: 'Số lượng quá lớn.' })
   quantity!: number;
 }
 

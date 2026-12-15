@@ -233,7 +233,15 @@ describeDb('Xem hàng công khai (CAT-04, SRC-01)', () => {
       const empty = await search({ page: 9 });
       expect(empty.body).toMatchObject({ total: 4, items: [] });
 
-      for (const query of [{ sort: 'cheap' }, { categoryId: 'abc' }, { minPrice: -1 }]) {
+      // BM-06: số vượt cột số nguyên của database → 400, không phải 500
+      for (const query of [
+        { sort: 'cheap' },
+        { categoryId: 'abc' },
+        { minPrice: -1 },
+        { maxPrice: '999999999999999999999' },
+        { minPrice: '2147483648' },
+        { page: '1e21' },
+      ]) {
         const res = await t.http().get(`${API}/products`).query(query).expect(400);
         expect(res.body.code).toBe('VALIDATION_ERROR');
       }

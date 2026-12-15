@@ -1,12 +1,12 @@
-import { PageQuery } from '@san/nest-common';
+import { MAX_DB_INT, PageQuery } from '@san/nest-common';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
-  IsISO8601,
   IsInt,
+  IsISO8601,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -44,6 +44,7 @@ export class FlashSaleVariantDto {
   @Type(() => Number)
   @IsInt({ message: 'Giá Flash phải là số nguyên (đồng).' })
   @Min(1, { message: 'Vui lòng nhập giá Flash.' })
+  @Max(MAX_DB_INT, { message: 'Giá Flash quá lớn.' })
   flashPrice!: number;
 
   /** Số suất bán giá Flash */

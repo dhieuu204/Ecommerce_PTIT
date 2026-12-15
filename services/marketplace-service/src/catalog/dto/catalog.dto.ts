@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { PageQuery } from '@san/nest-common';
+import { MAX_DB_INT, PageQuery } from '@san/nest-common';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -97,6 +97,7 @@ export class ProductSearchQuery extends PageQuery {
   @Type(() => Number)
   @IsInt({ message: 'Giá phải là số nguyên.' })
   @Min(0, { message: 'Giá không được âm.' })
+  @Max(MAX_DB_INT, { message: 'Giá quá lớn.' })
   minPrice?: number;
 
   /** Giá thấp nhất của sản phẩm đến (đồng) */
@@ -104,6 +105,7 @@ export class ProductSearchQuery extends PageQuery {
   @Type(() => Number)
   @IsInt({ message: 'Giá phải là số nguyên.' })
   @Min(0, { message: 'Giá không được âm.' })
+  @Max(MAX_DB_INT, { message: 'Giá quá lớn.' })
   maxPrice?: number;
 
   /** Chỉ hàng của một shop (trang shop) */
@@ -205,12 +207,14 @@ export class ProductFiltersQuery {
   @Type(() => Number)
   @IsInt({ message: 'Giá phải là số nguyên.' })
   @Min(0, { message: 'Giá không được âm.' })
+  @Max(MAX_DB_INT, { message: 'Giá quá lớn.' })
   minPrice?: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'Giá phải là số nguyên.' })
   @Min(0, { message: 'Giá không được âm.' })
+  @Max(MAX_DB_INT, { message: 'Giá quá lớn.' })
   maxPrice?: number;
 
   @IsOptional()

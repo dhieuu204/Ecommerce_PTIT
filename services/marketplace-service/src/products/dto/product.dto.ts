@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { PageQuery } from '@san/nest-common';
+import { MAX_DB_INT, PageQuery } from '@san/nest-common';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -50,11 +50,13 @@ export class VariantInputDto {
 
   /** Giá bán (đồng) */
   @IsInt({ message: 'Giá phải là số nguyên (đồng).' })
+  @Max(MAX_DB_INT, { message: 'Giá quá lớn.' })
   price!: number;
 
   /** Giá gốc (đồng), phải lớn hơn giá bán; trống = không giảm giá */
   @IsOptional()
   @IsInt({ message: 'Giá gốc phải là số nguyên (đồng).' })
+  @Max(MAX_DB_INT, { message: 'Giá gốc quá lớn.' })
   originalPrice?: number | null;
 
   /**
@@ -64,6 +66,7 @@ export class VariantInputDto {
   @IsOptional()
   @IsInt({ message: 'Tồn kho phải là số nguyên.' })
   @Min(0, { message: 'Tồn kho không được âm.' })
+  @Max(MAX_DB_INT, { message: 'Tồn kho quá lớn.' })
   stock?: number;
 }
 
@@ -138,6 +141,7 @@ export class ProductInputDto {
   /** Khối lượng khi đóng gói (gram) */
   @IsInt({ message: 'Khối lượng phải là số nguyên (gram).' })
   @Min(1, { message: 'Khối lượng ít nhất 1 g.' })
+  @Max(MAX_DB_INT, { message: 'Khối lượng quá lớn.' })
   weight!: number;
 
   /** Tên nhóm phân loại 1, ví dụ "Màu sắc". Trống = sản phẩm không phân loại */
@@ -216,6 +220,8 @@ export class StockAdjustDto {
   /** Số thay đổi, khác 0: dương = nhập thêm, âm = bớt */
   @IsInt({ message: 'Số thay đổi phải là số nguyên.' })
   @NotEquals(0, { message: 'Số thay đổi phải khác 0.' })
+  @Min(-MAX_DB_INT, { message: 'Số thay đổi quá lớn.' })
+  @Max(MAX_DB_INT, { message: 'Số thay đổi quá lớn.' })
   change!: number;
 
   /** Lý do, ví dụ "Nhập thêm lô tháng 10" */
