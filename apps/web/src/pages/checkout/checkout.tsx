@@ -9,6 +9,7 @@ import {
   IconRosetteDiscountCheckFilled,
   IconShoppingBag,
   IconTicket,
+  IconTrash,
   IconTruck,
 } from '@tabler/icons-react';
 import { FlashLineTag } from '@/components/catalog/flash-strip';
@@ -87,6 +88,8 @@ interface LineEdit {
   trackSaving: (delta: 1 | -1) => void;
   saveQuantity: (line: CheckoutLine, quantity: number) => Promise<void>;
   changeVariant: (line: CheckoutLine, variantId: string) => void;
+  /** Bỏ món khỏi đơn này (vẫn còn trong giỏ) */
+  remove: (line: CheckoutLine) => void;
 }
 
 const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
@@ -240,12 +243,28 @@ export function CheckoutPage() {
     }
   };
 
+  /**
+   * Bỏ một món khỏi đơn này: món vẫn còn trong giỏ, máy chủ tính lại tiền, phí ship, voucher; shop không còn món nào
+   * thì không hiện nữa. Bỏ hết thì quay về giỏ.
+   */
+  const removeLine = (line: CheckoutLine) => {
+    const ids = itemIds.filter((id) => id !== line.cartItemId);
+    if (ids.length === 0) {
+      navigate('/gio-hang', { replace: true });
+      return;
+    }
+    setParams({ items: ids.join(',') }, { replace: true });
+    toast.success('Đã bỏ khỏi đơn, sản phẩm vẫn còn trong giỏ hàng.');
+  };
+
   const edit: LineEdit = {
-    locked: saving > 0,
+    // Đang lưu thay đổi khác, hoặc đang tính lại sau khi bỏ món (còn hiện bản cũ): chưa cho sửa tiếp
+    locked: saving > 0 || preview.isPlaceholderData,
     switching,
     trackSaving,
     saveQuantity,
     changeVariant: (line, variantId) => void changeVariant(line, variantId),
+    remove: removeLine,
   };
 
   /** Đổi voucher của một shop: giữ nguyên lựa chọn hiện tại của các shop khác */
@@ -995,6 +1014,15 @@ function ItemRow({ item, edit }: { item: CheckoutLine; edit: LineEdit }) {
               Chỉ còn {item.available} sản phẩm
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => edit.remove(item)}
+            disabled={edit.locked}
+            className="mt-1.5 inline-flex items-center gap-1 text-xs text-ink/50 transition hover:text-navy disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <IconTrash className="size-3.5 [stroke-width:1.75]" />
+            Bỏ khỏi đơn
+          </button>
           {/* Giá, số lượng trên màn hẹp */}
           <div className="mt-2.5 flex items-end justify-between gap-2 lg:hidden">
             <span className="text-base font-bold text-navy">{formatMoney(item.price)}</span>
