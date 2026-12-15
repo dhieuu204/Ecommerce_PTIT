@@ -152,7 +152,10 @@ export function CheckoutPage() {
       }),
     enabled: itemIds.length > 0,
     placeholderData: keepPreviousData,
+    // Mỗi bản xem trước là một phiên đặt hàng: trong lúc ở trang thì không tự tải lại, rời trang là bỏ luôn. Quay lại
+    // trang (ví dụ sau khi bỏ mã khỏi kho voucher, NM-12) thì máy chủ tính lại theo kho voucher, giỏ, giá mới nhất
     staleTime: Infinity,
+    gcTime: 0,
     retry: false,
   });
 
