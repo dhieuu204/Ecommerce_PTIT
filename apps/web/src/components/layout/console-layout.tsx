@@ -159,7 +159,8 @@ export function ConsoleLayout({
       </header>
       <div className="flex flex-1">
         <aside className="hidden w-64 shrink-0 border-r border-black/[0.06] bg-card lg:block">
-          <div className="sticky top-14">
+          {/* Menu đứng yên khi cuộn trang, cao bằng màn hình trừ thanh đầu trang; menu dài thì cuộn riêng */}
+          <div className="sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain">
             <MenuList menu={menu} note={menuNote} />
           </div>
         </aside>
