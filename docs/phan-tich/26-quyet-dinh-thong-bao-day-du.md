@@ -18,7 +18,7 @@ Ký hiệu: **App** là thông báo trong app (chuông, trang Thông báo); **�
 
 | Loại | Lúc nào | Kênh |
 | --- | --- | --- |
-| `ORDER_PLACED` | Đặt hàng thành công (một thư cho cả đơn tổng: mã đơn, tổng tiền, cách thanh toán) | App ✉ |
+| `ORDER_PLACED` | Đặt hàng (một thư cho cả đơn tổng: mã đơn, tổng tiền, cách thanh toán). Đơn COD: "Đặt hàng thành công"; đơn VNPay chưa trả: "Đơn ... đang chờ thanh toán" (15/12/2026), trả xong có `PAYMENT_SUCCEEDED` | App ✉ |
 | `PAYMENT_SUCCEEDED` | Thanh toán VNPay thành công (biên nhận) | App ✉ |
 | `ORDER_UNDER_REVIEW` | Đơn bị giữ để sàn kiểm tra thêm (đơn lớn), kèm hạn | App |
 | `REVIEW_REPLIED` | Shop trả lời đánh giá của bạn | App |
