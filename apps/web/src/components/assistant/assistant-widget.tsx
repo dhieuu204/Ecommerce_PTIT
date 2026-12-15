@@ -126,8 +126,10 @@ export function AssistantWidget() {
         onClick={openPanel}
         aria-label={`Mở ${name}`}
         className={cn(
-          'fixed right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-navy pr-4 pl-3.5 text-sm font-semibold text-white shadow-[0_12px_28px_-10px_rgba(238,77,45,0.7)] transition hover:bg-navy-900 md:right-6 md:bottom-6',
-          STICKY_BAR.test(pathname) ? 'bottom-24 lg:bottom-6' : 'bottom-5',
+          'fixed right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-navy pr-4 pl-3.5 text-sm font-semibold text-white shadow-[0_12px_28px_-10px_rgba(238,77,45,0.7)] transition hover:bg-navy-900 md:right-6',
+          // Thanh mua dính đáy hiện tới hết màn hình lg: nút nằm trên thanh. Không đặt md:bottom-6 chung ở đây, vì ở màn
+          // 768–1023px nó đè bottom-24 và kéo nút xuống che nút Mua ngay
+          STICKY_BAR.test(pathname) ? 'bottom-24 lg:bottom-6' : 'bottom-5 md:bottom-6',
           // Điện thoại: cuộn xuống thì nút lùi ra mép để không che nội dung, cuộn lên thì hiện lại
           tucked && 'max-md:pointer-events-none max-md:translate-x-24 max-md:opacity-0',
           open && 'pointer-events-none scale-90 opacity-0',
