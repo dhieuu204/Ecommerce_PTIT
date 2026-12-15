@@ -98,3 +98,18 @@ Kiểm thử xâm nhập (báo cáo mục 4.5.2) ghi 12 phát hiện, gộp thà
 - Đã chạy thử bằng Traefik v3.5 trong Docker nối MinIO ở máy: ảnh 200 `image/webp` kèm CSP; tham số viết thường, viết hoa, mã hóa `%2D`, lẫn với tham số khác đều bị chuyển về ảnh. Đối chứng: gọi thẳng MinIO với `?response-content-type=text/html` trả `text/html`.
 - Kiểm trên cụm: `bash infra/k8s/security/check.sh images` (cũng nằm trong `all`). Bỏ hai lớp chặn thì script báo 4 KHÔNG ĐẠT (đã thử).
 
+
+**BM-02 (trung bình): người ngoài cố tình khóa đăng nhập của người khác.** Chủ đồ án giữ quy tắc đã chốt (tài liệu 02: sai 5 lần khóa 15 phút): đổi sang đếm theo tài khoản + IP phải thêm bảng vào database của user-service. Rủi ro chấp nhận được vì đã có giới hạn theo IP ở Traefik (mục 1: đăng nhập mỗi IP 20 lần/phút), khóa chỉ 15 phút, và chủ tài khoản mở khóa ngay bằng "Quên mật khẩu" (đặt lại mật khẩu xóa khóa tạm).
+
+**BM-04 (thấp): thông báo đăng nhập, đăng ký khác nhau giữa email có và chưa có tài khoản.** Chấp nhận rủi ro để thông báo rõ ràng cho người dùng; dò email bị giới hạn theo IP (mục 1).
+
+**BM-06 (thấp): body quá lớn, số vượt giới hạn trả 500.** Sửa ở ứng dụng: body quá 100 KB trả 413, JSON hỏng trả 400 (bộ lọc lỗi chung), mọi trường số của DTO có giới hạn trên `MAX_DB_INT`, `page` tối đa 1.000.000 (`packages/nest-common/README.md` mục 2).
+
+**BM-07 (thấp): API thiếu Cache-Control.** Mọi phản hồi API mặc định kèm `Cache-Control: no-store` (`setupApp`); API công khai đã khai cách lưu riêng (danh mục, địa giới) giữ nguyên.
+
+**BM-03, BM-05, BM-08: chủ đồ án làm trên trang Cloudflare** (không đổi code, không lên bản):
+
+1. **BM-03, Argo CD và Grafana sau Cloudflare Access.** Zero Trust (lần đầu chọn tên nhóm và gói Free; Cloudflare có thể hỏi phương thức thanh toán dù gói 0 đồng) → Access → Applications → Add an application → Self-hosted. Tên "HK Shop: quản trị hạ tầng"; thêm 2 đường: `hktech.space` + đường `argocd`, `hktech.space` + đường `grafana`. Policy: Allow, Include → Emails: email của chủ đồ án (thêm email thành viên nếu cần). Đăng nhập bằng One-time PIN (mặc định). Kiểm bằng cửa sổ ẩn danh: mở `https://hktech.space/argocd` phải hiện trang đăng nhập của Cloudflare. Không thêm `/prom` (k6 gửi số liệu vào `/prom/api/v1/write`, đã có Basic Auth). Lệnh `argocd` trên máy thì dùng `kubectl port-forward` thay cho tên miền.
+2. **BM-05, TLS và HSTS.** SSL/TLS → Edge Certificates: **Minimum TLS Version: TLS 1.2**; **HTTP Strict Transport Security: Enable**, Max-Age 6 tháng, không áp cho tên miền con, không Preload, bật No-Sniff. Kiểm: `openssl s_client -connect hktech.space:443 -tls1_1` phải không bắt tay được; `curl -sI https://hktech.space | grep -i strict-transport` có dòng.
+3. **BM-05, tên miền www.** DNS: bản ghi `CNAME www → hktech.space`, Proxied (có rồi thì để nguyên). Rules → Redirect Rules → tạo luật: Hostname equals `www.hktech.space` → Dynamic redirect `concat("https://hktech.space", http.request.uri.path)`, 301, giữ query string. Chứng chỉ của Cloudflare phủ sẵn `www` nên không còn lỗi 526. Kiểm: `curl -sI https://www.hktech.space` trả 301 về `https://hktech.space/`.
+4. **BM-08, WAF.** Security → WAF → Managed rules: bật (Deploy) **Cloudflare Free Managed Ruleset**. Bật xong thử lại tay: thanh toán VNPay sandbox (IPN về được), chat, tải ảnh, trang Thử GHN. Nếu chặn k6 lúc thử tải thì dùng luật Skip theo IP như mục 4. Tài khoản demo giữ tới sau buổi bảo vệ rồi xóa hoặc đổi mật khẩu.
