@@ -3,6 +3,7 @@
 #
 #   bash infra/k8s/security/check.sh firewall    # pod lạ không vào được database, RabbitMQ...; pod đúng thì vào được
 #   bash infra/k8s/security/check.sh ratelimit   # gọi liên tục "quên mật khẩu" tới khi bị 429 (cần đã qua Cloudflare)
+#   bash infra/k8s/security/check.sh images      # kho ảnh: kèm CSP sandbox, tham số đổi kiểu nội dung bị bỏ (BM-01)
 #   bash infra/k8s/security/check.sh all
 #
 # Mỗi dòng in ĐẠT hoặc KHÔNG ĐẠT; cuối cùng tổng kết. Không đổi gì trên cụm ngoài một pod thử tạm (tự xóa).
@@ -85,11 +86,39 @@ cmd_ratelimit() {
   echo '  (2 bản Traefik đếm riêng nên thường bị chặn sau khoảng 20 lần. IP này bị giới hạn "quên mật khẩu" thêm vài phút; đăng nhập không ảnh hưởng)'
 }
 
+cmd_images() {
+  say 'Kho ảnh công khai /san-public/ (BM-01): luôn trả ảnh kèm CSP sandbox, tham số response-* không có tác dụng'
+  local img h code
+  img=$(curl $CURL_EXTRA -s -m 10 "$URL/api/market/v1/products?pageSize=1" | grep -oE '/san-public/[^"?]+' | head -1 || true)
+  if [ -z "$img" ]; then
+    bad 'không lấy được đường dẫn ảnh từ /api/market/v1/products'
+    return
+  fi
+  echo "  ảnh thử: $img"
+  h=$(curl $CURL_EXTRA -s -m 10 -o /dev/null -D - "$URL$img" | tr -d '\r')
+  expect 200 "$(echo "$h" | awk 'toupper($1) ~ /^HTTP/ {c=$2} END {print c}')" 'ảnh thường trả 200'
+  if echo "$h" | grep -qi '^content-type: image/'; then ok 'kiểu nội dung là ảnh'; else bad 'kiểu nội dung không phải ảnh'; fi
+  if echo "$h" | grep -qi '^content-security-policy:.*sandbox'; then ok 'có CSP sandbox'; else bad 'thiếu CSP sandbox'; fi
+  if echo "$h" | grep -qi '^x-content-type-options: nosniff'; then ok 'có nosniff'; else bad 'thiếu nosniff'; fi
+  for q in 'response-content-type=text/html' 'Response-Content-Type=text/html' \
+    'response-content-disposition=attachment%3B%20filename%3Dhoadon.html'; do
+    h=$(curl $CURL_EXTRA -sL -m 10 -o /dev/null -D - "$URL$img?$q" | tr -d '\r')
+    if echo "$h" | grep -qi '^content-type: text/html'; then
+      bad "?$q vẫn trả text/html"
+    elif echo "$h" | grep -qi '^content-disposition:.*hoadon'; then
+      bad "?$q vẫn đổi được tên tệp tải về"
+    else
+      ok "?$q không có tác dụng (vẫn nhận ảnh)"
+    fi
+  done
+}
+
 case "${1:-}" in
   firewall) cmd_firewall ;;
   ratelimit) cmd_ratelimit ;;
-  all) cmd_firewall && cmd_ratelimit ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  images) cmd_images ;;
+  all) cmd_firewall && cmd_ratelimit && cmd_images ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
 printf '\nTổng: %d ĐẠT, %d KHÔNG ĐẠT\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]

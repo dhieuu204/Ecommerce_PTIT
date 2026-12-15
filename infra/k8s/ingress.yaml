@@ -1,7 +1,8 @@
 # Cửa vào https://hktech.space qua Traefik (có sẵn trong k3s). Chứng chỉ Let's Encrypt do cert-manager tự xin và
 # gia hạn (ClusterIssuer "letsencrypt"), lưu ở Secret hktech-space-tls.
 #   /            → web (NGINX trong image web chuyển tiếp /api/<service>/... tới đúng service)
-#   /san-public/ → MinIO, bucket ảnh công khai (ảnh sản phẩm, logo, ảnh bìa)
+#   /san-public/ → MinIO, bucket ảnh công khai (ảnh sản phẩm, logo, ảnh bìa), qua IngressRoute public-images ở cuối
+#                 file: gắn header chặn chạy script, chặn tham số đổi kiểu nội dung (BM-01, tài liệu 24)
 # HTTP tự chuyển sang HTTPS (riêng đường xác minh tên miền của Let's Encrypt do cert-manager tự lo).
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
@@ -50,11 +51,52 @@ spec:
     - host: hktech.space
       http:
         paths:
-          - path: /san-public/
-            pathType: Prefix
-            backend:
-              service: { name: minio, port: { number: 9000 } }
           - path: /
             pathType: Prefix
             backend:
               service: { name: web, port: { number: 80 } }
+---
+# Kho ảnh công khai (BM-01, tài liệu 24 mục 7). Ảnh nằm cùng tên miền với sàn, nên một tệp giả ảnh có chứa HTML mà
+# trình duyệt chịu chạy thì script chạy trên tên miền của sàn. Hai lớp chặn:
+#   1. MinIO cho người gọi tự đặt kiểu nội dung, tên tệp tải về qua tham số response-* (chuẩn S3, không phân biệt
+#      hoa thường), kể cả khi không đăng nhập. Sàn không dùng tham số nào với đường dẫn ảnh, nên đường dẫn có tham số
+#      bị chuyển về đúng đường dẫn đó không kèm tham số: luôn nhận ảnh với kiểu nội dung lưu lúc tải lên.
+#   2. Mọi ảnh trả về kèm CSP sandbox (giống raw.githubusercontent.com): mở thẳng đường dẫn cũng không chạy được
+#      script, không gọi được API của sàn; nosniff: trình duyệt không đoán kiểu nội dung. Thẻ <img> vẫn hiện ảnh.
+# Đã chạy thử bằng Traefik v3.5 + MinIO ở máy (15/12/2026): ảnh 200 image/webp kèm CSP; mọi biến thể tham số
+# (viết hoa, mã hóa %2D, lẫn với tham số khác) đều bị chuyển về ảnh.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: public-image-no-query
+spec:
+  redirectRegex:
+    regex: '^([^?]*)\?.+$'
+    replacement: '${1}'
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: public-image-headers
+spec:
+  headers:
+    contentTypeNosniff: true
+    customResponseHeaders:
+      Content-Security-Policy: "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+---
+# Luật dài hơn "/" của Ingress san nên Traefik ưu tiên. Chỉ cổng HTTPS: HTTP vẫn đi qua Ingress san và bị chuyển
+# sang HTTPS như trước. Dùng lại chứng chỉ hktech-space-tls của Ingress san.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: public-images
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`hktech.space`) && PathPrefix(`/san-public/`)
+      kind: Rule
+      middlewares:
+        [{ name: public-image-no-query }, { name: public-image-headers }, { name: retry }]
+      services: [{ name: minio, port: 9000 }]
+  tls:
+    secretName: hktech-space-tls

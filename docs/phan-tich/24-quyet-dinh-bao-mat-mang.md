@@ -9,6 +9,7 @@ Chủ đồ án chốt ngày 04/12/2026 qua bảng câu hỏi. Mục tiêu: bả
 | 3. Giới hạn theo IP (Traefik) | Dò mật khẩu, spam đăng ký / gửi mã | `security/rate-limit.yaml` |
 | 4. NetworkPolicy | Pod bị chiếm không với được database, RabbitMQ... | `security/network-policies.yaml`, `monitoring/network-policies.yaml` |
 | 5. Ứng dụng (đã có) | Khóa tài khoản 15 phút sau 5 lần sai, giới hạn gửi mã email, trợ lý AI giới hạn câu/ngày | 4 service |
+| 6. Kho ảnh công khai (Traefik, 15/12/2026) | Tệp giả ảnh chạy script trên tên miền sàn (XSS) | `ingress.yaml` (IngressRoute `public-images`), mục 7 |
 
 ## 1. Đã chốt
 
@@ -85,3 +86,15 @@ Cùng phiên bản k3s v1.37.2, cùng nhãn và taint như cụm thật; Network
 NetworkPolicy và giới hạn theo IP nằm trong `infra/k8s` nên đi cùng lần apply chuyển PostgreSQL 2 bản (`data-ha.sh migrate`) hoặc Argo CD tự áp. Cloudflare và tường lửa Google Cloud làm sau, theo mục 4.
 
 **Quay lui về PostgreSQL cũ** (`postgres-0`) sau khi đã có NetworkPolicy: `postgres-0` không nằm trong luật nên service không vào được; xóa luật trước (`kubectl -n san delete networkpolicy --all`; đã cài Argo CD thì tạm tắt tự sửa).
+
+## 7. Sau kiểm thử xâm nhập (15/12/2026)
+
+Kiểm thử xâm nhập (báo cáo mục 4.5.2) ghi 12 phát hiện, gộp thành 8 mục BM-01..BM-08. Chủ đồ án chốt 15/12/2026: sửa trước buổi bảo vệ, riêng BM-02 và BM-04 giữ nguyên (chấp nhận rủi ro).
+
+**BM-01 (cao): XSS qua kho ảnh.** Ứng dụng nhận diện ảnh qua vài byte đầu, nên tệp giả ảnh có chứa HTML vẫn được lưu vào bucket công khai. MinIO lại cho người gọi tự đặt kiểu nội dung, tên tệp tải về qua tham số `response-*` (chuẩn S3, không phân biệt hoa thường, không cần đăng nhập), và kho ảnh nằm cùng tên miền với sàn. Sửa ở Traefik, IngressRoute `public-images` trong `ingress.yaml` (`/san-public/` tách khỏi Ingress `san`):
+
+- Đường dẫn ảnh có tham số bị chuyển (302) về đúng đường dẫn đó không kèm tham số, nên luôn nhận ảnh với kiểu nội dung lưu lúc tải lên. Không lọc theo tên tham số vì MinIO nhận cả `Response-Content-Type` viết hoa (đã thử), luật `QueryRegexp` của Traefik thì phân biệt hoa thường. Sàn không gắn tham số nào vào đường dẫn ảnh.
+- Mọi ảnh trả về kèm `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` (như raw.githubusercontent.com) và `X-Content-Type-Options: nosniff`: mở thẳng đường dẫn cũng không chạy được script. Thẻ `<img>` vẫn hiện ảnh bình thường.
+- Đã chạy thử bằng Traefik v3.5 trong Docker nối MinIO ở máy: ảnh 200 `image/webp` kèm CSP; tham số viết thường, viết hoa, mã hóa `%2D`, lẫn với tham số khác đều bị chuyển về ảnh. Đối chứng: gọi thẳng MinIO với `?response-content-type=text/html` trả `text/html`.
+- Kiểm trên cụm: `bash infra/k8s/security/check.sh images` (cũng nằm trong `all`). Bỏ hai lớp chặn thì script báo 4 KHÔNG ĐẠT (đã thử).
+
