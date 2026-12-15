@@ -77,7 +77,8 @@ describeDb('Bộ thông báo đầy đủ (tài liệu 26)', () => {
     const [placedNote] = await notes(buyer.id);
     expect(placedNote).toMatchObject({
       type: 'ORDER_PLACED',
-      title: `Đặt hàng thành công: đơn ${order.code}`,
+      // Đơn VNPay vừa đặt chưa trả tiền: chưa báo "thành công"
+      title: `Đơn ${order.code} đang chờ thanh toán`,
       link: `/tai-khoan/don-mua/${order.id}`,
     });
     expect(placedNote!.content).toContain('từ Shop Điện Thoại');
@@ -112,7 +113,11 @@ describeDb('Bộ thông báo đầy đủ (tài liệu 26)', () => {
 
   it('sắp hết hàng: báo shop đúng một lần khi vừa chạm ngưỡng; tắt ngưỡng thì không báo', async () => {
     await t.prisma.shop.update({ where: { id: shop.id }, data: { lowStockThreshold: 3 } });
-    await place(2, 'COD'); // 6 → 4: chưa chạm
+    const cod = await place(2, 'COD'); // 6 → 4: chưa chạm
+    // Đơn COD: đặt xong là thành công
+    expect((await notes(buyer.id)).find((n) => n.type === 'ORDER_PLACED')).toMatchObject({
+      title: `Đặt hàng thành công: đơn ${cod.code}`,
+    });
     expect((await notes(seller.id)).filter((n) => n.type === 'SHOP_LOW_STOCK')).toHaveLength(0);
     await place(1, 'COD'); // 4 → 3: vừa chạm ngưỡng
     await place(1, 'COD'); // 3 → 2: đã dưới ngưỡng, không báo lại

@@ -508,7 +508,10 @@ export class Notifier {
 
   // ===== Bộ thông báo đầy đủ (tài liệu 26) =====
 
-  /** Đặt hàng thành công: một thông báo (và email) cho cả đơn tổng */
+  /**
+   * Đặt hàng: một thông báo (và email) cho cả đơn tổng. Đơn VNPay chưa trả tiền thì báo "đang chờ thanh toán" (đặt xong
+   * chưa phải là xong); trả xong có thông báo riêng (paymentSucceeded). Đơn COD: đặt hàng thành công.
+   */
   async orderPlaced(
     tx: Tx,
     o: {
@@ -529,7 +532,10 @@ export class Notifier {
     await this.notifications.notify(tx, {
       userId: o.buyerId,
       type: 'ORDER_PLACED',
-      title: `Đặt hàng thành công: đơn ${o.code}`,
+      title:
+        o.paymentMethod === 'COD'
+          ? `Đặt hàng thành công: đơn ${o.code}`
+          : `Đơn ${o.code} đang chờ thanh toán`,
       content: `Đơn ${o.code} từ ${shops}, tổng ${money(o.total)}. ${pay}`,
       link: links.buyerOrder(o.id),
     });
