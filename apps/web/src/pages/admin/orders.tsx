@@ -212,7 +212,7 @@ export function AdminOrderDetailPage() {
       qc.setQueryData([...ordersKey, 'detail', orderId], o);
       void qc.invalidateQueries({ queryKey: ordersKey });
       void payments.refetch();
-      toast.success('Đã xác nhận sự cố. Người mua được hoàn tiền, seller được đền vào ví.');
+      toast.success('Đã xác nhận sự cố. Người mua được hoàn tiền, người bán được đền vào ví.');
     },
     onError: (e) => toast.error(e.message),
   });
@@ -285,7 +285,7 @@ export function AdminOrderDetailPage() {
                   <IconAlertTriangle className="hidden size-5 shrink-0 sm:block" />
                   <span className="min-w-0 flex-1">
                     GHN báo kiện hàng thất lạc / hư hỏng. Xác minh với GHN rồi xác nhận: người mua
-                    trả trước được hoàn tiền, seller được đền tiền hàng.
+                    trả trước được hoàn tiền, người bán được đền tiền hàng.
                   </span>
                   <Button size="sm" onClick={() => setIncidentTarget(so)}>
                     Xác nhận sự cố
@@ -323,7 +323,7 @@ export function AdminOrderDetailPage() {
               )}
               <div className="mt-3 flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">
-                  Buyer trả: <b className="text-navy">{formatMoney(so.total)}</b>
+                  Người mua trả: <b className="text-navy">{formatMoney(so.total)}</b>
                 </span>
                 {ADMIN_CANCELLABLE.includes(so.status) && (
                   <Button variant="outline" size="sm" onClick={() => setTarget(so)}>
@@ -405,8 +405,8 @@ export function AdminOrderDetailPage() {
                       <div key={e.shopOrderId} className="flex justify-between gap-2 text-xs">
                         <span>{e.shopOrderCode}</span>
                         <span className="text-right">
-                          buyer {formatMoney(e.buyerPaid)} · phí sàn {formatMoney(e.platformFee)} ·
-                          shop {formatMoney(e.sellerAmount)}
+                          người mua trả {formatMoney(e.buyerPaid)} · phí sàn{' '}
+                          {formatMoney(e.platformFee)} · shop {formatMoney(e.sellerAmount)}
                         </span>
                       </div>
                     ))}

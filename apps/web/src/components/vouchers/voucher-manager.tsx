@@ -309,7 +309,7 @@ export function VoucherManager({ kind }: { kind: VoucherKind }) {
               </DialogHeader>
               <p className="text-sm text-ink">
                 {confirm.action === 'end'
-                  ? 'Voucher sẽ kết thúc ngay bây giờ, buyer không dùng được nữa. Không mở lại được.'
+                  ? 'Voucher sẽ kết thúc ngay bây giờ, người mua không dùng được nữa. Không mở lại được.'
                   : 'Voucher chưa bắt đầu nên xóa hẳn được. Thao tác này không hoàn tác.'}
               </p>
               <DialogFooter>

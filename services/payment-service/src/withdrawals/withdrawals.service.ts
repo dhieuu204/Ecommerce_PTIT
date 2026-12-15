@@ -348,7 +348,9 @@ export class WithdrawalsService implements OnModuleInit {
         w.amount,
         'LOCKED',
         null,
-        w.ownerType === 'SHOP' ? 'Đã chuyển khoản cho seller' : 'Đã chuyển khoản cho cộng tác viên',
+        w.ownerType === 'SHOP'
+          ? 'Đã chuyển khoản cho người bán'
+          : 'Đã chuyển khoản cho cộng tác viên',
       );
       await this.publishUpdated(tx, row);
       await writeAudit(tx, {

@@ -381,7 +381,7 @@ export class ReturnLifecycle implements OnModuleInit {
     if (sh?.status !== 'LOST') return false;
     await this.resolveRefund(tx, ret, actor, ret.refundAmount, {
       platformCovers: true,
-      note: `Admin xác nhận kiện trả thất lạc: ${note}. Sàn chịu, seller không bị trừ tiền`,
+      note: `Admin xác nhận kiện trả thất lạc: ${note}. Sàn chịu, người bán không bị trừ tiền`,
     });
     return true;
   }

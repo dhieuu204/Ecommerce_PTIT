@@ -624,7 +624,8 @@ export class OrdersService {
     const carrierDone = await this.shipments.cancelAtCarrier(so.id);
     await this.sellerAction(user, shopOrderId, async (tx, fresh) => {
       if (fresh.status !== 'CANCEL_REQUESTED') throw noRequest();
-      const reason = `Buyer xin hủy: ${fresh.cancelRequestReason ?? ''}`.trim();
+      // Cột lý do dài tối đa 500 ký tự; lý do người mua đã tối đa 500 nên cắt phần thừa sau tiền tố
+      const reason = `Người mua xin hủy: ${fresh.cancelRequestReason ?? ''}`.trim().slice(0, 500);
       await this.lifecycle.cancel(
         tx,
         fresh.orderId,

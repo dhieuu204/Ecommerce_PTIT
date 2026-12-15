@@ -308,7 +308,7 @@ export function OrderCheckDetailPage() {
                 ))}
               </ul>
               <div className="mt-2 border-t pt-2">
-                <MoneyRow label="Buyer trả cho shop này" value={so.total} />
+                <MoneyRow label="Người mua trả cho shop này" value={so.total} />
               </div>
             </section>
           ))}

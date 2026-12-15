@@ -508,9 +508,9 @@ function DecisionBar({
             </DialogTitle>
             <DialogDescription>
               {mode === 'REJECT'
-                ? 'Seller sẽ đọc lý do này để sửa và nộp lại. Viết rõ cần sửa gì.'
+                ? 'Người bán sẽ đọc lý do này để sửa và nộp lại. Viết rõ cần sửa gì.'
                 : a.type === 'REGISTER'
-                  ? 'Shop sẽ chuyển sang "Đang hoạt động" và seller vào được Kênh người bán.'
+                  ? 'Shop sẽ chuyển sang "Đang hoạt động" và người bán vào được Kênh người bán.'
                   : 'Thông tin mới sẽ thay thông tin đang dùng của shop.'}
             </DialogDescription>
           </DialogHeader>

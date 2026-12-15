@@ -208,7 +208,7 @@ export function ShopApprovalsPage() {
               q
                 ? 'Thử từ khóa khác, hoặc chọn tab "Tất cả".'
                 : status === 'PENDING'
-                  ? 'Bạn đã xử lý hết. Hồ sơ mới sẽ hiện ở đây khi seller nộp.'
+                  ? 'Bạn đã xử lý hết. Hồ sơ mới sẽ hiện ở đây khi người bán nộp.'
                   : `Không có hồ sơ "${status === 'ALL' ? 'nào' : APPROVAL_STATUS[status].label}" theo bộ lọc này.`
             }
           />

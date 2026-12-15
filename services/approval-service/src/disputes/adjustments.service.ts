@@ -75,7 +75,7 @@ export class AdjustmentsService {
     const replay = await this.findReplay(admin, requestKey);
     if (replay) return replay;
     if (dto.sellerChange === 0 && dto.buyerRefund === 0) {
-      throw invalid('sellerChange', 'Nhập số tiền cộng/trừ ví seller hoặc số tiền hoàn thêm.');
+      throw invalid('sellerChange', 'Nhập số tiền cộng/trừ ví người bán hoặc số tiền hoàn thêm.');
     }
     if (dto.buyerRefund > 0 && !dto.bankAccount) {
       throw invalid('bankAccount', 'Hoàn thêm cho người mua cần tài khoản ngân hàng nhận tiền.');

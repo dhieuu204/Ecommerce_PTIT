@@ -174,7 +174,11 @@ export class WithdrawalApprovalsService {
         },
       });
       if (count === 0) {
-        throw new AppError(409, 'ALREADY_DECIDED', 'Yêu cầu này đã được xử lý hoặc seller đã hủy.');
+        throw new AppError(
+          409,
+          'ALREADY_DECIDED',
+          'Yêu cầu này đã được xử lý hoặc người bán đã hủy.',
+        );
       }
       await writeAudit(tx, {
         actor: admin,

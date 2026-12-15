@@ -424,7 +424,7 @@ function ResolveDialog({
         decision === 'DISMISS'
           ? 'Đã bác báo cáo.'
           : decision === 'REMOVE_PRODUCT'
-            ? 'Đã xử lý: sản phẩm được gỡ khỏi sàn, seller nhận thông báo kèm lý do.'
+            ? 'Đã xử lý: sản phẩm được gỡ khỏi sàn, người bán nhận thông báo kèm lý do.'
             : 'Đã xử lý: shop bị đình chỉ, hàng của shop ẩn khỏi sàn.',
       );
       onClose();
@@ -447,7 +447,7 @@ function ResolveDialog({
             icon: IconPackageOff,
             text: r.removed
               ? 'Sản phẩm đã bị gỡ từ trước: chỉ đánh dấu báo cáo đã xử lý.'
-              : 'Sản phẩm biến mất khỏi sàn; seller sửa được nhưng không tự bật bán lại.',
+              : 'Sản phẩm biến mất khỏi sàn; người bán sửa được nhưng không tự bật bán lại.',
           },
         ]
       : []),
@@ -473,8 +473,8 @@ function ResolveDialog({
         <DialogHeader className="text-left">
           <DialogTitle className="text-charcoal">Xử lý báo cáo</DialogTitle>
           <DialogDescription>
-            Áp cho báo cáo này{others}. Lý do được ghi nhật ký; seller đọc khi bị gỡ/đình chỉ, người
-            báo cáo đọc ở trang của họ.
+            Áp cho báo cáo này{others}. Lý do được ghi nhật ký; người bán đọc khi bị gỡ/đình chỉ,
+            người báo cáo đọc ở trang của họ.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2" role="radiogroup" aria-label="Biện pháp">
@@ -561,7 +561,7 @@ function RestoreDialog({
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey });
       void qc.invalidateQueries({ queryKey: reportsKey });
-      toast.success('Đã khôi phục: sản phẩm về trạng thái ẩn, seller tự bật bán lại.');
+      toast.success('Đã khôi phục: sản phẩm về trạng thái ẩn, người bán tự bật bán lại.');
       onClose();
     },
     onError: (e) => toast.error(e.message),
@@ -572,8 +572,8 @@ function RestoreDialog({
         <DialogHeader className="text-left">
           <DialogTitle className="text-charcoal">Khôi phục sản phẩm</DialogTitle>
           <DialogDescription>
-            "{r.targetName}" về trạng thái ẩn; seller kiểm tra rồi tự bật bán lại. Seller nhận thông
-            báo.
+            "{r.targetName}" về trạng thái ẩn; người bán kiểm tra rồi tự bật bán lại. Người bán nhận
+            thông báo.
           </DialogDescription>
         </DialogHeader>
         <div>

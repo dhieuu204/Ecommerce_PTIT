@@ -133,7 +133,7 @@ export function CodReconciliationsPage() {
       <PageHeader
         crumbs={[{ label: 'Tài chính' }, { label: 'Đối soát COD' }]}
         title="Đối soát COD"
-        description="Đối chiếu file GHN chuyển tiền thu hộ với đơn trên sàn. Dòng khớp: tiền COD coi là đã về, tiền seller được xét chuyển khả dụng."
+        description="Đối chiếu file GHN chuyển tiền thu hộ với đơn trên sàn. Dòng khớp: tiền COD coi là đã về, tiền người bán được xét chuyển khả dụng."
       />
 
       <section className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -503,7 +503,7 @@ function ResolveDialog({
             [
               true,
               'Chấp nhận số của GHN',
-              'Coi tiền đã về; tiền seller được xét chuyển khả dụng (sàn chịu phần lệch).',
+              'Coi tiền đã về; tiền người bán được xét chuyển khả dụng (sàn chịu phần lệch).',
             ],
             [
               false,

@@ -99,8 +99,8 @@ const ADMIN_FORMULAS: Array<[string, string]> = [
     'Phí sàn, trợ giá voucher sàn',
     'Của các đơn ghi nhận không bị hủy hay giao thất bại; phí sàn đã đảo phần hàng trả.',
   ],
-  ['Phải trả seller', 'Số dư hiện tại của mọi ví seller: đang giữ + khả dụng + đang khóa.'],
-  ['Đã chi cho seller', 'Yêu cầu rút tiền đã chuyển khoản trong khoảng.'],
+  ['Phải trả người bán', 'Số dư hiện tại của mọi ví người bán: đang giữ + khả dụng + đang khóa.'],
+  ['Đã chi cho người bán', 'Yêu cầu rút tiền đã chuyển khoản trong khoảng.'],
 ];
 
 /** Số dư 3 ngăn: thanh chia tỉ lệ + từng ngăn */
@@ -308,7 +308,7 @@ export function AdminFinanceView({ data }: { data: AdminFinanceReport }) {
         />
         <StatTile
           icon={IconCash}
-          label="Đã chi cho seller"
+          label="Đã chi cho người bán"
           value={formatMoney(s.paidToSellers)}
           hint="Yêu cầu rút đã chuyển khoản"
         />
@@ -318,7 +318,7 @@ export function AdminFinanceView({ data }: { data: AdminFinanceReport }) {
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-champagne-50 text-champagne-600">
                 <IconBuildingBank className="size-4" />
               </span>
-              Phải trả seller (hiện tại)
+              Phải trả người bán (hiện tại)
             </div>
             <div className="text-lg font-bold text-navy tabular-nums sm:text-2xl">
               {formatMoney(s.payableToSellers)}

@@ -272,7 +272,7 @@ export function ShopDetailPage() {
               </p>
             )}
             <p className="mt-1 text-xs text-red-900/70">
-              Hàng của shop đang ẩn khỏi sàn; seller vẫn sửa được sản phẩm, tồn kho và voucher.
+              Hàng của shop đang ẩn khỏi sàn; người bán vẫn sửa được sản phẩm, tồn kho và voucher.
               {s.moderatedAt && <> Áp dụng lúc {formatDateTime(s.moderatedAt)}.</>}
             </p>
           </div>
@@ -757,7 +757,7 @@ function DecisionDialog({
           </DialogTitle>
           <DialogDescription>
             {suspend
-              ? 'Hàng của shop biến mất khỏi tìm kiếm, trang sản phẩm không mở được, dòng giỏ của người mua thành "Không còn bán". Seller vẫn vào Kênh người bán sửa hàng và thấy lý do bạn ghi.'
+              ? 'Hàng của shop biến mất khỏi tìm kiếm, trang sản phẩm không mở được, dòng giỏ của người mua thành "Không còn bán". Người bán vẫn vào Kênh người bán sửa hàng và thấy lý do bạn ghi.'
               : 'Hàng đang bán của shop hiện lại trên sàn ngay khi áp dụng.'}
           </DialogDescription>
         </DialogHeader>
@@ -771,7 +771,9 @@ function DecisionDialog({
             maxLength={REASON_MAX}
             value={reason}
             aria-invalid={!!error}
-            placeholder={suspend ? 'Seller sẽ đọc lý do này.' : 'Ví dụ: Shop đã khắc phục vi phạm'}
+            placeholder={
+              suspend ? 'Người bán sẽ đọc lý do này.' : 'Ví dụ: Shop đã khắc phục vi phạm'
+            }
             className="rounded-lg bg-white focus-visible:border-champagne"
             onChange={(e) => {
               setReason(e.target.value);

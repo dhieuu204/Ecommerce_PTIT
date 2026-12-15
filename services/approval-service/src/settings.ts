@@ -55,7 +55,7 @@ export const APPROVAL_SETTINGS: SettingDefinition[] = [
     label: 'Hạn admin phân xử tranh chấp trả hàng',
     unit: 'giờ',
     description:
-      'Chỉ để nhắc: quá hạn thì lên đầu danh sách và tô đỏ. Không bao giờ tự quyết; tiền seller giữ tới khi có quyết định.',
+      'Chỉ để nhắc: quá hạn thì lên đầu danh sách và tô đỏ. Không bao giờ tự quyết; tiền người bán giữ tới khi có quyết định.',
     min: 1,
     max: 336,
     defaultValue: 72,

@@ -614,7 +614,7 @@ describeDb('Đặt hàng và đơn (P3: ORD-01..05, INV-02, VCH-02/03)', () => {
       const res = await seller(`${soA.id}/cancel-request/accept`).expect(200);
       expect(res.body).toMatchObject({
         status: 'CANCELLED',
-        cancelReason: 'Buyer xin hủy: Đặt nhầm',
+        cancelReason: 'Người mua xin hủy: Đặt nhầm',
       });
     });
 

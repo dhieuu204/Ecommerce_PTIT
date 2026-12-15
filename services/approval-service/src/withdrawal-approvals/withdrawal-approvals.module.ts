@@ -70,7 +70,7 @@ export class WithdrawalApprovalsController {
   @Post(':approvalId/decision')
   @HttpCode(200)
   @ApiResponse({ status: 403, description: 'SELF_APPROVAL_FORBIDDEN: admin là chủ shop' })
-  @ApiResponse({ status: 409, description: 'ALREADY_DECIDED: đã quyết hoặc seller đã hủy' })
+  @ApiResponse({ status: 409, description: 'ALREADY_DECIDED: đã quyết hoặc người bán đã hủy' })
   decide(
     @CurrentUser() admin: AuthUser,
     @Param('approvalId', ParseIdPipe) id: string,

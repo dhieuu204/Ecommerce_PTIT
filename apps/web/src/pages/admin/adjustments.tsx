@@ -91,7 +91,7 @@ export function AdjustmentsPage() {
       <PageHeader
         crumbs={[{ label: 'Tài chính' }, { label: 'Điều chỉnh ví' }]}
         title="Điều chỉnh sau giải ngân"
-        description="Dùng khi phát hiện sai sót sau khi tiền đã khả dụng hoặc đã chi: cộng/trừ ví seller, hoàn thêm cho người mua bằng chuyển khoản. Không sửa lịch sử cũ; trừ ví chỉ khi số dư khả dụng còn đủ."
+        description="Dùng khi phát hiện sai sót sau khi tiền đã khả dụng hoặc đã chi: cộng/trừ ví người bán, hoàn thêm cho người mua bằng chuyển khoản. Không sửa lịch sử cũ; trừ ví chỉ khi số dư khả dụng còn đủ."
         actions={
           <Button onClick={() => setCreating(true)}>
             <IconPlus className="size-4" /> Lập đề nghị
@@ -142,7 +142,7 @@ export function AdjustmentsPage() {
                       </div>
                       <div className="text-xs text-ink/70">
                         {a.sellerChange !== 0 &&
-                          `${a.sellerChange > 0 ? 'Cộng' : 'Trừ'} ví seller ${formatMoney(Math.abs(a.sellerChange))}`}
+                          `${a.sellerChange > 0 ? 'Cộng' : 'Trừ'} ví người bán ${formatMoney(Math.abs(a.sellerChange))}`}
                         {a.sellerChange !== 0 && a.buyerRefund > 0 && ' · '}
                         {a.buyerRefund > 0 && `Hoàn thêm người mua ${formatMoney(a.buyerRefund)}`}
                       </div>
@@ -200,7 +200,7 @@ export function AdjustmentsPage() {
         {reviewing && (
           <div className="text-sm">
             <MoneyRow
-              label="Cộng/trừ ví seller"
+              label="Cộng/trừ ví người bán"
               value={Math.abs(reviewing.sellerChange)}
               minus={reviewing.sellerChange < 0}
             />
@@ -340,8 +340,8 @@ function CreateDialog({
         {money && (
           <div className="rounded-lg bg-ivory px-3 py-2 text-xs text-ink/70">
             Đơn {money.shopOrderCode} ({money.paymentMethod === 'COD' ? 'COD' : 'VNPay'}) · người
-            mua đã trả {formatMoney(money.buyerPaid)}, đã hoàn {formatMoney(money.refunded)} ·
-            seller nhận {formatMoney(money.sellerReceives)} · ví khả dụng{' '}
+            mua đã trả {formatMoney(money.buyerPaid)}, đã hoàn {formatMoney(money.refunded)} · người
+            bán nhận {formatMoney(money.sellerReceives)} · ví khả dụng{' '}
             {formatMoney(money.wallet.available)}
           </div>
         )}
@@ -349,8 +349,8 @@ function CreateDialog({
           <div className="mb-1 flex gap-2">
             {(
               [
-                ['DEBIT', 'Trừ ví seller'],
-                ['CREDIT', 'Cộng ví seller'],
+                ['DEBIT', 'Trừ ví người bán'],
+                ['CREDIT', 'Cộng ví người bán'],
               ] as const
             ).map(([v, label]) => (
               <button
@@ -372,7 +372,7 @@ function CreateDialog({
             value={seller}
             onChange={setSeller}
             suffix="đ"
-            aria-label="Cộng trừ ví seller"
+            aria-label="Cộng trừ ví người bán"
             placeholder="0 = không đổi ví"
           />
         </div>
