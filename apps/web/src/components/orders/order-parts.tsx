@@ -35,6 +35,7 @@ import type {
   ShippingFeeSource,
   ShopOrderStatus,
 } from '@/lib/order-types';
+import { progressDone } from '@/lib/order-progress';
 import { cn } from '@/lib/utils';
 
 type Tone = 'pending' | 'danger' | 'success' | 'neutral' | 'info';
@@ -165,20 +166,10 @@ export function useCountdown(iso: string | null | undefined): string | null {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
-/** Số bước sau "Đặt hàng/Thanh toán" đã qua theo trạng thái; không có = đơn đi chệch luồng giao bình thường */
-const PROGRESS: Partial<Record<ShopOrderStatus, number>> = {
-  PENDING: 0,
-  TO_CONFIRM: 0,
-  CONFIRMED: 1,
-  CANCEL_REQUESTED: 1,
-  SHIPPING: 2,
-  DELIVERED: 3,
-  COMPLETED: 4,
-};
-
 /**
  * Thanh tiến trình của một đơn con (người mua và người bán dùng chung). Đơn đã hủy, hoàn hàng, sự cố thì không
- * hiện vì đã có ghi chú riêng. Ô đặc là bước đã qua, ô viền cam là bước đang chờ tới.
+ * hiện vì đã có ghi chú riêng. Ô đặc là bước đã xong, ô đặc có viền là bước mới nhất (đơn đang ở đây), bước chưa tới
+ * màu xám. Không tô bước sắp tới để khỏi hiểu nhầm đơn đã tới bước đó (lib/order-progress.ts).
  */
 export function OrderProgress({
   status,
@@ -200,8 +191,8 @@ export function OrderProgress({
   };
   className?: string;
 }) {
-  const passed = PROGRESS[status];
-  if (passed === undefined) return null;
+  const done = progressDone(status, cod, paid);
+  if (done === null) return null;
   const steps = [
     { label: 'Đặt hàng', icon: IconReceipt, at: at.placed },
     ...(cod ? [] : [{ label: 'Thanh toán', icon: IconCreditCard, at: at.paid }]),
@@ -210,12 +201,11 @@ export function OrderProgress({
     { label: 'Đã giao', icon: IconHomeCheck, at: at.delivered },
     { label: 'Hoàn tất', icon: IconCircleCheck, at: at.completed },
   ];
-  const done = (cod || !paid ? 1 : 2) + passed;
   return (
     <ol className={cn('flex px-2 py-4 sm:px-4', className)}>
       {steps.map((s, i) => {
         const isDone = i < done;
-        const isNow = i === done;
+        const isLatest = i === done - 1;
         return (
           <li key={s.label} className="relative flex flex-1 flex-col items-center text-center">
             {i > 0 && (
@@ -230,9 +220,8 @@ export function OrderProgress({
             <span
               className={cn(
                 'relative flex size-8 items-center justify-center rounded-full',
-                isDone && 'bg-navy text-white',
-                isNow && 'bg-champagne-50 text-navy ring-2 ring-navy',
-                !isDone && !isNow && 'bg-page text-ink/35',
+                isDone ? 'bg-navy text-white' : 'bg-page text-ink/35',
+                isLatest && 'ring-4 ring-navy/20',
               )}
             >
               <s.icon className="size-[1.125rem] [stroke-width:1.75]" />
@@ -240,7 +229,7 @@ export function OrderProgress({
             <span
               className={cn(
                 'mt-1.5 px-0.5 text-[11px] leading-tight sm:text-xs',
-                isDone || isNow ? 'font-semibold text-charcoal' : 'text-ink/45',
+                isDone ? 'font-semibold text-charcoal' : 'text-ink/45',
               )}
             >
               {s.label}
