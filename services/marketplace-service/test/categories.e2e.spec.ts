@@ -140,6 +140,18 @@ describeDb('Danh mục (CAT-01)', () => {
     const logs = await audits('CREATE_CATEGORY');
     expect(logs).toHaveLength(2);
     expect(logs[0]).toMatchObject({ actorId: admin.id, targetType: 'CATEGORY' });
+
+    // QT-25: nhật ký thao tác hiện tên danh mục ở cột Đối tượng
+    const system = makeUser('Phạm Văn Dũng', ['SYSTEM']);
+    const page = await t
+      .http()
+      .get(`${API}/admin/audit-logs?action=CREATE_CATEGORY`)
+      .set('Authorization', `Bearer ${system.token}`)
+      .expect(200);
+    expect(page.body.items.map((r: { targetName: string | null }) => r.targetName).sort()).toEqual([
+      'Sách',
+      'Sách thiếu nhi',
+    ]);
   });
 
   it('thêm: slug trùng → SLUG_TAKEN; cha không phải cấp 1 → INVALID_PARENT; slug sai dạng → VALIDATION_ERROR', async () => {

@@ -1,5 +1,6 @@
 import type { Type } from '@nestjs/common';
 import type { ServiceName } from '@san/shared';
+import type { AuditTargetNamer } from './db/audit-names';
 
 export interface SanCommonOptions {
   /** Tên service, dùng làm tên người gửi sự kiện và tên hàng đợi */
@@ -14,6 +15,11 @@ export interface SanCommonOptions {
   jwksUrl?: string;
   /** Database của service, để chạy job hẹn giờ bằng pg-boss (JobService). Để trống: không chạy job */
   databaseUrl?: string;
+  /**
+   * Lớp tra tên đối tượng cho nhật ký thao tác (QT-25, xem db/audit-names.ts), inject được PrismaService của service.
+   * Để trống: nhật ký chỉ có mã đối tượng
+   */
+  auditTargetNamer?: Type<AuditTargetNamer>;
 }
 
 export const SAN_OPTIONS = Symbol('SAN_OPTIONS');

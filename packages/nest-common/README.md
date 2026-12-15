@@ -159,6 +159,8 @@ await this.prisma.$transaction(async (tx) => {
 
 Mỗi service đã có sẵn `GET /admin/audit-logs` (bộ quyền `SYSTEM`, lọc `from`, `to`, `actorId`, `action`, mới nhất lên đầu), không phải viết thêm.
 
+Cột Đối tượng trên trang nhật ký cần tên dễ đọc (QT-25). Mỗi service viết một lớp `AuditTargetNamer` (`src/audit-names.ts`) tra tên trong database của chính mình, rồi khai báo `SanCommonModule.forRoot({ ..., auditTargetNamer: MarketAuditNames })`. `GET /admin/audit-logs` gắn `targetName` vào từng dòng lúc đọc; tra lỗi thì vẫn trả nhật ký, chỉ thiếu tên. Dùng `auditIds(targets, loại)` để lấy mã: hàm này bỏ mã không phải UUID (ví dụ `hours`, `home`) vì đưa vào câu truy vấn cột uuid thì PostgreSQL báo lỗi. Thêm loại đối tượng mới vào `writeAudit` thì thêm cách tra tên ở lớp này.
+
 ## 7. Mã lần vết (correlation id)
 
 Mỗi request có header `X-Correlation-Id` (web gửi lên hoặc tự sinh, trả lại trong response). Sự kiện sinh ra từ request mang cùng mã, và handler nhận sự kiện cũng chạy với mã đó, nên tìm một mã trong log của 4 service là lần ra cả thao tác. Lấy mã hiện tại: `currentCorrelationId()`.

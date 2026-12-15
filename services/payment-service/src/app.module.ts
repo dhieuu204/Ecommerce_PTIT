@@ -4,6 +4,7 @@ import { AppConfig } from './config';
 import { HealthController } from './health/health.controller';
 import { PaymentsModule } from './payments/payments.module';
 import { PublicConfigController } from './public-config/public-config.controller';
+import { PaymentAuditNames } from './audit-names';
 import { PrismaService } from './prisma.service';
 import { ReportsModule } from './reports/reports.module';
 import { PAYMENT_SETTINGS } from './settings';
@@ -23,6 +24,7 @@ export class CoreModule {}
       rabbitmqUrl: process.env.RABBITMQ_URL,
       jwksUrl: process.env.JWKS_URL,
       databaseUrl: process.env.DATABASE_URL,
+      auditTargetNamer: PaymentAuditNames,
     }),
     // Cấu hình có phiên bản (bảng settings) + API /admin/settings (ADM-01)
     SettingsModule.forRoot(PAYMENT_SETTINGS),

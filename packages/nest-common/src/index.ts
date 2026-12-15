@@ -4,6 +4,7 @@ export * from './auth/jwt';
 export * from './context/request-context';
 export * from './db/audit';
 export * from './db/audit-log.controller';
+export * from './db/audit-names';
 export * from './db/db-types';
 export * from './db/pagination';
 export * from './db/parse-id.pipe';

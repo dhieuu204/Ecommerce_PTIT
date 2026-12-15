@@ -3,6 +3,7 @@ import { SanCommonModule, SettingsModule } from '@san/nest-common';
 import { HealthController } from './health/health.controller';
 import { OrderChecksModule } from './order-checks/order-checks.module';
 import { PublicConfigController } from './public-config/public-config.controller';
+import { ApprovalAuditNames } from './audit-names';
 import { PrismaService } from './prisma.service';
 import { APPROVAL_SETTINGS } from './settings';
 import { AffiliateApprovalsModule } from './affiliate-approvals/affiliate-approvals.module';
@@ -24,6 +25,7 @@ import { ReviewModerationModule } from './review-moderation/review-moderation.mo
       rabbitmqUrl: process.env.RABBITMQ_URL,
       jwksUrl: process.env.JWKS_URL,
       databaseUrl: process.env.DATABASE_URL,
+      auditTargetNamer: ApprovalAuditNames,
     }),
     // Cấu hình có phiên bản (bảng settings) + API /admin/settings (ADM-01)
     SettingsModule.forRoot(APPROVAL_SETTINGS),

@@ -1,6 +1,7 @@
 import { Logger, Module } from '@nestjs/common';
 import { generateDevPrivateKey, SanCommonModule } from '@san/nest-common';
 import { AdminUsersModule } from './admin-users/admin-users.module';
+import { UserAuditNames } from './audit-names';
 import { AuthModule } from './auth/auth.module';
 import { CoreModule } from './core.module';
 import { HealthController } from './health/health.controller';
@@ -29,6 +30,7 @@ function jwtPrivateKey(): string {
       prisma: PrismaService,
       rabbitmqUrl: process.env.RABBITMQ_URL,
       jwtPrivateKey: jwtPrivateKey(),
+      auditTargetNamer: UserAuditNames,
     }),
     CoreModule,
     AuthModule,

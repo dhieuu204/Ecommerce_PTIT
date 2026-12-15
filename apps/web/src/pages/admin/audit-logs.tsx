@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { AuditLogRow } from '@/lib/admin-types';
 import { API, api } from '@/lib/api';
+import { auditValue, fieldLabel } from '@/lib/audit-format';
 import { formatDateTime } from '@/lib/format';
 import type { SettingRow } from '@/lib/order-types';
 import type { Page, Permission } from '@/lib/types';
@@ -46,6 +47,7 @@ const CHUNK = 30;
 export const AUDIT_ACTIONS: Record<string, { label: string; source?: SourceKey }> = {
   REPLAY_FAILED_EVENTS: { label: 'Gửi lại tin lỗi (hàng đợi)' },
   SET_PERMISSIONS: { label: 'Cấp / đổi bộ quyền', source: 'user' },
+  CREATE_STAFF: { label: 'Tạo tài khoản nhân viên', source: 'user' },
   LOCK_USER: { label: 'Khóa tài khoản', source: 'user' },
   UNLOCK_USER: { label: 'Mở khóa tài khoản', source: 'user' },
   APPROVE_SHOP: { label: 'Duyệt hồ sơ shop', source: 'approval' },
@@ -59,6 +61,7 @@ export const AUDIT_ACTIONS: Record<string, { label: string; source?: SourceKey }
   MANUAL_REFUND: { label: 'Hoàn tiền tay', source: 'payment' },
   UPDATE_SETTING: { label: 'Sửa cấu hình chính sách', source: 'market' },
   CONFIRM_INCIDENT: { label: 'Xác nhận sự cố vận chuyển', source: 'market' },
+  CARRIER_TEST_EVENT: { label: 'Thử GHN: đổi trạng thái vận đơn', source: 'market' },
   IMPORT_COD_RECONCILIATION: { label: 'Nhập file đối soát COD', source: 'payment' },
   RESOLVE_COD_ITEM: { label: 'Xử lý dòng lệch đối soát COD', source: 'payment' },
   RESOLVE_VNPAY_RECONCILE: { label: 'Xử lý khoản lệch VNPay', source: 'payment' },
@@ -145,6 +148,8 @@ const TARGET_TYPES: Record<string, string> = {
   FLASH_SALE: 'Flash Sale',
   REASONS: 'Danh sách lý do',
   ANNOUNCEMENT: 'Thông báo gửi nhóm',
+  SHIPMENT: 'Vận đơn',
+  QUEUE: 'Hàng đợi sự kiện',
 };
 
 /** Trang xem đối tượng (có trang riêng thì mở được từ nhật ký) */
@@ -176,44 +181,12 @@ function nameFrom(row: AuditLogRow): string | null {
   return null;
 }
 
-const FIELD_LABELS: Record<string, string> = {
-  permissions: 'Bộ quyền',
-  status: 'Trạng thái',
-  lockReason: 'Lý do khóa',
-  version: 'Phiên bản',
-  description: 'Mô tả',
-  logoUrl: 'Logo',
-  phone: 'Số điện thoại',
-  pickupAddress: 'Địa chỉ lấy hàng',
-  codEnabled: 'Nhận COD',
-  resolution: 'Cách xử lý',
-  reconcileStatus: 'Trạng thái đối soát',
-  pickupStreet: 'Số nhà, đường',
-  pickupProvinceId: 'Mã tỉnh',
-  pickupDistrictId: 'Mã quận/huyện',
-  pickupWardCode: 'Mã phường/xã',
-};
-
-const STATUS_WORDS: Record<string, string> = {
-  ACTIVE: 'Hoạt động',
-  LOCKED: 'Bị khóa',
-  UNVERIFIED: 'Chưa xác minh',
-  PENDING: 'Chờ duyệt',
-  APPROVED: 'Đã duyệt',
-  REJECTED: 'Từ chối',
-};
-
-function show(key: string, v: unknown): string {
-  if (v === undefined || v === null || v === '') return '—';
-  if (key === 'permissions' && Array.isArray(v)) {
-    return v.length
-      ? v.map((p) => PERMISSION_LABELS[p as Permission] ?? p).join(', ')
-      : '(không có)';
-  }
-  if (key === 'status' && typeof v === 'string') return STATUS_WORDS[v] ?? v;
-  if (typeof v === 'object') return JSON.stringify(v);
-  return String(v);
-}
+/** Giá trị một trường trước / sau, bằng chữ dễ đọc */
+const show = (key: string, v: unknown) =>
+  auditValue(key, v, {
+    date: formatDateTime,
+    permission: (p) => PERMISSION_LABELS[p as Permission] ?? p,
+  });
 
 const asObject = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -623,11 +596,20 @@ function useSettingLabel(row: Row): string | null {
   return settings.data?.find((s) => s.key === row.targetId)?.label ?? null;
 }
 
-/** Đối tượng: tên khi biết (mục cấu hình, mã đơn, tên shop…), không thì mã rút gọn; có trang riêng thì là link */
+/**
+ * Đối tượng: tên khi biết, không thì mã rút gọn; có trang riêng thì là link. Tên lấy theo thứ tự: service tra trong
+ * database của nó (QT-25), tên mục cấu hình, hàng đợi, rồi tên có sẵn trong dữ liệu trước / sau (đối tượng đã xóa).
+ */
 function Target({ row }: { row: Row }) {
   const version = asObject(row.after).version;
   const settingLabel = useSettingLabel(row);
-  const name = settingLabel ?? (row.targetType === 'SETTING' ? row.targetId : nameFrom(row));
+  const queueName =
+    row.targetType === 'QUEUE' ? (row.targetId === 'ALL' ? 'tất cả tin lỗi' : row.targetId) : null;
+  const name =
+    row.targetName ??
+    settingLabel ??
+    queueName ??
+    (row.targetType === 'SETTING' ? row.targetId : nameFrom(row));
   const link = TARGET_LINKS[row.targetType]?.(row.targetId);
   const text = name ? (
     <span className="font-medium">{name}</span>
@@ -665,7 +647,7 @@ function Detail({ row }: { row: Row }) {
         <dl className="grid gap-2 text-sm">
           {keys.map((k) => (
             <div key={k} className="grid gap-1 sm:grid-cols-[160px_1fr] sm:items-baseline">
-              <dt className="text-xs font-medium text-muted-foreground">{FIELD_LABELS[k] ?? k}</dt>
+              <dt className="text-xs font-medium text-muted-foreground">{fieldLabel(k)}</dt>
               <dd className="flex flex-wrap items-center gap-x-2 gap-y-1 break-all">
                 <span className="rounded bg-red-50 px-1.5 py-0.5 text-red-800 line-through decoration-red-300">
                   {show(k, before[k])}

@@ -2,6 +2,7 @@ import { DynamicModule, Global, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { AuthGuard } from './auth/auth.guard';
 import { AuditLogController } from './db/audit-log.controller';
+import { AUDIT_TARGET_NAMER } from './db/audit-names';
 import { JwtVerifier, loadPrivateKey } from './auth/jwt';
 import { AllExceptionsFilter } from './errors/all-exceptions.filter';
 import { createValidationPipe } from './errors/validation';
@@ -46,6 +47,10 @@ export class SanCommonModule {
         EventBus,
         JobService,
         SystemHealthService,
+        // Tra tên đối tượng cho GET /admin/audit-logs (QT-25), mỗi service tự viết
+        ...(options.auditTargetNamer
+          ? [{ provide: AUDIT_TARGET_NAMER, useClass: options.auditTargetNamer }]
+          : []),
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
         { provide: APP_PIPE, useFactory: createValidationPipe },

@@ -5,6 +5,7 @@ import { OrdersModule } from './orders/orders.module';
 import { CoreModule } from './core.module';
 import { HealthController } from './health/health.controller';
 import { LocationsModule } from './locations/locations.module';
+import { MarketAuditNames } from './audit-names';
 import { PrismaService } from './prisma.service';
 import { ShopPageModule } from './shop-page/shop-page.module';
 import { ShopsModule } from './shops/shops.module';
@@ -46,6 +47,7 @@ import { BuyerProfilesModule } from './buyer-profiles/buyer-profiles.module';
       rabbitmqUrl: process.env.RABBITMQ_URL,
       jwksUrl: process.env.JWKS_URL,
       databaseUrl: process.env.DATABASE_URL,
+      auditTargetNamer: MarketAuditNames,
     }),
     // Cấu hình có phiên bản (bảng settings) + API /admin/settings (ADM-01)
     SettingsModule.forRoot(MARKET_SETTINGS),
