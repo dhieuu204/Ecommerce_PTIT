@@ -167,6 +167,8 @@ Cột Đối tượng trên trang nhật ký cần tên dễ đọc (QT-25). M�
 
 Mỗi request có header `X-Correlation-Id` (web gửi lên hoặc tự sinh, trả lại trong response). Sự kiện sinh ra từ request mang cùng mã, và handler nhận sự kiện cũng chạy với mã đó, nên tìm một mã trong log của 4 service là lần ra cả thao tác. Lấy mã hiện tại: `currentCorrelationId()`.
 
+**Bộ nhớ đệm (BM-07):** `setupApp` cũng gắn `Cache-Control: no-store` cho mọi phản hồi (`noStoreMiddleware`), để dữ liệu cá nhân không nằm lại ở trình duyệt hay proxy. API công khai muốn cho lưu thì khai `@Header('Cache-Control', 'public, max-age=60')` ở controller: Nest đặt header đó lúc trả lời nên ghi đè giá trị mặc định.
+
 ## Biến môi trường
 
 | Biến              | Service           | Ý nghĩa                                                                                                                                                                                           |

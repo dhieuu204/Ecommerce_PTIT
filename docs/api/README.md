@@ -83,6 +83,10 @@ Mọi lỗi trả cùng một dạng (kiểu `ErrorBody` trong `packages/shared/
 | 423, 429 | Bị khóa tạm / thử quá nhiều lần (`details.retryAfterSeconds`) |
 | 500 `INTERNAL_ERROR` | Lỗi trong code; chi tiết chỉ ghi vào log kèm `X-Correlation-Id`, không trả ra ngoài |
 
+### Bộ nhớ đệm
+
+Mọi phản hồi API mặc định kèm `Cache-Control: no-store` (BM-07): hồ sơ, đơn hàng, ví không nằm lại trong bộ nhớ đệm của trình duyệt hay proxy. API công khai muốn cho lưu thì tự khai báo (`GET /categories`: `public, max-age=60`; địa giới hành chính: `public, max-age=3600`).
+
 ### Danh sách dài
 
 Query `page` (từ 1, tối đa 1.000.000) và `pageSize` (mặc định 20, tối đa 100). Trả về (kiểu `Page<T>`):

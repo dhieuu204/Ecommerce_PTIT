@@ -29,6 +29,11 @@ describeDb('Hồ sơ, đổi mật khẩu, sổ địa chỉ (ACC-03, ACC-04)', 
     expect(res.body.code).toBe('UNAUTHENTICATED');
   });
 
+  it('BM-07: hồ sơ trả kèm Cache-Control: no-store (không lưu lại ở trình duyệt, proxy)', async () => {
+    const res = await t.http().get(`${API}/me`).set(auth()).expect(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
   describe('email thông báo theo nhóm (tài liệu 26)', () => {
     it('mặc định nhận đủ; tắt nhóm thì lưu, bỏ trùng, giữ thứ tự cố định', async () => {
       const first = await t.http().get(`${API}/me/notification-settings`).set(auth()).expect(200);

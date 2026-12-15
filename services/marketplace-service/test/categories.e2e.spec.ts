@@ -36,6 +36,8 @@ describeDb('Danh mục (CAT-01)', () => {
     await t.prisma.category.update({ where: { slug: 'phu-kien' }, data: { hidden: true } });
 
     const res = await t.http().get(`${API}/categories`).expect(200);
+    // API công khai tự khai báo cho lưu 60 giây, ghi đè no-store mặc định (BM-07)
+    expect(res.headers['cache-control']).toBe('public, max-age=60');
     expect(res.body.map((c: { slug: string }) => c.slug)).toEqual([
       'dien-thoai',
       'may-tinh-bang',
