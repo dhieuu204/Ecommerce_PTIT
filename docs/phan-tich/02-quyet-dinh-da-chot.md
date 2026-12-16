@@ -103,7 +103,7 @@ Sơ đồ: `so-do/08-flow01-dang-ky-va-mo-shop.excalidraw`
 | 1 | Cách đăng nhập | Email + mật khẩu, và Google (coi như đã xác minh email). | ACC-01, ACC-02 |
 | 2 | Google trùng email | Tự gộp vào tài khoản cũ; từ đó đăng nhập được cả hai cách. | ACC-01, ACC-02 |
 | 3 | Phiên | Vé 15 phút + refresh 7 ngày trong cookie httpOnly; đăng xuất/đổi mật khẩu/bị khóa thì thu hồi refresh. | ACC-02 |
-| 4 | Giới hạn thử | Mã 6 số hạn 10 phút, sai 5 lần xin mã mới; đăng nhập sai 5 lần khóa 15 phút. | ACC-01, ACC-02 |
+| 4 | Giới hạn thử | Mã 6 số hạn 10 phút, sai 5 lần xin mã mới; đăng nhập sai 5 lần khóa 15 phút (đếm theo tài khoản + IP, chỉ khóa IP đã nhập sai). | ACC-01, ACC-02 |
 | 5 | Hồ sơ shop | Tên, mô tả, logo, SĐT, địa chỉ lấy hàng (mã GHN), tài khoản ngân hàng; không giấy tờ tùy thân. | SHP-01, SHP-03 |
 | 6 | Bị từ chối | Sửa và nộp lại thành phiên bản mới, không giới hạn số lần. | SHP-01, SHP-02 |
 | 7 | Sửa sau duyệt | Tên shop và tài khoản ngân hàng cần duyệt lại (vẫn bán bằng thông tin cũ); phần còn lại dùng ngay. | SHP-02, SHP-03 |

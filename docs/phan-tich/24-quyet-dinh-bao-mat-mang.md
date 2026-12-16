@@ -89,7 +89,7 @@ NetworkPolicy và giới hạn theo IP nằm trong `infra/k8s` nên đi cùng l�
 
 ## 7. Sau kiểm thử xâm nhập (15/12/2026)
 
-Kiểm thử xâm nhập (báo cáo mục 4.5.2) ghi 12 phát hiện, gộp thành 8 mục BM-01..BM-08. Chủ đồ án chốt 15/12/2026: sửa trước buổi bảo vệ, riêng BM-02 và BM-04 giữ nguyên (chấp nhận rủi ro).
+Kiểm thử xâm nhập (báo cáo mục 4.5.2) ghi 12 phát hiện, gộp thành 8 mục BM-01..BM-08. Chủ đồ án chốt 15/12/2026: sửa trước buổi bảo vệ, riêng BM-04 giữ nguyên (chấp nhận rủi ro); BM-02 sửa từ 17/12/2026.
 
 **BM-01 (cao): XSS qua kho ảnh.** Ứng dụng nhận diện ảnh qua vài byte đầu, nên tệp giả ảnh có chứa HTML vẫn được lưu vào bucket công khai. MinIO lại cho người gọi tự đặt kiểu nội dung, tên tệp tải về qua tham số `response-*` (chuẩn S3, không phân biệt hoa thường, không cần đăng nhập), và kho ảnh nằm cùng tên miền với sàn. Sửa ở Traefik, IngressRoute `public-images` trong `ingress.yaml` (`/san-public/` tách khỏi Ingress `san`):
 
@@ -99,7 +99,7 @@ Kiểm thử xâm nhập (báo cáo mục 4.5.2) ghi 12 phát hiện, gộp thà
 - Kiểm trên cụm: `bash infra/k8s/security/check.sh images` (cũng nằm trong `all`). Bỏ hai lớp chặn thì script báo 4 KHÔNG ĐẠT (đã thử).
 
 
-**BM-02 (trung bình): người ngoài cố tình khóa đăng nhập của người khác.** Chủ đồ án giữ quy tắc đã chốt (tài liệu 02: sai 5 lần khóa 15 phút): đổi sang đếm theo tài khoản + IP phải thêm bảng vào database của user-service. Rủi ro chấp nhận được vì đã có giới hạn theo IP ở Traefik (mục 1: đăng nhập mỗi IP 20 lần/phút), khóa chỉ 15 phút, và chủ tài khoản mở khóa ngay bằng "Quên mật khẩu" (đặt lại mật khẩu xóa khóa tạm).
+**BM-02 (trung bình): người ngoài cố tình khóa đăng nhập của người khác.** Chủ đồ án đổi ý 17/12/2026 (báo cáo ghi đếm theo tài khoản và địa chỉ IP): user-service đếm sai mật khẩu theo cặp tài khoản + IP ở bảng `login_failures` (khóa chính ghép user_id, ip). Vẫn sai 5 lần khóa 15 phút (tài liệu 02), nhưng chỉ khóa IP đã nhập sai; chủ tài khoản ở IP khác vẫn đăng nhập được. IP lấy từ header `CF-Connecting-IP` (chỉ Cloudflare vào được cụm và Cloudflare luôn ghi đè header này), chạy ở máy thì dùng IP kết nối. Đăng nhập đúng xóa dòng của IP đó; đặt lại mật khẩu, đăng nhập Google, admin mở khóa tài khoản xóa mọi dòng của tài khoản. Kết hợp giới hạn theo IP ở Traefik (mục 1). Cột cũ `users.failed_logins`, `login_locked_until` không còn dùng, giữ lại để pod bản cũ chạy được trong lúc thay, bỏ ở migration sau.
 
 **BM-04 (thấp): thông báo đăng nhập, đăng ký khác nhau giữa email có và chưa có tài khoản.** Chấp nhận rủi ro để thông báo rõ ràng cho người dùng; dò email bị giới hạn theo IP (mục 1).
 

@@ -258,8 +258,9 @@ export class AdminUsersService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
-        data: { status, lockReason: null, failedLogins: 0, loginLockedUntil: null },
+        data: { status, lockReason: null },
       });
+      await tx.loginFailure.deleteMany({ where: { userId } });
       await writeAudit(tx, {
         actor: admin,
         action: 'UNLOCK_USER',

@@ -17,6 +17,17 @@ import type {
 } from './dto/auth.dto';
 
 /**
+ * IP của người gọi để đếm đăng nhập sai (BM-02). Trên production chỉ Cloudflare vào được cụm và Cloudflare
+ * luôn ghi đè CF-Connecting-IP bằng IP thật; chạy ở máy không có header này thì dùng IP kết nối.
+ */
+export function clientIp(req: Request): string {
+  const cf = req.headers['cf-connecting-ip'];
+  const v = (Array.isArray(cf) ? cf[0] : cf)?.trim();
+  if (v && v.length <= 45 && /^[0-9a-fA-F:.]+$/.test(v)) return v;
+  return (req.ip ?? 'unknown').slice(0, 45);
+}
+
+/**
  * Tài khoản quản trị là tài khoản nhân viên riêng (tài liệu 28) nhưng đăng nhập chung trang /dang-nhap với khách
  * (chủ đồ án đổi 13/12/2026); web tự đưa vào khu Quản trị. Cổng admin vẫn từ chối tài khoản khách. Chỉ kiểm sau khi
  * đúng mật khẩu, để người ngoài không dò được email nào là admin.
@@ -109,10 +120,14 @@ export class AuthService {
     if (!user) {
       throw new AppError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
     }
-    this.throwIfLoginLocked(user.loginLockedUntil);
+    const ip = clientIp(req);
+    const failure = await this.prisma.loginFailure.findUnique({
+      where: { userId_ip: { userId: user.id, ip } },
+    });
+    this.throwIfLoginLocked(failure?.lockedUntil ?? null);
 
     const ok = user.passwordHash ? await checkPassword(dto.password, user.passwordHash) : false;
-    if (!ok) await this.recordFailedLogin(user);
+    if (!ok) await this.recordFailedLogin(user, ip);
 
     if (user.status === 'LOCKED') {
       throw new AppError(
@@ -132,9 +147,10 @@ export class AuthService {
     assertPortal(user, dto.portal ?? 'shop');
 
     return this.prisma.$transaction(async (tx) => {
+      await tx.loginFailure.deleteMany({ where: { userId: user.id, ip } });
       const fresh = await tx.user.update({
         where: { id: user.id },
-        data: { failedLogins: 0, loginLockedUntil: null, lastLoginAt: new Date() },
+        data: { lastLoginAt: new Date() },
       });
       return this.sessions.start(fresh, req, res, tx);
     });
@@ -162,13 +178,9 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: user!.id },
-        data: {
-          passwordHash,
-          status: 'ACTIVE',
-          failedLogins: 0,
-          loginLockedUntil: null,
-        },
+        data: { passwordHash, status: 'ACTIVE' },
       });
+      await tx.loginFailure.deleteMany({ where: { userId: user!.id } });
       await this.sessions.revokeAll(user!.id, tx);
     });
   }
@@ -185,23 +197,29 @@ export class AuthService {
   }
 
   /**
-   * Ghi một lần sai, tính ngay trong câu lệnh SQL (đăng nhập sai cùng lúc nhiều lần không lách được).
-   * Đủ số lần thì khóa tạm và đếm lại từ 0. Luôn ném lỗi.
+   * Ghi một lần sai của cặp tài khoản + IP, tính ngay trong câu lệnh SQL (đăng nhập sai cùng lúc
+   * nhiều lần không lách được). Đủ số lần thì khóa tạm riêng IP đó và đếm lại từ 0. Luôn ném lỗi.
    */
-  private async recordFailedLogin(user: User): Promise<never> {
+  private async recordFailedLogin(user: User, ip: string): Promise<never> {
     const max = this.config.loginMaxFails;
-    const [row] = await this.prisma.$queryRaw<
-      Array<{ failed_logins: number; login_locked_until: Date | null }>
-    >`
-      UPDATE users SET
-        failed_logins = CASE WHEN failed_logins + 1 >= ${max} THEN 0 ELSE failed_logins + 1 END,
-        login_locked_until = CASE WHEN failed_logins + 1 >= ${max}
-          THEN now() + make_interval(mins => ${this.config.loginLockMinutes}::int)
-          ELSE login_locked_until END
-      WHERE id = ${user.id}::uuid
-      RETURNING failed_logins, login_locked_until`;
-    this.throwIfLoginLocked(row?.login_locked_until ?? null);
-    const attemptsLeft = max - (row?.failed_logins ?? 0);
+    const lockMinutes = this.config.loginLockMinutes;
+    const [row] = await this.prisma.$queryRaw<Array<{ fails: number; locked_until: Date | null }>>`
+      INSERT INTO login_failures (user_id, ip, fails, locked_until, updated_at)
+      VALUES (
+        ${user.id}::uuid, ${ip},
+        CASE WHEN 1 >= ${max} THEN 0 ELSE 1 END,
+        CASE WHEN 1 >= ${max} THEN now() + make_interval(mins => ${lockMinutes}::int) END,
+        now()
+      )
+      ON CONFLICT (user_id, ip) DO UPDATE SET
+        fails = CASE WHEN login_failures.fails + 1 >= ${max} THEN 0 ELSE login_failures.fails + 1 END,
+        locked_until = CASE WHEN login_failures.fails + 1 >= ${max}
+          THEN now() + make_interval(mins => ${lockMinutes}::int)
+          ELSE login_failures.locked_until END,
+        updated_at = now()
+      RETURNING fails, locked_until`;
+    this.throwIfLoginLocked(row?.locked_until ?? null);
+    const attemptsLeft = max - (row?.fails ?? 0);
     const googleHint =
       !user.passwordHash && user.googleId ? ' Tài khoản này đăng ký bằng Google.' : '';
     throw new AppError(

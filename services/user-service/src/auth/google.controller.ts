@@ -95,9 +95,10 @@ export class GoogleController {
     if (user.permissions.length > 0) return fail('staff_account');
 
     await this.prisma.$transaction(async (tx) => {
+      await tx.loginFailure.deleteMany({ where: { userId: user.id } });
       const fresh = await tx.user.update({
         where: { id: user.id },
-        data: { failedLogins: 0, loginLockedUntil: null, lastLoginAt: new Date() },
+        data: { lastLoginAt: new Date() },
       });
       await this.sessions.start(fresh, req, res, tx);
     });

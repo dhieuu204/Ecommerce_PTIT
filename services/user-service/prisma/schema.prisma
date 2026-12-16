@@ -74,7 +74,7 @@ model User {
   permissions      Permission[]        @default([])
   /// Nhóm email đã tắt (tài liệu 26); rỗng = nhận đủ
   mutedEmailGroups NotificationGroup[] @default([]) @map("muted_email_groups")
-  /// Đăng nhập sai liên tiếp; đủ 5 lần thì khóa đăng nhập 15 phút
+  /// Không còn dùng (BM-02 chuyển sang bảng login_failures); bỏ ở migration sau khi bản mới chạy ổn
   failedLogins     Int                 @default(0) @map("failed_logins")
   loginLockedUntil DateTime?           @map("login_locked_until") @db.Timestamptz(3)
   /// Lý do admin khóa tài khoản (status = LOCKED)
@@ -86,8 +86,26 @@ model User {
   verificationCodes VerificationCode[]
   sessions          Session[]
   addresses         Address[]
+  loginFailures     LoginFailure[]
 
   @@map("users")
+}
+
+/// Đăng nhập sai theo cặp tài khoản + IP (BM-02): sai 5 lần thì khóa 15 phút riêng cho IP đó,
+/// người khác cố tình nhập sai không khóa được chủ tài khoản ở nơi khác. Đăng nhập đúng thì xóa dòng.
+model LoginFailure {
+  userId      String    @map("user_id") @db.Uuid
+  /// IP của người đăng nhập (CF-Connecting-IP do Cloudflare gắn, hoặc IP kết nối khi chạy ở máy)
+  ip          String    @db.VarChar(45)
+  /// Số lần sai liên tiếp từ IP này; về 0 khi bị khóa
+  fails       Int       @default(0)
+  lockedUntil DateTime? @map("locked_until") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, ip])
+  @@map("login_failures")
 }
 
 /// Mã 6 số gửi qua email để xác minh tài khoản hoặc đặt lại mật khẩu. Hạn 10 phút, sai tối đa 5 lần, dùng 1 lần.

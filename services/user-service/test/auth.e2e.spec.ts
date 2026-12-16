@@ -248,7 +248,7 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
       expect(refreshCookie(res)).toBeDefined();
     });
 
-    it('sai → 401 kèm số lần còn lại; sai 5 lần → khóa 15 phút (423), đúng mật khẩu cũng không vào được', async () => {
+    it('sai → 401 kèm số lần còn lại; sai 5 lần → khóa 15 phút (423) với IP đó, đúng mật khẩu cũng không vào được', async () => {
       await signUp(t);
       for (let left = 4; left >= 1; left--) {
         const res = await login('saimatkhau').expect(401);
@@ -263,12 +263,32 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
       await login('matkhau123').expect(423);
 
       // hết 15 phút thì đăng nhập lại được, số lần sai đếm lại từ đầu
-      await t.prisma.user.updateMany({ data: { loginLockedUntil: new Date(Date.now() - 1000) } });
+      await t.prisma.loginFailure.updateMany({
+        data: { lockedUntil: new Date(Date.now() - 1000) },
+      });
       const again = await login('saimatkhau').expect(401);
       expect(again.body.details.attemptsLeft).toBe(4);
       await login('matkhau123').expect(200);
-      const user = await t.prisma.user.findFirstOrThrow();
-      expect(user.failedLogins).toBe(0);
+      expect(await t.prisma.loginFailure.count()).toBe(0);
+    });
+
+    it('BM-02: khóa theo tài khoản + IP, người ở IP khác vẫn đăng nhập được', async () => {
+      await signUp(t);
+      const from = (ip: string, password: string) =>
+        t
+          .http()
+          .post(`${API}/auth/login`)
+          .set('CF-Connecting-IP', ip)
+          .send({ email: 'an@gmail.com', password });
+      for (let i = 0; i < 4; i++) await from('203.0.113.9', 'saimatkhau').expect(401);
+      expect((await from('203.0.113.9', 'saimatkhau').expect(423)).body.code).toBe('LOGIN_LOCKED');
+      await from('203.0.113.9', 'matkhau123').expect(423);
+      // chủ tài khoản ở IP khác không bị ảnh hưởng, số lần sai đếm riêng
+      const other = await from('198.51.100.7', 'saimatkhau').expect(401);
+      expect(other.body.details.attemptsLeft).toBe(4);
+      await from('198.51.100.7', 'matkhau123').expect(200);
+      // header IP sai dạng thì bỏ qua, dùng IP kết nối
+      await from('<script>', 'matkhau123').expect(200);
     });
 
     it('email không có tài khoản → 401 INVALID_CREDENTIALS', async () => {
@@ -377,9 +397,10 @@ describeDb('Đăng ký, xác minh, đăng nhập, phiên (ACC-01..03)', () => {
 
     it('mở luôn khóa đăng nhập tạm', async () => {
       await signUp(t);
-      await t.prisma.user.updateMany({
-        data: { loginLockedUntil: new Date(Date.now() + 600_000) },
-      });
+      const wrong = () =>
+        t.http().post(`${API}/auth/login`).send({ email: 'an@gmail.com', password: 'saimatkhau' });
+      for (let i = 0; i < 4; i++) await wrong().expect(401);
+      await wrong().expect(423);
       await t.http().post(`${API}/auth/forgot-password`).send({ email: 'an@gmail.com' });
       await t
         .http()
