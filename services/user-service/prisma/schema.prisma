@@ -74,9 +74,6 @@ model User {
   permissions      Permission[]        @default([])
   /// Nhóm email đã tắt (tài liệu 26); rỗng = nhận đủ
   mutedEmailGroups NotificationGroup[] @default([]) @map("muted_email_groups")
-  /// Không còn dùng (BM-02 chuyển sang bảng login_failures); bỏ ở migration sau khi bản mới chạy ổn
-  failedLogins     Int                 @default(0) @map("failed_logins")
-  loginLockedUntil DateTime?           @map("login_locked_until") @db.Timestamptz(3)
   /// Lý do admin khóa tài khoản (status = LOCKED)
   lockReason       String?             @map("lock_reason") @db.VarChar(500)
   lastLoginAt      DateTime?           @map("last_login_at") @db.Timestamptz(3)

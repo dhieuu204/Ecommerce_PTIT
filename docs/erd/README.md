@@ -42,7 +42,7 @@ Sơ đồ: `docs/so-do/09-erd-u-user-service`
 
 | Bảng | Phase | Cột chính | Ghi chú |
 | --- | --- | --- | --- |
-| `users` | P1 | id<br>email (không trùng), password_hash<br>google_id (không trùng)<br>full_name, phone, birthday, gender<br>avatar_url (ACC-06), pending_email (email mới chờ xác minh, ACC-07)<br>muted_email_groups: nhóm email đã tắt (tài liệu 26)<br>status: UNVERIFIED \| ACTIVE \| LOCKED<br>permissions: bộ quyền admin<br>failed_logins, login_locked_until: không còn dùng (BM-02), bỏ ở migration sau | Tài khoản và bộ quyền admin |
+| `users` | P1 | id<br>email (không trùng), password_hash<br>google_id (không trùng)<br>full_name, phone, birthday, gender<br>avatar_url (ACC-06), pending_email (email mới chờ xác minh, ACC-07)<br>muted_email_groups: nhóm email đã tắt (tài liệu 26)<br>status: UNVERIFIED \| ACTIVE \| LOCKED<br>permissions: bộ quyền admin | Tài khoản và bộ quyền admin |
 | `verification_codes` | P1 | id<br>user_id → users<br>purpose: VERIFY_EMAIL \| RESET_PASSWORD \| CHANGE_EMAIL_OLD \| CHANGE_EMAIL_NEW<br>code_hash, expires_at, attempts, used_at | Mã 6 số gửi qua email |
 | `login_failures` | BM-02 | user_id → users, ip (khóa chính ghép)<br>fails: số lần sai liên tiếp<br>locked_until | Đăng nhập sai theo tài khoản + IP: sai 5 lần khóa 15 phút riêng IP đó |
 | `sessions` | P1 | id<br>user_id → users<br>token_hash, expires_at, revoked_at<br>device | Phiên đăng nhập (refresh token) |
