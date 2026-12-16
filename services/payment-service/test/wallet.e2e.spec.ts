@@ -400,6 +400,30 @@ describeDb('Ví seller và đối soát (P4: FIN-01/02, COD-02, PAY-05)', () => 
         'lan-2.xlsx',
       ).expect(201);
       expect(other.body).toMatchObject({ duplicated: 2, matched: 0 });
+      // Danh sách: số dòng theo kết quả và tổng tiền đếm từ các dòng của từng file (mới nhất trước)
+      const list = await t
+        .http()
+        .get(`${API}/admin/cod-reconciliations`)
+        .set(auth(finance))
+        .expect(200);
+      expect(list.body.items).toMatchObject([
+        {
+          fileName: 'lan-2.xlsx',
+          totalRows: 2,
+          matched: 0,
+          duplicated: 2,
+          notFound: 0,
+          totalCod: 2 * so(p).total,
+        },
+        {
+          fileName: 'doi-soat.xlsx',
+          totalRows: 2,
+          matched: 1,
+          notFound: 1,
+          duplicated: 0,
+          totalCod: so(p).total + 50_000,
+        },
+      ]);
       expect(await wallet(so(p).shopId)).toMatchObject({ pending: 0, available: SELLER_A });
       expect(await t.prisma.walletTransaction.count({ where: { type: 'RELEASED' } })).toBe(1);
       expect(

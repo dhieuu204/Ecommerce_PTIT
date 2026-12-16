@@ -141,6 +141,7 @@ const MY_REVIEW_INCLUDE = {
   orderItem: {
     select: {
       productName: true,
+      variantName: true,
       image: true,
       shopOrder: {
         select: { code: true, orderId: true, completedAt: true, shopId: true, shopName: true },
@@ -285,7 +286,6 @@ export class ReviewsService {
             shopId: so.shopId,
             buyerId: user.id,
             buyerName: (user.name || so.order.buyerName).slice(0, 100),
-            variantName: item.variantName,
             ...content,
           },
         });
@@ -380,7 +380,10 @@ export class ReviewsService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.review.findMany({
         where,
-        include: { product: { select: { id: true, name: true } } },
+        include: {
+          product: { select: { id: true, name: true } },
+          orderItem: { select: { variantName: true } },
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         ...skipTake(q),
       }),
@@ -535,7 +538,7 @@ export class ReviewsService {
       orderItemId: r.orderItemId,
       productId: r.productId,
       productName: r.orderItem.productName,
-      variantName: r.variantName,
+      variantName: r.orderItem.variantName,
       image: r.orderItem.image,
       orderId: so.orderId,
       shopOrderCode: so.code,
@@ -558,11 +561,15 @@ export class ReviewsService {
 
 const SELLER_INCLUDE = {
   product: { select: { id: true, name: true } },
-  orderItem: { select: { image: true, shopOrder: { select: { code: true } } } },
+  orderItem: { select: { image: true, variantName: true, shopOrder: { select: { code: true } } } },
 } satisfies Prisma.ReviewInclude;
 
 /** Tên che bớt giữ như lúc đánh giá; ảnh là ảnh hiện tại của người mua */
-function publicView(r: Review, faces: Map<string, BuyerFace>): PublicReview {
+/** Phân loại đã mua lấy từ dòng hàng được đánh giá */
+function publicView(
+  r: Review & { orderItem: { variantName: string } },
+  faces: Map<string, BuyerFace>,
+): PublicReview {
   return {
     id: r.id,
     buyerName: maskName(r.buyerName),
@@ -570,7 +577,7 @@ function publicView(r: Review, faces: Map<string, BuyerFace>): PublicReview {
     rating: r.rating,
     content: r.content,
     images: r.images,
-    variantName: r.variantName,
+    variantName: r.orderItem.variantName,
     edited: r.edited,
     sellerReply: r.sellerReply,
     sellerRepliedAt: r.sellerRepliedAt,

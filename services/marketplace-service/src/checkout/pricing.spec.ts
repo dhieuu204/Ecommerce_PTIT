@@ -1,6 +1,8 @@
 import {
   applyPlatformVoucher,
+  codAmount,
   itemDiscounts,
+  orderAmounts,
   shippingVoucherDiscount,
   splitByWeight,
   splitShippingDiscount,
@@ -115,5 +117,39 @@ describe('Mã miễn phí vận chuyển (VCH-04)', () => {
     );
     expect(shops.map((s) => s.total)).toEqual([310_000, 105_000]);
     expect(total).toBe(415_000);
+  });
+});
+
+describe('Số tiền tính lại từ đơn con (không lưu riêng)', () => {
+  it('codAmount: đơn COD thu đúng tổng tiền đơn con, đơn trả trước thu 0', () => {
+    expect(codAmount({ total: 415_000 }, 'COD')).toBe(415_000);
+    expect(codAmount({ total: 415_000 }, 'VNPAY')).toBe(0);
+  });
+
+  it('orderAmounts: cộng tiền hàng, phí ship và các khoản giảm của mọi đơn con', () => {
+    // Voucher sàn 50.000đ chia theo tỉ lệ: cộng lại phải đúng số giảm của cả đơn
+    const { shops } = applyPlatformVoucher(
+      [
+        { subtotal: 300_000, shopDiscount: 30_000, shippingFee: 30_000, shippingDiscount: 20_000 },
+        { subtotal: 100_001, shopDiscount: 0, shippingFee: 15_000, shippingDiscount: 10_000 },
+      ],
+      50_000,
+    );
+    const rows = shops.map((s) => ({ ...s, shippingDiscount: s.shippingDiscount ?? 0 }));
+    expect(orderAmounts(rows)).toEqual({
+      subtotal: 400_001,
+      shippingFee: 45_000,
+      platformDiscount: 50_000,
+      shippingDiscount: 30_000,
+    });
+  });
+
+  it('orderAmounts: đơn không có đơn con thì mọi số bằng 0', () => {
+    expect(orderAmounts([])).toEqual({
+      subtotal: 0,
+      shippingFee: 0,
+      platformDiscount: 0,
+      shippingDiscount: 0,
+    });
   });
 });

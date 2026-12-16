@@ -135,7 +135,7 @@ export class OrderChecksService {
         ownerIds: [...new Set(p.shopOrders.map((so) => so.ownerId))],
         amount: p.total,
         paymentMethod: p.paymentMethod,
-        data: JSON.parse(
+        orderSnapshot: JSON.parse(
           JSON.stringify({
             shopOrders: p.shopOrders,
             shippingProvince: p.shippingProvince,
@@ -204,7 +204,7 @@ export class OrderChecksService {
     });
     return {
       ...view(c),
-      order: c.data as unknown as OrderCheckView['order'],
+      order: c.orderSnapshot as unknown as OrderCheckView['order'],
       buyerStats: {
         orders: others.length,
         total: others.reduce((a, o) => a + o.amount, 0),

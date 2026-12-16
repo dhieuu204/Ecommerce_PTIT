@@ -136,7 +136,10 @@ model Shop {
   brands        Brand[]
   groups        ShopGroup[]
 
-  pageSections PageSection[]
+  pageSections    PageSection[]
+  flashSaleItems  FlashSaleItem[]
+  returnRequests  ReturnRequest[]
+  affiliateClicks AffiliateClick[]
 
   @@map("shops")
 }
@@ -274,14 +277,16 @@ model Product {
   /// Từ khóa tìm kiếm đã bỏ dấu, PostgreSQL tự tính từ tên (cột GENERATED viết tay trong migration p2)
   searchVector   Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, f_unaccent(lower((name)::text)))")) @map("search_vector")
 
-  shop           Shop             @relation(fields: [shopId], references: [id])
-  category       Category         @relation(fields: [categoryId], references: [id])
-  brand          Brand?           @relation(fields: [brandId], references: [id])
-  variants       ProductVariant[]
-  images         ProductImage[]
-  reviews        Review[]
-  likes          ProductLike[]
-  flashSaleItems FlashSaleItem[]
+  shop            Shop             @relation(fields: [shopId], references: [id])
+  category        Category         @relation(fields: [categoryId], references: [id])
+  brand           Brand?           @relation(fields: [brandId], references: [id])
+  variants        ProductVariant[]
+  images          ProductImage[]
+  reviews         Review[]
+  likes           ProductLike[]
+  flashSaleItems  FlashSaleItem[]
+  orderItems      OrderItem[]
+  affiliateClicks AffiliateClick[]
 
   @@index([shopId, status])
   @@index([categoryId, status])
@@ -341,6 +346,7 @@ model FlashSaleItem {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  shop       Shop           @relation(fields: [shopId], references: [id])
   product    Product        @relation(fields: [productId], references: [id])
   variant    ProductVariant @relation(fields: [variantId], references: [id])
   orderItems OrderItem[]
@@ -447,9 +453,12 @@ model Voucher {
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  shop   Shop?          @relation(fields: [shopId], references: [id])
-  usages VoucherUsage[]
-  saves  SavedVoucher[]
+  shop           Shop?          @relation(fields: [shopId], references: [id])
+  usages         VoucherUsage[]
+  saves          SavedVoucher[]
+  platformOrders Order[]        @relation("PlatformVoucher")
+  shippingOrders Order[]        @relation("ShippingVoucher")
+  shopOrders     ShopOrder[]
 
   @@index([shopId, endAt])
   @@map("vouchers")
@@ -502,9 +511,9 @@ model Checkout {
   /// Người mua (userId)
   buyerId   String   @map("buyer_id") @db.Uuid
   /// Lựa chọn của buyer: dòng giỏ, địa chỉ, mã voucher
-  input     Json
+  selection Json
   /// Bản xem trước: giá, voucher, phí ship, địa chỉ (chép từ user-service)
-  data      Json
+  preview   Json
   total     Int
   expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
   /// Đơn đã tạo từ phiên này
@@ -530,7 +539,8 @@ enum OrderPaymentStatus {
   COD
 }
 
-enum OrderCheckStatus {
+/// Kết quả kiểm tra đơn nhận từ approval-service
+enum OrderCheckResult {
   PENDING
   PASSED
   REJECTED
@@ -553,22 +563,17 @@ model Order {
   wardCode            String             @map("ward_code") @db.VarChar(20)
   /// Địa chỉ đầy đủ để hiển thị
   address             String             @db.VarChar(400)
-  /// Voucher sàn (cả đơn tối đa 1)
+  /// Voucher sàn (cả đơn tối đa 1); số tiền giảm chia vào từng đơn con (shop_orders.platform_discount)
   platformVoucherId   String?            @map("platform_voucher_id") @db.Uuid
   platformVoucherCode String?            @map("platform_voucher_code") @db.VarChar(20)
-  platformDiscount    Int                @default(0) @map("platform_discount")
-  /// Mã miễn phí vận chuyển (VCH-04, cả đơn tối đa 1, sàn chịu) và tổng phần giảm phí ship
+  /// Mã miễn phí vận chuyển (VCH-04, cả đơn tối đa 1, sàn chịu); phần giảm chia vào từng đơn con
   shippingVoucherId   String?            @map("shipping_voucher_id") @db.Uuid
   shippingVoucherCode String?            @map("shipping_voucher_code") @db.VarChar(20)
-  shippingDiscount    Int                @default(0) @map("shipping_discount")
-  /// Tổng tiền hàng các đơn con
-  subtotal            Int
-  /// Tổng phí ship các đơn con
-  shippingFee         Int                @map("shipping_fee")
-  /// Buyer phải trả = tổng total các đơn con
+  /// Số buyer phải thanh toán = tổng total các đơn con, lưu lại để đối chiếu với cổng thanh toán.
+  /// Tiền hàng, phí ship, các khoản giảm của cả đơn tính bằng tổng các đơn con, không lưu riêng
   total               Int
   paymentStatus       OrderPaymentStatus @default(UNPAID) @map("payment_status")
-  checkStatus         OrderCheckStatus   @default(PENDING) @map("check_status")
+  checkStatus         OrderCheckResult   @default(PENDING) @map("check_status")
   /// Hạn thanh toán (trống với COD)
   payBefore           DateTime?          @map("pay_before") @db.Timestamptz(3)
   /// Hết giữ tồn: chưa trả tới lúc này thì hủy cả đơn (trống với COD)
@@ -577,10 +582,13 @@ model Order {
   createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  shopOrders    ShopOrder[]
-  voucherUsages VoucherUsage[]
-  stockHistory  StockHistory[]
-  checkout      Checkout?
+  platformVoucher Voucher?        @relation("PlatformVoucher", fields: [platformVoucherId], references: [id], onDelete: Restrict)
+  shippingVoucher Voucher?        @relation("ShippingVoucher", fields: [shippingVoucherId], references: [id], onDelete: Restrict)
+  shopOrders      ShopOrder[]
+  voucherUsages   VoucherUsage[]
+  stockHistory    StockHistory[]
+  checkout        Checkout?
+  returnRequests  ReturnRequest[]
 
   @@index([buyerId, createdAt])
   @@index([paymentStatus, holdUntil])
@@ -630,7 +638,8 @@ enum ShippingFeeSource {
   FIXED
 }
 
-enum RefundStatus {
+/// Tiến độ hoàn tiền của đơn con / yêu cầu trả hàng, nhận từ payment-service (refund.updated)
+enum RefundProgress {
   NONE
   PROCESSING
   NEEDS_MANUAL
@@ -676,17 +685,14 @@ model ShopOrder {
   cancelledBy          CancelActor?      @map("cancelled_by")
   cancelReason         String?           @map("cancel_reason") @db.VarChar(500)
   cancelledAt          DateTime?         @map("cancelled_at") @db.Timestamptz(3)
-  /// Buyer xin hủy sau khi shop xác nhận
+  /// Buyer xin hủy sau khi shop xác nhận. Mỗi đơn con xin hủy được 1 lần: có cancel_requested_at là đã dùng lượt
   cancelRequestReason  String?           @map("cancel_request_reason") @db.VarChar(500)
   cancelRequestedAt    DateTime?         @map("cancel_requested_at") @db.Timestamptz(3)
-  /// Đã dùng lượt xin hủy (mỗi đơn con 1 lần)
-  cancelRequestUsed    Boolean           @default(false) @map("cancel_request_used")
   /// Trạng thái hoàn tiền (nhận từ payment-service)
-  refundStatus         RefundStatus      @default(NONE) @map("refund_status")
+  refundStatus         RefundProgress    @default(NONE) @map("refund_status")
   refundUpdatedAt      DateTime?         @map("refund_updated_at") @db.Timestamptz(3)
   // ----- P4: giao hàng -----
-  /// Số GHN thu hộ (COD), 0 với trả trước
-  codAmount            Int               @default(0) @map("cod_amount")
+  // Số GHN thu hộ không lưu riêng: đơn COD thu đúng total, đơn trả trước thu 0
   /// Hạn bàn giao cho GHN (tính từ lúc sang TO_CONFIRM)
   handoverBefore       DateTime?         @map("handover_before") @db.Timestamptz(3)
   pickedAt             DateTime?         @map("picked_at") @db.Timestamptz(3)
@@ -709,15 +715,18 @@ model ShopOrder {
   createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  order         Order          @relation(fields: [orderId], references: [id])
-  shop          Shop           @relation(fields: [shopId], references: [id])
-  items         OrderItem[]
-  history       OrderHistory[]
-  voucherUsages VoucherUsage[]
-  shipments     Shipment[]
+  order          Order           @relation(fields: [orderId], references: [id])
+  shop           Shop            @relation(fields: [shopId], references: [id])
+  shopVoucher    Voucher?        @relation(fields: [shopVoucherId], references: [id], onDelete: Restrict)
+  items          OrderItem[]
+  history        OrderHistory[]
+  voucherUsages  VoucherUsage[]
+  shipments      Shipment[]
   /// Yêu cầu trả hàng (P5), mỗi đơn con tối đa một
-  returnRequest ReturnRequest?
-  affiliate     Affiliate?     @relation(fields: [affiliateId], references: [id])
+  returnRequest  ReturnRequest?
+  affiliate      Affiliate?      @relation(fields: [affiliateId], references: [id])
+  affiliateClick AffiliateClick? @relation(fields: [affiliateClickId], references: [id], onDelete: Restrict)
+  reviews        Review[]
 
   @@index([orderId])
   @@index([affiliateId, createdAt])
@@ -752,6 +761,7 @@ model OrderItem {
   flashSaleItemId  String? @map("flash_sale_item_id") @db.Uuid
 
   shopOrder     ShopOrder      @relation(fields: [shopOrderId], references: [id])
+  product       Product        @relation(fields: [productId], references: [id])
   variant       ProductVariant @relation(fields: [variantId], references: [id])
   flashSaleItem FlashSaleItem? @relation(fields: [flashSaleItemId], references: [id])
   returnItems   ReturnItem[]
@@ -909,58 +919,60 @@ enum DisputeStage {
 
 /// Yêu cầu trả hàng (RET-01..04). Mỗi đơn con tối đa một yêu cầu
 model ReturnRequest {
-  id                  String        @id @default(uuid()) @db.Uuid
+  id                  String         @id @default(uuid()) @db.Uuid
   /// Mã đơn con + "-TH"; cũng là mã gửi GHN của vận đơn trả
-  code                String        @unique @db.VarChar(28)
-  shopOrderId         String        @unique @map("shop_order_id") @db.Uuid
-  orderId             String        @map("order_id") @db.Uuid
-  shopId              String        @map("shop_id") @db.Uuid
+  code                String         @unique @db.VarChar(28)
+  shopOrderId         String         @unique @map("shop_order_id") @db.Uuid
+  orderId             String         @map("order_id") @db.Uuid
+  shopId              String         @map("shop_id") @db.Uuid
   /// Người mua (userId)
-  buyerId             String        @map("buyer_id") @db.Uuid
-  status              ReturnStatus  @default(REQUESTED)
+  buyerId             String         @map("buyer_id") @db.Uuid
+  status              ReturnStatus   @default(REQUESTED)
   /// Mã lý do trong danh sách RETURN (ADM-07) và chữ của lý do lúc gửi (admin sửa danh sách không đổi phiếu cũ)
-  reason              String        @db.VarChar(30)
-  reasonLabel         String        @map("reason_label") @db.VarChar(100)
-  description         String        @db.VarChar(1000)
+  reason              String         @db.VarChar(30)
+  reasonLabel         String         @map("reason_label") @db.VarChar(100)
+  description         String         @db.VarChar(1000)
   /// Ảnh bằng chứng của người mua (khóa file trong bucket riêng tư)
   images              String[]
   /// Số hoàn tối đa = tổng số người mua đã trả cho các món trả
-  refundAmount        Int           @map("refund_amount")
+  refundAmount        Int            @map("refund_amount")
   /// Tiền hàng sau voucher shop của các món trả (payment-service tính phần trừ tiền seller)
-  sellerBase          Int           @map("seller_base")
+  sellerBase          Int            @map("seller_base")
   /// Shop (hoặc admin) chọn hoàn tiền không cần gửi hàng về
-  refundWithoutReturn Boolean       @default(false) @map("refund_without_return")
+  refundWithoutReturn Boolean        @default(false) @map("refund_without_return")
   // Tài khoản nhận tiền hoàn (chỉ đơn COD)
-  bankName            String?       @map("bank_name") @db.VarChar(100)
-  bankAccountNumber   String?       @map("bank_account_number") @db.VarChar(30)
-  bankAccountName     String?       @map("bank_account_name") @db.VarChar(100)
+  bankName            String?        @map("bank_name") @db.VarChar(100)
+  bankAccountNumber   String?        @map("bank_account_number") @db.VarChar(30)
+  bankAccountName     String?        @map("bank_account_name") @db.VarChar(100)
   /// Lời shop khi từ chối, hoặc khi báo hàng trả về không đúng
-  sellerNote          String?       @map("seller_note") @db.VarChar(1000)
-  sellerImages        String[]      @map("seller_images")
+  sellerNote          String?        @map("seller_note") @db.VarChar(1000)
+  sellerImages        String[]       @map("seller_images")
   /// Lời người mua khi khiếu nại
-  disputeNote         String?       @map("dispute_note") @db.VarChar(1000)
-  disputeImages       String[]      @map("dispute_images")
+  disputeNote         String?        @map("dispute_note") @db.VarChar(1000)
+  disputeImages       String[]       @map("dispute_images")
   /// Giai đoạn tranh chấp gần nhất
-  disputeStage        DisputeStage? @map("dispute_stage")
+  disputeStage        DisputeStage?  @map("dispute_stage")
   /// Hạn của bước đang chờ (shop trả lời / GHN lấy hàng / shop kiểm hàng / người mua khiếu nại)
-  deadline            DateTime?     @db.Timestamptz(3)
+  deadline            DateTime?      @db.Timestamptz(3)
   /// Số tiền đã quyết hoàn (nhỏ hơn refund_amount khi admin quyết hoàn một phần)
-  decidedRefund       Int?          @map("decided_refund")
+  decidedRefund       Int?           @map("decided_refund")
   /// Sàn chịu, seller không bị trừ tiền (kiện trả bị GHN làm thất lạc)
-  platformCovers      Boolean       @default(false) @map("platform_covers")
+  platformCovers      Boolean        @default(false) @map("platform_covers")
   /// Trạng thái khoản hoàn (nhận từ payment-service)
-  refundStatus        RefundStatus  @default(NONE) @map("refund_status")
-  refundUpdatedAt     DateTime?     @map("refund_updated_at") @db.Timestamptz(3)
+  refundStatus        RefundProgress @default(NONE) @map("refund_status")
+  refundUpdatedAt     DateTime?      @map("refund_updated_at") @db.Timestamptz(3)
   /// Các bước đã qua: [{ at, actorType, actorName, action, note }]
-  history             Json          @default("[]")
+  history             Json           @default("[]")
   /// Idempotency-Key lúc gửi yêu cầu
-  requestKey          String        @unique @map("request_key") @db.VarChar(64)
+  requestKey          String         @unique @map("request_key") @db.VarChar(64)
   /// Lúc có kết quả (quyết hoàn tiền, đóng, hủy)
-  resolvedAt          DateTime?     @map("resolved_at") @db.Timestamptz(3)
-  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  resolvedAt          DateTime?      @map("resolved_at") @db.Timestamptz(3)
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   shopOrder ShopOrder    @relation(fields: [shopOrderId], references: [id])
+  order     Order        @relation(fields: [orderId], references: [id])
+  shop      Shop         @relation(fields: [shopId], references: [id])
   items     ReturnItem[]
 
   @@index([buyerId, createdAt])
@@ -1004,9 +1016,7 @@ model Review {
   /// Người mua (userId bên user-service) và tên lúc đánh giá; web hiện tên đã che bớt
   buyerId         String    @map("buyer_id") @db.Uuid
   buyerName       String    @map("buyer_name") @db.VarChar(100)
-  /// Phân loại đã mua, chép từ dòng hàng, ví dụ "Đen, 128GB"
-  variantName     String    @map("variant_name") @db.VarChar(80)
-  /// 1–5 sao
+  /// 1–5 sao. Phân loại đã mua lấy từ dòng hàng (order_items.variant_name)
   rating          Int
   content         String    @default("") @db.VarChar(1000)
   /// Đường dẫn ảnh (bucket công khai), tối đa 5
@@ -1025,6 +1035,7 @@ model Review {
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   orderItem OrderItem @relation(fields: [orderItemId], references: [id])
+  shopOrder ShopOrder @relation(fields: [shopOrderId], references: [id])
   product   Product   @relation(fields: [productId], references: [id])
   shop      Shop      @relation(fields: [shopId], references: [id])
 
@@ -1251,7 +1262,10 @@ model AffiliateClick {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
 
-  affiliate Affiliate @relation(fields: [affiliateId], references: [id])
+  affiliate  Affiliate   @relation(fields: [affiliateId], references: [id])
+  shop       Shop        @relation(fields: [shopId], references: [id])
+  product    Product?    @relation(fields: [productId], references: [id], onDelete: Restrict)
+  shopOrders ShopOrder[]
 
   @@index([affiliateId, createdAt])
   @@index([userId, shopId, createdAt])

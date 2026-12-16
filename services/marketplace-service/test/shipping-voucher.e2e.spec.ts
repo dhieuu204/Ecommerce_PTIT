@@ -130,12 +130,11 @@ describeDb('Mã miễn phí vận chuyển (VCH-04)', () => {
       where: { id: placed.body.orderId },
       include: { shopOrders: true },
     });
-    expect(order).toMatchObject({
-      shippingVoucherCode: v.code,
-      shippingDiscount: 40_000,
-      total: 320_000,
-    });
+    expect(order).toMatchObject({ shippingVoucherCode: v.code, total: 320_000 });
     expect(order.shopOrders.map((s) => s.shippingDiscount).sort()).toEqual([20_000, 20_000]);
+    // Phần giảm phí ship của cả đơn không lưu riêng: API cộng từ các đơn con
+    const view = await t.http().get(`${API}/orders/${order.id}`).set(auth(buyer)).expect(200);
+    expect(view.body).toMatchObject({ shippingDiscount: 40_000, total: 320_000 });
     expect((await t.prisma.voucher.findUniqueOrThrow({ where: { id: v.id } })).usedCount).toBe(1);
     const [event] = await t.prisma.outboxEvent.findMany({ where: { type: ORDER_PLACED } });
     const payload = (event!.payload as unknown as SanEvent).payload as {

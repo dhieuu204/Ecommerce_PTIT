@@ -31,8 +31,6 @@ export async function makeShopOrder(
       districtId: 90101,
       wardCode: '9010101',
       address: '1 Điện Biên Phủ',
-      subtotal: 200_000,
-      shippingFee: 30_000,
       total: 230_000,
       paymentStatus: 'PAID',
       checkStatus: 'PASSED',

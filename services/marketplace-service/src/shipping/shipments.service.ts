@@ -4,6 +4,7 @@ import { AppConfig } from '../config';
 import { PrismaService } from '../prisma.service';
 import { OrderLifecycle } from '../orders/order-lifecycle.service';
 import { MarketSetting } from '../settings';
+import { codAmount } from '../checkout/pricing';
 import type {
   EventSource,
   Prisma,
@@ -96,7 +97,7 @@ export class ShipmentsService {
   async prepare(tx: Tx, shopOrderId: string): Promise<void> {
     const so = await tx.shopOrder.findUniqueOrThrow({
       where: { id: shopOrderId },
-      include: { items: true },
+      include: { items: true, order: { select: { paymentMethod: true } } },
     });
     await tx.shipment.upsert({
       where: { shopOrderId_type: { shopOrderId, type: 'DELIVERY' } },
@@ -104,7 +105,7 @@ export class ShipmentsService {
         shopOrderId,
         carrier: this.carrier.kind,
         clientCode: so.code,
-        codAmount: so.codAmount,
+        codAmount: codAmount(so, so.order.paymentMethod),
         weight: Math.max(
           1,
           so.items.reduce((a, i) => a + i.weight * i.quantity, 0),

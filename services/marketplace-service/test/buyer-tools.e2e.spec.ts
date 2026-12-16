@@ -417,7 +417,6 @@ describeDb('Công cụ người mua (đợt 5: ACC-06, VCH-05, ORD-06..08)', () 
           shopId: shop.id,
           buyerId: buyer.id,
           buyerName: 'Người Mua',
-          variantName: '',
           rating: 5,
           content: 'Máy đẹp',
         },

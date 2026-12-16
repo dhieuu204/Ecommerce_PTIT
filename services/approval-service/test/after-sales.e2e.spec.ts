@@ -182,7 +182,15 @@ describeDb('Tranh chấp, duyệt rút tiền, điều chỉnh (P5: DIS-01, DIS-
         .expect(200);
       expect(list.body).toMatchObject({
         total: 1,
-        items: [{ amount: 100_000, status: 'PENDING' }],
+        items: [
+          {
+            amount: 100_000,
+            status: 'PENDING',
+            // Lưu thành cột thường, API vẫn trả về dạng đối tượng như sự kiện gửi sang
+            bankAccount: p.bankAccount,
+            wallet: p.balances,
+          },
+        ],
       });
       const id = list.body.items[0].id as string;
       await decide(id, { decision: 'APPROVE' }, owner)
@@ -355,6 +363,33 @@ describeDb('Tranh chấp, duyệt rút tiền, điều chỉnh (P5: DIS-01, DIS-
       ).toBe(2);
     });
 
+    it('database chặn số hoàn thêm âm kể cả khi ghi thẳng không qua API', async () => {
+      const row = {
+        orderId: randomUUID(),
+        orderCode: '261001ABC123',
+        shopOrderId: randomUUID(),
+        shopOrderCode: '261001ABC123-1',
+        shopId: randomUUID(),
+        shopName: 'Shop A',
+        ownerId: owner.id,
+        buyerId: buyer.id,
+        buyerName: 'Người Mua',
+        sellerChange: -10_000,
+        reason: 'Thử ràng buộc',
+        createdBy: fin1.id,
+        createdByName: 'Tài Chính 1',
+      };
+      await expect(
+        t.prisma.walletAdjustment.create({
+          data: { ...row, buyerRefund: -1, requestKey: randomUUID() },
+        }),
+      ).rejects.toThrow(/wallet_adjustments_buyer_refund_check/);
+      await t.prisma.walletAdjustment.create({
+        data: { ...row, buyerRefund: 0, requestKey: randomUUID() },
+      });
+      expect(await t.prisma.walletAdjustment.count()).toBe(1);
+    });
+
     it('kiểm dữ liệu: mã đơn lạ, cả hai số bằng 0, thiếu tài khoản, người mua/chủ shop lập', async () => {
       const p = await placedOrder();
       const code = p.shopOrders[0]!.code;
@@ -403,7 +438,7 @@ describeDb('Tranh chấp, duyệt rút tiền, điều chỉnh (P5: DIS-01, DIS-
       const [a, b] = await Promise.all([create(body, fin1, key), create(body, fin1, key)]);
       expect([a.status, b.status]).toEqual([201, 201]);
       expect(a.body.id).toBe(b.body.id);
-      expect(await t.prisma.dispute.count({ where: { type: 'ADJUSTMENT' } })).toBe(1);
+      expect(await t.prisma.walletAdjustment.count()).toBe(1);
       await create(body, fin2, key)
         .expect(409)
         .expect((r) => expect(r.body.code).toBe('IDEMPOTENCY_KEY_REUSED'));

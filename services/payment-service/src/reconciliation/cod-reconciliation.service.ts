@@ -149,13 +149,6 @@ export class CodReconciliationService {
         fileHash,
         uploadedBy: admin.id,
         uploadedByName: admin.name.slice(0, 100),
-        totalRows: rows.length,
-        matched: 0,
-        mismatched: 0,
-        duplicated: 0,
-        notFound: 0,
-        notDelivered: 0,
-        totalCod: rows.reduce((a, r) => a + r.codAmount, 0),
       },
     });
     const counts: Record<ReconcileResult, number> = {
@@ -198,16 +191,6 @@ export class CodReconciliationService {
       });
       if (result === 'MATCHED' && e) await this.moneyReceived(tx, e.shopOrderId, now);
     }
-    await tx.codReconciliation.update({
-      where: { id: rec.id },
-      data: {
-        matched: counts.MATCHED,
-        mismatched: counts.MISMATCHED,
-        duplicated: counts.DUPLICATE,
-        notFound: counts.NOT_FOUND,
-        notDelivered: counts.NOT_DELIVERED,
-      },
-    });
     await writeAudit(tx, {
       actor: admin,
       action: 'IMPORT_COD_RECONCILIATION',
@@ -303,7 +286,27 @@ export class CodReconciliationService {
       }),
       this.prisma.codReconciliation.count(),
     ]);
-    return toPage(rows.map(view), total, q);
+    // Số dòng theo kết quả và tổng tiền COD đếm từ các dòng của file (không lưu riêng ở lần đối soát)
+    const groups = await this.prisma.codReconciliationItem.groupBy({
+      by: ['reconciliationId', 'result'],
+      where: { reconciliationId: { in: rows.map((r) => r.id) } },
+      _count: { _all: true },
+      _sum: { codAmount: true },
+    });
+    return toPage(
+      rows.map((r) =>
+        view(
+          r,
+          summarize(
+            groups
+              .filter((g) => g.reconciliationId === r.id)
+              .map((g) => ({ result: g.result, rows: g._count._all, cod: g._sum.codAmount ?? 0 })),
+          ),
+        ),
+      ),
+      total,
+      q,
+    );
   }
 
   async detail(id: string): Promise<ReconciliationDetail> {
@@ -312,7 +315,10 @@ export class CodReconciliationService {
       include: { items: { orderBy: { rowNumber: 'asc' } } },
     });
     if (!rec) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy lần đối soát.');
-    return { ...view(rec), items: await this.itemViews(rec.items) };
+    const stats = summarize(
+      rec.items.map((i) => ({ result: i.result, rows: 1, cod: i.codAmount })),
+    );
+    return { ...view(rec, stats), items: await this.itemViews(rec.items) };
   }
 
   /** File Excel mẫu: các cột hệ thống đọc được, một dòng ví dụ */
@@ -389,18 +395,34 @@ export class CodReconciliationService {
   }
 }
 
-function view(r: CodReconciliation): ReconciliationView {
+type ReconciliationStats = Pick<
+  ReconciliationView,
+  'totalRows' | 'matched' | 'mismatched' | 'duplicated' | 'notFound' | 'notDelivered' | 'totalCod'
+>;
+
+/** Đếm số dòng theo kết quả và cộng tiền COD theo file từ các dòng đối soát */
+export function summarize(
+  parts: Array<{ result: ReconcileResult; rows: number; cod: number }>,
+): ReconciliationStats {
+  const count = (result: ReconcileResult) =>
+    parts.filter((p) => p.result === result).reduce((a, p) => a + p.rows, 0);
+  return {
+    totalRows: parts.reduce((a, p) => a + p.rows, 0),
+    matched: count('MATCHED'),
+    mismatched: count('MISMATCHED'),
+    duplicated: count('DUPLICATE'),
+    notFound: count('NOT_FOUND'),
+    notDelivered: count('NOT_DELIVERED'),
+    totalCod: parts.reduce((a, p) => a + p.cod, 0),
+  };
+}
+
+function view(r: CodReconciliation, stats: ReconciliationStats): ReconciliationView {
   return {
     id: r.id,
     fileName: r.fileName,
     uploadedByName: r.uploadedByName,
-    totalRows: r.totalRows,
-    matched: r.matched,
-    mismatched: r.mismatched,
-    duplicated: r.duplicated,
-    notFound: r.notFound,
-    notDelivered: r.notDelivered,
-    totalCod: r.totalCod,
+    ...stats,
     createdAt: r.createdAt,
   };
 }

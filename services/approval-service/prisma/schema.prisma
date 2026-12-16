@@ -152,7 +152,7 @@ model OrderCheck {
   amount        Int
   paymentMethod String           @map("payment_method") @db.VarChar(10)
   /// Đơn nhận qua sự kiện order.placed (shop, dòng hàng, tỉnh nhận)
-  data          Json
+  orderSnapshot Json             @map("order_snapshot")
   /// Luật đã chạm kèm ngưỡng lúc đó, ví dụ [{ "rule": "TOTAL", "threshold": 10000000 }]
   rulesHit      Json             @map("rules_hit")
   status        OrderCheckStatus
@@ -172,11 +172,20 @@ model OrderCheck {
 
 // ===== Tranh chấp, điều chỉnh, rút tiền (P5) =====
 
-enum DisputeType {
-  /// Tranh chấp trả hàng: admin hỗ trợ phân xử (DIS-01)
-  RETURN
-  /// Điều chỉnh tiền sau giải ngân: admin tài chính lập, admin tài chính khác duyệt (DIS-02)
-  ADJUSTMENT
+enum DisputeStatus {
+  /// Chờ admin hỗ trợ phân xử
+  PENDING
+  /// Đã phân xử
+  RESOLVED
+}
+
+enum DisputeDecision {
+  /// Giai đoạn 1: người mua gửi hàng về, shop kiểm như thường
+  ACCEPT_RETURN
+  /// Hoàn refund_amount (toàn bộ hoặc một phần)
+  REFUND
+  /// Không hoàn
+  REJECT
 }
 
 enum DisputeStage {
@@ -186,41 +195,13 @@ enum DisputeStage {
   GOODS_PROBLEM
 }
 
-enum DisputeStatus {
-  /// Chờ admin quyết (RETURN) / chờ admin thứ hai duyệt (ADJUSTMENT)
-  PENDING
-  /// RETURN: đã phân xử
-  RESOLVED
-  /// ADJUSTMENT: đã duyệt, chờ payment-service thực thi
-  APPROVED
-  /// ADJUSTMENT: không duyệt
-  REJECTED
-  /// ADJUSTMENT: payment-service đã thực thi
-  EXECUTED
-  /// ADJUSTMENT: payment-service không thực thi được (ví dụ không đủ số dư)
-  FAILED
-}
-
-enum DisputeDecision {
-  /// RETURN giai đoạn 1: người mua gửi hàng về, shop kiểm như thường
-  ACCEPT_RETURN
-  /// RETURN: hoàn refund_amount (toàn bộ hoặc một phần)
-  REFUND
-  /// RETURN: không hoàn; ADJUSTMENT: không duyệt
-  REJECT
-  /// ADJUSTMENT: duyệt
-  APPROVE
-}
-
-/// Hồ sơ cần admin quyết: tranh chấp trả hàng (DIS-01) và đề nghị điều chỉnh tiền sau giải ngân (DIS-02),
-/// gộp một bảng theo vòng ERD (lời hai bên và điều chỉnh tiền là cột của tranh chấp)
+/// Tranh chấp trả hàng (DIS-01): người mua khiếu nại, admin hỗ trợ phân xử. Lời hai bên là cột của tranh chấp
 model Dispute {
   id              String           @id @default(uuid()) @db.Uuid
-  type            DisputeType
-  /// RETURN: yêu cầu trả hàng bên marketplace
-  returnId        String?          @map("return_id") @db.Uuid
-  returnCode      String?          @map("return_code") @db.VarChar(28)
-  stage           DisputeStage?
+  /// Yêu cầu trả hàng bên marketplace và giai đoạn tranh chấp (mỗi yêu cầu tối đa một tranh chấp mỗi giai đoạn)
+  returnId        String           @map("return_id") @db.Uuid
+  returnCode      String           @map("return_code") @db.VarChar(28)
+  stage           DisputeStage
   orderId         String           @map("order_id") @db.Uuid
   orderCode       String           @map("order_code") @db.VarChar(20)
   shopOrderId     String           @map("shop_order_id") @db.Uuid
@@ -232,43 +213,86 @@ model Dispute {
   /// Người mua: admin trùng người này không được quyết
   buyerId         String           @map("buyer_id") @db.Uuid
   buyerName       String           @map("buyer_name") @db.VarChar(100)
-  /// RETURN: hồ sơ trả hàng nhận qua sự kiện (lý do, mô tả, ảnh, món, phương thức thanh toán)
-  data            Json?
+  /// Hồ sơ trả hàng nhận qua sự kiện (lý do, mô tả, ảnh, món, phương thức thanh toán)
+  returnSnapshot  Json             @map("return_snapshot")
   buyerStatement  String?          @map("buyer_statement") @db.VarChar(1000)
   buyerImages     String[]         @map("buyer_images")
   sellerStatement String?          @map("seller_statement") @db.VarChar(1000)
   sellerImages    String[]         @map("seller_images")
-  /// RETURN: số hoàn tối đa
-  maxRefund       Int?             @map("max_refund")
+  /// Số hoàn tối đa
+  maxRefund       Int              @map("max_refund")
   status          DisputeStatus    @default(PENDING)
   decision        DisputeDecision?
-  /// RETURN: số hoàn đã quyết; ADJUSTMENT: hoàn thêm cho người mua
+  /// Số hoàn đã quyết
   refundAmount    Int?             @map("refund_amount")
-  /// ADJUSTMENT: cộng (dương) hoặc trừ (âm) ngăn khả dụng của shop
-  sellerChange    Int?             @map("seller_change")
-  /// ADJUSTMENT: tài khoản nhận tiền hoàn của người mua { bankName, accountNumber, accountName }
-  bankAccount     Json?            @map("bank_account")
-  /// ADJUSTMENT: lý do đề nghị
-  reason          String?          @db.VarChar(500)
-  /// ADJUSTMENT: admin lập đề nghị (không được tự duyệt)
-  createdBy       String?          @map("created_by") @db.Uuid
-  createdByName   String?          @map("created_by_name") @db.VarChar(100)
-  /// ADJUSTMENT: Idempotency-Key lúc lập
-  requestKey      String?          @unique @map("request_key") @db.VarChar(64)
-  /// RETURN: hạn phân xử (chỉ để nhắc, không tự quyết)
-  deadline        DateTime?        @db.Timestamptz(3)
+  /// Hạn phân xử (chỉ để nhắc, không tự quyết)
+  deadline        DateTime         @db.Timestamptz(3)
   decisionNote    String?          @map("decision_note") @db.VarChar(500)
   decidedBy       String?          @map("decided_by") @db.Uuid
   decidedByName   String?          @map("decided_by_name") @db.VarChar(100)
   decidedAt       DateTime?        @map("decided_at") @db.Timestamptz(3)
-  /// ADJUSTMENT: kết quả payment-service thực thi (lý do khi không thực thi được)
-  executionNote   String?          @map("execution_note") @db.VarChar(500)
-  executedAt      DateTime?        @map("executed_at") @db.Timestamptz(3)
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([returnId, stage])
-  @@index([type, status, createdAt])
+  @@index([status, createdAt])
   @@map("disputes")
+}
+
+enum AdjustmentStatus {
+  /// Chờ admin tài chính thứ hai duyệt
+  PENDING
+  /// Đã duyệt, chờ payment-service thực thi
+  APPROVED
+  /// Không duyệt
+  REJECTED
+  /// payment-service đã thực thi
+  EXECUTED
+  /// payment-service không thực thi được (ví dụ không đủ số dư)
+  FAILED
+}
+
+/// Đề nghị điều chỉnh tiền sau giải ngân (DIS-02): admin tài chính lập cho một đơn con, admin tài chính khác
+/// duyệt, payment-service thực thi rồi báo lại kết quả. id được payment-service lưu (adjustment_id)
+model WalletAdjustment {
+  id                String           @id @default(uuid()) @db.Uuid
+  orderId           String           @map("order_id") @db.Uuid
+  orderCode         String           @map("order_code") @db.VarChar(20)
+  shopOrderId       String           @map("shop_order_id") @db.Uuid
+  shopOrderCode     String           @map("shop_order_code") @db.VarChar(24)
+  shopId            String           @map("shop_id") @db.Uuid
+  shopName          String           @map("shop_name") @db.VarChar(100)
+  /// Chủ shop và người mua: admin trùng một trong hai người này không được lập hay duyệt
+  ownerId           String           @map("owner_id") @db.Uuid
+  buyerId           String           @map("buyer_id") @db.Uuid
+  buyerName         String           @map("buyer_name") @db.VarChar(100)
+  /// Cộng (dương) hoặc trừ (âm) ngăn khả dụng của shop
+  sellerChange      Int              @map("seller_change")
+  /// Hoàn thêm cho người mua bằng chuyển khoản
+  buyerRefund       Int              @map("buyer_refund")
+  /// Tài khoản nhận tiền hoàn thêm của người mua (trống khi không hoàn thêm)
+  bankName          String?          @map("bank_name") @db.VarChar(100)
+  bankAccountNumber String?          @map("bank_account_number") @db.VarChar(30)
+  bankAccountName   String?          @map("bank_account_name") @db.VarChar(100)
+  /// Lý do đề nghị
+  reason            String           @db.VarChar(500)
+  status            AdjustmentStatus @default(PENDING)
+  /// Lý do không duyệt (hoặc ghi chú khi duyệt)
+  decisionNote      String?          @map("decision_note") @db.VarChar(500)
+  /// Admin lập đề nghị (không được tự duyệt)
+  createdBy         String           @map("created_by") @db.Uuid
+  createdByName     String           @map("created_by_name") @db.VarChar(100)
+  /// Idempotency-Key lúc lập
+  requestKey        String           @unique @map("request_key") @db.VarChar(64)
+  decidedBy         String?          @map("decided_by") @db.Uuid
+  decidedByName     String?          @map("decided_by_name") @db.VarChar(100)
+  decidedAt         DateTime?        @map("decided_at") @db.Timestamptz(3)
+  /// Kết quả payment-service thực thi (lý do khi không thực thi được)
+  executionNote     String?          @map("execution_note") @db.VarChar(500)
+  executedAt        DateTime?        @map("executed_at") @db.Timestamptz(3)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("wallet_adjustments")
 }
 
 enum WithdrawalApprovalStatus {
@@ -287,32 +311,36 @@ enum WalletOwnerType {
 
 /// Hồ sơ duyệt rút tiền (FIN-05). Tạo khi nhận withdrawal.requested; mọi yêu cầu rút đều phải duyệt
 model WithdrawalApproval {
-  id            String                   @id @default(uuid()) @db.Uuid
+  id                String                   @id @default(uuid()) @db.Uuid
   /// Yêu cầu rút bên payment-service
-  withdrawalId  String                   @unique @map("withdrawal_id") @db.Uuid
+  withdrawalId      String                   @unique @map("withdrawal_id") @db.Uuid
   /// Ví của shop hay của cộng tác viên (P7)
-  ownerType     WalletOwnerType          @default(SHOP) @map("owner_type")
+  ownerType         WalletOwnerType          @default(SHOP) @map("owner_type")
   /// Có với ví shop
-  shopId        String?                  @map("shop_id") @db.Uuid
+  shopId            String?                  @map("shop_id") @db.Uuid
   /// Có với ví CTV (P7)
-  affiliateId   String?                  @map("affiliate_id") @db.Uuid
+  affiliateId       String?                  @map("affiliate_id") @db.Uuid
   /// Tên shop hoặc tên hiển thị của CTV
-  displayName   String                   @map("display_name") @db.VarChar(100)
+  displayName       String                   @map("display_name") @db.VarChar(100)
   /// Chủ shop hoặc CTV: admin trùng người này không được tự duyệt
-  ownerId       String                   @map("owner_id") @db.Uuid
-  ownerName     String                   @map("owner_name") @db.VarChar(100)
-  amount        Int
-  /// Tài khoản nhận (chỉ 4 số cuối) { bankName, accountNumberMasked, accountName }
-  bankAccount   Json                     @map("bank_account")
-  /// Số dư ví lúc yêu cầu (sau khi khóa) { pending, available, locked }
-  wallet        Json
-  status        WithdrawalApprovalStatus @default(PENDING)
-  reason        String?                  @db.VarChar(500)
-  decidedBy     String?                  @map("decided_by") @db.Uuid
-  decidedByName String?                  @map("decided_by_name") @db.VarChar(100)
-  decidedAt     DateTime?                @map("decided_at") @db.Timestamptz(3)
-  requestedAt   DateTime                 @map("requested_at") @db.Timestamptz(3)
-  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  ownerId           String                   @map("owner_id") @db.Uuid
+  ownerName         String                   @map("owner_name") @db.VarChar(100)
+  amount            Int
+  /// Tài khoản nhận; số tài khoản chỉ giữ 4 số cuối
+  bankName          String                   @map("bank_name") @db.VarChar(100)
+  bankAccountMasked String                   @map("bank_account_masked") @db.VarChar(30)
+  bankAccountName   String                   @map("bank_account_name") @db.VarChar(100)
+  /// Số dư ví lúc yêu cầu (sau khi khóa) theo ba ngăn
+  walletPending     Int                      @map("wallet_pending")
+  walletAvailable   Int                      @map("wallet_available")
+  walletLocked      Int                      @map("wallet_locked")
+  status            WithdrawalApprovalStatus @default(PENDING)
+  reason            String?                  @db.VarChar(500)
+  decidedBy         String?                  @map("decided_by") @db.Uuid
+  decidedByName     String?                  @map("decided_by_name") @db.VarChar(100)
+  decidedAt         DateTime?                @map("decided_at") @db.Timestamptz(3)
+  requestedAt       DateTime                 @map("requested_at") @db.Timestamptz(3)
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([status, requestedAt])
   @@map("withdrawal_approvals")

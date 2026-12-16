@@ -287,14 +287,7 @@ model CodReconciliation {
   fileHash       String   @unique @map("file_hash") @db.VarChar(64)
   uploadedBy     String   @map("uploaded_by") @db.Uuid
   uploadedByName String   @map("uploaded_by_name") @db.VarChar(100)
-  totalRows      Int      @map("total_rows")
-  matched        Int
-  mismatched     Int
-  duplicated     Int
-  notFound       Int      @map("not_found")
-  notDelivered   Int      @map("not_delivered")
-  /// Tổng tiền COD theo file
-  totalCod       Int      @map("total_cod")
+  /// Số dòng theo kết quả và tổng tiền COD của file đếm từ cod_reconciliation_items, không lưu riêng
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   items CodReconciliationItem[]
