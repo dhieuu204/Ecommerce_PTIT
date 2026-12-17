@@ -90,8 +90,24 @@ function Countdown({ now, to, label }: { now: number; to: number; label: string 
   );
 }
 
-/** Chữ "FLASH ⚡ SALE" tự dựng bằng màu của sàn */
+/** Logo Flash Sale (ảnh minh họa cho bản demo đồ án); ảnh lỗi thì hiện chữ "FLASH ⚡ SALE" dựng bằng màu của sàn */
 function FlashSaleTitle() {
+  const [broken, setBroken] = useState(false);
+  if (!broken) {
+    return (
+      <h2 className="leading-none">
+        <img
+          src="/home/flash-sale.webp"
+          alt="Flash Sale"
+          width={948}
+          height={198}
+          className="h-10 w-auto object-contain select-none"
+          draggable={false}
+          onError={() => setBroken(true)}
+        />
+      </h2>
+    );
+  }
   return (
     <h2 className="flex items-center text-[1.625rem] leading-none font-extrabold tracking-tight uppercase italic select-none">
       <span className="bg-gradient-to-r from-header-from to-header-to bg-clip-text pr-0.5 text-transparent">
