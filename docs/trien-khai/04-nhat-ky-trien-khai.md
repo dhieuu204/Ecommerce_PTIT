@@ -496,3 +496,7 @@ Mẫu một mục:
 ### 17/12/2026: Đổi tag sang `5f6c0d0` (toast góc dưới trái, logo Flash Sale to hơn)
 
 - Lên `5f6c0d0` bằng Argo CD: toast chuyển xuống góc dưới bên trái, tự tắt sau 2 giây; logo Flash Sale cao 48px trên điện thoại, 64px trên máy tính. Chỉ đổi web, không có migration, không có khóa Secret mới. CI xanh, đủ 5 image.
+
+### 18/12/2026: Đổi tag sang `0440d7b` (footer cân lại)
+
+- Lên `0440d7b` bằng Argo CD: footer khu mua hàng đưa Liên hệ thành cột riêng cuối cùng, logo thanh toán, vận chuyển dưới logo sàn (chủ đồ án duyệt trên bản chạy ở máy); chủ đồ án bỏ cột "Dành cho người bán" ở Quản trị › Thông tin sàn. Chỉ đổi web, không có migration, không có khóa Secret mới. CI xanh, đủ 5 image.
