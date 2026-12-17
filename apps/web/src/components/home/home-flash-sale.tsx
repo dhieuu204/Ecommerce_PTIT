@@ -101,7 +101,7 @@ function FlashSaleTitle() {
           alt="Flash Sale"
           width={948}
           height={198}
-          className="h-10 w-auto object-contain select-none"
+          className="h-12 w-auto object-contain select-none md:h-16"
           draggable={false}
           onError={() => setBroken(true)}
         />
