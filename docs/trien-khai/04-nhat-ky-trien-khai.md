@@ -492,3 +492,7 @@ Mẫu một mục:
 - Lên `b01f112` bằng Argo CD: trang chủ dùng lại logo Flash Sale dạng ảnh (lưu trong repo); tìm kiếm câu chung chung ("tai nghe", "laptop") đưa mỗi mẫu một tin lên trước (tài liệu 15); job `seed-demo` đặt `DEMO_FLASH_SALE_UNTIL=2026-12-27` để Flash Sale demo kéo tới hết 27/12. CI xanh, đủ 5 image.
 - Không có migration, không có khóa Secret mới. Chủ đồ án chọn giữ dữ liệu hiện có trên cụm (không chạy `reset-demo-data.sh`).
 - Việc sau khi lên bản: chạy lại job `seed-demo` (không xóa dữ liệu, chỉ thêm phần thiếu và Flash Sale tới 27/12); tìm "tai nghe" thấy AirPods 4 trong 5 kết quả đầu.
+
+### 17/12/2026: Đổi tag sang `5f6c0d0` (toast góc dưới trái, logo Flash Sale to hơn)
+
+- Lên `5f6c0d0` bằng Argo CD: toast chuyển xuống góc dưới bên trái, tự tắt sau 2 giây; logo Flash Sale cao 48px trên điện thoại, 64px trên máy tính. Chỉ đổi web, không có migration, không có khóa Secret mới. CI xanh, đủ 5 image.
