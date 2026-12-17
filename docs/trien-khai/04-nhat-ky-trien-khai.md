@@ -486,3 +486,9 @@ Mẫu một mục:
 - Lên `8ed1d01` bằng Argo CD: nhánh `fix/dot-sua-loi-truoc-bao-ve` (BM-01 kho ảnh, BM-06 413/400, BM-07 `Cache-Control: no-store`, nhật ký thao tác hiện tên đối tượng, trang đặt hàng bỏ món, thanh tiến trình đơn, đổi chữ "Buyer/seller") và BM-02 (đếm đăng nhập sai theo tài khoản + IP, bảng `login_failures`). CI xanh, đủ 5 image.
 - 3 migration: user-service thêm bảng `login_failures`; marketplace, payment đổi chữ tiếng Anh còn trong dữ liệu cũ (chỉ `UPDATE`). Không xóa cột nên pod bản cũ vẫn chạy trong lúc thay. Không có khóa Secret mới.
 - Kiểm sau khi lên: `bash infra/k8s/security/check.sh images`; body quá 100 KB trả 413; `curl -sI https://hktech.space/api/user/v1/me` có `Cache-Control: no-store`; sai mật khẩu 5 lần khóa, đổi IP (mạng khác) vẫn đăng nhập được; tìm "tai nghe".
+
+### 17/12/2026: Đổi tag sang `b01f112` (logo Flash Sale, tìm kiếm câu chung chung, Flash Sale demo tới 27/12)
+
+- Lên `b01f112` bằng Argo CD: trang chủ dùng lại logo Flash Sale dạng ảnh (lưu trong repo); tìm kiếm câu chung chung ("tai nghe", "laptop") đưa mỗi mẫu một tin lên trước (tài liệu 15); job `seed-demo` đặt `DEMO_FLASH_SALE_UNTIL=2026-12-27` để Flash Sale demo kéo tới hết 27/12. CI xanh, đủ 5 image.
+- Không có migration, không có khóa Secret mới. Chủ đồ án chọn giữ dữ liệu hiện có trên cụm (không chạy `reset-demo-data.sh`).
+- Việc sau khi lên bản: chạy lại job `seed-demo` (không xóa dữ liệu, chỉ thêm phần thiếu và Flash Sale tới 27/12); tìm "tai nghe" thấy AirPods 4 trong 5 kết quả đầu.
