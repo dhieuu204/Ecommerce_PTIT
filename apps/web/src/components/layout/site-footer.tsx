@@ -84,8 +84,8 @@ function ServiceBadge({ children, title }: { children: React.ReactNode; title: s
 }
 
 /**
- * Footer khu mua hàng (thiết kế 13-footer): logo và logo thật các đối tác thanh toán, vận chuyển bên dưới; liên
- * hệ và các cột link do admin đặt (ADM-06); dòng bản quyền. Không đặt câu giới thiệu chung chung hay ghi chú "đồ án / môi
+ * Footer khu mua hàng (thiết kế 13-footer): cột trái logo và liên hệ, các cột link do admin đặt (ADM-06); dải đáy có
+ * logo thật các đối tác thanh toán, vận chuyển và dòng bản quyền. Không đặt câu giới thiệu chung chung hay ghi chú "đồ án / môi
  * trường thử" ở đây (chủ đồ án chốt 02/11/2026); nhãn môi trường thử nằm đúng chỗ thanh toán, vận đơn.
  */
 export function SiteFooter() {
@@ -97,26 +97,6 @@ export function SiteFooter() {
       >
         <div>
           <BrandLogo tone="dark" />
-          {/*
-            Logo đối tác (public/partners): VNPay và GHN là logo chính thức; COD là icon "Cash On Delivery"
-            của SVG Repo (CC0, svgrepo.com/svg/425138)
-          */}
-          <h3 className="mt-6 mb-3 text-sm font-semibold text-charcoal">Thanh toán & vận chuyển</h3>
-          <div className="flex flex-wrap gap-2">
-            <ServiceBadge title="Thanh toán qua VNPay">
-              <img src="/partners/vnpay.svg" alt="VNPay" className="h-5 w-auto" />
-            </ServiceBadge>
-            <ServiceBadge title="Thanh toán khi nhận hàng (COD)">
-              <img
-                src="/partners/cod.svg"
-                alt="Thanh toán khi nhận hàng (COD)"
-                className="h-7 w-auto"
-              />
-            </ServiceBadge>
-            <ServiceBadge title="Giao Hàng Nhanh (GHN)">
-              <img src="/partners/ghn.webp" alt="Giao Hàng Nhanh" className="h-5 w-auto" />
-            </ServiceBadge>
-          </div>
           <Contact />
         </div>
         {footer.columns.map((col, i) => (
@@ -133,9 +113,30 @@ export function SiteFooter() {
         ))}
       </div>
 
-      <p className="mx-auto max-w-7xl px-4 pb-6 text-center text-xs text-ink/45">
-        © {new Date().getFullYear()} {brand.name}
-      </p>
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 border-t border-black/[0.06] px-4 pt-5 pb-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {/* Logo đối tác (public/partners): VNPay, GHN là logo chính thức; COD là icon của SVG Repo (CC0, svgrepo.com/svg/425138) */}
+          <h3 className="text-sm font-semibold text-charcoal">Thanh toán & vận chuyển</h3>
+          <div className="flex flex-wrap gap-2">
+            <ServiceBadge title="Thanh toán qua VNPay">
+              <img src="/partners/vnpay.svg" alt="VNPay" className="h-5 w-auto" />
+            </ServiceBadge>
+            <ServiceBadge title="Thanh toán khi nhận hàng (COD)">
+              <img
+                src="/partners/cod.svg"
+                alt="Thanh toán khi nhận hàng (COD)"
+                className="h-7 w-auto"
+              />
+            </ServiceBadge>
+            <ServiceBadge title="Giao Hàng Nhanh (GHN)">
+              <img src="/partners/ghn.webp" alt="Giao Hàng Nhanh" className="h-5 w-auto" />
+            </ServiceBadge>
+          </div>
+        </div>
+        <p className="text-xs text-ink/45">
+          © {new Date().getFullYear()} {brand.name}
+        </p>
+      </div>
     </footer>
   );
 }
