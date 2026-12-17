@@ -35,6 +35,8 @@ Chủ đồ án chốt **mức Đầy đủ** ngày 21/11/2026. Trước đó, t
 | Sao sản phẩm | 5 | Sao / 5; chưa có đánh giá tính 3 sao |
 | Uy tín shop | 5 | Shop có nhãn "Chính hãng" (SHP-05) đủ 5 điểm; shop khác: sao shop / 5, chưa có đánh giá tính 3 sao |
 
+Câu tìm chung chung (không tin nào khớp trọn tên một mẫu, độ khớp dưới 0,9, ví dụ "tai nghe", "laptop"): sau khi chấm điểm, mỗi mẫu máy lấy tin điểm cao nhất lên trước, các tin cùng mẫu của gian hàng khác xếp sau (thêm 17/12/2026). Lý do: một mẫu bán chạy được nhiều gian hàng cùng bán từng chiếm cả 6 vị trí đầu của "tai nghe", đẩy AirPods 4 xuống thứ 7. Câu tìm đúng một mẫu ("iphone 17 pro max") giữ nguyên để các tin của mẫu đó đứng đầu; hàng sai loại vẫn ở cuối.
+
 ## 4. Quyết định kỹ thuật
 
 - **Không thêm bảng, chỉ 1 migration** bật `pg_trgm` (tiện ích có sẵn của PostgreSQL). Dung lượng và màu đọc từ bảng phân loại đang có.

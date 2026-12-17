@@ -133,12 +133,41 @@ export function sortRows(
     best_selling: (a, b) => b.soldCount - a.soldCount,
     rating: (a, b) => tenths(b) - tenths(a) || b.ratingCount - a.ratingCount,
   };
-  return [...rows].sort(
+  const sorted = [...rows].sort(
     (a, b) =>
       primary[sort](a, b) ||
       b.createdAt.getTime() - a.createdAt.getTime() ||
       a.id.localeCompare(b.id),
   );
+  return sort === 'relevance' && isGenericQuery(rows, groups)
+    ? oneListingPerModelFirst(sorted, p)
+    : sorted;
+}
+
+/** Từ khóa khớp trọn tên một mẫu (ví dụ "iphone 17 pro max") thì độ khớp từ mức này trở lên */
+export const SPECIFIC_MODEL_TEXT = 0.9;
+
+/** Câu tìm chung chung ("tai nghe", "laptop"): không tin nào khớp trọn tên một mẫu */
+function isGenericQuery(rows: SearchRow[], groups: TermGroup[]): boolean {
+  return groups.length > 0 && rows.every((r) => textScore(r.name, groups) < SPECIFIC_MODEL_TEXT);
+}
+
+/**
+ * Câu tìm chung chung: mỗi mẫu máy lấy tin tốt nhất lên trước, các tin cùng mẫu của gian hàng khác xếp sau,
+ * để một mẫu bán chạy được nhiều gian hàng cùng bán không chiếm hết các vị trí đầu. Câu tìm đúng một mẫu
+ * thì giữ nguyên để các tin của mẫu đó đứng đầu. Hàng sai loại (phụ kiện khi khách tìm máy) vẫn ở cuối.
+ */
+export function oneListingPerModelFirst(sorted: SearchRow[], p: ParsedQuery): SearchRow[] {
+  const seen = new Set<string>();
+  const first: SearchRow[] = [];
+  const rest: SearchRow[] = [];
+  for (const r of sorted) {
+    const model = sameProductKey(r.name) || r.id;
+    const rightType = isAccessory(r) === p.wantsAccessory;
+    (rightType && !seen.has(model) ? first : rest).push(r);
+    if (rightType) seen.add(model);
+  }
+  return [...first, ...rest];
 }
 
 export interface FacetValue {

@@ -97,6 +97,45 @@ describe('xếp hạng', () => {
     );
   });
 
+  it('câu tìm chung chung: mỗi mẫu một tin lên trước, mẫu bán chạy nhiều shop không chiếm hết top 5', () => {
+    const HEADPHONE = { slug: 'tai-nghe', parent: { slug: 'am-thanh' } };
+    const buds = (shop: string, sold: number) =>
+      row(`Tai nghe TWS Samsung Galaxy Buds3 Pro R630N${shop}`, {
+        category: HEADPHONE,
+        soldCount: sold,
+      });
+    const fe = (shop: string, sold: number) =>
+      row(`Tai nghe Bluetooth Samsung Galaxy Buds3 FE R420N${shop}`, {
+        category: HEADPHONE,
+        soldCount: sold,
+      });
+    const airpods = row('AirPods 4 (chống ồn)', { category: HEADPHONE, soldCount: 58 });
+    const out = ranked('tai nghe', [
+      buds('', 246),
+      buds(' - Hàng chính hãng', 115),
+      buds(' - Chính hãng', 148),
+      fe('', 230),
+      fe(' - Chính hãng', 199),
+      fe(' - Đổi mới 30 ngày', 218),
+      airpods,
+    ]);
+    expect(out.slice(0, 5)).toContain('AirPods 4 (chống ồn)');
+    expect(out.slice(0, 3)).toEqual([
+      'Tai nghe TWS Samsung Galaxy Buds3 Pro R630N',
+      'Tai nghe Bluetooth Samsung Galaxy Buds3 FE R420N',
+      'AirPods 4 (chống ồn)',
+    ]);
+  });
+
+  it('câu tìm đúng một mẫu: các tin của mẫu đó vẫn đứng đầu dù nhiều gian hàng', () => {
+    const out = ranked('iphone 17 pro max', [
+      row('Điện thoại iPhone 17 Pro Max', { soldCount: 300 }),
+      row('Điện thoại iPhone 17 Pro Max - Chính hãng', { soldCount: 200 }),
+      row('Điện thoại iPhone 17 Pro', { soldCount: 900 }),
+    ]);
+    expect(out.slice(0, 2).every((n) => n.includes('17 Pro Max'))).toBe(true);
+  });
+
   it('khách hỏi hàng cũ thì hàng cũ không bị trừ điểm', () => {
     const p = parseQuery('iphone 17 cu');
     const used = row('iPhone 17 cũ đẹp 99%');
