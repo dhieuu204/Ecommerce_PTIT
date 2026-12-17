@@ -1,4 +1,4 @@
-import { withSenderName } from './mail.service';
+import { senderName, withSenderName } from './mail.service';
 
 describe('withSenderName', () => {
   it('thay tên hiển thị, giữ nguyên địa chỉ', () => {
@@ -18,5 +18,13 @@ describe('withSenderName', () => {
     expect(withSenderName('X <a@b.vn>', 'Ke "xau" <e@x.vn>\r\nBcc: z@z.vn')).toBe(
       '"Ke xau e@x.vnBcc: z@z.vn" <a@b.vn>',
     );
+  });
+});
+
+describe('senderName', () => {
+  it('lấy tên hiển thị trong MAIL_FROM, không có thì dùng HK Shop', () => {
+    expect(senderName('HK Shop <no-reply@hktech.space>')).toBe('HK Shop');
+    expect(senderName('"Sàn A" <a@b.vn>')).toBe('Sàn A');
+    expect(senderName('a@b.vn')).toBe('HK Shop');
   });
 });

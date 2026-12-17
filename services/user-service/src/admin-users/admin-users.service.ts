@@ -208,7 +208,16 @@ export class AdminUsersService {
       await this.mail.send({
         to: staff.email,
         subject: 'Bạn được cấp tài khoản quản trị sàn',
-        text: `Chào ${staff.fullName},\n\n${admin.name} đã tạo tài khoản quản trị cho bạn với email ${staff.email}.\n\nĐặt mật khẩu lần đầu tại: ${link}\nNhập email này, nhận mã 6 số rồi đặt mật khẩu. Sau đó đăng nhập ở ${this.config.webUrl}/quan-tri/dang-nhap.\n\nTài khoản này chỉ dùng cho việc quản trị, không dùng để mua hàng hay mở shop.`,
+        body: {
+          title: 'Tài khoản quản trị của bạn đã sẵn sàng',
+          name: staff.fullName,
+          lines: [
+            `${admin.name} đã tạo tài khoản quản trị cho bạn với email ${staff.email}.`,
+            'Bấm nút dưới đây, nhập email này để nhận mã 6 số rồi đặt mật khẩu lần đầu. Sau đó đăng nhập ở trang đăng nhập của sàn như mọi người, hệ thống tự đưa bạn vào khu Quản trị.',
+          ],
+          button: { label: 'Đặt mật khẩu', url: link },
+          note: 'Tài khoản này chỉ dùng cho việc quản trị, không dùng để mua hàng hay mở shop.',
+        },
       });
     } catch (e) {
       inviteSent = false;

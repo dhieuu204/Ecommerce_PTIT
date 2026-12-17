@@ -84,7 +84,7 @@ export class AuthService {
           });
       return canSend ? this.codes.issue(tx, user.id, 'VERIFY_EMAIL') : null;
     });
-    if (code) await this.sendCode(dto.email, 'VERIFY_EMAIL', code, true);
+    if (code) await this.sendCode(dto.email, dto.fullName, 'VERIFY_EMAIL', code, true);
   }
 
   /** Xác minh email bằng mã 6 số. Đúng → tài khoản ACTIVE và đăng nhập luôn. */
@@ -237,7 +237,7 @@ export class AuthService {
       return;
     }
     const code = await this.prisma.$transaction((tx) => this.codes.issue(tx, user.id, purpose));
-    await this.sendCode(user.email, purpose, code, false);
+    await this.sendCode(user.email, user.fullName, purpose, code, false);
   }
 
   /**
@@ -246,6 +246,7 @@ export class AuthService {
    */
   private async sendCode(
     email: string,
+    name: string,
     purpose: CodePurpose,
     code: string,
     mustSucceed: boolean,
@@ -255,11 +256,33 @@ export class AuthService {
       purpose === 'VERIFY_EMAIL'
         ? {
             subject: `${code} là mã xác minh tài khoản của bạn`,
-            text: `Mã xác minh email của bạn là ${code}. Mã có hiệu lực trong ${minutes} phút.\n\nNếu bạn không đăng ký tài khoản, hãy bỏ qua email này.`,
+            body: {
+              title: 'Xác minh địa chỉ email',
+              name,
+              lines: [
+                'Cảm ơn bạn đã đăng ký tài khoản. Nhập mã dưới đây để hoàn tất xác minh email:',
+              ],
+              code,
+              after: [
+                `Mã có hiệu lực trong ${minutes} phút. Vì an toàn, không đưa mã này cho bất kỳ ai.`,
+              ],
+              note: 'Nếu bạn không đăng ký tài khoản, hãy bỏ qua email này.',
+            },
           }
         : {
             subject: `${code} là mã đặt lại mật khẩu của bạn`,
-            text: `Mã đặt lại mật khẩu của bạn là ${code}. Mã có hiệu lực trong ${minutes} phút.\n\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này; mật khẩu hiện tại vẫn giữ nguyên.`,
+            body: {
+              title: 'Đặt lại mật khẩu',
+              name,
+              lines: [
+                'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Mã xác nhận:',
+              ],
+              code,
+              after: [
+                `Mã có hiệu lực trong ${minutes} phút. Vì an toàn, không đưa mã này cho bất kỳ ai.`,
+              ],
+              note: 'Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này; mật khẩu hiện tại vẫn giữ nguyên.',
+            },
           };
     try {
       await this.mail.send({ to: email, ...message });

@@ -78,12 +78,28 @@ export class EmailChangeService {
       await this.mail.send({
         to: user.email,
         subject: `${oldCode} là mã xác nhận đổi email đăng nhập`,
-        text: `Có người (có thể là bạn) muốn đổi email đăng nhập sang ${maskEmail(newEmail)}. Mã xác nhận của bạn là ${oldCode}, có hiệu lực trong ${minutes} phút.\n\nNếu không phải bạn, đừng đưa mã này cho ai và hãy đổi mật khẩu ngay.`,
+        body: {
+          title: 'Xác nhận đổi email đăng nhập',
+          name: user.fullName,
+          lines: [
+            `Tài khoản của bạn vừa có yêu cầu đổi email đăng nhập sang ${maskEmail(newEmail)}. Mã xác nhận:`,
+          ],
+          code: oldCode,
+          after: [`Mã có hiệu lực trong ${minutes} phút.`],
+          note: 'Nếu không phải bạn yêu cầu, đừng đưa mã này cho ai và hãy đổi mật khẩu ngay.',
+        },
       });
       await this.mail.send({
         to: newEmail,
         subject: `${newCode} là mã xác minh email mới của bạn`,
-        text: `Mã xác minh email mới của bạn là ${newCode}, có hiệu lực trong ${minutes} phút.\n\nNếu bạn không đổi email trên sàn, hãy bỏ qua email này.`,
+        body: {
+          title: 'Xác minh email mới',
+          name: user.fullName,
+          lines: ['Nhập mã dưới đây để xác minh đây là email mới của tài khoản:'],
+          code: newCode,
+          after: [`Mã có hiệu lực trong ${minutes} phút.`],
+          note: 'Nếu bạn không đổi email trên sàn, hãy bỏ qua email này.',
+        },
       });
     } catch (e) {
       this.logger.error(`Không gửi được mail đổi email: ${(e as Error).message}`);
@@ -120,7 +136,14 @@ export class EmailChangeService {
       await this.mail.send({
         to: user.email,
         subject: 'Email đăng nhập của bạn đã đổi',
-        text: `Email đăng nhập tài khoản của bạn đã đổi sang ${maskEmail(updated.email)}. Các thiết bị khác đã được đăng xuất.\n\nNếu không phải bạn, hãy liên hệ sàn ngay.`,
+        body: {
+          title: 'Email đăng nhập đã được đổi',
+          name: user.fullName,
+          lines: [
+            `Email đăng nhập tài khoản của bạn đã đổi sang ${maskEmail(updated.email)}. Các thiết bị khác đã được đăng xuất.`,
+          ],
+          note: 'Nếu không phải bạn thực hiện, hãy liên hệ sàn ngay.',
+        },
       });
     } catch (e) {
       this.logger.error(`Không gửi được mail báo đã đổi email: ${(e as Error).message}`);
