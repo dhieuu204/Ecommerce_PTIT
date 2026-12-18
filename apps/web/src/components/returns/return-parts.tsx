@@ -43,15 +43,6 @@ export const RETURN_STATUS: Record<ReturnStatus, { label: string; tone: Tone }> 
   CANCELLED: { label: 'Đã hủy', tone: 'neutral' },
 };
 
-/** Trạng thái còn đang xử lý (chưa có kết quả) */
-export const OPEN_RETURN: ReturnStatus[] = [
-  'REQUESTED',
-  'REJECTED',
-  'DISPUTED',
-  'SHIPPING_BACK',
-  'RECEIVED',
-];
-
 export function ReturnStatusBadge({
   status,
   className,

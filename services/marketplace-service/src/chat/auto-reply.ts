@@ -11,8 +11,6 @@ export interface AutoReplyConfig {
   faqs: Array<{ question: string; answer: string }>;
 }
 
-export const EMPTY_AUTO_REPLY: AutoReplyConfig = { welcome: null, away: null, faqs: [] };
-
 export function autoReplyOf(raw: unknown): AutoReplyConfig {
   const v = raw && typeof raw === 'object' ? (raw as Partial<AutoReplyConfig>) : {};
   return { welcome: v.welcome ?? null, away: v.away ?? null, faqs: v.faqs ?? [] };
