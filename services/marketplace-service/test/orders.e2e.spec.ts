@@ -658,7 +658,7 @@ describeDb('Đặt hàng và đơn (P3: ORD-01..05, INV-02, VCH-02/03)', () => {
       expect((await variant(shirt.id)).reserved).toBe(0);
     });
 
-    it('shop bị đình chỉ, đơn COD nhiều shop → chỉ hủy đơn con của shop đó (lỗi sheet test 2, SH-07)', async () => {
+    it('shop bị đình chỉ, đơn COD nhiều shop → chỉ hủy đơn con của shop đó', async () => {
       const { orderId } = await placeTwoShops({ paymentMethod: 'COD' });
       expect((await order(orderId)).paymentStatus).toBe('COD');
 

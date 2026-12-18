@@ -100,7 +100,7 @@ export function UserMenu({
           className="flex flex-col items-center gap-1 rounded-xl px-1.5 py-1 text-xs font-medium text-white outline-none transition hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/70 sm:px-2"
         >
           <span className="flex size-8 items-center justify-center md:size-7">
-            {/* Ảnh đại diện (Test 3, NM-01); chưa có ảnh thì chữ cái đầu tên, nền trắng cho nổi trên header cam */}
+            {/* Ảnh đại diện; chưa có ảnh thì chữ cái đầu tên, nền trắng cho nổi trên header cam */}
             <UserAvatar
               name={user.fullName}
               src={user.avatarUrl}

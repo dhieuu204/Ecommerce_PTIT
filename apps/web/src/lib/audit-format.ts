@@ -1,5 +1,5 @@
 /**
- * Hiện phần "trước → sau" của nhật ký thao tác bằng chữ tiếng Việt (QT-25): tên trường, trạng thái, số tiền, ngày giờ,
+ * Hiện phần "trước → sau" của nhật ký thao tác bằng chữ tiếng Việt: tên trường, trạng thái, số tiền, ngày giờ,
  * có/không. Trường chưa có tên ở đây thì hiện mã gốc.
  */
 export const FIELD_LABELS: Record<string, string> = {

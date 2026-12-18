@@ -263,7 +263,7 @@ describeDb('Admin: người dùng, bộ quyền, khóa tài khoản, nhật ký 
       'LOCK_USER',
       'SET_PERMISSIONS',
     ]);
-    // QT-25: cột Đối tượng hiện họ tên, không chỉ mã
+    // Cột Đối tượng hiện họ tên, không chỉ mã
     const locked = await t.prisma.user.findUniqueOrThrow({ where: { id: user.userId } });
     expect(res.body.items[0]).toMatchObject({ targetId: user.userId, targetName: locked.fullName });
     const filtered = await t

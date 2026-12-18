@@ -173,7 +173,7 @@ function GroupEditor({
       return next;
     });
   const save = async () => {
-    // Kiểm trước khi gửi, báo đúng dòng sai (Test 3, QT-14); máy chủ vẫn kiểm lại
+    // Kiểm trước khi gửi, báo đúng dòng sai; máy chủ vẫn kiểm lại
     const local = validateReasonRows(rows, hasKind);
     if (Object.keys(local).length) {
       setErrors(local);

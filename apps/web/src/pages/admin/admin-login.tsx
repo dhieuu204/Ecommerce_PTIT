@@ -17,7 +17,7 @@ function AdminAuthShell({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Đường cũ /quan-tri/dang-nhap: quản trị viên nay đăng nhập chung ở /dang-nhap (chủ đồ án đổi 13/12/2026),
+ * Đường cũ /quan-tri/dang-nhap: quản trị viên nay đăng nhập chung ở /dang-nhap,
  * giữ returnTo để đăng nhập xong quay lại đúng trang quản trị.
  */
 export function AdminLoginRedirect() {

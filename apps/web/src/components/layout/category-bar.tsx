@@ -275,7 +275,7 @@ function DesktopBar({ tree, activeId }: { tree: CategoryNode[]; activeId: string
   const panelRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<number | undefined>(undefined);
   const prefetched = useRef(false);
-  /** Menu vừa mở do rê chuột: cú bấm ngay sau đó giữ menu mở, không đóng (lỗi sheet test 2, SP-09) */
+  /** Menu vừa mở do rê chuột: cú bấm ngay sau đó giữ menu mở, không đóng */
   const hoverOpened = useRef(false);
   const qc = useQueryClient();
   const { pathname, search } = useLocation();

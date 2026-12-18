@@ -89,7 +89,7 @@ function ServiceBadge({ children, title }: { children: React.ReactNode; title: s
 /**
  * Footer khu mua hàng (thiết kế 13-footer): cột trái logo và logo thật các đối tác thanh toán, vận chuyển; các cột
  * link do admin đặt (ADM-06); cột Liên hệ cuối; dòng bản quyền. Không đặt câu giới thiệu chung chung hay ghi chú
- * "đồ án / môi trường thử" ở đây (chủ đồ án chốt 02/11/2026); nhãn môi trường thử nằm đúng chỗ thanh toán, vận đơn.
+ * "đồ án / môi trường thử" ở đây; nhãn môi trường thử nằm đúng chỗ thanh toán, vận đơn.
  */
 export function SiteFooter() {
   const { brand, footer, contact } = useSite();

@@ -3,7 +3,7 @@ import { AUDIT_TARGET_NAMER, auditKey, type AuditTargetNamer } from '@san/nest-c
 import { createProduct, createShop, loadCategories, simpleBody } from './catalog-fixtures';
 import { createTestApp, describeDb, makeUser, resetDb, type TestApp } from './helpers';
 
-describeDb('Nhật ký thao tác: tên đối tượng (QT-25)', () => {
+describeDb('Nhật ký thao tác: tên đối tượng', () => {
   let t: TestApp;
   const seller = makeUser('Nguyễn Văn An');
 

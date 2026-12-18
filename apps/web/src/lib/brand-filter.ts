@@ -1,5 +1,5 @@
 /**
- * Bộ lọc hãng chọn được nhiều hãng (Test 3, DM-01): tham số `brand` trên đường dẫn là các mã hãng cách nhau bởi
+ * Bộ lọc hãng chọn được nhiều hãng: tham số `brand` trên đường dẫn là các mã hãng cách nhau bởi
  * dấu phẩy, ví dụ `?brand=samsung,xiaomi`. API nhận đúng dạng này.
  */
 

@@ -156,14 +156,14 @@ export function CheckoutPage() {
     enabled: itemIds.length > 0,
     placeholderData: keepPreviousData,
     // Mỗi bản xem trước là một phiên đặt hàng: trong lúc ở trang thì không tự tải lại, rời trang là bỏ luôn. Quay lại
-    // trang (ví dụ sau khi bỏ mã khỏi kho voucher, NM-12) thì máy chủ tính lại theo kho voucher, giỏ, giá mới nhất
+    // trang (ví dụ sau khi bỏ mã khỏi kho voucher) thì máy chủ tính lại theo kho voucher, giỏ, giá mới nhất
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
   });
 
   const [addressOpen, setAddressOpen] = useState(false);
-  // Thêm địa chỉ ngay tại trang (chủ đồ án chốt 06/12/2026): lưu xong dùng luôn địa chỉ vừa thêm
+  // Thêm địa chỉ ngay tại trang: lưu xong dùng luôn địa chỉ vừa thêm
   const [addingAddress, setAddingAddress] = useState(false);
   const addressForm = (
     <AddressFormDialog
@@ -554,7 +554,7 @@ export function CheckoutPage() {
                 selected={data.paymentMethod === 'VNPAY'}
                 logo="/partners/vnpay.svg"
                 title="Thanh toán qua VNPay"
-                // Không gắn nhãn "Môi trường thử" cho VNPay sandbox (chủ đồ án chốt 13/12); cổng mô phỏng vẫn ghi rõ
+                // Không gắn nhãn "Môi trường thử" cho VNPay sandbox; cổng mô phỏng vẫn ghi rõ
                 badge={vnpay?.simulated ? <SimulatedChip /> : undefined}
                 onSelect={() => setChoices((c) => ({ ...c, paymentMethod: 'VNPAY' }))}
               />

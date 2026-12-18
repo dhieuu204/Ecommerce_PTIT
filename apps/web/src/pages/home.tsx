@@ -14,7 +14,7 @@ const INSTANT = new Set(['HERO', 'VOUCHERS']);
 
 /**
  * Trang chủ khu mua hàng: các khối theo thứ tự admin xếp (ADM-04). Chưa tùy chỉnh thì máy chủ trả bố cục mặc
- * định (thiết kế trang chủ đã chốt 27/10/2026). Các khối hiện dần khi cuộn tới.
+ * định theo thiết kế trang chủ. Các khối hiện dần khi cuộn tới.
  */
 export function HomePage() {
   const sections = useQuery({

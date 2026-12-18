@@ -31,7 +31,7 @@ function db(items: AuditLogRow[]): AuditReadDb {
 
 const query = Object.assign(new AuditLogQuery(), { page: 1, pageSize: 20 });
 
-describe('GET /admin/audit-logs: tên đối tượng (QT-25)', () => {
+describe('GET /admin/audit-logs: tên đối tượng', () => {
   it('gắn tên do service tra được; đối tượng không tra được thì targetName = null', async () => {
     const items = [row('SHOP', SHOP), row('FLASH_SALE', 'hours')];
     const namer: AuditTargetNamer = {

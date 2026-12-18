@@ -24,8 +24,8 @@ const DEFAULTS: Record<number, [string, string]> = {
 
 /**
  * Lỗi lúc đọc body của Express (thư viện body-parser): body quá lớn (mặc định 100 KB với JSON), JSON hỏng, bảng mã
- * lạ... Các lỗi này là lỗi của người gọi, có sẵn mã 4xx, nhưng không phải HttpException nên trước đây thành 500
- * (BM-06: body 900 KB trả 500 thay vì 413).
+ * lạ... Các lỗi này là lỗi của người gọi, có sẵn mã 4xx, nhưng không phải HttpException nên nếu không xử lý
+ * riêng sẽ thành 500 (BM-06: body quá lớn phải trả 413).
  */
 function requestReadError(e: unknown): { status: number; body: ErrorBody } | null {
   if (!(e instanceof Error)) return null;

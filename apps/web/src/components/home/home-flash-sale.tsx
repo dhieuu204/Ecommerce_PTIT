@@ -17,8 +17,7 @@ import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 /*
- * Flash Sale trang chủ (FLS-03), giao diện chuyển từ FlashSale của web cũ của chủ đồ án (repo dhieuu204/thayvinh,
- * front-end/haha/src/components/FlashSale): khung trắng viền mảnh, chữ Flash Sale, "Kết thúc trong" có ô giờ /
+ * Flash Sale trang chủ (FLS-03): khung trắng viền mảnh, chữ Flash Sale, "Kết thúc trong" có ô giờ /
  * phút / giây, hàng thẻ cuộn ngang có nút ‹ ›, thanh suất đã bán chạy bằng motion.
  *
  * Dữ liệu thật: khung giờ từ GET /flash-sales/slots (giờ cố định mỗi ngày, cấu hình ở máy chủ), sản phẩm của

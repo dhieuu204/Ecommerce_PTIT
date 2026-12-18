@@ -50,7 +50,7 @@ const LISTED_PRODUCT = /^\s*(?:\d+[.)]|[-*•])\s+\*\*[^*\n]+\*\*/m;
 
 /**
  * Câu trả lời "chưa có căn cứ": nhắc mã ngắn không có thật, hoặc lượt này chưa gọi công cụ nào mà đã liệt kê
- * sản phẩm (dòng danh sách có tên in đậm). Gặp thì bắt mô hình tra lại (đánh giá 28/11/2026: model nhỏ hay tự
+ * sản phẩm (dòng danh sách có tên in đậm). Gặp thì bắt mô hình tra lại (khi đánh giá: model nhỏ hay tự
  * gợi ý máy theo hiểu biết riêng, có thể không bán trên sàn).
  */
 export function looksUngrounded(
@@ -110,7 +110,7 @@ function copiesPrompt(text: string, runs: ReadonlySet<string>): boolean {
 
 /**
  * Câu trả lời lộ phần nội bộ: chép lại lời dặn hệ thống hoặc viết suy luận của mô hình cho khách đọc. Gặp thì bắt
- * mô hình viết lại (đánh giá 15/12/2026: ca C1, D2, G4; code đã lọc phần "thought" Gemini tách riêng, đây là mô
+ * mô hình viết lại (ca đánh giá C1, D2, G4; code đã lọc phần "thought" Gemini tách riêng, đây là mô
  * hình tự viết suy luận vào câu trả lời thường).
  */
 export function looksLeaked(text: string, runs: ReadonlySet<string>): boolean {
@@ -147,7 +147,7 @@ const ORDER_WORDS =
 
 /**
  * Khách hỏi hoặc than phiền về đơn của mình ("đơn mình giao chậm quá"): lượt đó phải tra đơn bằng get_my_orders
- * rồi trả lời theo trạng thái thật, không trả lời chung chung (đánh giá 28/11/2026, ca I5).
+ * rồi trả lời theo trạng thái thật, không trả lời chung chung (ca đánh giá I5).
  */
 export function asksAboutOrders(question: string): boolean {
   return ORDER_WORDS.test(question);

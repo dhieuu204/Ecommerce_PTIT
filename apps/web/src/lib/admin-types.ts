@@ -80,7 +80,7 @@ export interface AuditLogRow {
   action: string;
   targetType: string;
   targetId: string;
-  /** Tên dễ đọc của đối tượng do service tra (QT-25); null khi không tra được */
+  /** Tên dễ đọc của đối tượng do service tra; null khi không tra được */
   targetName?: string | null;
   reason: string | null;
   before: unknown;

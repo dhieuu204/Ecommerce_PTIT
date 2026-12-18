@@ -28,9 +28,9 @@ export function clientIp(req: Request): string {
 }
 
 /**
- * Tài khoản quản trị là tài khoản nhân viên riêng (tài liệu 28) nhưng đăng nhập chung trang /dang-nhap với khách
- * (chủ đồ án đổi 13/12/2026); web tự đưa vào khu Quản trị. Cổng admin vẫn từ chối tài khoản khách. Chỉ kiểm sau khi
- * đúng mật khẩu, để người ngoài không dò được email nào là admin.
+ * Tài khoản quản trị là tài khoản nhân viên riêng (tài liệu 28) nhưng đăng nhập chung trang /dang-nhap với khách;
+ * web tự đưa vào khu Quản trị. Cổng admin vẫn từ chối tài khoản khách. Chỉ kiểm sau khi đúng mật khẩu,
+ * để người ngoài không dò được email nào là admin.
  */
 export function assertPortal(user: Pick<User, 'permissions'>, portal: LoginPortal): void {
   const staff = user.permissions.length > 0;

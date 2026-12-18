@@ -517,7 +517,7 @@ describeDb('Hậu mãi và rút tiền (P5: REF-02, FIN-02..06, DIS-02)', () => 
       });
       expect(await walletA(p)).toMatchObject({ available: SELLER_A - 100_000, locked: 0 });
       expect(await t.prisma.auditLog.count({ where: { action: 'PAY_WITHDRAWAL' } })).toBe(1);
-      // QT-25: nhật ký thao tác hiện tên ví và số tiền ở cột Đối tượng
+      // Nhật ký thao tác hiện tên ví và số tiền ở cột Đối tượng
       const w = await t.prisma.withdrawal.findUniqueOrThrow({ where: { id: body.id as string } });
       const logs = await t
         .http()

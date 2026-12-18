@@ -250,7 +250,7 @@ describe('bộ lọc có số đếm', () => {
     expect(applyFacets(rows, { inStock: true })).toEqual([hn, hcm]);
     expect(applyFacets(rows, { official: true })).toEqual([hcm]);
     expect(applyFacets([...rows, noBrand], { brands: ['apple'] })).toEqual([hn, used]);
-    // Chọn nhiều hãng: hàng của hãng nào trong số đã chọn cũng ra, hàng không gắn hãng thì không (Test 3, DM-01)
+    // Chọn nhiều hãng: hàng của hãng nào trong số đã chọn cũng ra, hàng không gắn hãng thì không
     expect(applyFacets([...rows, noBrand], { brands: ['apple', 'samsung'] })).toEqual([
       hn,
       hcm,

@@ -47,7 +47,7 @@ export class SanCommonModule {
         EventBus,
         JobService,
         SystemHealthService,
-        // Tra tên đối tượng cho GET /admin/audit-logs (QT-25), mỗi service tự viết
+        // Tra tên đối tượng cho GET /admin/audit-logs, mỗi service tự viết
         ...(options.auditTargetNamer
           ? [{ provide: AUDIT_TARGET_NAMER, useClass: options.auditTargetNamer }]
           : []),

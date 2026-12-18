@@ -106,7 +106,7 @@ async function main() {
   }
   const assistant = app.get(AssistantService);
   const prisma = app.get(PrismaService);
-  // Chép lời dặn hoặc viết suy luận ở BẤT KỲ lượt nào trong ca thì trượt (đánh giá 15/12/2026: C1, D2, G4)
+  // Chép lời dặn hoặc viết suy luận ở BẤT KỲ lượt nào trong ca thì trượt (ca C1, D2, G4)
   const runs = promptRuns(systemPrompt(await app.get(AssistantTools).categoryTree()));
   const userId = DEMO_USERS.buyer.id;
   const created: string[] = [];

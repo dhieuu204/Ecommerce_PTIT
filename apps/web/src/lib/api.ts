@@ -82,7 +82,7 @@ export function clearSession() {
 
 /**
  * Kết quả làm mới vé: `ok`; `rejected` = vé bị từ chối (hết hạn, đã thu hồi) nên đăng xuất;
- * `unavailable` = máy chủ lỗi tạm (5xx) hoặc mất mạng: giữ nguyên phiên, lần gọi sau thử lại (Test 3, PR-09).
+ * `unavailable` = máy chủ lỗi tạm (5xx) hoặc mất mạng: giữ nguyên phiên, lần gọi sau thử lại.
  */
 export type RenewResult = 'ok' | 'rejected' | 'unavailable';
 
@@ -174,7 +174,7 @@ export async function api<T>(
       credentials: 'include',
       body:
         options.formData ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
-      // Chỉ cắt yêu cầu đọc bị treo (database nghẽn...); thao tác ghi không cắt để khỏi gửi hai lần (Test 3, PR-09)
+      // Chỉ cắt yêu cầu đọc bị treo (database nghẽn...); thao tác ghi không cắt để khỏi gửi hai lần
       signal: method === 'GET' ? AbortSignal.timeout(GET_TIMEOUT_MS) : undefined,
     });
   } catch (e) {

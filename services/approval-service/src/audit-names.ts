@@ -10,7 +10,7 @@ import type { AffiliateApplicationData, ShopApplicationData } from '@san/shared'
 import { PrismaService } from './prisma.service';
 
 /**
- * Tên đối tượng trong nhật ký thao tác của approval-service (QT-25). Shop, sản phẩm, đơn… thuộc marketplace-service
+ * Tên đối tượng trong nhật ký thao tác của approval-service. Shop, sản phẩm, đơn… thuộc marketplace-service
  * nhưng approval-service đã giữ bản sao lúc nhận hồ sơ (tên shop, mã đơn, tên sản phẩm bị báo cáo), nên tra tại chỗ.
  */
 @Injectable()

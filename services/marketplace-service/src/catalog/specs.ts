@@ -204,7 +204,7 @@ export function buildCategoryFilters(
   template: SpecField[],
   selected: { brands: string[]; specs: SpecSelection },
 ): CategoryFilters {
-  // Chọn nhiều hãng: hàng của hãng nào trong số đã chọn cũng được (Test 3, DM-01)
+  // Chọn nhiều hãng: hàng của hãng nào trong số đã chọn cũng được
   const passes = (r: FilterRow, skip: string | null) =>
     (skip === 'brand' ||
       selected.brands.length === 0 ||
@@ -237,7 +237,7 @@ export function buildCategoryFilters(
       return { key: f.key, label: f.label, values, total };
     })
     // Ẩn bộ lọc vô ích: không có giá trị, hoặc chỉ một giá trị mà mọi hàng đều có. Một giá trị mà chỉ vài hàng
-    // có (ô thông số mới thêm, ví dụ "Chuẩn sạc 45W") vẫn hiện vì lọc ra được (Test 3, DM-04).
+    // có (ô thông số mới thêm, ví dụ "Chuẩn sạc 45W") vẫn hiện vì lọc ra được.
     .filter(
       (f) =>
         f.values.length > 1 ||

@@ -192,7 +192,7 @@ describe('bộ lọc danh mục', () => {
     expect(f.specs).toEqual([]);
   });
 
-  it('thông số một giá trị nhưng chỉ vài hàng có (ô mới thêm) vẫn hiện vì lọc ra được (Test 3, DM-04)', () => {
+  it('thông số một giá trị nhưng chỉ vài hàng có (ô mới thêm) vẫn hiện vì lọc ra được', () => {
     // Chỉ 1 trong 3 hàng chọn "Android": chọn giá trị này thu hẹp từ 3 còn 1
     const f = buildCategoryFilters(
       [row('a', '8 GB', 'Android'), row('a', '16 GB'), row('b', '8 GB')],
@@ -207,7 +207,7 @@ describe('bộ lọc danh mục', () => {
     ]);
   });
 
-  it('chọn nhiều hãng: thông số đếm trên hàng của mọi hãng đã chọn (Test 3, DM-01)', () => {
+  it('chọn nhiều hãng: thông số đếm trên hàng của mọi hãng đã chọn', () => {
     const f = buildCategoryFilters(rows, TEMPLATE, { brands: ['a', 'b'], specs: {} });
     // 3 hàng của a và b: 8 GB x2, 16 GB x1; hàng không gắn hãng bị loại
     expect(f.specs.find((s) => s.key === 'ram')!.values.map((v) => [v.value, v.count])).toEqual([

@@ -16,7 +16,7 @@ export interface SanCommonOptions {
   /** Database của service, để chạy job hẹn giờ bằng pg-boss (JobService). Để trống: không chạy job */
   databaseUrl?: string;
   /**
-   * Lớp tra tên đối tượng cho nhật ký thao tác (QT-25, xem db/audit-names.ts), inject được PrismaService của service.
+   * Lớp tra tên đối tượng cho nhật ký thao tác (xem db/audit-names.ts), inject được PrismaService của service.
    * Để trống: nhật ký chỉ có mã đối tượng
    */
   auditTargetNamer?: Type<AuditTargetNamer>;

@@ -364,7 +364,7 @@ export interface OrderCheck {
   buyer: { id: string; name: string; email: string };
   amount: number;
   paymentMethod: string;
-  /** Luật và dấu hiệu rủi ro đã chạm (tài liệu 27); TOTAL chỉ còn ở hồ sơ trước 06/12/2026 */
+  /** Luật và dấu hiệu rủi ro đã chạm (tài liệu 27); TOTAL là luật cũ, chỉ còn ở hồ sơ đã lưu */
   rulesHit: Array<
     | { rule: 'TOTAL' | 'COD'; threshold: number }
     | { rule: 'NO_DELIVERED' }

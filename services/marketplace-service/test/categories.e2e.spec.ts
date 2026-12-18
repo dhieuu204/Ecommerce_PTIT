@@ -143,7 +143,7 @@ describeDb('Danh mục (CAT-01)', () => {
     expect(logs).toHaveLength(2);
     expect(logs[0]).toMatchObject({ actorId: admin.id, targetType: 'CATEGORY' });
 
-    // QT-25: nhật ký thao tác hiện tên danh mục ở cột Đối tượng
+    // Nhật ký thao tác hiện tên danh mục ở cột Đối tượng
     const system = makeUser('Phạm Văn Dũng', ['SYSTEM']);
     const page = await t
       .http()

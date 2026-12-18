@@ -48,7 +48,7 @@ export async function recordAffiliateClick(
   code: string,
   target: { productId: string } | { shopId: string },
 ): Promise<void> {
-  // Cùng một lần mở trang chỉ ghi 1 lượt: React chế độ dev chạy effect 2 lần (lỗi sheet test 2, CTV-10)
+  // Cùng một lần mở trang chỉ ghi 1 lượt: React chế độ dev chạy effect 2 lần
   const key = `${code}:${'productId' in target ? target.productId : target.shopId}`;
   const last = recent.get(key);
   if (last && Date.now() - last < 5000) return;

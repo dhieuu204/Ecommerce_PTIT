@@ -29,7 +29,7 @@ export const NOTIFICATION_TYPES = {
   REVIEW_REMOVED: { email: false, group: 'BUYER' },
   REVIEW_RESTORED: { email: false, group: 'BUYER' },
   // ----- Seller: đơn, trả hàng, đánh giá -----
-  // Đơn mới, xin hủy, trả hàng, khiếu nại gửi thêm email: shop phải xử lý trong hạn (chủ đồ án chốt 06/12/2026)
+  // Đơn mới, xin hủy, trả hàng, khiếu nại gửi thêm email: shop phải xử lý trong hạn
   SHOP_ORDER_NEW: { email: true, group: 'SELLER' },
   SHOP_ORDER_CANCEL_REQUESTED: { email: true, group: 'SELLER' },
   SHOP_ORDER_CANCELLED: { email: false, group: 'SELLER' },
