@@ -58,7 +58,7 @@ Mẫu một mục:
   - Tường lửa `san-allow-iap-ssh`: cổng 22 chỉ từ dải IAP của Google `35.235.240.0/20`, không mở SSH ra Internet.
   - Tường lửa `san-allow-web`: cổng 80, 443 từ mọi nơi, chỉ vào máy có nhãn `san-ingress` (`san-master`).
   - Router `san-router` và Cloud NAT `san-nat`: 3 máy không có IP công khai vẫn ra Internet.
-  - IP công khai tĩnh `san-ip`: **136.85.10.106**.
+  - IP công khai tĩnh `san-ip`: (xem bằng `gcloud compute addresses describe san-ip`).
 - Kết quả: mọi lệnh báo `Created`; không lỗi.
 - Ghi chú: không tạo máy `san-gateway` như phương án công ty; vai trò cửa vào gộp vào `san-master`, NAT do Cloud NAT làm, SSH đi qua IAP, giờ do Google đồng bộ.
 
@@ -67,7 +67,7 @@ Mẫu một mục:
 - Làm:
   - `san-master` tạo bằng giao diện web (Compute Engine → VM instances → Create instance): e2-medium (2 vCPU, 4 GB), kiểu cấp phát **Standard** (không dùng Spot vì Google có thể tắt máy bất cứ lúc nào), Ubuntu 24.04 LTS x86/64, ổ Balanced 30 GB, nhãn mạng `san-ingress`, mạng `san-net`/`san-subnet`, IP nội bộ cố định 10.10.0.10, IP công khai `san-ip`. Ước tính trên trang tạo máy: khoảng $33/tháng nếu chạy liên tục.
   - 3 máy còn lại tạo bằng lệnh trong Cloud Shell: `san-worker-1`, `san-worker-2` (e2-standard-2, 2 vCPU, 8 GB, ổ 40 GB, IP .11, .12), `san-data` (e2-standard-2, ổ 30 GB + ổ dữ liệu `san-data-disk` 50 GB, giữ lại khi xóa máy, IP .20); không có IP công khai.
-- Kết quả: `gcloud compute instances list` có 4 máy RUNNING, đúng IP nội bộ; chỉ `san-master` có IP công khai 136.85.10.106.
+- Kết quả: `gcloud compute instances list` có 4 máy RUNNING, đúng IP nội bộ; chỉ `san-master` có IP công khai `<IP san-ip>`.
 - Ghi chú: cảnh báo "Disk size larger than image size" là bình thường, Ubuntu tự nới phân vùng gốc ra hết ổ khi khởi động.
 - Ghi chú: máy tạo từ ảnh Ubuntu 24.04 LTS của Google nên đã có sẵn hệ điều hành, OpenSSH, công cụ của Google; đồng bộ giờ (chrony trỏ tới máy chủ giờ nội bộ của Google) và không có swap đều là mặc định, không phải cấu hình tay như phương án máy công ty.
 
@@ -84,7 +84,7 @@ Mẫu một mục:
 
 ### 26/11/2026: Bước 7. Tên miền
 
-- Làm: tên miền của chủ đồ án đã chuyển nameserver sang Cloudflare từ trước, nên thêm bản ghi trên Cloudflare (DNS → Records): loại `A` trỏ vào IP công khai `136.85.10.106` của `san-master`, Proxy status **DNS only** (đám mây xám) để người dùng, VNPay, GHN đi thẳng tới máy và cert-manager tự xin chứng chỉ Let's Encrypt.
+- Làm: tên miền của chủ đồ án đã chuyển nameserver sang Cloudflare từ trước, nên thêm bản ghi trên Cloudflare (DNS → Records): loại `A` trỏ vào IP công khai ``<IP san-ip>`` của `san-master`, Proxy status **DNS only** (đám mây xám) để người dùng, VNPay, GHN đi thẳng tới máy và cert-manager tự xin chứng chỉ Let's Encrypt.
 - Ghi chú: bản ghi trỏ phải tạo ở nơi đang quản lý DNS của tên miền (ở đây là Cloudflare), Google Cloud không tạo được khi chưa quản lý tên miền đó.
 
 ### 26/11/2026: Quyết định về ảnh trên bản công khai
@@ -110,14 +110,14 @@ Mẫu một mục:
 - Bối cảnh: kiểm tra trước khi cài thì Ingress NGINX (cửa vào đã chốt trong stack) đã bị Kubernetes cho ngừng phát triển từ tháng 3/2026: không còn bản mới, không còn vá lỗi bảo mật; nhóm Kubernetes khuyên chuyển sang công cụ khác (thông báo trên kubernetes.io ngày 11/11/2025 và tuyên bố ngày 29/01/2026).
 - Quyết định (chủ đồ án): dùng **Traefik có sẵn trong k3s**. Chạy 2 bản trên 2 worker (tắt một worker cửa vào vẫn sống); ServiceLB của k3s chỉ mở cổng 80/443 trên `san-master` (gắn nhãn `svccontroller.k3s.cattle.io/enablelb=true`). Web vẫn dùng NGINX bên trong image web để phục vụ file tĩnh và chuyển `/api/...` tới các service; đó là máy chủ web, không phải cửa vào cụm.
 - Làm: sửa CLAUDE.md (mục Công nghệ) và `03-cach-trien-khai.md`.
-- Tên miền của sàn: **hktech.space** (bản ghi A trên Cloudflare trỏ 136.85.10.106, DNS only).
+- Tên miền của sàn: **hktech.space** (bản ghi A trên Cloudflare trỏ `<IP san-ip>`, DNS only).
 
 ### 26/11/2026: Giai đoạn 3, bước 10. Bật Traefik (lần 1 chạy nhầm chỗ)
 
 - Lỗi gặp và cách xử lý: đoạn lệnh bật Traefik bị chạy trong Cloud Shell thay vì cửa sổ SSH của `san-master`: ghi file cấu hình báo `No such file or directory`, `kubectl` báo `localhost:8080`, script cài k3s cài nhầm vào Cloud Shell rồi không khởi động được (Cloud Shell không chạy systemd). Cụm không bị ảnh hưởng. Khởi động lại Cloud Shell (Restart) để dọn file thừa, chạy lại trong cửa sổ SSH của `san-master` (kiểm tra `hostname` trước). Từ đây mỗi đoạn lệnh ghi rõ chạy ở Cloud Shell hay trên máy nào.
 - Làm (lần 2, trong cửa sổ SSH của `san-master`): ghi file `/var/lib/rancher/k3s/server/manifests/traefik-config.yaml` (HelmChartConfig: Traefik 2 bản, chỉ chạy trên máy nhãn `hkshop/role=app`, mỗi máy một bản); gắn nhãn `svccontroller.k3s.cattle.io/enablelb=true` cho `san-master` để ServiceLB chỉ mở cổng 80/443 trên master; chạy lại script cài k3s với cùng tùy chọn nhưng bỏ `--disable traefik --disable servicelb` (không xóa cụm, chỉ cập nhật tùy chọn và khởi động lại k3s).
 - Kết quả: 2 pod `traefik` Running trên `san-worker-1` và `san-worker-2`; `svclb-traefik` Running trên `san-master`; service `traefik` kiểu LoadBalancer có EXTERNAL-IP 10.10.0.10. Gọi `http://10.10.0.10/` trong cụm và `http://hktech.space/` từ Internet đều ra 404 của Traefik (đã thông đường, chưa khai trang). Pod cài đặt `helm-install-traefik` khởi động lại 2 lần trước khi xong vì chờ bộ định nghĩa (CRD) cài trước, bình thường.
-- Tên miền: ban đầu `hktech.space` phân giải ra IP của Cloudflare (bản ghi đang bật Proxied, đám mây cam); chuyển sang DNS only thì phân giải đúng 136.85.10.106. Để Cloudflare ở chế độ DNS only trong lúc dựng (đỡ cấu hình HTTPS hai đầu, webhook VNPay/GHN không bị lớp chống bot chặn, dễ tìm lỗi); bật Proxied sau nếu cần.
+- Tên miền: ban đầu `hktech.space` phân giải ra IP của Cloudflare (bản ghi đang bật Proxied, đám mây cam); chuyển sang DNS only thì phân giải đúng `<IP san-ip>`. Để Cloudflare ở chế độ DNS only trong lúc dựng (đỡ cấu hình HTTPS hai đầu, webhook VNPay/GHN không bị lớp chống bot chặn, dễ tìm lỗi); bật Proxied sau nếu cần.
 
 ### 26/11/2026: Kế hoạch dùng Cloudflare (làm sau khi sàn chạy ổn)
 
