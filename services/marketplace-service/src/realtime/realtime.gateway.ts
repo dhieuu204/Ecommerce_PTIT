@@ -74,7 +74,12 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   async onApplicationBootstrap(): Promise<void> {
     const http = this.adapterHost.httpAdapter?.getHttpServer() as HttpServer | undefined;
     if (!http) return;
-    const io = new Server(http, { path: SOCKET_PATH, serveClient: false });
+    // Chỉ nhận WebSocket: long-polling cần sticky session khi chạy nhiều bản (HPA 2 → 4), cụm không bật
+    const io = new Server(http, {
+      path: SOCKET_PATH,
+      serveClient: false,
+      transports: ['websocket'],
+    });
     if (this.config.redisUrl && process.env.NODE_ENV !== 'test') {
       const adapter = await this.connectRedis(this.config.redisUrl);
       if (adapter) io.adapter(adapter);
