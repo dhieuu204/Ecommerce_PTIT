@@ -413,7 +413,7 @@ describeDb('Thương hiệu và thông số (CAT-05, CAT-06)', () => {
       expect(await found({ ...pick({ ram: ['12 GB'] }), maxPrice: 20_000_000 })).toEqual(['s12']);
       expect(await found(pick({ ram: ['64 GB'] }))).toEqual([]);
       expect(await found({ brand: 'khong-co' })).toEqual([]);
-      // Nhiều hãng cách nhau bởi dấu phẩy: hàng của hãng nào trong số đã chọn cũng ra (Test 3, DM-01)
+      // Nhiều hãng cách nhau bởi dấu phẩy: hàng của hãng nào trong số đã chọn cũng ra
       expect(await found({ brand: 'apple,samsung' })).toEqual(['a12', 'a8', 's12']);
       expect(await found({ ...pick({ ram: ['12 GB'] }), brand: 'apple,samsung' })).toEqual([
         'a12',

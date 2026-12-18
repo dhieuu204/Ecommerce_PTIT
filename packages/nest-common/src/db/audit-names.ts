@@ -5,7 +5,7 @@ export interface AuditTarget {
 }
 
 /**
- * Tra tên dễ đọc của đối tượng trong nhật ký thao tác (QT-25): tên shop, mã đơn, tên sản phẩm… Mỗi service tự viết
+ * Tra tên dễ đọc của đối tượng trong nhật ký thao tác: tên shop, mã đơn, tên sản phẩm… Mỗi service tự viết
  * một lớp như vậy, chỉ tra trong database của chính mình, rồi khai báo ở SanCommonModule.forRoot({ auditTargetNamer }).
  * GET /admin/audit-logs gắn tên vào từng dòng lúc đọc, nên cả các dòng ghi từ trước cũng hiện tên.
  */

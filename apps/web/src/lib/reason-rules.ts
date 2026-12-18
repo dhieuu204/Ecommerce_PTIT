@@ -1,6 +1,6 @@
 /**
  * Kiểm danh sách lý do trước khi gửi (Quản trị › Danh sách lý do), cùng luật và cùng câu với marketplace-service
- * (reasons.service.ts, dto). Trước đây sai thì chỉ làm mờ nút Lưu, không nói sai ở đâu (Test 3, QT-14).
+ * (reasons.service.ts, dto), để báo đúng ô sai thay vì chỉ làm mờ nút Lưu.
  * Trả lỗi theo ô: `items.<thứ tự>.label` / `items.<thứ tự>.kind`.
  */
 export const REASON_LABEL_MIN = 1;

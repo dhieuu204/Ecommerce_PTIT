@@ -162,7 +162,7 @@ export const DEMO_SHOPS = {
     owner: DEMO_USERS.sellerA,
     name: 'Táo Xanh Mobile',
     description:
-      'Chuyên iPhone, iPad, MacBook và phụ kiện chính hãng. Giao nhanh 2 giờ nội thành Hà Nội.',
+      'iPhone, iPad, MacBook, Apple Watch và phụ kiện Apple chính hãng, dành cho người dùng hệ sinh thái Apple.',
     city: 'Hà Nội',
     street: '25 Kim Mã',
     bankAccount: {
@@ -175,7 +175,8 @@ export const DEMO_SHOPS = {
     id: '00000000-0000-4000-8000-0000000000b2',
     owner: DEMO_USERS.sellerB,
     name: 'Galaxy Hub',
-    description: 'Điện thoại Android, âm thanh và đồ dùng hằng ngày. Đổi trả trong 7 ngày.',
+    description:
+      'Điện thoại Samsung, Xiaomi, OPPO, máy tính bảng Android, tai nghe, loa và phụ kiện, dành cho người dùng Android.',
     city: 'Hồ Chí Minh',
     street: '120 Lê Lợi',
     bankAccount: {
@@ -188,8 +189,7 @@ export const DEMO_SHOPS = {
     id: '00000000-0000-4000-8000-0000000001c2',
     owner: DEMO_USERS.sellerC,
     name: 'Sao Việt Digital',
-    description:
-      'Đại lý điện thoại, máy tính bảng và đồng hồ thông minh chính hãng. Giao trong ngày nội thành TP.HCM.',
+    description: 'Điện thoại, máy tính bảng và đồng hồ thông minh chính hãng của Apple và Samsung.',
     city: 'Hồ Chí Minh',
     street: '88 Nguyễn Thị Minh Khai',
     bankAccount: {
@@ -202,8 +202,7 @@ export const DEMO_SHOPS = {
     id: '00000000-0000-4000-8000-0000000001d2',
     owner: DEMO_USERS.sellerD,
     name: 'Phố Phụ Kiện',
-    description:
-      'Sạc, cáp, tai nghe, loa và phụ kiện điện thoại có tem phân phối. Lỗi do nhà sản xuất đổi mới trong 30 ngày.',
+    description: 'Sạc, cáp, tai nghe, loa, chuột và phụ kiện cho điện thoại, máy tính.',
     city: 'Hà Nội',
     street: '15 Thái Hà',
     bankAccount: {
@@ -217,7 +216,7 @@ export const DEMO_SHOPS = {
     owner: DEMO_USERS.sellerE,
     name: 'Laptop Bách Khoa',
     description:
-      'MacBook, laptop Windows, PC và màn hình cho sinh viên và dân văn phòng. Cài đặt phần mềm miễn phí trọn đời máy.',
+      'MacBook, iMac, Mac mini, laptop Windows và màn hình, dành cho sinh viên và dân văn phòng.',
     city: 'Hà Nội',
     street: '42 Tạ Quang Bửu',
     bankAccount: {
@@ -230,8 +229,7 @@ export const DEMO_SHOPS = {
     id: '00000000-0000-4000-8000-0000000001f2',
     owner: DEMO_USERS.sellerF,
     name: 'Gear Zone',
-    description:
-      'Máy chơi game, tay cầm, màn hình tần số quét cao và chuột cho game thủ. Máy được test kỹ trước khi giao.',
+    description: 'Máy chơi game, tay cầm, màn hình tần số quét cao và chuột, dành cho game thủ.',
     city: 'Hồ Chí Minh',
     street: '210 Cách Mạng Tháng 8',
     bankAccount: {
@@ -245,7 +243,7 @@ export const DEMO_SHOPS = {
     owner: DEMO_USERS.sellerG,
     name: 'Âm Thanh Việt',
     description:
-      'Tai nghe và loa bluetooth chính hãng JBL, Samsung, Apple. Có phòng nghe thử tại cửa hàng.',
+      'Tai nghe và loa bluetooth của JBL, Samsung, Apple, dành cho người thích nghe nhạc.',
     city: 'Hồ Chí Minh',
     street: '56 Lý Tự Trọng',
     bankAccount: {
@@ -259,7 +257,7 @@ export const DEMO_SHOPS = {
     owner: DEMO_USERS.sellerH,
     name: 'Máy Cũ Giá Tốt',
     description:
-      'iPhone, Samsung, iPad, MacBook cũ đẹp 97–99%, kiểm tra 30 bước trước khi bán, bảo hành 6 tháng tại shop.',
+      'iPhone, Samsung, iPad và MacBook đã qua sử dụng, dành cho người muốn mua máy tốt với giá thấp hơn máy mới.',
     city: 'Hà Nội',
     street: '120 Cầu Giấy',
     bankAccount: {
@@ -273,7 +271,7 @@ export const DEMO_SHOPS = {
     owner: DEMO_USERS.sellerI,
     name: 'Đồng Hồ Thông Minh 24h',
     description:
-      'Apple Watch, Galaxy Watch và tai nghe không dây. Miễn phí dán màn hình đồng hồ khi mua tại shop.',
+      'Apple Watch, Galaxy Watch và tai nghe không dây, dành cho người tập luyện và theo dõi sức khỏe.',
     city: 'Đà Nẵng',
     street: '30 Bạch Đằng',
     bankAccount: {
@@ -286,8 +284,7 @@ export const DEMO_SHOPS = {
     id: '00000000-0000-4000-8000-000000000232',
     owner: DEMO_USERS.sellerJ,
     name: 'Di Động Miền Trung',
-    description:
-      'Điện thoại Samsung, Xiaomi, OPPO, iPhone giá tốt cho khách miền Trung. Giao nhanh Đà Nẵng, Huế, Quảng Nam.',
+    description: 'Điện thoại Samsung, Xiaomi, OPPO và iPhone. Cửa hàng ở Đà Nẵng.',
     city: 'Đà Nẵng',
     street: '145 Nguyễn Văn Linh',
     bankAccount: {
@@ -301,7 +298,7 @@ export const DEMO_SHOPS = {
     owner: DEMO_USERS.sellerK,
     name: 'Minh Phát Mobile',
     description:
-      'Điện thoại, máy tính bảng, laptop và phụ kiện mới 100%. Giao nhanh nội thành Hà Nội.',
+      'Điện thoại, máy tính bảng, laptop và phụ kiện mới, dành cho học sinh, sinh viên và gia đình.',
     city: 'Hà Nội',
     street: '68 Xã Đàn',
     bankAccount: {
@@ -314,8 +311,7 @@ export const DEMO_SHOPS = {
     id: '00000000-0000-4000-8000-000000000252',
     owner: DEMO_USERS.sellerL,
     name: 'Phương Nam Digital',
-    description:
-      'Đồ công nghệ chính hãng cho khách miền Nam. Đổi trả trong 7 ngày nếu lỗi nhà sản xuất.',
+    description: 'Điện thoại và máy tính bảng chính hãng. Cửa hàng ở TP.HCM.',
     city: 'Hồ Chí Minh',
     street: '301 Võ Văn Tần',
     bankAccount: {
@@ -328,8 +324,7 @@ export const DEMO_SHOPS = {
     id: '00000000-0000-4000-8000-000000000262',
     owner: DEMO_USERS.sellerM,
     name: 'Công Nghệ Thủ Đô',
-    description:
-      'Điện thoại, iPad, MacBook và đồng hồ thông minh. Hỗ trợ cài đặt miễn phí khi nhận máy.',
+    description: 'Điện thoại, iPad, MacBook và đồng hồ thông minh. Cửa hàng ở Hà Nội.',
     city: 'Hà Nội',
     street: '99 Trần Đại Nghĩa',
     bankAccount: {
@@ -342,8 +337,7 @@ export const DEMO_SHOPS = {
     id: '00000000-0000-4000-8000-000000000272',
     owner: DEMO_USERS.sellerN,
     name: 'Nhật Long Store',
-    description:
-      'Điện thoại và đồ công nghệ giá tốt tại Đà Nẵng. Kiểm tra máy cùng khách trước khi giao.',
+    description: 'Điện thoại và máy tính bảng. Cửa hàng ở Đà Nẵng.',
     city: 'Đà Nẵng',
     street: '212 Lê Duẩn',
     bankAccount: {

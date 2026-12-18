@@ -148,7 +148,7 @@ class GeminiSession implements LlmSession {
   }
 }
 
-/** Gemini API qua SDK chính thức @google/genai (chủ đồ án duyệt 28/11/2026) */
+/** Gemini API qua SDK chính thức @google/genai */
 @Injectable()
 export class GeminiProvider extends LlmProvider {
   private readonly ai: GoogleGenAI | null;

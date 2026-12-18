@@ -5,19 +5,21 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { LocationsClient } from '../src/addresses/locations.client';
 import { GoogleClient } from '../src/auth/google.client';
+import { renderMail } from '../src/mail/mail-layout';
 import { MailService, type MailMessage } from '../src/mail/mail.service';
 import { PrismaService } from '../src/prisma.service';
 
 /** Test có database chỉ chạy khi global-setup chuẩn bị được database test */
 export const describeDb = process.env.TEST_DB ? describe : describe.skip;
 
-/** Hộp thư giả: giữ mail đã gửi để test đọc mã */
+/** Hộp thư giả: giữ mail đã gửi (kèm bản chữ và HTML dựng bằng khung chung) để test đọc mã */
 export class FakeMail {
-  sent: MailMessage[] = [];
+  sent: Array<MailMessage & { text: string; html: string }> = [];
   fail = false;
   async send(message: MailMessage): Promise<void> {
     if (this.fail) throw new Error('SMTP lỗi (giả)');
-    this.sent.push(message);
+    const site = { name: 'HK Shop', hotline: '0900000000', email: 'hotro@hkshop.test' };
+    this.sent.push({ ...message, ...renderMail(message.body, site) });
   }
   /** Mã 6 số trong mail mới nhất gửi tới email này */
   lastCode(to: string): string {

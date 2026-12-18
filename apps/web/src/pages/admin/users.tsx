@@ -184,7 +184,7 @@ export function UsersPage() {
           />
         ) : (
           <div className={cn('transition-opacity', list.isFetching && 'opacity-60')}>
-            {/* Lỗi sheet test 2 (QT-01, UI-04): email dài làm bảng và thẻ rộng hơn màn hình */}
+            {/* Email dài không được làm bảng và thẻ rộng hơn màn hình */}
             <div className="hidden overflow-x-auto lg:block">
               <table className="w-full text-sm">
                 <thead>

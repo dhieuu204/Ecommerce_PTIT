@@ -775,7 +775,7 @@ export class ProductsService {
       url: img.url,
       option1Value: img.option1Value ?? null,
     }));
-    // Ít nhất 1 ảnh bất kỳ: chung hoặc theo lựa chọn (chủ đồ án chốt 05/12/2026, sheet Test 3 ca DM-04);
+    // Ít nhất 1 ảnh bất kỳ: chung hoặc theo lựa chọn;
     // sản phẩm chỉ có ảnh theo màu thì thẻ sản phẩm lấy ảnh đầu tiên
     const general = images.filter((img) => img.option1Value === null).length;
     if (images.length === 0) {

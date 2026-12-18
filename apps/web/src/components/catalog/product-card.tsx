@@ -27,21 +27,6 @@ export function formatSold(n: number): string {
   return `${(n / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}k`;
 }
 
-/** Nhãn giảm giá bo góc màu cam (trang sản phẩm tiêu điểm...) */
-export function DiscountBadge({ percent, className }: { percent: number; className?: string }) {
-  if (percent <= 0) return null;
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-lg bg-navy px-2.5 py-0.5 text-[11px] font-bold text-white',
-        className,
-      )}
-    >
-      -{percent}%
-    </span>
-  );
-}
-
 /**
  * Cỡ thẻ: `default` ảnh vuông (điện thoại, giảm giá, trang danh mục); `wide` ảnh ngang (laptop);
  * `compact` gọn hơn: ảnh thấp, chữ nhỏ, không có ô thông tin cuối thẻ (lưới "Hàng mới về").

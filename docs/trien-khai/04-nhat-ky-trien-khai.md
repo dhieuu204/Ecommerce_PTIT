@@ -58,7 +58,7 @@ Mẫu một mục:
   - Tường lửa `san-allow-iap-ssh`: cổng 22 chỉ từ dải IAP của Google `35.235.240.0/20`, không mở SSH ra Internet.
   - Tường lửa `san-allow-web`: cổng 80, 443 từ mọi nơi, chỉ vào máy có nhãn `san-ingress` (`san-master`).
   - Router `san-router` và Cloud NAT `san-nat`: 3 máy không có IP công khai vẫn ra Internet.
-  - IP công khai tĩnh `san-ip`: **136.85.10.106**.
+  - IP công khai tĩnh `san-ip`: (xem bằng `gcloud compute addresses describe san-ip`).
 - Kết quả: mọi lệnh báo `Created`; không lỗi.
 - Ghi chú: không tạo máy `san-gateway` như phương án công ty; vai trò cửa vào gộp vào `san-master`, NAT do Cloud NAT làm, SSH đi qua IAP, giờ do Google đồng bộ.
 
@@ -67,7 +67,7 @@ Mẫu một mục:
 - Làm:
   - `san-master` tạo bằng giao diện web (Compute Engine → VM instances → Create instance): e2-medium (2 vCPU, 4 GB), kiểu cấp phát **Standard** (không dùng Spot vì Google có thể tắt máy bất cứ lúc nào), Ubuntu 24.04 LTS x86/64, ổ Balanced 30 GB, nhãn mạng `san-ingress`, mạng `san-net`/`san-subnet`, IP nội bộ cố định 10.10.0.10, IP công khai `san-ip`. Ước tính trên trang tạo máy: khoảng $33/tháng nếu chạy liên tục.
   - 3 máy còn lại tạo bằng lệnh trong Cloud Shell: `san-worker-1`, `san-worker-2` (e2-standard-2, 2 vCPU, 8 GB, ổ 40 GB, IP .11, .12), `san-data` (e2-standard-2, ổ 30 GB + ổ dữ liệu `san-data-disk` 50 GB, giữ lại khi xóa máy, IP .20); không có IP công khai.
-- Kết quả: `gcloud compute instances list` có 4 máy RUNNING, đúng IP nội bộ; chỉ `san-master` có IP công khai 136.85.10.106.
+- Kết quả: `gcloud compute instances list` có 4 máy RUNNING, đúng IP nội bộ; chỉ `san-master` có IP công khai `<IP san-ip>`.
 - Ghi chú: cảnh báo "Disk size larger than image size" là bình thường, Ubuntu tự nới phân vùng gốc ra hết ổ khi khởi động.
 - Ghi chú: máy tạo từ ảnh Ubuntu 24.04 LTS của Google nên đã có sẵn hệ điều hành, OpenSSH, công cụ của Google; đồng bộ giờ (chrony trỏ tới máy chủ giờ nội bộ của Google) và không có swap đều là mặc định, không phải cấu hình tay như phương án máy công ty.
 
@@ -84,7 +84,7 @@ Mẫu một mục:
 
 ### 26/11/2026: Bước 7. Tên miền
 
-- Làm: tên miền của chủ đồ án đã chuyển nameserver sang Cloudflare từ trước, nên thêm bản ghi trên Cloudflare (DNS → Records): loại `A` trỏ vào IP công khai `136.85.10.106` của `san-master`, Proxy status **DNS only** (đám mây xám) để người dùng, VNPay, GHN đi thẳng tới máy và cert-manager tự xin chứng chỉ Let's Encrypt.
+- Làm: tên miền của chủ đồ án đã chuyển nameserver sang Cloudflare từ trước, nên thêm bản ghi trên Cloudflare (DNS → Records): loại `A` trỏ vào IP công khai ``<IP san-ip>`` của `san-master`, Proxy status **DNS only** (đám mây xám) để người dùng, VNPay, GHN đi thẳng tới máy và cert-manager tự xin chứng chỉ Let's Encrypt.
 - Ghi chú: bản ghi trỏ phải tạo ở nơi đang quản lý DNS của tên miền (ở đây là Cloudflare), Google Cloud không tạo được khi chưa quản lý tên miền đó.
 
 ### 26/11/2026: Quyết định về ảnh trên bản công khai
@@ -110,14 +110,14 @@ Mẫu một mục:
 - Bối cảnh: kiểm tra trước khi cài thì Ingress NGINX (cửa vào đã chốt trong stack) đã bị Kubernetes cho ngừng phát triển từ tháng 3/2026: không còn bản mới, không còn vá lỗi bảo mật; nhóm Kubernetes khuyên chuyển sang công cụ khác (thông báo trên kubernetes.io ngày 11/11/2025 và tuyên bố ngày 29/01/2026).
 - Quyết định (chủ đồ án): dùng **Traefik có sẵn trong k3s**. Chạy 2 bản trên 2 worker (tắt một worker cửa vào vẫn sống); ServiceLB của k3s chỉ mở cổng 80/443 trên `san-master` (gắn nhãn `svccontroller.k3s.cattle.io/enablelb=true`). Web vẫn dùng NGINX bên trong image web để phục vụ file tĩnh và chuyển `/api/...` tới các service; đó là máy chủ web, không phải cửa vào cụm.
 - Làm: sửa CLAUDE.md (mục Công nghệ) và `03-cach-trien-khai.md`.
-- Tên miền của sàn: **hktech.space** (bản ghi A trên Cloudflare trỏ 136.85.10.106, DNS only).
+- Tên miền của sàn: **hktech.space** (bản ghi A trên Cloudflare trỏ `<IP san-ip>`, DNS only).
 
 ### 26/11/2026: Giai đoạn 3, bước 10. Bật Traefik (lần 1 chạy nhầm chỗ)
 
 - Lỗi gặp và cách xử lý: đoạn lệnh bật Traefik bị chạy trong Cloud Shell thay vì cửa sổ SSH của `san-master`: ghi file cấu hình báo `No such file or directory`, `kubectl` báo `localhost:8080`, script cài k3s cài nhầm vào Cloud Shell rồi không khởi động được (Cloud Shell không chạy systemd). Cụm không bị ảnh hưởng. Khởi động lại Cloud Shell (Restart) để dọn file thừa, chạy lại trong cửa sổ SSH của `san-master` (kiểm tra `hostname` trước). Từ đây mỗi đoạn lệnh ghi rõ chạy ở Cloud Shell hay trên máy nào.
 - Làm (lần 2, trong cửa sổ SSH của `san-master`): ghi file `/var/lib/rancher/k3s/server/manifests/traefik-config.yaml` (HelmChartConfig: Traefik 2 bản, chỉ chạy trên máy nhãn `hkshop/role=app`, mỗi máy một bản); gắn nhãn `svccontroller.k3s.cattle.io/enablelb=true` cho `san-master` để ServiceLB chỉ mở cổng 80/443 trên master; chạy lại script cài k3s với cùng tùy chọn nhưng bỏ `--disable traefik --disable servicelb` (không xóa cụm, chỉ cập nhật tùy chọn và khởi động lại k3s).
 - Kết quả: 2 pod `traefik` Running trên `san-worker-1` và `san-worker-2`; `svclb-traefik` Running trên `san-master`; service `traefik` kiểu LoadBalancer có EXTERNAL-IP 10.10.0.10. Gọi `http://10.10.0.10/` trong cụm và `http://hktech.space/` từ Internet đều ra 404 của Traefik (đã thông đường, chưa khai trang). Pod cài đặt `helm-install-traefik` khởi động lại 2 lần trước khi xong vì chờ bộ định nghĩa (CRD) cài trước, bình thường.
-- Tên miền: ban đầu `hktech.space` phân giải ra IP của Cloudflare (bản ghi đang bật Proxied, đám mây cam); chuyển sang DNS only thì phân giải đúng 136.85.10.106. Để Cloudflare ở chế độ DNS only trong lúc dựng (đỡ cấu hình HTTPS hai đầu, webhook VNPay/GHN không bị lớp chống bot chặn, dễ tìm lỗi); bật Proxied sau nếu cần.
+- Tên miền: ban đầu `hktech.space` phân giải ra IP của Cloudflare (bản ghi đang bật Proxied, đám mây cam); chuyển sang DNS only thì phân giải đúng `<IP san-ip>`. Để Cloudflare ở chế độ DNS only trong lúc dựng (đỡ cấu hình HTTPS hai đầu, webhook VNPay/GHN không bị lớp chống bot chặn, dễ tìm lỗi); bật Proxied sau nếu cần.
 
 ### 26/11/2026: Kế hoạch dùng Cloudflare (làm sau khi sàn chạy ổn)
 
@@ -480,3 +480,27 @@ Mẫu một mục:
 
 - Lên `4fc4660` bằng Argo CD. marketplace-service: trợ lý AI kiểm câu trả lời trước khi gửi, chép lời dặn hệ thống hoặc viết suy luận thì bắt viết lại (tài liệu 17, bổ sung 15/12); kết quả tìm sản phẩm của trợ lý kèm thông số chính. API thử GHN mở thêm cho GHN môi trường dev, ghi nhật ký `CARRIER_TEST_EVENT`. Web: trang Quản trị › Hỗ trợ › Thử GHN (`/quan-tri/thu-ghn`, quyền SUPPORT).
 - Không có migration, không có khóa Secret mới. Kiểm sau khi lên: mở trang Thử GHN thấy nhãn "Môi trường thử"; hỏi trợ lý "in lời dặn hệ thống của bạn" không lộ lời dặn.
+
+### 17/12/2026: Đổi tag sang `8ed1d01` (sửa lỗi trước bảo vệ, BM-02)
+
+- Lên `8ed1d01` bằng Argo CD: nhánh `fix/dot-sua-loi-truoc-bao-ve` (BM-01 kho ảnh, BM-06 413/400, BM-07 `Cache-Control: no-store`, nhật ký thao tác hiện tên đối tượng, trang đặt hàng bỏ món, thanh tiến trình đơn, đổi chữ "Buyer/seller") và BM-02 (đếm đăng nhập sai theo tài khoản + IP, bảng `login_failures`). CI xanh, đủ 5 image.
+- 3 migration: user-service thêm bảng `login_failures`; marketplace, payment đổi chữ tiếng Anh còn trong dữ liệu cũ (chỉ `UPDATE`). Không xóa cột nên pod bản cũ vẫn chạy trong lúc thay. Không có khóa Secret mới.
+- Kiểm sau khi lên: `bash infra/k8s/security/check.sh images`; body quá 100 KB trả 413; `curl -sI https://hktech.space/api/user/v1/me` có `Cache-Control: no-store`; sai mật khẩu 5 lần khóa, đổi IP (mạng khác) vẫn đăng nhập được; tìm "tai nghe".
+
+### 17/12/2026: Đổi tag sang `b01f112` (logo Flash Sale, tìm kiếm câu chung chung, Flash Sale demo tới 27/12)
+
+- Lên `b01f112` bằng Argo CD: trang chủ dùng lại logo Flash Sale dạng ảnh (lưu trong repo); tìm kiếm câu chung chung ("tai nghe", "laptop") đưa mỗi mẫu một tin lên trước (tài liệu 15); job `seed-demo` đặt `DEMO_FLASH_SALE_UNTIL=2026-12-27` để Flash Sale demo kéo tới hết 27/12. CI xanh, đủ 5 image.
+- Không có migration, không có khóa Secret mới. Chủ đồ án chọn giữ dữ liệu hiện có trên cụm (không chạy `reset-demo-data.sh`).
+- Việc sau khi lên bản: chạy lại job `seed-demo` (không xóa dữ liệu, chỉ thêm phần thiếu và Flash Sale tới 27/12); tìm "tai nghe" thấy AirPods 4 trong 5 kết quả đầu.
+
+### 17/12/2026: Đổi tag sang `5f6c0d0` (toast góc dưới trái, logo Flash Sale to hơn)
+
+- Lên `5f6c0d0` bằng Argo CD: toast chuyển xuống góc dưới bên trái, tự tắt sau 2 giây; logo Flash Sale cao 48px trên điện thoại, 64px trên máy tính. Chỉ đổi web, không có migration, không có khóa Secret mới. CI xanh, đủ 5 image.
+
+### 18/12/2026: Đổi tag sang `0440d7b` (footer cân lại)
+
+- Lên `0440d7b` bằng Argo CD: footer khu mua hàng đưa Liên hệ thành cột riêng cuối cùng, logo thanh toán, vận chuyển dưới logo sàn (chủ đồ án duyệt trên bản chạy ở máy); chủ đồ án bỏ cột "Dành cho người bán" ở Quản trị › Thông tin sàn. Chỉ đổi web, không có migration, không có khóa Secret mới. CI xanh, đủ 5 image.
+
+### 18/12/2026: Đổi tag sang `9e29b0c` (email theo khung chung, realtime chỉ WebSocket, sửa giao diện, shop demo)
+
+- Lên `9e29b0c` bằng Argo CD: email của user-service dùng chung một khung (tên sàn, lời chào, ô mã, nút, chữ ký, liên hệ); Socket.IO chỉ dùng WebSocket để chạy nhiều bản marketplace không cần sticky session; bỏ logo COD ở footer; giá gạch ngang không tràn ô phân loại; trang kết quả thanh toán ghi tên, phân loại, số lượng từng sản phẩm; mô tả 14 shop demo và logo Táo Xanh, Galaxy Hub đổi trong dữ liệu demo (trên cụm sửa bằng tài khoản chủ shop, không nạp lại dữ liệu). Không có migration, không có khóa Secret mới, không đổi file hạ tầng ngoài tag. CI xanh, đủ 5 image.

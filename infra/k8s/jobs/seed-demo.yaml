@@ -60,3 +60,6 @@ spec:
               valueFrom: { secretKeyRef: { name: minio, key: access-key } }
             - name: MINIO_SECRET_KEY
               valueFrom: { secretKeyRef: { name: minio, key: secret-key } }
+            # Flash Sale demo kéo dài tới hết ngày này (giờ Việt Nam); bỏ dòng thì chỉ tới hết ngày mai
+            - name: DEMO_FLASH_SALE_UNTIL
+              value: '2026-12-27'

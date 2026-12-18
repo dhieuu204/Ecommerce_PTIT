@@ -161,10 +161,6 @@ export interface AdminWallet {
   recentTransactions: WalletTransaction[];
 }
 
-export interface WithdrawalDetail extends Withdrawal {
-  wallet: AdminWallet;
-}
-
 export interface AdminWithdrawalPage {
   items: Withdrawal[];
   page: number;

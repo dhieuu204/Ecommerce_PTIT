@@ -1,6 +1,6 @@
 /**
  * Flash Sale DEMO (FLS-01): đăng ký sẵn sản phẩm của các shop demo vào các khung từ lúc chạy seed tới hết ngày
- * hôm sau (giờ Việt Nam), để trang chủ, trang sản phẩm có Flash Sale thật khi trình diễn. Khung đã có hàng thì
+ * hôm sau (giờ Việt Nam), hoặc tới hết ngày đặt ở biến DEMO_FLASH_SALE_UNTIL (YYYY-MM-DD, ví dụ đợt bảo vệ), để trang chủ, trang sản phẩm có Flash Sale thật khi trình diễn. Khung đã có hàng thì
  * bỏ qua (chạy lại không tạo trùng); khung đang chạy có sẵn một phần suất đã bán cho giống thật. Khung giờ đã
  * qua thì hết tác dụng: chạy lại `pnpm seed:demo` trước buổi demo.
  */
@@ -29,14 +29,26 @@ function flashPrice(price: number, off: number): number {
     : Math.floor(raw / 1_000) * 1_000;
 }
 
+/** Hết ngày cuối có Flash Sale demo (giờ Việt Nam): ngày trong `until` (YYYY-MM-DD), không có thì hết ngày mai */
+export function flashSaleSeedEnd(now: Date, until?: string): Date {
+  const m = until?.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) {
+    const end = new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]! + 1) - VN_OFFSET);
+    if (Number.isNaN(end.getTime()) || end <= now) {
+      throw new Error(`DEMO_FLASH_SALE_UNTIL=${until} không hợp lệ hoặc đã qua.`);
+    }
+    return end;
+  }
+  if (until?.trim())
+    throw new Error(`DEMO_FLASH_SALE_UNTIL phải có dạng YYYY-MM-DD, đang là ${until}.`);
+  return new Date(Math.floor((now.getTime() + VN_OFFSET) / DAY) * DAY - VN_OFFSET + 2 * DAY);
+}
+
 export async function seedDemoFlashSales(prisma: PrismaService, config: AppConfig): Promise<void> {
   const hours = await loadHours(prisma, parseHours(config.flashSaleHours));
   const now = new Date();
-  // Hết ngày mai theo giờ Việt Nam
-  const tomorrowEnd = new Date(
-    Math.floor((now.getTime() + VN_OFFSET) / DAY) * DAY - VN_OFFSET + 2 * DAY,
-  );
-  const slots = slotsBetween(now, tomorrowEnd, hours);
+  const until = process.env.DEMO_FLASH_SALE_UNTIL;
+  const slots = slotsBetween(now, flashSaleSeedEnd(now, until), hours);
   const taken = new Set(
     (
       await prisma.flashSaleItem.findMany({
@@ -103,5 +115,7 @@ export async function seedDemoFlashSales(prisma: PrismaService, config: AppConfi
     created += rows.length;
   }
   if (created)
-    console.log(`Flash Sale demo: đăng ký ${created} phân loại vào các khung tới hết ngày mai.`);
+    console.log(
+      `Flash Sale demo: đăng ký ${created} phân loại vào các khung tới hết ${until?.trim() || 'ngày mai'}.`,
+    );
 }

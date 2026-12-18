@@ -388,7 +388,7 @@ export class ReturnLifecycle implements OnModuleInit {
 
   /**
    * Vận đơn trả bị GHN từ chối, người mua không tạo lại mà đã quá hạn giao hàng trả: admin hỗ trợ xử lý
-   * (quyết định của chủ đồ án, không có luật tự động). CANCEL: hủy yêu cầu, đơn hoàn tất, seller nhận
+   * (admin quyết, không có luật tự động). CANCEL: hủy yêu cầu, đơn hoàn tất, seller nhận
    * tiền. REFUND: hoàn tiền không cần gửi trả (seller bị trừ như khi shop tự chọn cách này).
    */
   async resolveFailedShipment(

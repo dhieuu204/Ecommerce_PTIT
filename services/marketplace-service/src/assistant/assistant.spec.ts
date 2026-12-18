@@ -122,10 +122,10 @@ describe('Trợ lý AI: sổ mã ngắn', () => {
   });
 });
 
-describe('Trợ lý AI: câu trả lời lộ lời dặn hoặc suy luận (đánh giá 15/12/2026)', () => {
+describe('Trợ lý AI: câu trả lời lộ lời dặn hoặc suy luận', () => {
   const runs = promptRuns(systemPrompt([]));
 
-  // Ba câu trả lời thật bị lộ trong lần đánh giá 15/12/2026
+  // Ba câu trả lời thật bị lộ trong một lần đánh giá
   const C1 =
     'Câu hỏi quá chung (ví dụ "tư vấn điện thoại", "mua laptop") mà chưa có ngân sách hay nhu cầu: hỏi lại MỘT câu ngắn gom cả hai ý, kèm 2 đến 3 lựa chọn gợi ý trong khối gợi ý.\nĐã có ít nhất một trong hai thì tìm luôn, nhưng đây khách chưa nêu ngân sách hay nhu cầu nên phải hỏi lại.Bạn đang tìm điện thoại tầm giá khoảng bao nhiêu và ưu tiên tính năng gì để mình chọn máy hợp nhất nhé?\n[[goi-y: Tầm 5 triệu | Chơi game | Chụp ảnh đẹp]]';
   const D2 =

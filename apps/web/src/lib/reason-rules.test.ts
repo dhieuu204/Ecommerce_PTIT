@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { validateReasonRows } from './reason-rules.ts';
 
-it('lý do để trống, tên "Khác", trùng chữ: báo đúng dòng (Test 3, QT-14)', () => {
+it('lý do để trống, tên "Khác", trùng chữ: báo đúng dòng', () => {
   const e = validateReasonRows(
     [
       { label: '  ' },

@@ -161,7 +161,7 @@ describe('sửa chính tả và nới điều kiện', () => {
   });
 });
 
-describe('gõ đảo thứ tự 2 ký tự (Test 3, DM-14)', () => {
+describe('gõ đảo thứ tự 2 ký tự', () => {
   it('sinh mọi cách đảo 2 ký tự liền nhau, có cả từ đúng', () => {
     expect(adjacentSwaps('iphnoe')).toContain('iphone');
     expect(adjacentSwaps('samsugn')).toContain('samsung');

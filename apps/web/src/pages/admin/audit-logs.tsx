@@ -598,7 +598,7 @@ function useSettingLabel(row: Row): string | null {
 
 /**
  * Đối tượng: tên khi biết, không thì mã rút gọn; có trang riêng thì là link. Tên lấy theo thứ tự: service tra trong
- * database của nó (QT-25), tên mục cấu hình, hàng đợi, rồi tên có sẵn trong dữ liệu trước / sau (đối tượng đã xóa).
+ * database của nó, tên mục cấu hình, hàng đợi, rồi tên có sẵn trong dữ liệu trước / sau (đối tượng đã xóa).
  */
 function Target({ row }: { row: Row }) {
   const version = asObject(row.after).version;

@@ -368,7 +368,6 @@ export class CheckoutService {
         const { order, claim } = await this.createOrder(
           tx,
           buyer,
-          checkout.id,
           fresh,
           affiliateClickIds,
           notes,
@@ -395,7 +394,6 @@ export class CheckoutService {
   private async createOrder(
     tx: Prisma.TransactionClient,
     buyer: AuthUser,
-    checkoutId: string,
     d: CheckoutData,
     affiliateClickIds: string[],
     notes: Map<string, string>,
@@ -667,8 +665,8 @@ export class CheckoutService {
    * tới lúc ghi xong, nên sau khi giành không còn việc gì khác phải chờ.
    *
    * Thứ tự cố định: suất Flash → tồn → voucher, trong mỗi nhóm theo mã tăng dần, để hai giao dịch không khóa chéo
-   * nhau. Suất Flash đi trước: hết suất thì báo ngay mà không phải xếp hàng chờ khóa dòng tồn (thử tải trên cụm
-   * 13/12/2026: 146 lượt đặt hụt suất vẫn chờ khóa tồn rồi mới bị hủy, kéo dài hàng chờ của mọi người).
+   * nhau. Suất Flash đi trước: hết suất thì báo ngay mà không phải xếp hàng chờ khóa dòng tồn (nếu không,
+   * lượt đặt hụt suất vẫn chờ khóa tồn rồi mới bị hủy, kéo dài hàng chờ của mọi người).
    * Không đủ thì báo CHECKOUT_CHANGED và cả giao dịch (đơn vừa tạo) bị hủy.
    */
   private async claim(

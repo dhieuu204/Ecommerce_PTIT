@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { auditIds, auditKey, type AuditTarget, type AuditTargetNamer } from '@san/nest-common';
 import { PrismaService } from './prisma.service';
 
-/** Tên đối tượng trong nhật ký thao tác của user-service (QT-25): người dùng → họ tên */
+/** Tên đối tượng trong nhật ký thao tác của user-service: người dùng → họ tên */
 @Injectable()
 export class UserAuditNames implements AuditTargetNamer {
   constructor(private readonly prisma: PrismaService) {}

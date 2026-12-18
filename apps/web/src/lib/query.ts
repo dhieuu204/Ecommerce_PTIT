@@ -4,7 +4,7 @@ import { ApiError } from './api';
 
 /**
  * Máy chủ lỗi (5xx), mất mạng hoặc chờ quá lâu: nhiều khối trên trang tự ẩn khi không tải được, người dùng không
- * biết vì sao trang trống. Báo một câu chung (một lần, không lặp) (Test 3, PR-09). Truy vấn tự hiện lỗi của mình
+ * biết vì sao trang trống. Báo một câu chung (một lần, không lặp). Truy vấn tự hiện lỗi của mình
  * (ví dụ trang Sức khỏe hệ thống) gắn `meta: { silentError: true }` để không báo trùng.
  */
 export function isServerProblem(error: unknown): boolean {

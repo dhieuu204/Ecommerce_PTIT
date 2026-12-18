@@ -21,7 +21,7 @@ function jwtPrivateKey(): string {
   return generateDevPrivateKey();
 }
 
-// Mỗi nhóm nghiệp vụ là một module riêng trong src/<ten-module>/ (xem CLAUDE.md, mục Quy ước code).
+// Mỗi nhóm nghiệp vụ là một module riêng trong src/<ten-module>/.
 @Module({
   imports: [
     // Nền tảng chung: kiểm đăng nhập/quyền, dạng lỗi, sự kiện, PrismaService (packages/nest-common)

@@ -22,8 +22,8 @@ import { openPayUrl, startPayment } from './checkout';
 import { CARD, PRIMARY_BUTTON } from './checkout-parts';
 import { useTitle } from '@/hooks/use-site';
 
-/** Số ảnh sản phẩm tối đa hiện trong biên nhận */
-const MAX_THUMBS = 5;
+/** Số dòng sản phẩm tối đa hiện trong biên nhận, còn lại gộp thành "và N sản phẩm khác" */
+const MAX_ITEMS = 3;
 
 /**
  * Trang buyer quay về sau cổng thanh toán (PAY-02). Không tự coi là đã trả: gửi tham số cổng cho
@@ -246,10 +246,10 @@ function Hero({ tone, title, text }: { tone: 'success' | 'danger'; title: string
   );
 }
 
-/** Biên nhận: mã đơn, số tiền, phương thức, nơi nhận và ảnh các sản phẩm trong đơn */
+/** Biên nhận: mã đơn, phương thức, nơi nhận, các sản phẩm trong đơn (ảnh, tên, phân loại, số lượng, thành tiền), số tiền */
 function Receipt({ payment, order }: { payment: OrderPayment; order: Order | undefined }) {
   const items = order?.shopOrders.flatMap((so) => so.items) ?? [];
-  const more = items.length - MAX_THUMBS;
+  const more = items.length - MAX_ITEMS;
   return (
     <div className="mt-6 rounded-xl bg-page px-4 py-4 text-sm">
       <dl className="space-y-2.5">
@@ -282,22 +282,31 @@ function Receipt({ payment, order }: { payment: OrderPayment; order: Order | und
         )}
       </dl>
       {items.length > 0 && (
-        <div className="mt-3.5 flex items-center gap-2 border-t border-dashed border-ink/15 pt-3.5">
-          {items.slice(0, MAX_THUMBS).map((it) => (
-            <span
-              key={it.id}
-              title={it.productName}
-              className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-card p-1 ring-1 ring-ink/[0.08]"
-            >
-              {it.image ? (
-                <img src={it.image} alt={it.productName} className="size-full object-contain" />
-              ) : (
-                <IconPhotoOff className="size-4 text-ink/25" />
-              )}
-            </span>
+        <ul className="mt-3.5 space-y-3 border-t border-dashed border-ink/15 pt-3.5">
+          {items.slice(0, MAX_ITEMS).map((it) => (
+            <li key={it.id} className="flex items-center gap-3 text-left">
+              <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-card p-1 ring-1 ring-ink/[0.08]">
+                {it.image ? (
+                  <img src={it.image} alt="" className="size-full object-contain" />
+                ) : (
+                  <IconPhotoOff className="size-4 text-ink/25" />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 leading-5 font-medium text-charcoal">
+                  {it.productName}
+                </span>
+                <span className="mt-0.5 block text-xs text-ink/55">
+                  {it.variantName ? `${it.variantName} · ` : ''}x{it.quantity}
+                </span>
+              </span>
+              <span className="shrink-0 font-medium text-charcoal">
+                {formatMoney(it.price * it.quantity)}
+              </span>
+            </li>
           ))}
-          {more > 0 && <span className="text-xs font-medium text-ink/55">+{more}</span>}
-        </div>
+          {more > 0 && <li className="text-xs font-medium text-ink/55">và {more} sản phẩm khác</li>}
+        </ul>
       )}
       <div className="mt-3.5 flex items-end justify-between gap-4 border-t border-dashed border-ink/15 pt-3.5">
         <span className="font-medium text-charcoal">Số tiền</span>

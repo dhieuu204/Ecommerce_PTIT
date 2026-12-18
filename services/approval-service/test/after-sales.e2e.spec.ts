@@ -208,7 +208,7 @@ describeDb('Tranh chấp, duyệt rút tiền, điều chỉnh (P5: DIS-01, DIS-
       await decide(id, { decision: 'REJECT', reason: 'x' }).expect(409);
       expect(await t.prisma.auditLog.count({ where: { action: 'APPROVE_WITHDRAWAL' } })).toBe(1);
 
-      // QT-25: nhật ký thao tác hiện tên ví và số tiền ở cột Đối tượng
+      // Nhật ký thao tác hiện tên ví và số tiền ở cột Đối tượng
       const system = makeUser('Quản Trị', ['SYSTEM']);
       const logs = await t.http().get(`${API}/admin/audit-logs`).set(as(system)).expect(200);
       expect(logs.body.items[0]).toMatchObject({

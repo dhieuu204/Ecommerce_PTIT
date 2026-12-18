@@ -35,9 +35,6 @@ import {
   HkWatch,
 } from './hk-icons';
 
-/** Kiểu component icon danh mục: 9 danh mục chính dùng bộ icon riêng HK Shop (hk-icons.tsx), còn lại bộ Tabler */
-export type CategoryIconComponent = Icon;
-
 /**
  * Tên icon (cột `icon` của danh mục, dạng kebab-case như "smartphone"; giữ tên cũ theo bộ lucide để dữ
  * liệu đã lưu không phải đổi) → component Tabler. Chỉ nạp một bộ icon chọn sẵn; tên lạ dùng icon dự

@@ -3,13 +3,13 @@
 
 /*
  * Web chưa có giao diện tối: lớp dark: (có sẵn trong component shadcn) chỉ bật khi có class .dark, không theo
- * cài đặt tối của hệ điều hành (trước đây máy để chế độ tối làm nút viền bị phủ nền xám).
+ * cài đặt tối của hệ điều hành (máy để chế độ tối không làm nút viền bị phủ nền xám).
  */
 @custom-variant dark (&:is(.dark *));
 
 /*
  * Bảng màu (docs/phan-tich/05-quyet-dinh-ui-flow01.md): cam Shopee #EE4D2D là màu chính (tên navy), vàng cam #FE9C13 làm nét
- * nhấn (tên champagne), nền xám rất nhạt #F5F5F7, chữ #333 (theo onewaymobile.vn, 25/10/2026).
+ * nhấn (tên champagne), nền xám rất nhạt #F5F5F7, chữ #333.
  * Dùng class Tailwind theo tên màu: bg-navy, text-champagne, bg-ivory, text-ink...
  * Không viết mã màu thẳng trong component.
  */
@@ -17,11 +17,10 @@
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
   /*
-   * Màu cam theo onewaymobile.vn (25/10/2026, chủ đồ án chọn). Tên "navy" (màu chính) và "champagne"
+   * Tên "navy" (màu chính) và "champagne"
    * (màu nhấn) giữ nguyên trong code để không phải sửa hàng trăm chỗ; chỉ giá trị đổi.
    * navy: cam chính; 600: cam sáng (cuối dải chuyển sắc); 800: cam sáng hơn; 900: cam đậm (đầu dải); 950: nâu cam.
    */
-  /* 27/10/2026: chủ đồ án chọn màu cam của Shopee #EE4D2D (thay #FE4F00 rồi #FF6A13) */
   --color-navy: #ee4d2d;
   --color-navy-600: #f26b4f;
   --color-navy-800: #f5856d;
@@ -53,7 +52,7 @@
 
 /* Biến cho shadcn/ui: màu chính = navy, nền phụ trung tính, điểm nhấn = champagne. */
 :root {
-  /* Bo góc vừa phải (chủ đồ án chốt 27/10/2026: bo nhiều trông phèn): nút, ô nhập 8px; thẻ 10px; khối lớn 12px */
+  /* Bo góc vừa phải: nút, ô nhập 8px; thẻ 10px; khối lớn 12px */
   --radius: 0.5rem;
   --background: #f5f5f7;
   --foreground: #333333;

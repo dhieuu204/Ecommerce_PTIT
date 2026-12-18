@@ -9,7 +9,7 @@ import {
 import { PrismaService } from './prisma.service';
 
 /**
- * Tên đối tượng trong nhật ký thao tác của payment-service (QT-25): yêu cầu rút tiền, khoản hoàn, giao dịch VNPay,
+ * Tên đối tượng trong nhật ký thao tác của payment-service: yêu cầu rút tiền, khoản hoàn, giao dịch VNPay,
  * file và dòng đối soát COD.
  */
 @Injectable()

@@ -17,8 +17,7 @@ import type { Page } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 /*
- * Flash Sale trang chủ (FLS-03), giao diện chuyển từ FlashSale của web cũ của chủ đồ án (repo dhieuu204/thayvinh,
- * front-end/haha/src/components/FlashSale): khung trắng viền mảnh, chữ Flash Sale, "Kết thúc trong" có ô giờ /
+ * Flash Sale trang chủ (FLS-03): khung trắng viền mảnh, chữ Flash Sale, "Kết thúc trong" có ô giờ /
  * phút / giây, hàng thẻ cuộn ngang có nút ‹ ›, thanh suất đã bán chạy bằng motion.
  *
  * Dữ liệu thật: khung giờ từ GET /flash-sales/slots (giờ cố định mỗi ngày, cấu hình ở máy chủ), sản phẩm của
@@ -90,8 +89,24 @@ function Countdown({ now, to, label }: { now: number; to: number; label: string 
   );
 }
 
-/** Chữ "FLASH ⚡ SALE" tự dựng bằng màu của sàn */
+/** Logo Flash Sale (ảnh minh họa cho bản demo đồ án); ảnh lỗi thì hiện chữ "FLASH ⚡ SALE" dựng bằng màu của sàn */
 function FlashSaleTitle() {
+  const [broken, setBroken] = useState(false);
+  if (!broken) {
+    return (
+      <h2 className="leading-none">
+        <img
+          src="/home/flash-sale.webp"
+          alt="Flash Sale"
+          width={948}
+          height={198}
+          className="h-12 w-auto object-contain select-none md:h-16"
+          draggable={false}
+          onError={() => setBroken(true)}
+        />
+      </h2>
+    );
+  }
   return (
     <h2 className="flex items-center text-[1.625rem] leading-none font-extrabold tracking-tight uppercase italic select-none">
       <span className="bg-gradient-to-r from-header-from to-header-to bg-clip-text pr-0.5 text-transparent">

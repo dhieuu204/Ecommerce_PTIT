@@ -293,7 +293,7 @@ export function ProductsPage() {
           )
         ) : (
           <div className={cn('transition-opacity', list.isFetching && 'opacity-60')}>
-            {/* Màn rộng: bảng (lỗi sheet test 2, SP-03: màn 1150px bảng tràn khung) */}
+            {/* Màn rộng: bảng (màn 1150px bảng không được tràn khung) */}
             <div className="hidden overflow-x-auto xl:block">
               <table className="w-full text-sm">
                 <thead>

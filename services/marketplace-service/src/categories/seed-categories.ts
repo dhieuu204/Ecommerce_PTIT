@@ -11,8 +11,7 @@ interface SeedCategory {
 }
 
 /**
- * Bộ danh mục mẫu: sàn chuyên đồ điện tử (chủ đồ án chốt 02/11/2026, bỏ Thời trang, Nhà cửa, Làm đẹp
- * của lựa chọn 10/10). Admin vẫn thêm được danh mục khác trên web.
+ * Bộ danh mục mẫu: sàn chuyên đồ điện tử. Admin vẫn thêm được danh mục khác trên web.
  */
 export const SEED_CATEGORIES: SeedCategory[] = [
   {

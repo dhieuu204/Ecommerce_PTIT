@@ -325,7 +325,7 @@ describeDb('Sản phẩm của seller và tồn kho (CAT-02, CAT-03, INV-01)', (
 
     it('kiểm ảnh: ít nhất 1 ảnh bất kỳ, tối đa 9 ảnh chung, ảnh theo lựa chọn phải có trong biến thể và mỗi lựa chọn 1 ảnh', async () => {
       const body = phoneBody(seller.id, cat('iphone'));
-      // Chỉ có ảnh theo màu (như sản phẩm mẫu) vẫn lưu được (Test 3, DM-04)
+      // Chỉ có ảnh theo màu (như sản phẩm mẫu) vẫn lưu được
       await post({ ...body, images: [{ url: img(seller.id), option1Value: 'Đen' }] }).expect(201);
       expect(fields(await post({ ...body, images: [] }).expect(400)).images).toBeDefined();
 

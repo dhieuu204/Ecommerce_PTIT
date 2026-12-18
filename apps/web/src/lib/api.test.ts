@@ -36,7 +36,7 @@ it('429 do ứng dụng trả (có mã lỗi riêng) giữ nguyên mã và câu 
   });
 });
 
-// ----- Làm mới vé khi máy chủ lỗi tạm (Test 3, PR-09) -----
+// ----- Làm mới vé khi máy chủ lỗi tạm -----
 
 const USER = { id: 'u1', email: 'a@b.vn', fullName: 'Người mua', avatarUrl: null, permissions: [] };
 const json = (status: number, body: unknown) =>

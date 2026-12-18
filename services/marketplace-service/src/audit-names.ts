@@ -34,7 +34,7 @@ function fixedName({ targetType, targetId }: AuditTarget): string | undefined {
 }
 
 /**
- * Tên đối tượng trong nhật ký thao tác của marketplace-service (QT-25): shop, đơn, sản phẩm, voucher, nội dung sàn…
+ * Tên đối tượng trong nhật ký thao tác của marketplace-service: shop, đơn, sản phẩm, voucher, nội dung sàn…
  * Danh sách lý do, mục thông tin sàn, khung giờ Flash Sale không có bảng riêng: đặt tên theo mã. Mục cấu hình thì trang
  * web lấy tên từ trang Cấu hình chính sách.
  */

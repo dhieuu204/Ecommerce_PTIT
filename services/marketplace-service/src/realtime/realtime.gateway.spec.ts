@@ -5,8 +5,10 @@ import {
   signAccessToken,
 } from '@san/nest-common';
 import type { HttpAdapterHost } from '@nestjs/core';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { AppConfig } from '../config';
-import { RealtimeGateway, SocketAuthError, userRoom } from './realtime.gateway';
+import { RealtimeGateway, SOCKET_PATH, SocketAuthError, userRoom } from './realtime.gateway';
 
 const key = loadPrivateKey(generateDevPrivateKey());
 const user = {
@@ -80,5 +82,24 @@ describe('RealtimeGateway: kiểm vé lúc kết nối Socket.IO (P6)', () => {
     expect(() =>
       gateway().emitToUser(user.id, 'notification:new', { notification: {}, unreadCount: 1 }),
     ).not.toThrow();
+  });
+
+  it('chỉ nhận WebSocket: long-polling bị từ chối (chạy nhiều bản không có sticky session)', async () => {
+    const http = createServer();
+    const g = new RealtimeGateway(
+      new JwtVerifier({ privateKey: key }),
+      { httpAdapter: { getHttpServer: () => http } } as unknown as HttpAdapterHost,
+      { redisUrl: '' } as AppConfig,
+    );
+    await g.onApplicationBootstrap();
+    await new Promise<void>((r) => http.listen(0, '127.0.0.1', r));
+    try {
+      const { port } = http.address() as AddressInfo;
+      const res = await fetch(`http://127.0.0.1:${port}${SOCKET_PATH}/?EIO=4&transport=polling`);
+      expect(res.status).toBe(400);
+    } finally {
+      await g.beforeApplicationShutdown();
+      await new Promise((r) => http.close(r));
+    }
   });
 });

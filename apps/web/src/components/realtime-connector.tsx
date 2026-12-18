@@ -85,7 +85,9 @@ export function RealtimeConnector() {
         path: SOCKET_PATH,
         // Gửi vé mới nhất mỗi lần kết nối (vé đổi sau mỗi lần làm mới)
         auth: (cb) => cb({ token: getAccessToken() }),
-        transports: ['websocket', 'polling'],
+        // Chỉ WebSocket: chạy nhiều bản marketplace mà không có sticky session thì long-polling hỏng (mỗi lần hỏi
+        // có thể rơi vào bản khác, không nhận ra phiên). WebSocket là một kết nối giữ nguyên tới một bản.
+        transports: ['websocket'],
       });
       listen(socket);
     });

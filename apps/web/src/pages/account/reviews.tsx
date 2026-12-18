@@ -50,7 +50,7 @@ export function MyReviewsPage() {
         query: { state: tab, page, pageSize: PAGE_SIZE },
       }),
     // Chỉ giữ dữ liệu cũ khi đổi trang trong cùng tab: món chờ đánh giá không có số sao, vẽ thành
-    // đánh giá đã viết thì sập trang (lỗi sheet test 2, DG-01)
+    // đánh giá đã viết thì sập trang
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === tab ? prev : undefined),
   });
   // Số trên tab còn lại (tải nhẹ: 1 dòng)

@@ -68,7 +68,9 @@ function useLiveRefresh(): boolean {
       socket = io({
         path: `${API.market}/socket.io`,
         auth: (cb) => cb({ token: getAccessToken() }),
-        transports: ['websocket', 'polling'],
+        // Chỉ WebSocket: chạy nhiều bản marketplace mà không có sticky session thì long-polling hỏng (mỗi lần hỏi
+        // có thể rơi vào bản khác, không nhận ra phiên). WebSocket là một kết nối giữ nguyên tới một bản.
+        transports: ['websocket'],
       });
       socket.on('connect', () => {
         setLive(true);

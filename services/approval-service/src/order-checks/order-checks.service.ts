@@ -26,7 +26,7 @@ type Tx = Prisma.TransactionClient;
 /**
  * Một luật hoặc dấu hiệu rủi ro đã chạm (tài liệu 27). COD: đơn COD từ ngưỡng; NO_DELIVERED: chưa từng nhận hàng;
  * COD_FAILED: đã bỏ `count` đơn COD trong `days` ngày; OPEN_COD: đang có `count` đơn COD khác chưa giao xong.
- * TOTAL: luật cũ (trước 06/12/2026), chỉ còn trong hồ sơ đã lưu.
+ * TOTAL: luật cũ, chỉ còn trong hồ sơ đã lưu.
  */
 export type RuleHit =
   | { rule: 'TOTAL' | 'COD'; threshold: number }
@@ -64,7 +64,7 @@ export interface OrderCheckView {
 }
 
 /**
- * Luật giữ đơn theo rủi ro (tài liệu 27, chủ đồ án chốt 06/12/2026). Đơn trả trước không bao giờ bị giữ (tiền đã
+ * Luật giữ đơn theo rủi ro (tài liệu 27). Đơn trả trước không bao giờ bị giữ (tiền đã
  * về sàn). Đơn COD từ ngưỡng chỉ bị giữ khi chạm ít nhất một dấu hiệu rủi ro; trả về luật COD kèm các dấu hiệu.
  * Không có lịch sử (tin cũ) thì coi như không có dấu hiệu. Rỗng = tự qua.
  */

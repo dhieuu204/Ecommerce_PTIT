@@ -44,7 +44,7 @@ export class GoogleController {
       'Chuyển sang Google; chưa cấu hình Google thì về trang đăng nhập kèm ?error=google_not_configured',
   })
   start(@Query('returnTo') returnTo: string | undefined, @Res() res: Response): void {
-    // Đây là trang trình duyệt mở thẳng, trả JSON lỗi thì người dùng thấy trang trắng (lỗi sheet test 2, TK-10)
+    // Đây là trang trình duyệt mở thẳng, trả JSON lỗi thì người dùng thấy trang trắng
     if (!this.google.configured) {
       return res.redirect(`${this.config.webUrl}/dang-nhap?error=google_not_configured`);
     }
@@ -139,7 +139,7 @@ export class GoogleController {
   }
 
   /**
-   * Tài khoản chưa có ảnh đại diện thì lấy ảnh Google (chủ đồ án chốt 06/12/2026). Đã có ảnh (tự tải lên hoặc
+   * Tài khoản chưa có ảnh đại diện thì lấy ảnh Google. Đã có ảnh (tự tải lên hoặc
    * lấy lần trước) thì giữ nguyên. Báo marketplace để đánh giá và chat hiện ảnh mới.
    */
   private async takeGooglePicture(user: User, profile: GoogleProfile): Promise<User> {

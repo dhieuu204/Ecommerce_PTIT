@@ -15,7 +15,7 @@ import { ReportsModule } from './reports/reports.module';
 import { OverviewModule } from './overview/overview.module';
 import { ReviewModerationModule } from './review-moderation/review-moderation.module';
 
-// Mỗi nhóm nghiệp vụ là một module riêng trong src/<ten-module>/ (xem CLAUDE.md, mục Quy ước code).
+// Mỗi nhóm nghiệp vụ là một module riêng trong src/<ten-module>/.
 @Module({
   imports: [
     // Nền tảng chung: kiểm đăng nhập/quyền, dạng lỗi, sự kiện, PrismaService (packages/nest-common)

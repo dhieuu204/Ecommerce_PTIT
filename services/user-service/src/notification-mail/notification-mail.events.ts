@@ -12,12 +12,6 @@ import type { Prisma } from '../../generated/prisma';
 
 type Tx = Prisma.TransactionClient;
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** Màu thương hiệu viết thẳng vì email không đọc được class Tailwind (P6 số 7): cam chính, chữ đậm */
-const BRAND = '#EE4D2D';
-const INK = '#1F2937';
-
 /** Tên bộ quyền trong chân thư của admin */
 const PERMISSION_NAMES: Record<string, string> = {
   MODERATION: 'Kiểm duyệt',
@@ -59,7 +53,7 @@ export class NotificationMailEvents implements OnModuleInit {
     if (!p.email) return false;
     const user = await tx.user.findUnique({
       where: { id: p.userId },
-      select: { email: true, status: true, mutedEmailGroups: true },
+      select: { email: true, fullName: true, status: true, mutedEmailGroups: true },
     });
     if (!user) {
       this.logger.warn(`Không gửi mail thông báo ${p.type}: không có tài khoản ${p.userId}.`);
@@ -71,7 +65,8 @@ export class NotificationMailEvents implements OnModuleInit {
       to: user.email,
       ...this.compose(
         p,
-        'Bạn nhận được email này vì có cập nhật quan trọng trên tài khoản của bạn. Tắt bớt loại email ở Tài khoản → Hồ sơ → Email thông báo.',
+        user.fullName,
+        'Bạn nhận được email này vì có cập nhật quan trọng trên tài khoản. Tắt bớt loại email ở Tài khoản › Hồ sơ › Email thông báo.',
       ),
     });
     return true;
@@ -88,7 +83,7 @@ export class NotificationMailEvents implements OnModuleInit {
         permissions: { hasSome: p.permissions },
         NOT: { mutedEmailGroups: { has: 'ADMIN' } },
       },
-      select: { email: true, permissions: true },
+      select: { email: true, fullName: true, permissions: true },
     });
     if (admins.length === 0) {
       this.logger.warn(`Việc chờ ${p.ref} (${p.permissions.join(', ')}): không có admin nào nhận.`);
@@ -106,7 +101,8 @@ export class NotificationMailEvents implements OnModuleInit {
           to: admin.email,
           ...this.compose(
             p,
-            `Bạn nhận được email này vì tài khoản có bộ quyền quản trị ${roles}. Tắt ở Tài khoản → Hồ sơ → Email thông báo.`,
+            admin.fullName,
+            `Bạn nhận được email này vì tài khoản có bộ quyền quản trị ${roles}. Tắt ở Tài khoản › Hồ sơ › Email thông báo.`,
             'Mở trang xử lý',
           ),
         });
@@ -120,23 +116,23 @@ export class NotificationMailEvents implements OnModuleInit {
     return sent;
   }
 
-  /** Nội dung mail: tiêu đề, nội dung, nút mở đúng trang trên web, chân thư */
+  /** Nội dung mail theo khung chung: tiêu đề, lời chào, nội dung, nút mở đúng trang trên web, chân thư */
   compose(
     p: { title: string; content: string; link: string | null },
-    footer: string,
+    name: string | null,
+    note: string,
     action = 'Xem chi tiết',
   ): Omit<MailMessage, 'to'> {
     const url = p.link ? `${this.config.webUrl.replace(/\/$/, '')}${p.link}` : null;
-    const text = [p.content, url ? `${action}: ${url}` : null, footer].filter(Boolean).join('\n\n');
-    const button = url
-      ? `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="background:${BRAND};color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block">${escapeHtml(action)}</a></p>`
-      : '';
-    const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:${INK};line-height:1.6;max-width:560px">
-<h2 style="color:${BRAND};font-size:18px;margin:0 0 12px">${escapeHtml(p.title)}</h2>
-<p style="margin:0">${escapeHtml(p.content)}</p>
-${button}
-<p style="color:#6b7280;font-size:12px;margin-top:24px">${escapeHtml(footer)}</p>
-</div>`;
-    return { subject: p.title, text, html };
+    return {
+      subject: p.title,
+      body: {
+        title: p.title,
+        name,
+        lines: [p.content],
+        button: url ? { label: action, url } : undefined,
+        note,
+      },
+    };
   }
 }

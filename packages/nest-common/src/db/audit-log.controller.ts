@@ -38,7 +38,7 @@ export class AuditLogQuery extends PageQuery {
   action?: string;
 }
 
-/** Một dòng nhật ký kèm tên dễ đọc của đối tượng (QT-25); không tra được thì null, trang web hiện mã */
+/** Một dòng nhật ký kèm tên dễ đọc của đối tượng; không tra được thì null, trang web hiện mã */
 export type AuditLogView = AuditLogRow & { targetName: string | null };
 
 /**
@@ -79,7 +79,7 @@ export class AuditLogController {
     );
   }
 
-  /** Tên đối tượng (QT-25). Tra lỗi thì vẫn trả nhật ký, chỉ thiếu tên */
+  /** Tên đối tượng. Tra lỗi thì vẫn trả nhật ký, chỉ thiếu tên */
   private async targetNames(items: AuditLogRow[]): Promise<Map<string, string>> {
     if (!this.namer || items.length === 0) return new Map();
     try {

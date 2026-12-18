@@ -105,7 +105,7 @@ API tạo hồ sơ (nộp hồ sơ shop, yêu cầu đổi thông tin) nhận he
 
 ### Nhật ký thao tác admin
 
-Mỗi service tự lưu nhật ký thao tác admin của mình (bảng `audit_log`, cùng các cột ở cả 4 service) và có `GET /admin/audit-logs` (bộ quyền `SYSTEM`, lọc `from`, `to`, `actorId`, `action`). Mỗi dòng kèm `targetName`: tên dễ đọc của đối tượng (tên shop, mã đơn, tên sản phẩm, họ tên người dùng…) do service tra trong database của mình lúc đọc, nên cả dòng ghi từ trước cũng có tên; không tra được (đối tượng đã xóa) thì `null` (QT-25). Trang admin của web gọi cả các service rồi gộp theo thời gian. Tương tự, mỗi service có sẵn `GET /admin/system/health` (mục 20).
+Mỗi service tự lưu nhật ký thao tác admin của mình (bảng `audit_log`, cùng các cột ở cả 4 service) và có `GET /admin/audit-logs` (bộ quyền `SYSTEM`, lọc `from`, `to`, `actorId`, `action`). Mỗi dòng kèm `targetName`: tên dễ đọc của đối tượng (tên shop, mã đơn, tên sản phẩm, họ tên người dùng…) do service tra trong database của mình lúc đọc, nên cả dòng ghi từ trước cũng có tên; không tra được (đối tượng đã xóa) thì `null`. Trang admin của web gọi cả các service rồi gộp theo thời gian. Tương tự, mỗi service có sẵn `GET /admin/system/health` (mục 20).
 
 ## 2. Danh sách API P1
 

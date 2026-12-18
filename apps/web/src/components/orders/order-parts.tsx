@@ -144,7 +144,7 @@ export const CANCEL_ACTOR: Record<CancelActor, string> = {
 export const SHIPPING_SOURCE: Record<ShippingFeeSource, string> = {
   GHN: 'Theo giá GHN',
   FALLBACK: 'Phí dự phòng (GHN tạm lỗi)',
-  // Chưa có khóa GHN: phí là con số cấu hình, ghi rõ MÔ PHỎNG (luật môi trường thử, lỗi sheet test 2 UI-05)
+  // Chưa có khóa GHN: phí là con số cấu hình, ghi rõ MÔ PHỎNG (luật môi trường thử)
   FIXED: 'MÔ PHỎNG: phí cố định, chưa nối GHN',
 };
 

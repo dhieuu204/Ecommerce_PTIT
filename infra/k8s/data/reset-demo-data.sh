@@ -7,7 +7,7 @@
 # Sau đó nạp lại dữ liệu demo theo infra/k8s/README.md mục 5:
 #   kubectl -n san delete job seed-demo --ignore-not-found
 #   kubectl kustomize infra/k8s/jobs | kubectl -n san apply -f -
-# Không đụng: Secret, cấu hình chính sách (bảng settings), ảnh trong MinIO, bản sao lưu của CloudNativePG.
+# Không đụng: Secret, ảnh trong MinIO, bản sao lưu của CloudNativePG và các bảng trong KEEP bên dưới.
 set -euo pipefail
 NS=san
 k() { kubectl -n "$NS" "$@"; }
@@ -15,8 +15,10 @@ P=$(k get pod -l cnpg.io/cluster=pg,cnpg.io/instanceRole=primary -o jsonpath='{.
 [ -n "$P" ] || { echo "Không tìm thấy bản chính của PostgreSQL (cnpg cluster pg) trong namespace $NS."; exit 1; }
 sql() { k exec -i "$P" -c postgres -- psql -X -At -v ON_ERROR_STOP=1 -U postgres -d "$1" -c "$2"; }
 
-# Bảng giữ lại: lịch sử migration và cấu hình chính sách (quản trị viên đã chỉnh trên web)
-KEEP="'_prisma_migrations','settings'"
+# Bảng giữ lại: lịch sử migration, cấu hình chính sách, địa giới hành chính lấy từ GHN (service chỉ tự tải lại
+# khi khởi động), banner, trang nội dung, thông tin sàn do quản trị viên đặt trên web. Khối trang chủ (page_sections)
+# bị xóa theo gian hàng nên trang chủ về bố cục mặc định.
+KEEP="'_prisma_migrations','settings','provinces','districts','wards','banners','pages','site_contents'"
 DBS="user_db market_db payment_db approval_db"
 
 echo "Bản chính PostgreSQL: $P"
