@@ -1059,10 +1059,14 @@ function OptionPrice({
   return (
     <>
       <span className="font-semibold text-navy">{formatMoney(price)}</span>
+      {/* Dấu cách cho phép giá gạch xuống dòng khi ô hẹp, không tràn ra ngoài viền */}
       {originalPrice !== null && (
-        <span className="ml-1 text-[11px] text-ink/40 line-through">
-          {formatMoney(originalPrice)}
-        </span>
+        <>
+          {' '}
+          <span className="inline-block text-[11px] text-ink/40 line-through">
+            {formatMoney(originalPrice)}
+          </span>
+        </>
       )}
     </>
   );

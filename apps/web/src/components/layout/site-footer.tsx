@@ -102,18 +102,11 @@ export function SiteFooter() {
       >
         <div>
           <BrandLogo tone="dark" />
-          {/* Logo đối tác (public/partners): VNPay, GHN là logo chính thức; COD là icon của SVG Repo (CC0, svgrepo.com/svg/425138) */}
+          {/* Logo đối tác (public/partners): VNPay, GHN là logo chính thức */}
           <h3 className="mt-6 mb-3 text-sm font-semibold text-charcoal">Thanh toán & vận chuyển</h3>
           <div className="flex flex-wrap gap-2">
             <ServiceBadge title="Thanh toán qua VNPay">
               <img src="/partners/vnpay.svg" alt="VNPay" className="h-5 w-auto" />
-            </ServiceBadge>
-            <ServiceBadge title="Thanh toán khi nhận hàng (COD)">
-              <img
-                src="/partners/cod.svg"
-                alt="Thanh toán khi nhận hàng (COD)"
-                className="h-7 w-auto"
-              />
             </ServiceBadge>
             <ServiceBadge title="Giao Hàng Nhanh (GHN)">
               <img src="/partners/ghn.webp" alt="Giao Hàng Nhanh" className="h-5 w-auto" />
