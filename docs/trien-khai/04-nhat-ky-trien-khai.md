@@ -500,3 +500,7 @@ Mẫu một mục:
 ### 18/12/2026: Đổi tag sang `0440d7b` (footer cân lại)
 
 - Lên `0440d7b` bằng Argo CD: footer khu mua hàng đưa Liên hệ thành cột riêng cuối cùng, logo thanh toán, vận chuyển dưới logo sàn (chủ đồ án duyệt trên bản chạy ở máy); chủ đồ án bỏ cột "Dành cho người bán" ở Quản trị › Thông tin sàn. Chỉ đổi web, không có migration, không có khóa Secret mới. CI xanh, đủ 5 image.
+
+### 18/12/2026: Đổi tag sang `9e29b0c` (email theo khung chung, realtime chỉ WebSocket, sửa giao diện, shop demo)
+
+- Lên `9e29b0c` bằng Argo CD: email của user-service dùng chung một khung (tên sàn, lời chào, ô mã, nút, chữ ký, liên hệ); Socket.IO chỉ dùng WebSocket để chạy nhiều bản marketplace không cần sticky session; bỏ logo COD ở footer; giá gạch ngang không tràn ô phân loại; trang kết quả thanh toán ghi tên, phân loại, số lượng từng sản phẩm; mô tả 14 shop demo và logo Táo Xanh, Galaxy Hub đổi trong dữ liệu demo (trên cụm sửa bằng tài khoản chủ shop, không nạp lại dữ liệu). Không có migration, không có khóa Secret mới, không đổi file hạ tầng ngoài tag. CI xanh, đủ 5 image.
