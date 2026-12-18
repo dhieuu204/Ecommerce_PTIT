@@ -1,5 +1,11 @@
-# Sao lưu PostgreSQL hằng ngày 3 giờ sáng giờ Việt Nam (20:00 UTC) ra /data/backups trên san-data, giữ 7 ngày.
-# Khôi phục: gunzip -c <file> | psql -U postgres (xem README).
+# Sao lưu PostgreSQL hằng ngày 3 giờ sáng giờ Việt Nam (20:00 UTC) ra /data/backups trên máy san-data, giữ 7 ngày.
+# Tên file theo giờ UTC. Khôi phục: gunzip -c <file> | psql -U postgres (xem README).
+#
+# Sao lưu lỗi thì job báo Failed (không để lại file rỗng, không xóa bản cũ): pipefail bắt lỗi của pg_dumpall dù
+# nằm trước gzip; ghi ra file .tmp, chỉ đổi tên khi bản sao lưu có dòng kết thúc của pg_dumpall. Trước khi sao lưu
+# chờ database nhận kết nối, vì pod vừa khởi động có thể bị tường lửa giữa các pod từ chối trong vài giây đầu.
+# Chạy cố định trên san-data để mọi bản sao lưu nằm một chỗ; máy này chết thì job chờ, quá 30 phút thì báo Failed
+# (không chặn lần chạy đêm sau).
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -12,13 +18,14 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 1
+      activeDeadlineSeconds: 1800
       template:
         metadata:
           labels: { app: postgres-backup } # nhãn app: NetworkPolicy (security/network-policies.yaml) cho vào database theo nhãn này
         spec:
           restartPolicy: Never
           nodeSelector:
-            hkshop/role: data
+            kubernetes.io/hostname: san-data
           tolerations:
             - { key: hkshop/role, operator: Equal, value: data, effect: NoSchedule }
           containers:
@@ -28,11 +35,26 @@ spec:
                 - sh
                 - -c
                 - |
-                  set -e
+                  set -eu
+                  set -o pipefail
                   f="/backups/san-$(date -u +%Y%m%d-%H%M).sql.gz"
-                  pg_dumpall -h pg-rw -U postgres | gzip > "$f"
+                  tmp="$f.tmp"
+                  trap 'rm -f "$tmp"' EXIT
+                  n=0
+                  until pg_isready -h pg-rw -U postgres -q -t 2; do
+                    n=$((n + 1))
+                    if [ "$n" -ge 30 ]; then echo "Không kết nối được pg-rw sau 30 lần thử, không sao lưu." >&2; exit 1; fi
+                    sleep 2
+                  done
+                  pg_dumpall -h pg-rw -U postgres | gzip > "$tmp"
+                  if [ "$(gzip -dc "$tmp" | tail -n 5 | grep -c 'database cluster dump complete')" -eq 0 ]; then
+                    echo "Bản sao lưu không trọn vẹn, bỏ." >&2
+                    exit 1
+                  fi
+                  mv "$tmp" "$f"
                   echo "Đã sao lưu: $f ($(du -h "$f" | cut -f1))"
                   find /backups -name 'san-*.sql.gz' -mtime +7 -delete
+                  find /backups -name 'san-*.sql.gz.tmp' -mmin +120 -delete
               env:
                 - name: PGPASSWORD
                   valueFrom: { secretKeyRef: { name: postgres, key: superuser-password } }

@@ -508,3 +508,9 @@ Mẫu một mục:
 ### 18/12/2026: Đổi tag sang `08ccf52` (dọn database)
 
 - Lên `08ccf52` bằng Argo CD: ghép nhánh `chore/db-cleanup-len-main` vào `main`. Có 5 migration: marketplace thêm 11 khóa ngoại, bỏ 4 cột tổng của `orders`, `shop_orders.cancel_request_used`, `shop_orders.cod_amount`, `reviews.variant_name`, đổi tên `checkouts.input`/`data` thành `selection`/`preview` và 2 enum; approval tách `wallet_adjustments` khỏi `disputes` kèm ràng buộc không âm; payment bỏ 7 cột đếm của `cod_reconciliations`; user bỏ `users.failed_logins`, `users.login_locked_until` (khóa đăng nhập đã chuyển sang bảng `login_failures`). Trước khi lên: `check-db-cleanup.sh` trên cụm không báo lỗi, sao lưu tay bằng job `backup-truoc-db-cleanup`. Migration xóa và đổi tên cột nên trong lúc thay pod có lỗi tạm ở các chức năng đọc các bảng này; không quay lui bằng đổi tag, chỉ khôi phục từ bản sao lưu. Không đổi sự kiện, API, khóa Secret. CI xanh, đủ 5 image.
+
+### 19/12/2026: Sửa job sao lưu PostgreSQL
+
+- Phát hiện khi sao lưu tay trước đợt dọn database: lần chạy thứ hai bị từ chối kết nối tới `pg-rw` ngay lúc pod vừa khởi động (cụm PostgreSQL vẫn khỏe 3/3), nhưng script vẫn in "Đã sao lưu", để lại file rỗng 4 KB và job được ghi là thành công. Nguyên nhân: `pg_dumpall | gzip` chỉ lấy kết quả của `gzip`, `set -e` không bắt được lỗi của `pg_dumpall`. Ngoài ra từ khi có 3 máy dữ liệu, file sao lưu có thể nằm ở bất kỳ máy nào trong ba máy.
+- Sửa `infra/k8s/data/backup.yaml` (Argo CD tự áp dụng, không đổi image): `set -o pipefail`; chờ `pg-rw` nhận kết nối (`pg_isready`, tối đa 30 lần); ghi ra file `.tmp`, chỉ đổi tên khi có dòng kết thúc của `pg_dumpall`, lỗi thì job báo Failed và không xóa bản cũ; chạy cố định trên `san-data`; job quá 30 phút thì dừng để không chặn lần chạy đêm sau. Đã chạy thử bằng Docker ba trường hợp: thành công, sai mật khẩu, database tắt.
+- File sao lưu cũ trên `san-data-2`, `san-data-3` không còn được tự xóa theo hạn 7 ngày; xóa tay khi không cần.
