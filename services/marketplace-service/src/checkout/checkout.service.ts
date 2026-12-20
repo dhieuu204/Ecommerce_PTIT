@@ -205,7 +205,7 @@ interface ClaimPlan {
   orderId: string;
   /** shopId → mã đơn con, ghi vào lịch sử tồn khi bán COD */
   shopOrderCodes: Map<string, string>;
-  /** Ngưỡng sắp hết hàng theo shop (tài liệu 26), đọc trước để lúc khóa dòng không phải hỏi thêm */
+  /** Ngưỡng sắp hết hàng theo shop, đọc trước để lúc khóa dòng không phải hỏi thêm */
   lowStock: Map<string, { ownerId: string; threshold: number }>;
 }
 
@@ -303,7 +303,7 @@ export class CheckoutService {
     affiliateClickIds: string[] = [],
     notes: Map<string, string> = new Map(),
   ): Promise<PlacedOrder & { created: boolean }> {
-    // Đọc cấu hình TRƯỚC khi mở giao dịch (tài liệu 20): cấu hình đọc bằng kết nối riêng, nếu đọc trong giao dịch
+    // Đọc cấu hình TRƯỚC khi mở giao dịch cấu hình đọc bằng kết nối riêng, nếu đọc trong giao dịch
     // thì mỗi giao dịch giữ 1 kết nối lại chờ thêm 1 kết nối nữa; giờ cao điểm hết kết nối, các giao dịch chờ nhau
     const s = await this.settings.values([
       MarketSetting.flashSalePerUserLimit,
@@ -375,7 +375,7 @@ export class CheckoutService {
         );
         await tx.cartItem.deleteMany({ where: { userId: buyer.id, id: { in: input.itemIds } } });
         await tx.checkout.update({ where: { id: checkout.id }, data: { orderId: order.orderId } });
-        // Giành suất, tồn, lượt voucher là việc CUỐI CÙNG trước khi ghi (tài liệu 20): các dòng này dùng chung cho
+        // Giành suất, tồn, lượt voucher là việc CUỐI CÙNG trước khi ghi: các dòng này dùng chung cho
         // mọi người mua, khóa giữ tới lúc ghi xong, nên sau câu giành không còn câu nào khác phải chờ
         await this.claim(tx, fresh, buyer.id, claim);
         soldFlash = fresh.shops.some((s) => s.items.some((l) => !!l.flash?.itemId));
@@ -384,7 +384,7 @@ export class CheckoutService {
       // Giờ cao điểm (Flash Sale) nhiều người cùng đặt: chờ lấy kết nối tới 10 giây thay vì báo lỗi sau 2 giây
       { timeout: 20_000, maxWait: 10_000 },
     );
-    // Đã ghi xong: báo trang Phòng theo dõi Flash Sale (tài liệu 20)
+    // Đã ghi xong: báo trang Phòng theo dõi Flash Sale
     if (soldFlash) this.realtime.emitFlashChanged();
     return placed;
   }
@@ -419,7 +419,7 @@ export class CheckoutService {
       select: { id: true, ownerId: true, lowStockThreshold: true },
     });
     const owners = new Map(shopRows.map((r) => [r.id, r.ownerId]));
-    // Ngưỡng sắp hết hàng (tài liệu 26): đọc trước, để lúc giữ tồn (đang khóa dòng) không phải hỏi thêm
+    // Ngưỡng sắp hết hàng: đọc trước, để lúc giữ tồn (đang khóa dòng) không phải hỏi thêm
     const lowStock = new Map(
       shopRows.flatMap((r) =>
         r.lowStockThreshold ? [[r.id, { ownerId: r.ownerId, threshold: r.lowStockThreshold }]] : [],
@@ -584,7 +584,7 @@ export class CheckoutService {
       if (affiliate) await this.notifier.affiliateOrder(tx, affiliate.userId, so.code, commission);
     }
 
-    // Lịch sử mua để approval-service xét rủi ro (tài liệu 27); chỉ đơn COD mới cần, đơn trả trước không bị giữ
+    // Lịch sử mua để approval-service xét rủi ro; chỉ đơn COD mới cần, đơn trả trước không bị giữ
     const buyerHistory = cod ? await this.buyerHistory(tx, buyer.id, order.id, now) : undefined;
     await this.events.publish(tx, ORDER_PLACED, {
       ...(buyerHistory ? { buyerHistory } : {}),
@@ -614,7 +614,7 @@ export class CheckoutService {
   }
 
   /**
-   * Lịch sử mua của người mua trước đơn này (tài liệu 27): đơn đã nhận hàng, các lần bỏ đơn COD trong 365 ngày (lúc
+   * Lịch sử mua của người mua trước đơn này: đơn đã nhận hàng, các lần bỏ đơn COD trong 365 ngày (lúc
    * đơn chuyển sang giao thất bại), đơn COD khác đang mở.
    */
   private async buyerHistory(
@@ -661,7 +661,7 @@ export class CheckoutService {
 
   /**
    * Giành suất Flash Sale, tồn, lượt voucher: mỗi thứ một câu SQL có điều kiện, nên nhiều người tranh cùng lúc không
-   * bán quá. Gọi ở CUỐI giao dịch đặt hàng (tài liệu 20): các dòng này dùng chung cho mọi người mua và khóa dòng giữ
+   * bán quá. Gọi ở CUỐI giao dịch đặt hàng: các dòng này dùng chung cho mọi người mua và khóa dòng giữ
    * tới lúc ghi xong, nên sau khi giành không còn việc gì khác phải chờ.
    *
    * Thứ tự cố định: suất Flash → tồn → voucher, trong mỗi nhóm theo mã tăng dần, để hai giao dịch không khóa chéo
@@ -722,7 +722,7 @@ export class CheckoutService {
         shopId: line.shopId,
       });
     }
-    /** Phân loại vừa đi từ trên ngưỡng sắp hết hàng xuống bằng hoặc dưới ngưỡng (tài liệu 26) */
+    /** Phân loại vừa đi từ trên ngưỡng sắp hết hàng xuống bằng hoặc dưới ngưỡng */
     const lowStockHits: Array<Needed & { available: number }> = [];
     for (const [variantId, line] of [...needed].sort(([a], [b]) => a.localeCompare(b))) {
       const { quantity, name } = line;
@@ -776,7 +776,7 @@ export class CheckoutService {
       }
     }
 
-    // Báo shop sắp hết hàng (tài liệu 26): hiếm khi xảy ra, chỉ lúc vừa chạm ngưỡng
+    // Báo shop sắp hết hàng: hiếm khi xảy ra, chỉ lúc vừa chạm ngưỡng
     for (const hit of lowStockHits) {
       const rule = lowStock.get(hit.shopId)!;
       await this.notifier.lowStock(tx, {
