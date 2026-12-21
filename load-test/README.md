@@ -64,7 +64,7 @@ Sau khi bật Cloudflare (tài liệu 24), k6 đi qua Cloudflare như khách th�
 
 ## Tải đều khi diễn tập sự cố (tài liệu 21)
 
-`drill.js` tạo tải nhẹ và đều suốt 15 phút: 20 người xem hàng, 6 đơn COD mỗi phút luân phiên 20 tài khoản thử. Cần đã chạy Job `loadtest-prepare` (tài khoản thử, `VARIANT_ID`). Trong lúc chạy, làm các kịch bản bằng `infra/k8s/drill/drill.sh` (xem `infra/k8s/README.md`, mục Diễn tập sự cố).
+`drill.js` tạo tải nhẹ và đều: 20 người xem hàng, 6 đơn COD mỗi phút. Mặc định 15 phút, kéo dài bằng `-e DURATION=60m`; sản phẩm thử phải còn đủ hàng (60 phút cần 360 cái, `prepare` chỉ bảo đảm 200). Cả hai bài tự tắt email đơn mua của tài khoản thử; email của chủ shop thử tắt tay ở Hồ sơ. Cần đã chạy Job `loadtest-prepare` (tài khoản thử, `VARIANT_ID`). Trong lúc chạy, làm các kịch bản bằng `infra/k8s/drill/drill.sh` (xem `infra/k8s/README.md`, mục Diễn tập sự cố).
 
 **Chạy ở: Cloud Shell hoặc laptop**:
 

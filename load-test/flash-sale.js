@@ -69,7 +69,10 @@ export const options = {
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const authed = (token) => ({ headers: { ...JSON_HEADERS, Authorization: `Bearer ${token}` } });
 
-/** Đăng nhập trước toàn bộ người mua để lúc mở bán chỉ còn thao tác mua */
+/**
+ * Đăng nhập trước toàn bộ người mua để lúc mở bán chỉ còn thao tác mua. Tắt luôn email đơn mua của các tài khoản
+ * thử: mỗi đơn là một thư tới địa chỉ không có thật, dễ hết hạn mức gửi của hộp thư sàn.
+ */
 export function setup() {
   const tokens = [];
   for (let start = 1; start <= BUYERS; start += 20) {
@@ -83,11 +86,22 @@ export function setup() {
         { headers: JSON_HEADERS },
       ]);
     }
+    const logged = [];
     for (const res of http.batch(batch)) {
       if (res.status !== 200)
         throw new Error(`Đăng nhập tài khoản thử lỗi ${res.status}: ${res.body}`);
-      tokens.push(res.json('accessToken'));
+      logged.push(res.json('accessToken'));
     }
+    const mute = logged.map((t) => [
+      'PUT',
+      `${U}/me/notification-settings`,
+      JSON.stringify({ mutedEmailGroups: ['BUYER'] }),
+      authed(t),
+    ]);
+    for (const res of http.batch(mute)) {
+      if (res.status !== 200) throw new Error(`Tắt email tài khoản thử lỗi ${res.status}`);
+    }
+    tokens.push(...logged);
   }
   const product = http.get(`${M}/products?q=sac&pageSize=1`);
   return { tokens, productPath: product.status === 200 ? product.json('items.0.id') : null };

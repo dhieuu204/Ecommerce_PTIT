@@ -94,13 +94,15 @@ cmd_b() {
 }
 
 cmd_c() {
-  local VICTIM=${1:-$VICTIM}
-  say "C. Tắt hẳn máy $VICTIM"
+  local VICTIM=${1:-$VICTIM} label=C
+  case "$VICTIM" in san-data*) label=E ;; san-master*) label=F ;; esac
+  say "$label. Tắt hẳn máy $VICTIM"
   case "$VICTIM" in
     san-data*)
       echo 'Kỳ vọng (E): PostgreSQL, RabbitMQ, MinIO còn 2/3 bản nên vẫn ghi, nhận tin, đọc và tải ảnh. Nếu bản chính'
-      echo 'PostgreSQL ở máy này thì operator nâng bản phụ (khoảng 1 phút gồm cả lúc cụm nhận ra máy chết). Redis 1 bản:'
-      echo 'chat và thông báo tức thời chậm tới khi Redis dựng lại ở máy dữ liệu khác (~1–2 phút).'
+      echo 'PostgreSQL ở máy này thì operator nâng bản phụ sau khi cụm nhận ra máy chết, trong lúc đó không ghi được.'
+      echo 'Redis 1 bản: chat và thông báo tức thời gián đoạn khoảng 30–40 giây tới khi dựng lại ở máy dữ liệu khác.'
+      echo "Bản chính PostgreSQL đang ở: $(k get pod "$(primary)" -o jsonpath='{.metadata.name} ({.spec.nodeName})')"
       ;;
     san-master*)
       [ "$(hostname)" = "$VICTIM" ] && { echo "Đang chạy trên chính $VICTIM: SSH vào san-master-2 rồi chạy lại lệnh này."; exit 1; }
@@ -108,9 +110,9 @@ cmd_c() {
       echo 'kubectl, tự dựng lại pod vẫn chạy. Prometheus/Grafana (nếu đang ở máy này) dựng lại ở máy điều khiển khác.'
       ;;
     *)
-      echo 'Kỳ vọng: mỗi service còn bản ở máy kia nên sàn vẫn chạy. Khoảng 40–55 giây đầu có một phần yêu cầu lỗi (cụm chưa'
-      echo 'biết máy đã chết, vẫn chia khách vào đó); máy bị đánh NotReady thì hết lỗi. Khoảng 1,5 phút sau khi tắt, pod của'
-      echo 'máy chết được dựng lại ở máy còn lại (đo ở cụm thử: NotReady sau 53 giây, đủ pod sau 86 giây).'
+      echo 'Kỳ vọng: mỗi service còn bản ở máy kia nên sàn vẫn chạy. Cụm mất khoảng 70–80 giây mới nhận ra máy đã chết,'
+      echo 'trong lúc đó vẫn chia một phần khách vào đó nên có khoảng 1,5 phút một phần yêu cầu lỗi. Sau đó pod của máy'
+      echo 'chết được dựng lại ở máy còn lại, không cần can thiệp.'
       ;;
   esac
   echo
@@ -150,8 +152,8 @@ cmd_d() {
     exit 1
   }
   say "D. Giết bản chính PostgreSQL $old lúc $(now)"
-  echo 'Kỳ vọng: operator nâng bản phụ lên làm bản chính; pg-rw trỏ sang bản mới; sàn lỗi vài giây rồi chạy tiếp,'
-  echo 'không mất đơn nào đã đặt thành công (sao chép đồng bộ). Bản cũ dựng lại và theo bản mới làm bản phụ.'
+  echo 'Kỳ vọng: operator nâng bản phụ lên làm bản chính; pg-rw trỏ sang bản mới. Khoảng 20–30 giây không ghi được,'
+  echo 'khoảng 1 phút một phần yêu cầu lỗi; không mất đơn nào đã đặt thành công (sao chép đồng bộ). Bản cũ dựng lại và theo bản mới làm bản phụ.'
   t0=$(date +%s)
   k delete pod "$old" --grace-period=0 --force 2>/dev/null || true
   for _ in $(seq 1 60); do

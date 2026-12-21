@@ -49,19 +49,32 @@ export const options = {
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const authed = (token) => ({ headers: { ...JSON_HEADERS, Authorization: `Bearer ${token}` } });
 
-/** Đăng nhập một tài khoản thử, trả mã truy cập */
+/** Đăng nhập một tài khoản thử, trả mã truy cập; lỗi thì trả null */
 function login(i) {
   const email = `loadtest${String(i).padStart(3, '0')}@example.com`;
   const res = http.post(`${U}/auth/login`, JSON.stringify({ email, password: PASSWORD }), {
     headers: JSON_HEADERS,
   });
-  if (res.status !== 200) throw new Error(`Đăng nhập tài khoản thử lỗi ${res.status}: ${res.body}`);
-  return res.json('accessToken');
+  if (res.status === 200) return res.json('accessToken');
+  console.warn(`Đăng nhập ${email} lỗi ${res.status}: ${res.body}`);
+  return null;
 }
 
-/** Thử đăng nhập trước khi chạy: sai mật khẩu thì dừng ngay */
+/**
+ * Thử đăng nhập mọi tài khoản sẽ dùng, lỗi thì dừng ngay. Tắt luôn email đơn mua của các tài khoản này: mỗi đơn là
+ * một thư tới địa chỉ không có thật, dễ hết hạn mức gửi của hộp thư sàn.
+ */
 export function setup() {
-  login(1);
+  for (let i = 1; i <= BUYERS; i++) {
+    const t = login(i);
+    if (!t) throw new Error('Không đăng nhập được tài khoản thử, xem cảnh báo ở trên.');
+    const res = http.put(
+      `${U}/me/notification-settings`,
+      JSON.stringify({ mutedEmailGroups: ['BUYER'] }),
+      authed(t),
+    );
+    if (res.status !== 200) throw new Error(`Tắt email tài khoản thử lỗi ${res.status}`);
+  }
 }
 
 // Mã truy cập chỉ sống 15 phút (nest-common ACCESS_TOKEN_SECONDS) mà bài diễn tập có thể dài hơn: mỗi người dùng ảo
@@ -71,9 +84,11 @@ const TOKEN_MAX_AGE_MS = 10 * 60 * 1000;
 let session = null;
 function token(renew = false) {
   if (renew || !session || Date.now() - session.at > TOKEN_MAX_AGE_MS) {
-    session = { token: login(((exec.vu.idInTest - 1) % BUYERS) + 1), at: Date.now() };
+    const fresh = login(((exec.vu.idInTest - 1) % BUYERS) + 1);
+    // Đăng nhập lại lỗi thì dùng tiếp mã cũ (còn hạn thêm khoảng 5 phút), lượt sau thử lại
+    if (fresh) session = { token: fresh, at: Date.now() };
   }
-  return session.token;
+  return session ? session.token : null;
 }
 
 export function browse() {
@@ -96,6 +111,7 @@ export function buy() {
       JSON.stringify({ variantId: VARIANT_ID, quantity: 1 }),
       authed(token()),
     );
+  if (!token()) return failedOrders.add(1);
   let add = addToCart();
   // Mã bị thu hồi hoặc hết hạn sớm hơn dự tính: đăng nhập lại một lần rồi thử lại
   if (add.status === 401) {
